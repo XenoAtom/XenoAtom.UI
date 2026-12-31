@@ -61,4 +61,10 @@ public enum PlatformFeatures
 
     /// <summary>What the user drags out of the windows of the application goes on as a drag of the system, to another application, see <see cref="IPlatformWindow.DragOut"/>.</summary>
     DragOut = 8192,
+
+    /// <summary>
+    /// A window can go with the pointer while a button is down, see <see cref="WindowRequest.Grip"/>. Without it, such as with Wayland, what the user drags out of a window gets its own one at the
+    /// drop, where the system wants it.
+    /// </summary>
+    HeldWindows = 16384,
 }

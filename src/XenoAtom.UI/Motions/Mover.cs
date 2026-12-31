@@ -33,8 +33,12 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
     private int _group;
     private MovingPlace? _last;
 
+    // How a docking area shows it, and from which corner it grows: from its own one when it is or was a small picture.
+    private VisualFrame? _frame;
+    private bool _isFromCorner;
+
     // How far above its place it is now, or that it has just come, when something sends it to its place. It can have had another height there.
-    private (double Shift, bool IsComing, double Height, Motion Motion)? _glide;
+    private (SizeF64 Shift, bool IsComing, double Height, Motion Motion)? _glide;
 
     // How long the next change of the place takes, when it is not as always.
     private Motion? _once;
@@ -50,6 +54,9 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
 
     /// <summary>Gets whether it was in a scene already.</summary>
     public bool HasPlace => _scene != -1;
+
+    /// <summary>Gets whether the visual opens or closes at the moment.</summary>
+    public bool IsOpening => HasPlace && !_place.Bottom.HasEnded(_motions.Clock);
 
     /// <summary>Gets what has left and is still seen in this one, or <see langword="null"/>.</summary>
     public List<LeavingPicture>? Leaving { get; private set; }
@@ -81,7 +88,7 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
         }
 
         var size = visual.Bind.Size.Peek();
-        var group = new SceneGroup { Number = visual.Number, Offset = offset, Opacity = _opacity, Origin = new PointF64(size.Width / 2, size.Height / 2) };
+        var group = new SceneGroup { Number = visual.Number, Offset = offset, Opacity = _opacity, Origin = _isFromCorner ? default : new PointF64(size.Width / 2, size.Height / 2) };
         if (visual.ScrolledBy is { } link)
         {
             ref readonly var scroll = ref link.Scroller.Scroll;
@@ -93,7 +100,12 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
         }
 
         scene.BeginGroup(group);
-        _place.AddTo(scene, _motions.Clock);
+        _place.AddTo(scene, _motions.Clock, hasEdges: _frame?.Surface is not null, isSmall: _frame is { Zoom: not 1 });
+        if (_frame?.Surface is { } surface)
+        {
+            scene.AddFrame(surface, _frame.IsCut);
+        }
+
         LeavingPicture.HandBack(_motions, Leaving);
         LeavingPicture.AddTo(scene, Leaving);
     }
@@ -104,7 +116,12 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
     /// <summary>Lets the visual go once from another place to the one that the layout gives it.</summary>
     /// <param name="shift">How far below its place the user has seen it.</param>
     /// <param name="motion">How long it takes.</param>
-    public void GlideFrom(double shift, Motion motion) => _glide = (shift, false, double.NaN, motion);
+    public void GlideFrom(double shift, Motion motion) => GlideFrom(new SizeF64(0, shift), motion);
+
+    /// <inheritdoc cref="GlideFrom(double, Motion)"/>
+    /// <param name="shift">How far from its place the user has seen it.</param>
+    /// <param name="motion">How long it takes.</param>
+    public void GlideFrom(SizeF64 shift, Motion motion) => _glide = (shift, false, double.NaN, motion);
 
     /// <summary>Lets the visual glide to the place that the next layout gives it. After that it is at each new place at once again.</summary>
     /// <param name="motion">How long it takes.</param>
@@ -112,13 +129,13 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
 
     /// <summary>Lets the visual come at its place.</summary>
     /// <param name="motion">How long it takes.</param>
-    public void Come(Motion motion) => _glide = (0, true, double.NaN, motion);
+    public void Come(Motion motion) => _glide = (default, true, double.NaN, motion);
 
     /// <summary>Lets the visual go from another place, and be seen up to an edge that goes from its old height to its new one.</summary>
     /// <param name="shift">How far below its place the user has seen it.</param>
     /// <param name="height">The height that it had, or <see cref="double.NaN"/> when it is the same.</param>
     /// <param name="motion">How long it takes.</param>
-    public void MakeRoom(double shift, double height, Motion motion) => _glide = (shift, false, height, motion);
+    public void MakeRoom(double shift, double height, Motion motion) => _glide = (new SizeF64(0, shift), false, height, motion);
 
     /// <summary>Gets where something in the visual is seen, when nothing around the visual moves.</summary>
     /// <param name="bounds">The place in the visual.</param>
@@ -128,15 +145,16 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
         var clock = _motions.Clock;
         var size = visual.Bind.Size.Peek();
         var scale = _place.Scale.GetPoint(clock).Position;
-        var x = _place.X.GetPoint(clock).Position - _place.X.Curve.Target + (size.Width / 2 * (1 - scale));
-        var y = _place.Y.GetPoint(clock).Position - _place.Y.Curve.Target + (size.Height / 2 * (1 - scale));
+        var origin = _isFromCorner ? default : new PointF64(size.Width / 2, size.Height / 2);
+        var x = _place.X.GetPoint(clock).Position - _place.X.Curve.Target + (origin.X * (1 - scale));
+        var y = _place.Y.GetPoint(clock).Position - _place.Y.Curve.Target + (origin.Y * (1 - scale));
         return new RectF64((bounds.Left * scale) + x, (bounds.Top * scale) + y, (bounds.Right * scale) + x, (bounds.Bottom * scale) + y);
     }
 
     /// <summary>The visual shows something else. Where it was says nothing about this.</summary>
     public void Renew()
     {
-        (_place, _last, _glide, _once) = (new MovingPlace(default), null, null, null);
+        (_place, _last, _glide, _once, _isFromCorner) = (new MovingPlace(default), null, null, null, false);
         (_scene, _view, _around, _group, IsNew) = (-1, null, null, 0, false);
         Leaving = null;
     }
@@ -144,7 +162,14 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
     /// <summary>The visual leaves the window. Its last picture stays until it is gone, unless the user has not seen it.</summary>
     public void Leave()
     {
-        if (_owner is null || _transition == Transition.None || _view is null || _scene != _view.Scenes.Last || _around is { IsDisposed: true })
+        if (IsInvalid && _owner is not null && window.Application is not null)
+        {
+            // The app can have other settings since a moment.
+            using var untracked = Untracked();
+            ReadEffects();
+        }
+
+        if (_owner is null || _transition == Transition.None || _leaving == Motion.None || _view is null || _scene != _view.Scenes.Last || _around is { IsDisposed: true })
         {
             return;
         }
@@ -202,9 +227,16 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
             return;
         }
 
+        ReadEffects();
+        window.InvalidateScene();
+    }
+
+    private void ReadEffects()
+    {
         var opacity = _effects?.Opacity ?? 1;
-        _opacity = double.IsNaN(opacity) ? 1 : Math.Clamp(opacity, 0, 1);
+        _opacity = (double.IsNaN(opacity) ? 1 : Math.Clamp(opacity, 0, 1)) * (_effects?.IsLifted == true ? VisualEffects.LiftedOpacity : 1);
         _animation = _effects?.Animation ?? default;
+        _frame = _effects?.Frame;
         var application = window.Application!;
         _speed = application.MotionSpeed;
         if (_owner?.Effects is { } owner)
@@ -227,8 +259,6 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
                 _animation = owner.Animation;
             }
         }
-
-        window.InvalidateScene();
     }
 
     protected override void OnInvalidated(in RunInvalidation invalidation) => window.Queue.Enqueue(this, invalidation);
@@ -241,7 +271,31 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
 
         // A layer fills the window, and only a part of it is seen.
         var size = _transition.IsOfLayer ? ((Layer)visual).GetExtent() : visual.Bind.Size.Peek();
+        var zoom = _frame?.Zoom ?? 1;
+        if (_frame is not null)
+        {
+            _isFromCorner |= zoom != 1;
+        }
+
         var edges = (Right: new MovingValue(size.Width), Bottom: new MovingValue(size.Height));
+        if (_effects?.Flight is { } flight)
+        {
+            _effects.Flight = null;
+            if (!_motions.HasNoWays && !_motions.IsResized && !_motions.IsReduced)
+            {
+                var (origin, from) = (around?.Visual.GetPositionInWindow() ?? default, flight.From);
+                _isFromCorner = true;
+                _place = new MovingPlace(new PointF64(from.Left - origin.X, from.Top - origin.Y))
+                {
+                    Scale = new MovingValue(flight.Zoom), Right = new MovingValue(from.Width / flight.Zoom), Bottom = new MovingValue(from.Height / flight.Zoom),
+                };
+                _motions.Go(ref _place, offset, flight.Motion, _speed);
+                _motions.Grow(ref _place.Scale, zoom, flight.Motion, _speed);
+                _motions.Resize(ref _place, size, flight.Motion, _speed);
+                return;
+            }
+        }
+
         if (_glide is var (shift, isComing, height, motion))
         {
             _glide = null;
@@ -257,7 +311,13 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
                     _motions.MoveEdge(ref _place.Bottom, size.Height, motion, _speed);
                 }
 
-                _place.Y.MoveTo(offset.Y + (_motions.IsReduced ? 0 : shift));
+                var (across, down) = _motions.IsReduced ? default : (shift.Width, shift.Height);
+                if (across != 0)
+                {
+                    _place.X.MoveTo(offset.X + across);
+                }
+
+                _place.Y.MoveTo(offset.Y + down);
                 _place.Fade = isComing ? new MovingValue(0) : _place.Fade;
                 _motions.Go(ref _place, offset, motion, _speed);
                 _motions.Fade(ref _place.Fade, 1, motion, _speed);
@@ -269,27 +329,37 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
         {
             if (_motions.IsResized)
             {
+                // What the hand does with the edge of the window has no motion. A way that has not ended goes along, and with it the edge up to which something is seen.
                 _place.X.MoveTo(offset.X);
                 _place.Y.MoveTo(offset.Y);
-                (_place.Right, _place.Bottom) = edges;
+                _place.Right.MoveTo(size.Width);
+                _place.Bottom.MoveTo(size.Height);
             }
             else if (_motions.IsReduced)
             {
                 // Something can have started before the user wanted less.
-                (_place.X, _place.Y, _place.Scale) = (new MovingValue(offset.X), new MovingValue(offset.Y), new MovingValue(1));
+                (_place.X, _place.Y, _place.Scale) = (new MovingValue(offset.X), new MovingValue(offset.Y), new MovingValue(zoom));
                 (_place.Right, _place.Bottom) = edges;
             }
             else
             {
                 _motions.Go(ref _place, offset, animation, _speed);
-                _motions.Reveal(ref _place, size, animation, _speed);
+                if (_frame is null)
+                {
+                    _motions.Reveal(ref _place, size, animation, _speed);
+                }
+                else
+                {
+                    _motions.Resize(ref _place, size, animation, _speed);
+                    _motions.Grow(ref _place.Scale, zoom, animation, _speed);
+                }
             }
 
             return;
         }
 
         var last = _last;
-        (_last, _place) = (null, new MovingPlace(offset) { Right = edges.Right, Bottom = edges.Bottom });
+        (_last, _place) = (null, new MovingPlace(offset) { Right = edges.Right, Bottom = edges.Bottom, Scale = new MovingValue(zoom) });
         if (_owner is null || _transition == Transition.None || _motions.HasNoWays || around is { IsNew: true })
         {
             return;

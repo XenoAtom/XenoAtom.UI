@@ -31,7 +31,7 @@ internal static class MainWindow
         Station? selected = null;
         var selectedName = new State<string>("No station");
         var newName = new State<string>("");
-        var headline = new Headline(selectedName) { Width = 180 };
+        var headline = new Headline(selectedName) { Width = 160 };
         var list = new ScrollViewer { VerticalAlignment = VerticalAlignment.Stretch, HorizontalAlignment = HorizontalAlignment.Stretch };
         list.Content = new VStack(new ForEach<Station, int>(stations, static station => station.Number, station => new Button(
             new HStack(new TextBlock(() => station.Value.Name) { Width = 280 }, new Trace(station.Value, list)).Spacing(12))

@@ -5,6 +5,7 @@
 using XenoAtom.Drawing.Text;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Phases;
+using XenoAtom.UI.Scenes;
 using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Rendering;
@@ -97,11 +98,7 @@ public readonly ref struct DrawContext
     /// <summary>Fills a rectangle with its light and its shadow, on a plane with a zoom. The shadow is as much larger, and the lines at the edge stay thin.</summary>
     internal void ZoomedSurface(RectF64 rect, double radius, ThemeColor color, Relief relief, double zoom)
     {
-        Span<Shadow> layers = stackalloc Shadow[Theme.MaxReliefLayers];
-        layers = layers[..Theme.GetRelief(relief, layers)];
-        DrawLayers(rect, radius, layers, isInner: false, zoom);
-        Fill(rect, radius, color);
-        DrawLayers(rect, radius, layers, isInner: true, zoom);
+        SurfacePainter.Draw(Recorder, Move(rect), radius, GetColor(color), Theme, relief, zoom);
     }
 
     /// <summary>Draws a line along the edge of a rectangle, inside of it.</summary>
@@ -111,11 +108,7 @@ public readonly ref struct DrawContext
     /// <param name="color">The color.</param>
     public void Outline(RectF64 rect, double radius, double width, ThemeColor color)
     {
-        if (width > 0)
-        {
-            var center = new RoundedRectF64(Move(rect).Deflate(width / 2), Math.Max(0, radius - (width / 2)));
-            Recorder.StrokeRoundedRect(center, new Stroke(width), GetColor(color));
-        }
+        SurfacePainter.Outline(Recorder, Move(rect), radius, width, GetColor(color));
     }
 
     /// <summary>Draws the ring around something that has the keyboard. It lies outside, with a space between.</summary>
@@ -165,10 +158,7 @@ public readonly ref struct DrawContext
     /// <param name="shadow">The shadow. One without a color costs nothing.</param>
     public void Shadow(RectF64 rect, double radius, in Shadow shadow)
     {
-        if (shadow.Color.A > 0)
-        {
-            Recorder.DrawShadow(new RoundedRectF64(Move(rect), radius), shadow);
-        }
+        SurfacePainter.Shadow(Recorder, Move(rect), radius, shadow);
     }
 
     /// <summary>Draws the light on the upper edge of a rectangle. It follows the corners.</summary>
@@ -177,16 +167,7 @@ public readonly ref struct DrawContext
     /// <param name="color">The color of the light.</param>
     public void TopLight(RectF64 rect, double radius, ThemeColor color)
     {
-        var light = GetColor(color);
-        if (light.A > 0)
-        {
-            var place = Move(rect);
-            var recorder = Recorder;
-            using (recorder.Clip(new RectF64(place.Left, place.Top, place.Right, place.Top + Math.Max(1, radius))))
-            {
-                recorder.DrawShadow(new RoundedRectF64(place, radius), new Shadow { Color = light, Offset = new SizeF64(0, 1), IsInner = true });
-            }
-        }
+        SurfacePainter.TopLight(Recorder, Move(rect), radius, GetColor(color));
     }
 
     /// <summary>Draws a text. Its first line stands on a whole pixel, so that it is sharp.</summary>
@@ -237,8 +218,11 @@ public readonly ref struct DrawContext
     /// <inheritdoc cref="Text(ReadOnlySpan{char}, RectF64, TextKind, ThemeColor)" path="/remarks"/>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> is not one of the kinds.</exception>
     public double Text(ReadOnlySpan<char> text, RectF64 place, TextKind kind, ThemeColor color, TextAlign align)
+        => Text(text, place, _visual.Scope!.Sizes.GetText(kind), color, align);
+
+    /// <summary>Writes a text in a font that has another size than those of the theme, such as a number that is as large as its place.</summary>
+    internal double Text(ReadOnlySpan<char> text, RectF64 place, in ThemeText style, ThemeColor color, TextAlign align)
     {
-        var style = _visual.Scope!.Sizes.GetText(kind);
         if (text.IsEmpty || !(place.Width > 0))
         {
             return 0;
@@ -259,6 +243,9 @@ public readonly ref struct DrawContext
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> is not one of the kinds.</exception>
     public SizeF64 MeasureText(ReadOnlySpan<char> text, TextKind kind) => TextService.Measure(_visual, text, kind);
 
+    /// <summary>Gets where the letters of a font stand in a line, from its top.</summary>
+    internal double GetBaseline(in ThemeText style) => _visual.SystemWindow!.Application!.Texts.GetBaseline(style);
+
     /// <summary>Draws a visual in this one.</summary>
     /// <param name="child">The visual.</param>
     /// <exception cref="ArgumentNullException"><paramref name="child"/> is <see langword="null"/>.</exception>
@@ -278,6 +265,7 @@ public readonly ref struct DrawContext
             throw new ArgumentException($"{child} is not in {_visual}.", nameof(child));
         }
 
+        _visual.Input?.Drag?.DrawGround(_visual, this);
         var position = child.Position;
         _run.Record(child, new PointF64(_offset.X + position.X, _offset.Y + position.Y), ink.IsInherited ? Ink : ink);
     }
@@ -343,7 +331,7 @@ public readonly ref struct DrawContext
     /// <param name="offset">How far to move what is drawn, now.</param>
     /// <param name="motion">How long it takes.</param>
     /// <param name="start">What <paramref name="offset"/> would have been before, for the part with its shape of now, or <see langword="null"/> when this is the same.</param>
-    internal PartScope Moving(int part, PointF64 offset, Motion motion, PointF64? start = null)
+    internal PartScope Moving(int part, PointF64 offset, Motion motion, (PointF64 Place, SizeF64 Room)? start = null)
     {
         VerifyPart(part, offset);
         _run.BeginPart(_visual, part, offset, motion, isEven: false, start);
@@ -456,6 +444,83 @@ public readonly ref struct DrawContext
     }
 
     /// <summary>
+    /// Lets only a sector be seen of what is drawn until the end of the <c>using</c>, such as the part of an arc up to a value. Its two sides follow a value that the machine tells in
+    /// steps, as <see cref="Following"/> does, and what is drawn stands still.
+    /// </summary>
+    /// <param name="part">A number for this part of the control, at least 1. It is the same in each call, and no part of <see cref="Moving(int, PointF64)"/> or <see cref="Following"/> has it.</param>
+    /// <param name="center">The center of the circle.</param>
+    /// <param name="radius">A radius that is large enough for all that is drawn.</param>
+    /// <param name="start">The angle of the first side now, in radians, clockwise from the right.</param>
+    /// <param name="end">The angle of the second side now. Up to <paramref name="start"/> nothing is seen, and a whole turn later all of it.</param>
+    /// <param name="longest">The longest time for a step.</param>
+    /// <returns>The scope of the part.</returns>
+    /// <remarks>
+    /// <code>
+    /// // The light of a gauge, from the left over the top to the right.
+    /// using (context.Sweeping(Light, center, radius, Math.PI, Math.PI * (1 + control.Fraction), Motion.Eighth))
+    /// {
+    ///     context.Recorder.Stroke(arc, new Stroke(8), context.GetColor(ThemeColor.Signal), context.Transform);
+    /// }
+    /// </code>
+    /// Get <see cref="Recorder"/> again in the scope and after it.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="part"/> is less than 1, <paramref name="radius"/> is not more than 0, or a number is not finite.</exception>
+    public PartScope Sweeping(int part, PointF64 center, double radius, double start, double end, Motion longest)
+    {
+        VerifySector(center, radius);
+        var sides = new PointF64(SceneSector.GetLength(start, radius), SceneSector.GetLength(end, radius));
+        VerifyPart(part, sides);
+        _run.BeginSector(_visual, part, new PointF64(_offset.X + center.X, _offset.Y + center.Y), radius, sides, longest, turns: false);
+        return new PartScope(_run);
+    }
+
+    /// <summary>
+    /// Turns what is drawn until the end of the <c>using</c> around a point, such as the needle of an instrument. It follows a value that the machine tells in steps, as
+    /// <see cref="Following"/> does.
+    /// </summary>
+    /// <param name="part">A number for this part of the control, at least 1. It is the same in each call, and no other part has it.</param>
+    /// <param name="center">The point that stays where it is.</param>
+    /// <param name="radius">How far from it something is drawn. A way of less than a pixel there is none.</param>
+    /// <param name="angle">The angle now, in radians, clockwise. At 0 it is as it is drawn.</param>
+    /// <param name="longest">The longest time for a step.</param>
+    /// <returns>The scope of the part.</returns>
+    /// <remarks>
+    /// <code>
+    /// // The needle is drawn to the right, and 0 is at the left.
+    /// using (context.Turning(Needle, center, length, Math.PI * (1 + control.Fraction), Motion.Eighth))
+    /// {
+    ///     context.Fill(RectF64.FromSize(center.X, center.Y - 1, length, 2), ThemeColor.Signal);
+    /// }
+    /// </code>
+    /// Draw no visual and no other part in it. Get <see cref="Recorder"/> again in the scope and after it.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="part"/> is less than 1, <paramref name="radius"/> is not more than 0, or a number is not finite.</exception>
+    public PartScope Turning(int part, PointF64 center, double radius, double angle, Motion longest)
+    {
+        VerifySector(center, radius);
+        var sides = new PointF64(SceneSector.GetLength(angle, radius), 0);
+        VerifyPart(part, sides);
+        _run.BeginSector(_visual, part, new PointF64(_offset.X + center.X, _offset.Y + center.Y), radius, sides, longest, turns: true);
+        return new PartScope(_run);
+    }
+
+    /// <summary>Lets only a sector be seen of what is drawn until the end of the scope. Its sides pass through places, each at its moment, as <see cref="Passing"/> does.</summary>
+    /// <param name="center">The center of the circle.</param>
+    /// <param name="radius">A radius that is large enough for all that is drawn.</param>
+    /// <param name="way">The places: X is the angle of the first side, and Y the one of the second side.</param>
+    internal PartScope Sweeping(PointF64 center, double radius, scoped Span<WayPoint> way)
+    {
+        VerifySector(center, radius);
+        foreach (ref var point in way)
+        {
+            point = point with { Offset = new PointF64(SceneSector.GetLength(point.Offset.X, radius), SceneSector.GetLength(point.Offset.Y, radius)) };
+        }
+
+        _run.BeginSector(_visual, new PointF64(_offset.X + center.X, _offset.Y + center.Y), radius, way);
+        return new PartScope(_run);
+    }
+
+    /// <summary>
     /// Begins another picture for what comes next. A picture that is the same as before is not made again, so what changes often should not share one with something large that does not.
     /// Get <see cref="Recorder"/> again after it.
     /// </summary>
@@ -480,21 +545,26 @@ public readonly ref struct DrawContext
         VerifyPlace(new PointF64(lean, 0), nameof(lean));
 
         // Without a height nothing is seen, and nothing can lean.
-        _run.BeginOpening(_visual, Move(rect), rect.Height > 0 ? lean : 0);
+        _run.BeginOpening(_visual, Move(rect), rect.Height > 0 ? lean : 0, radius: 0);
         return new PartScope(_run);
     }
 
     /// <summary>Cuts off what is drawn until the end of the <c>using</c>, also what moves in it, with round corners.</summary>
     /// <param name="rect">What is seen.</param>
-    /// <param name="radius">The radius of the corners.</param>
+    /// <param name="radius">The radius of the corners. A larger one than half of the shorter side makes round ends.</param>
     /// <returns>The scope. Get <see cref="Recorder"/> again in it and after it.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="rect"/> is not finite, or <paramref name="radius"/> is negative or not finite.</exception>
+    /// <remarks>
+    /// In a part that moves, such as <see cref="Following"/>, the window itself moves. With a second one in it that goes back by the same way, what is seen through it stands still:
+    /// so the round end of a progress bar runs over a picture that is drawn once.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="rect"/> or <paramref name="radius"/> is not finite, or the radius is less than 0.</exception>
     public PartScope ClippingRound(RectF64 rect, double radius)
     {
         VerifyPlace(rect.TopLeft, nameof(rect));
         VerifyPlace(new PointF64(rect.Right, rect.Bottom), nameof(rect));
-        ArgumentOutOfRangeException.ThrowIfNotEqual(radius >= 0 && double.IsFinite(radius), true, nameof(radius));
-        _run.BeginOpening(_visual, Move(rect), lean: 0, Math.Min(radius, Math.Min(rect.Width, rect.Height) / 2));
+        VerifyPlace(new PointF64(radius, 0), nameof(radius));
+        ArgumentOutOfRangeException.ThrowIfNegative(radius);
+        _run.BeginOpening(_visual, Move(rect), lean: 0, Math.Min(radius, Math.Max(0, Math.Min(rect.Width, rect.Height) / 2)));
         return new PartScope(_run);
     }
 
@@ -540,6 +610,60 @@ public readonly ref struct DrawContext
         return new PartScope(_run);
     }
 
+    /// <summary>Draws a picture that repeats, as large as it fits into a place. The window draws it for each frame, so it goes on while the application is busy.</summary>
+    /// <param name="picture">What to draw.</param>
+    /// <param name="place">The place. The picture is in its middle.</param>
+    /// <param name="color">The color of its marks.</param>
+    /// <remarks>
+    /// <para>All with the same period are in step. It costs a frame for each refresh of the display while somebody can see it. A small one leaves out refreshes as long as 60 in a second remain.</para>
+    /// <para>When the user wants less motion, it stands still at <see cref="LoopPicture.RestTime"/>, and fades slowly.</para>
+    /// <para>Get <see cref="Recorder"/> again after it.</para>
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="picture"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="place"/> is not finite.</exception>
+    public void Loop(LoopPicture picture, RectF64 place, ThemeColor color) => Loop(picture, place, color, speed: 1, start: default, rest: double.NaN, drift: 0);
+
+    /// <summary>Draws a picture that repeats with a speed of its own, from a moment on.</summary>
+    /// <param name="picture">What to draw.</param>
+    /// <param name="place">The place.</param>
+    /// <param name="color">The color of its marks.</param>
+    /// <param name="speed">The speed, or 0 when it stands still.</param>
+    /// <param name="start">When a loop began.</param>
+    /// <param name="rest">The part of the loop at which it stands with a speed of 0, or not a number for <see cref="LoopPicture.RestTime"/>.</param>
+    /// <param name="drift">How many loops it is behind for each unit by which the part around it has moved to the right.</param>
+    internal void Loop(LoopPicture picture, RectF64 place, ThemeColor color, double speed, TimeSpan start, double rest, double drift = 0)
+    {
+        ArgumentNullException.ThrowIfNull(picture);
+        VerifyPlace(place.TopLeft, nameof(place));
+        VerifyPlace(new PointF64(place.Right, place.Bottom), nameof(place));
+        var ink = GetColor(color);
+        if (ink.A <= 0 || place.Width <= 0 || place.Height <= 0)
+        {
+            return;
+        }
+
+        // What has the color for a text on something stands on it, and all other on a plate.
+        var role = color.IsInherited ? Ink : color;
+        var ground = role == ThemeColor.OnAccent ? ThemeColor.Accent : role == ThemeColor.OnFault ? ThemeColor.Fault : role == ThemeColor.OnSignal ? ThemeColor.Signal : ThemeColor.Plate;
+        var contrast = LoopPainter.GetContrast(ink, Theme[ground]);
+        var isCalm = _visual.SystemWindow!.Application!.TracksReducedMotion;
+        _run.AddFigure(new Scenes.SceneFigure
+        {
+            Painter = LoopPainter.Default,
+            Look = picture,
+            Colors = LoopTails.Get(picture, ink, contrast),
+            Place = Move(place),
+            Color = ink,
+            Contrast = contrast,
+            Period = picture.GetPeriod(speed * MotionSpeed),
+            Start = start,
+            Rest = isCalm || double.IsNaN(rest) ? picture.RestTime : rest,
+            Drift = drift,
+            IsRightToLeft = _visual.IsRightToLeft,
+            IsCalm = isCalm,
+        });
+    }
+
     /// <summary>Gets a value from the nearest style that has it.</summary>
     /// <typeparam name="TStyle">The style.</typeparam>
     /// <typeparam name="TValue">The type of the value.</typeparam>
@@ -560,37 +684,18 @@ public readonly ref struct DrawContext
         VerifyPlace(offset, nameof(offset));
     }
 
+    private static void VerifySector(PointF64 center, double radius)
+    {
+        VerifyPlace(center, nameof(center));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(radius);
+        VerifyPlace(new PointF64(radius, 0), nameof(radius));
+    }
+
     private static void VerifyPlace(PointF64 place, string name)
     {
         if (!double.IsFinite(place.X) || !double.IsFinite(place.Y))
         {
             throw new ArgumentOutOfRangeException(name, place, "The place is not finite.");
-        }
-    }
-
-    private void DrawLayers(RectF64 rect, double radius, ReadOnlySpan<Shadow> layers, bool isInner, double zoom)
-    {
-        foreach (ref readonly var layer in layers)
-        {
-            if (layer.IsInner != isInner)
-            {
-                continue;
-            }
-
-            if (layer.Blur > 0 || (!isInner && layer.Spread == 0))
-            {
-                Shadow(rect, radius, zoom == 1 ? layer : layer with { Blur = layer.Blur * zoom, Spread = layer.Spread * zoom, Offset = new SizeF64(layer.Offset.Width * zoom, layer.Offset.Height * zoom) });
-            }
-            else if (layer.Spread > 0)
-            {
-                // A line is sharper and costs less than a shadow without blur.
-                var room = isInner ? 0 : layer.Spread;
-                Outline(rect.Inflate(room), radius > 0 ? radius + room : 0, layer.Spread, layer.Color);
-            }
-            else
-            {
-                TopLight(rect, radius, layer.Color);
-            }
         }
     }
 

@@ -17,7 +17,7 @@ internal class PlayedPlatform(PlayedOptions options, PlayedClock clock) : IWindo
     private const int FramesPerSecond = 60;
 
     public const PlatformFeatures AllFeatures = PlatformFeatures.SeveralWindows | PlatformFeatures.Popups | PlatformFeatures.Transparency
-        | PlatformFeatures.TextInput | PlatformFeatures.TextAroundCaret | PlatformFeatures.FrameShown | PlatformFeatures.Covered | PlatformFeatures.DragAndDrop | PlatformFeatures.DragOut;
+        | PlatformFeatures.TextInput | PlatformFeatures.TextAroundCaret | PlatformFeatures.FrameShown | PlatformFeatures.Covered | PlatformFeatures.DragAndDrop | PlatformFeatures.DragOut | PlatformFeatures.HeldWindows;
 
     /// <summary>What the system drags to another application now, from <see cref="IPlatformWindow.DragOut"/>.</summary>
     internal sealed record DraggedOut(PlatformWindow Window, DropContent Content);
@@ -41,6 +41,9 @@ internal class PlayedPlatform(PlayedOptions options, PlayedClock clock) : IWindo
     // The window or the popup with the pointer. While a button is down there, all events go to it.
     private PlatformWindow? _pointerWindow;
     private bool _isHeld;
+
+    // Where the mouse is on the desk with all windows.
+    private PointF64 _mouse;
     private bool _isWoken;
     private bool _isWaiting;
     private bool _hasEnded;
@@ -172,6 +175,7 @@ internal class PlayedPlatform(PlayedOptions options, PlayedClock clock) : IWindo
         lock (_lock)
         {
             (request.Kind == WindowKind.Popup ? _popups : _windows).Add(window);
+            window.FollowMouse();
         }
 
         return window;
@@ -201,8 +205,19 @@ internal class PlayedPlatform(PlayedOptions options, PlayedClock clock) : IWindo
             return;
         }
 
+        var position = input.Position;
+        if (input.Kind == InputEventKind.PointerReleased && window.IsHeldByUser)
+        {
+            // The hand rests, and the window has come to it since the last event.
+            position = new PointF64(_mouse.X - window.Left, _mouse.Y - window.Top);
+        }
+        else if (input.Kind is InputEventKind.PointerMoved or InputEventKind.PointerReleased)
+        {
+            _mouse = new PointF64(window.Left + position.X, window.Top + position.Y);
+        }
+
         // A popup lies over its window, and beside it. The place in the event is the one in the window.
-        var target = _isHeld && _pointerWindow?.Root == window ? _pointerWindow : FindPopup(window, input.Position) ?? window;
+        var target = _isHeld && _pointerWindow?.Root == window ? _pointerWindow : FindPopup(window, position) ?? window;
 
         // There is one pointer. It leaves a window when it comes to another one.
         if (_pointerWindow is { } old && old != target)
@@ -213,7 +228,13 @@ internal class PlayedPlatform(PlayedOptions options, PlayedClock clock) : IWindo
         _pointerWindow = target;
         _isHeld = input.Kind == InputEventKind.PointerPressed || (_isHeld && input.Kind is InputEventKind.PointerMoved or InputEventKind.PointerScrolled);
         var place = target.Place;
-        target.Sink.Input(input with { Position = new PointF64(input.Position.X - place.Left, input.Position.Y - place.Top) });
+        target.Sink.Input(input with { Position = new PointF64(position.X - place.Left, position.Y - place.Top) });
+
+        // Only now, because the place in the event is the one in the window as it was.
+        foreach (var held in _windows)
+        {
+            held.FollowMouse();
+        }
     }
 
     /// <summary>
@@ -458,8 +479,33 @@ internal class PlayedPlatform(PlayedOptions options, PlayedClock clock) : IWindo
         /// <summary>Gets whether something from another application can be dropped on the window.</summary>
         public bool TakesDrops => _request.TakesDrops && (platform.Features & PlatformFeatures.DragAndDrop) != 0;
 
-        /// <summary>Gets where the left edge of the window is on the desk. The windows stand side by side, with much room between them.</summary>
-        public double Left { get; } = request.Kind == WindowKind.Popup ? 0 : 10_000d * platform._created++;
+        /// <summary>Gets where the left edge of the window is on the desk. The windows stand side by side at first, with much room between them.</summary>
+        public double Left { get; private set; } = request.Kind == WindowKind.Popup ? 0 : 10_000d * platform._created++;
+
+        /// <summary>Gets where the upper edge of the window is on the desk.</summary>
+        public double Top { get; private set; }
+
+        /// <summary>Gets whether the user holds the window, but does not see it.</summary>
+        public bool IsUnseen => _request.Grip is { IsUnseen: true };
+
+        /// <summary>Gets whether the window goes with the mouse.</summary>
+        public bool IsHeldByUser => _request.Grip is { IsCanceled: false };
+
+        // Where the window was when the user took it.
+        private PointF64? _taken;
+
+        /// <summary>A window that the user holds goes with the mouse.</summary>
+        public void FollowMouse()
+        {
+            if (_request.Grip is not { } grip)
+            {
+                _taken = null;
+                return;
+            }
+
+            _taken ??= new PointF64(Left, Top);
+            (Left, Top) = grip.IsCanceled ? (_taken.Value.X, _taken.Value.Y) : (platform._mouse.X - grip.Place.X, platform._mouse.Y - grip.Place.Y);
+        }
 
         public bool DragOut(DropContent content)
         {
@@ -475,11 +521,11 @@ internal class PlayedPlatform(PlayedOptions options, PlayedClock clock) : IWindo
         public IPlatformWindow? FindWindow(PointF64 position, out PointF64 place)
         {
             // Without functions, because a test counts what a move allocates.
-            var onDesk = new PointF64(Root.Left + Place.Left + position.X, Place.Top + position.Y);
+            var onDesk = new PointF64(Root.Left + Place.Left + position.X, Root.Top + Place.Top + position.Y);
             PlatformWindow? over = null;
             foreach (var window in platform._windows)
             {
-                if ((window.State & WindowState.Hidden) == 0 && RectF64.FromSize(window.Left, 0, window._metrics.Size.Width, window._metrics.Size.Height).Contains(onDesk))
+                if (window._request.Grip is null && (window.State & WindowState.Hidden) == 0 && RectF64.FromSize(window.Left, window.Top, window._metrics.Size.Width, window._metrics.Size.Height).Contains(onDesk))
                 {
                     over = window;
                 }
@@ -487,13 +533,13 @@ internal class PlayedPlatform(PlayedOptions options, PlayedClock clock) : IWindo
 
             foreach (var popup in platform._popups)
             {
-                if (popup.Place.Contains(new PointF64(onDesk.X - popup.Root.Left, onDesk.Y)))
+                if (popup.Place.Contains(new PointF64(onDesk.X - popup.Root.Left, onDesk.Y - popup.Root.Top)))
                 {
                     over = popup;
                 }
             }
 
-            place = over is null ? position : new PointF64(onDesk.X - over.Root.Left - over.Place.Left, onDesk.Y - over.Place.Top);
+            place = over is null ? position : new PointF64(onDesk.X - over.Root.Left - over.Place.Left, onDesk.Y - over.Root.Top - over.Place.Top);
             return over;
         }
 
@@ -537,6 +583,7 @@ internal class PlayedPlatform(PlayedOptions options, PlayedClock clock) : IWindo
         public void Update(in WindowRequest newRequest)
         {
             _request = newRequest;
+            FollowMouse();
             if (_isPopup && platform.CreateMetrics(newRequest) is var metrics && metrics != _metrics)
             {
                 _metrics = metrics;

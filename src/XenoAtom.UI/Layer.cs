@@ -233,7 +233,7 @@ internal sealed partial class Layer : Visual
     }
 
     /// <summary>Gets whether a place in the window is on the content.</summary>
-    public bool IsOnContent(PointF64 position) => new RectF64(Content.GetPositionInWindow(), Content.Size).Contains(position);
+    public bool IsOnContent(PointF64 position) => Content.GetSeenBounds().Contains(position);
 
     internal void Close(CloseReason reason)
     {

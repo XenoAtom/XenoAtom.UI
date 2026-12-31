@@ -99,16 +99,31 @@ internal static class ActPages
         {
             Examples =
             [
-                new("From another app", "Drop files from the Finder or the Explorer, or a text from an editor.", static () =>
-                {
-                    var said = new State<string>("Nothing has come yet");
-                    return new Plate(new TextBlock(() => said.Value)) { Padding = new InsetsF64(16), MinHeight = 64 }
-                        .Drop((DropEvent _, FileList files) => said.Value = string.Join(", ", files.Select(static file => file.Name)))
-                        .Drop((DropEvent _, string text) => said.Value = text);
-                }),
+                new("A board that takes things", "Drag them down here, or bring pictures from the Finder or the Explorer. What is on the board can move, and can be dragged into another app.", DragExamples.CreateBoard),
+                new("A row that takes a file", "Send one of the pictures above to somebody, or a file from another app.", DragExamples.CreatePeople),
+                new("Tiles that change places", null, DragExamples.CreateAlbum),
+                new("Into a folder", "A folder opens when you rest above it.", DragExamples.CreateFolders),
             ],
             Keys = [("Alt+Up, Alt+Down", "Moves the current row, or the selected ones"), ("Ctrl+X, Ctrl+V or ⌘X, ⌘V", "Moves them after the current row of the other list"), ("Esc", "Ends the drag without a drop")],
             Sample = ("DragDropSample.cs", DragDropSample.Create),
+            Doc = "doc/drag-and-drop.md",
+        },
+        new("Drop zone", Group, Icons.Upload, "A place for files or other things that somebody drops. It says what it takes, what happens now, and why it refuses something.")
+        {
+            Stage = static () =>
+            {
+                var zone = new DropZone("Drop pictures here") { Hint = "JPG or PNG", Icon = Icons.Image, Height = 240, Content = new TextBlock("What was dropped is here") }.TakeFiles(static _ => { }, new FileDialogFilter("Pictures", ["jpg", "png"]));
+                return new Stage(
+                    zone,
+                    Knob.Choice("Title", zone.Bind.Title, ("Pictures", "Drop pictures here"), ("Long", "Drop the pictures of your last trip here")),
+                    Knob.Choice("Hint", zone.Bind.Hint, (Knob.NotSet, null), ("JPG or PNG", "JPG or PNG")),
+                    Knob.Switch("ShowsContent", zone.Bind.ShowsContent),
+                    Knob.Switch("IsOverlay", zone.Bind.IsOverlay),
+                    Knob.Switch("IsEnabled", zone.Bind.IsEnabled),
+                    Knob.Value("State", () => $"{zone.State}")) { FillsWidth = true };
+            },
+            Sample = ("DropZoneSample.cs", DropZoneSample.Create),
+            Keys = [("Ctrl+V or ⌘V", "Takes what was copied")],
             Doc = "doc/drag-and-drop.md",
         },
         new("Link", Group, Icons.Link, "Leads somewhere: to a page of the web, to a mail, or to another place of the app.")

@@ -28,9 +28,9 @@ internal struct MovingValue
     public void MoveTo(double target) => Curve = Curve.MoveTo(target);
 
     /// <summary>Writes it into the group that has just begun, when it moves.</summary>
-    public readonly void AddTo(Scene scene, MovingParts part, MotionClock clock)
+    public readonly void AddTo(Scene scene, MovingParts part, MotionClock clock, bool isAlways = false)
     {
-        if (!HasEnded(clock))
+        if (isAlways || !HasEnded(clock))
         {
             scene.AddCurve(part, new SceneCurve(Curve, Batch));
         }
@@ -62,13 +62,13 @@ internal struct MovingPlace(PointF64 offset)
     }
 
     /// <summary>Writes what moves into the group that has just begun.</summary>
-    public readonly void AddTo(Scene scene, MotionClock clock)
+    public readonly void AddTo(Scene scene, MotionClock clock, bool hasEdges = false, bool isSmall = false)
     {
         X.AddTo(scene, MovingParts.X, clock);
         Y.AddTo(scene, MovingParts.Y, clock);
         Fade.AddTo(scene, MovingParts.Opacity, clock);
-        Scale.AddTo(scene, MovingParts.Scale, clock);
-        Right.AddTo(scene, MovingParts.Right, clock);
-        Bottom.AddTo(scene, MovingParts.Bottom, clock);
+        Scale.AddTo(scene, MovingParts.Scale, clock, isSmall);
+        Right.AddTo(scene, MovingParts.Right, clock, hasEdges);
+        Bottom.AddTo(scene, MovingParts.Bottom, clock, hasEdges);
     }
 }

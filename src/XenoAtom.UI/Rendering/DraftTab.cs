@@ -35,7 +35,7 @@ public class DraftTab : TimbreTab
     protected override void DrawDot(Tab control, DrawContext context, RectF64 place)
     {
         ArgumentNullException.ThrowIfNull(control);
-        context.Fill(place, control.IsEffectivelyEnabled ? ThemeColor.Accent : ThemeColor.InkOff);
+        context.Fill(place, GetDotColor(control));
     }
 
     /// <inheritdoc/>

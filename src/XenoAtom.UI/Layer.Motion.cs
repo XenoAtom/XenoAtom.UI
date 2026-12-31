@@ -37,6 +37,9 @@ internal sealed partial class Layer
         }
     }
 
+    /// <summary>Gets what floats in it.</summary>
+    public FloatKind Kind { get; init; }
+
     /// <summary>Gets what something in the middle of the window grows from.</summary>
     public Visual? GrowsFrom
     {
@@ -130,9 +133,11 @@ internal sealed partial class Layer
         }
     }
 
-    /// <summary>Gets whether a layer that opens stands where this one has stood, so that it goes on from there.</summary>
+    /// <summary>
+    /// Gets whether a layer that opens stands where this one has stood, so that it goes on from there. A menu does not go on from the tooltip of its button: that is smaller, and would cut it off.
+    /// </summary>
     internal bool IsAgain(Layer layer) => layer is { IsOfControl: true, IsModal: false, Anchor: not null } && !IsModal
-        && ReferenceEquals(layer.Anchor, Anchor) && layer.AnchorPoint == AnchorPoint && layer.Side == Side;
+        && layer.Kind == Kind && ReferenceEquals(layer.Anchor, Anchor) && layer.AnchorPoint == AnchorPoint && layer._seenSide == _seenSide;
 
     private void SetSeenSide(RectF64 place, RectF64 anchor)
     {

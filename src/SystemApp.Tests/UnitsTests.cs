@@ -25,7 +25,7 @@ public class UnitsTests
         app.PressKey(Key.D1, KeyModifiers.Control);
         app.Advance(TimeSpan.FromSeconds(1));
         app.FinishMotion();
-        Assert.Contains($"Text \"{text}\"", app.GetTree());
+        Assert.Contains($"Meter \"Memory\" = \"{text} of 2048.0 GiB\"", app.GetTree());
     }
 
     private sealed class Computer(long used) : ISystemSource

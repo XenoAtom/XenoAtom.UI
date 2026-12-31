@@ -3,12 +3,19 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Docking;
 
 namespace XenoAtom.UI.Rendering;
 
 /// <summary>Draws the same controls with the same colors as another hand would: lines, no light and no shadow.</summary>
 public class DraftSkin : Skin
 {
+    /// <inheritdoc/>
+    public override DropLook GetDropLook() => DraftDropLook.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<DropZone> GetDropZone(DropZone zone) => DraftDropZone.Default;
+
     /// <inheritdoc/>
     public override ControlRenderer<Button> GetButton(Button button) => DraftButton.Default;
 
@@ -145,10 +152,19 @@ public class DraftSkin : Skin
     public override ControlRenderer<MenuBarItem> GetMenuBarItem(MenuBarItem item) => DraftMenuBarItem.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<Dial> GetDial(Dial dial) => DraftDial.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<Gauge> GetGauge(Gauge gauge) => DraftGauge.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<Meter> GetMeter(Meter meter) => DraftMeter.Default;
 
     /// <inheritdoc/>
     public override ControlRenderer<Tab> GetTab(Tab tab) => DraftTab.Default;
+
+    /// <inheritdoc/>
+    public override ControlRenderer<DockStripItem> GetDockStripItem(DockStripItem item) => DraftDockStripItem.Default;
 
     /// <inheritdoc/>
     public override ControlRenderer<TabView> GetTabView(TabView view) => DraftTabView.Default;
@@ -190,7 +206,7 @@ public class DraftSkin : Skin
     public override ControlRenderer<Sparkline> GetSparkline(Sparkline sparkline) => DraftSparkline.Default;
 
     /// <inheritdoc/>
-    public override ControlRenderer<Spinner> GetSpinner(Spinner spinner) => DraftSpinner.Default;
+    public override ControlRenderer<Spinner> GetSpinner(Spinner spinner) => SpinnerLooks.Spokes;
 
     /// <inheritdoc/>
     public override ControlRenderer<SplitterHandle> GetSplitterHandle(SplitterHandle handle) => DraftSplitterHandle.Default;

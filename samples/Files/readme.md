@@ -9,6 +9,8 @@ dotnet run --project samples/Files/Files.Desktop -- --practice
 
 The first one shows the files of this computer, and begins in the folder of the user or in the one that is given. `--practice` plays a disk in memory, so nothing that you do there reaches your files. `--software` draws with the CPU.
 
+Open Pictures on the practice disk to see the [photos shared with Gallery](../Pictures/readme.md). Switch from tiles to the wall to see each picture in its original shape.
+
 | Project | What it has |
 | :--- | :--- |
 | `Files.Views` | The model, the sources and the views. It knows no window system, so each app can take it |

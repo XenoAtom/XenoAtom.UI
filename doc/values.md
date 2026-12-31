@@ -4,6 +4,7 @@
 enum Update { AtNight, Ask, Never }
 enum View { List, Grid, Details }
 sealed record Device(string Output);
+State<double> gain = new(-6);
 State<Device> device = new(new("Speakers"));
 State<string> file = new(""), host = new("");
 string[] names = [];
@@ -160,11 +161,59 @@ fader.Committed += (_, _) => Save(gain.Value);
 - **Value and event:** `Value` changes while the cap moves. `Committed` comes once at the end: when the button or the key goes up, or after a value of a screen reader. Do there what takes long.
 - **Pointer:** a press on the track brings the cap. Escape while the hand holds it goes back to the value before. A double click goes to the `DefaultValue`, which has a mark.
 - **A finger** moves the cap. When it goes in the other direction, it scrolls what is around, and the value stays.
-- **Keys:** the arrows go one `Step`, Page Up and Page Down ten, Home and End to the ends. Without a `Step`, an arrow goes a hundredth of the range.
-- **Marks:** `MarkDistance` has a mark for each such step.
+- **Keys:** the arrows go one `Step`, Page Up and Page Down ten, Home and End to the ends. Without a `Step`, an arrow goes a hundredth of the range, and with Shift a tenth of that.
+- **Marks:** `MarkDistance` has a mark for each such step, and `Marks` has [chosen ones](#scales-and-marks).
+- **Color:** `Color` is the one of the track up to the cap.
 - **Direction:** `IsVertical` has the largest value at the top. From right to left, it is at the left.
 - **Room:** it takes all that there is in its direction. Set `Width` or `Height` for a fixed length.
 - **Text:** `Format` is what a screen reader says for a value.
+
+A `Dial` is the round one, for a gain, a balance or an angle. It needs less room, and has the same values, keys and events:
+
+```csharp
+var balance = new State<double>(0);
+var angle = new State<double>(45);
+
+var knobs = new HStack(
+    new Dial(gain) { Name = "Gain", Minimum = -60, Maximum = 12, Step = .5, DefaultValue = 0 },
+    new Dial(balance) { Name = "Balance", Minimum = -100, Maximum = 100, Step = 1, FillFrom = 0, DefaultValue = 0 },
+    new Dial(angle) { Name = "Angle", Maximum = 360, Step = 1, IsEndless = true }) { Spacing = 16 };
+```
+
+- **Pointer:** a drag up or to the right is more, and it can begin anywhere on the dial. 200 units of the hand are the whole range, for each size of the dial. With Shift it is ten times as far.
+- **Without an end:** with `IsEndless` the mark follows the pointer around the center, and after the largest value comes the smallest.
+- **From the middle:** `FillFrom` is the value from which its track is filled.
+- **`Kind`:** `Cap` is a knob in a track. `Ring` is only the track with a handle. `Lights` has small lights around the knob.
+- **Number:** `ShowsValue` writes the value on a dial that is large enough, with `Format`. `Content` puts something else there.
+- **Colors:** `Color` is the one of the track, and `Colors` has [several](live-values.md#several-colors).
+- **The wheel** scrolls the page, and does not turn it.
+
+### Scales and marks
+
+A frequency from 20 Hz to 20 kHz needs as much room from 20 to 200 as from 2,000 to 20,000. `Scale` does this, the same for a `Slider`, a `Dial`, a `Meter` and a `Gauge`:
+
+```csharp
+var cutoff = new State<double>(640);
+var wave = new State<double>(1);
+var depth = new State<double>(.3);
+
+var filter = new HStack(
+    new Dial(cutoff) { Name = "Cutoff", Minimum = 20, Maximum = 20_000, Scale = ValueScale.Logarithmic, Marks = ValueMarks.At(20, 200, 2_000, 20_000), Format = static value => $"{value:0} Hz" }.Modulation(depth),
+    new Dial(wave) { Name = "Wave", Maximum = 2, Step = 1, Marks = ValueMarks.Named((0, "Sine"), (1, "Saw"), (2, "Square")) }) { Spacing = 16 };
+```
+
+| `ValueScale` | For |
+| :--- | :--- |
+| `Linear` | Most values. This is the default. |
+| `Logarithmic` | A frequency, a time or a factor. The smallest value is more than 0. |
+| `Decibels` | A level, as on a mixing desk: the loud part has the most room. |
+| `Power(2)` | A time from 0 on: small values have more room. |
+
+- **The hand** goes evenly over the scale.
+- **Keys** go one `Step`. Without one they go a hundredth of the way, to a number that is easy to read: from 640 to 690, and not to 685.8.
+- **Your own scale** derives from `ValueScale`, with one method for each direction.
+- **`ValueMarks.At`** has marks at some values, and **`Named`** gives each one a name. A `Dial` with names writes them around the knob, and is as large as they need. With a `Width` that is too small it has none. A screen reader says the name of the value.
+- **`Modulation`** is how far something else moves the value of a `Dial`, such as an oscillator: a part of the whole way, from -1 to 1. A thin arc shows it. `LiveValue` is where the value is right now, as a dot.
 
 ## A number that is written
 

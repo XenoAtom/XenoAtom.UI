@@ -10,7 +10,7 @@ namespace XenoAtom.UI.Rendering;
 public class TimbreSplitterHandle : ControlRenderer<SplitterHandle>
 {
     // The distance between two plates.
-    private const double Seam = 3;
+    internal const double Seam = 3;
 
     /// <summary>Gets the renderer that all handles share.</summary>
     public static TimbreSplitterHandle Default { get; } = new();

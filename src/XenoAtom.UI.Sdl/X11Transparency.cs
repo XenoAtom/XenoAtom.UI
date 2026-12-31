@@ -27,13 +27,28 @@ internal static partial class X11Transparency
             return null;
         }
 
-        // The compositor of a screen owns this selection.
-        var name = XInternAtom(display, string.Create(CultureInfo.InvariantCulture, $"_NET_WM_CM_S{screen}"), 0);
         VisualInfo visual;
-        return XGetSelectionOwner(display, name) != 0 && XMatchVisualInfo(display, screen, 32, TrueColor, &visual) != 0
+        return HasCompositor(display, screen) && XMatchVisualInfo(display, screen, 32, TrueColor, &visual) != 0
             ? string.Create(CultureInfo.InvariantCulture, $"{visual.Id}")
             : null;
     }
+
+    /// <summary>Gets whether a compositor draws the windows. There can be no window yet that has a connection.</summary>
+    public static bool HasCompositor()
+    {
+        var display = XOpenDisplay(0);
+        if (display == 0)
+        {
+            return false;
+        }
+
+        var hasCompositor = HasCompositor(display, XDefaultScreen(display));
+        XCloseDisplay(display);
+        return hasCompositor;
+    }
+
+    // The compositor of a screen owns this selection.
+    private static bool HasCompositor(nint display, int screen) => XGetSelectionOwner(display, XInternAtom(display, string.Create(CultureInfo.InvariantCulture, $"_NET_WM_CM_S{screen}"), 0)) != 0;
 
     /// <summary>Gets whether a window has an alpha. SDL tells the same format for a window with it and without it.</summary>
     public static unsafe bool HasAlpha(SDL_Window window)
@@ -65,6 +80,15 @@ internal static partial class X11Transparency
 
     [LibraryImport("libX11.so.6", StringMarshalling = StringMarshalling.Utf8)]
     private static partial nuint XInternAtom(nint display, string name, int onlyIfExists);
+
+    [LibraryImport("libX11.so.6")]
+    private static partial nint XOpenDisplay(nint name);
+
+    [LibraryImport("libX11.so.6")]
+    private static partial int XCloseDisplay(nint display);
+
+    [LibraryImport("libX11.so.6")]
+    private static partial int XDefaultScreen(nint display);
 
     [LibraryImport("libX11.so.6")]
     private static partial nuint XGetSelectionOwner(nint display, nuint selection);

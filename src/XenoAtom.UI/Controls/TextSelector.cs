@@ -638,7 +638,7 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
             {
                 viewer = found;
                 var (viewport, offset) = (found.Bind.Viewport.Peek(), found.Bind.Offset.Peek().Y);
-                var y = _pointer.Y - found.GetPositionInWindow().Y;
+                var y = found.ToLayout(_pointer).Y - found.GetPositionInWindow().Y;
                 return y < viewport.Top && offset > 0 ? y - viewport.Top : y > viewport.Bottom && offset < most ? y - viewport.Bottom : 0;
             }
         }

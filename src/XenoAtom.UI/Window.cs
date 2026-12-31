@@ -267,6 +267,20 @@ public sealed partial class Window : Visual
         }
     }
 
+    /// <summary>Gets or sets where the window gets its look, or <see langword="null"/> for the application. A part of another window that has its own window looks as it did there.</summary>
+    internal StyleScope? ScopeAround
+    {
+        get;
+        set
+        {
+            field = value;
+            if (value is not null && Scope is not null)
+            {
+                SetScopeAround(value);
+            }
+        }
+    }
+
     internal void Open(Application application, WindowView view)
     {
         Application = application;
@@ -284,7 +298,7 @@ public sealed partial class Window : Visual
         try
         {
             MakeTitleBar();
-            Attach(this, 0, application.Scope);
+            Attach(this, 0, ScopeAround ?? application.Scope);
         }
         catch
         {
@@ -399,6 +413,9 @@ public sealed partial class Window : Visual
             application.Loop.RequestFrame();
         }
     }
+
+    /// <summary>Ends the fade of an old look, such as when everything goes to the other side: each text would be there twice.</summary>
+    internal void EndLookFade() => (Look, _placesOfLook) = ((Look.Version + 1, Look.Duration), -1);
 
     /// <summary>The layout gives a visual another place or size.</summary>
     internal void OnPlaced() => _places++;

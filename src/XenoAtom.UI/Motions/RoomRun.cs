@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Phases;
 
 namespace XenoAtom.UI;
@@ -22,7 +23,7 @@ internal sealed class RoomRun(Window window) : Run
 
     // The last scene before the change.
     private long _scene = -1;
-    private (Visual Content, Scroller Scroller, PointF64 Offset)? _scrolled;
+    private readonly List<(Visual Content, Scroller Scroller, PointF64 Offset)> _scrolled = [];
 
     /// <summary>Gets how long the last change takes. When several visuals change at once, the longest time counts for all, so nothing runs over anything else.</summary>
     public Motion Motion { get; private set; }
@@ -64,7 +65,10 @@ internal sealed class RoomRun(Window window) : Run
             if (parent.ScrolledBy is { IsContent: true, Scroller: var scroller })
             {
                 // When there is less below, the content can come down. That is a part of the same way.
-                _scrolled ??= (parent, scroller, scroller.PeekOffset());
+                if (!_scrolled.Exists(other => ReferenceEquals(other.Content, parent)))
+                {
+                    _scrolled.Add((parent, scroller, scroller.PeekOffset()));
+                }
             }
         }
 
@@ -83,8 +87,13 @@ internal sealed class RoomRun(Window window) : Run
     {
         using var untracked = Untracked();
         _scene = window.Motions.Main.Scenes.Last;
-        var height = window.Bind.Size.Peek().Height;
-        var (content, least) = (_scrolled?.Content, .5 / window.Scale);
+        var least = .5 / window.Scale;
+        if (Motion.HasFirstStep && _places.Exists(IsTurning))
+        {
+            // What turns around goes on from what is seen, and all others go with it.
+            Motion = Motion with { HasFirstStep = false };
+        }
+
         foreach (var (visual, number, top, before) in _places)
         {
             // A row can show something else by now.
@@ -95,14 +104,20 @@ internal sealed class RoomRun(Window window) : Run
 
             var size = visual.Bind.Size.Peek().Height;
             var shift = top - visual.Bind.Position.Peek().Y;
-            if (ReferenceEquals(visual, content) && _scrolled is var (_, scroller, offset))
+            foreach (var (content, scroller, offset) in _scrolled)
             {
-                shift += scroller.PeekOffset().Y - offset.Y;
+                shift += ReferenceEquals(visual, content) ? scroller.PeekOffset().Y - offset.Y : 0;
             }
 
             var (glides, changes) = (Math.Abs(shift) >= least, _cuts && Math.Abs(size - before) >= least);
-            var place = visual.GetPositionInWindow().Y;
-            if ((glides || changes) && Math.Min(place, place + shift) < height && Math.Max(place, place + shift) + Math.Max(size, before) > 0)
+            if (!glides && !changes)
+            {
+                continue;
+            }
+
+            // A popup with a window of its own can be outside of this one.
+            var (place, surface) = (visual.GetPositionInWindow().Y, SnapshotBuilder.GetSurface(visual));
+            if (Math.Min(place, place + shift) < surface.Bottom && Math.Max(place, place + shift) + Math.Max(size, before) > surface.Top)
             {
                 visual.StartGlide().MakeRoom(glides ? shift : 0, changes ? before : double.NaN, Motion);
             }
@@ -110,7 +125,19 @@ internal sealed class RoomRun(Window window) : Run
 
         _places.Clear();
         _numbers.Clear();
-        _scrolled = null;
+        _scrolled.Clear();
+    }
+
+    /// <summary>Gets whether something opens or closes that has not ended the way before.</summary>
+    private bool IsTurning(Place place)
+    {
+        if (Math.Abs(place.Visual.Bind.Size.Peek().Height - place.Height) < .5 / window.Scale || window.Motions.Find(place.Number) is not { } mover)
+        {
+            return false;
+        }
+
+        window.Motions.LookAt(place.Visual);
+        return mover.IsOpening;
     }
 
     protected override void OnInvalidated(in RunInvalidation invalidation) => window.Queue.Enqueue(this, invalidation);

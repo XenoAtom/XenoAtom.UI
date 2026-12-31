@@ -124,7 +124,7 @@ public sealed class LookTests
     [DataRow("""{ "text_scale": 9, "direction": "RightToLeft" }""", "0.5 to 3")]
     [DataRow("""{ "width": 0, "theme": "Aubade", "direction": "RightToLeft" }""", "from 1 to 8192")]
     [DataRow("""{ "height": 100000, "theme": "Aubade", "direction": "RightToLeft" }""", "from 1 to 8192")]
-    [DataRow("""{ "motion_speed": 0, "direction": "RightToLeft" }""", "positive")]
+    [DataRow("""{ "motion_speed": 0, "direction": "RightToLeft" }""", "at least 0.01 and at most 100")]
     [DataRow("""{ "density": "Tiny", "direction": "RightToLeft" }""", "Compact, Regular, Touch")]
     [DataRow("""{ "theme": "Aubade", "direction": "Down" }""", "RightToLeft")]
     [DataRow("""{ "node": "#plate", "motion_speed": 2, "theme": "Aubade" }""", "whole app")]

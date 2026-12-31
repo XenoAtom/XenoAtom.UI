@@ -222,7 +222,7 @@ internal sealed class FilesList : IDisposable
 
     private bool HasGroups => _view.Order.Group != FileGroup.None && _view.Items.Count <= MostGrouped;
 
-    private TextBox CreateEditor(FileEntry entry)
+    private NameEditor CreateEditor(FileEntry entry)
     {
         var name = new State<string>(entry.Name);
         var box = new TextBox { Name = "Name", HorizontalAlignment = HorizontalAlignment.Stretch }.Text(name).Validate(FileNames.Check);
@@ -251,7 +251,9 @@ internal sealed class FilesList : IDisposable
             state.box.Focus();
             state.box.Select(0, GetSelectedLength(state.entry, state.entry.Name));
         }, (box, entry));
-        return box;
+
+        // A window that closes, or a list that becomes another one, takes the field away before anybody hears that it has lost the keyboard.
+        return new NameEditor(box, () => End(keeps: hadKeyboard, takesKeyboard: false));
 
         void End(bool keeps, bool takesKeyboard)
         {
@@ -261,15 +263,19 @@ internal sealed class FilesList : IDisposable
             }
 
             isOver = true;
-            _renamed.Value = -1;
+            if (_renamed.Peek() == entry.Id)
+            {
+                _renamed.Value = -1;
+            }
+
             if (takesKeyboard)
             {
                 Current.Focus();
             }
 
-            if (keeps && name.Value != entry.Name && FileNames.Check(name.Value) is null)
+            if (keeps && name.Peek() is var written && written != entry.Name && FileNames.Check(written) is null)
             {
-                _rename(entry, name.Value);
+                _rename(entry, written);
             }
         }
     }
@@ -364,6 +370,20 @@ internal sealed class FilesList : IDisposable
             : _view.Filter.HasChoice ? "No file here is like that"
             : _view.TotalCount > 0 ? "Only hidden files are here"
             : "This folder is empty";
+
+    /// <summary>The field for another name.</summary>
+    /// <param name="box">The field.</param>
+    /// <param name="left">Is called when it has gone.</param>
+    private sealed class NameEditor(TextBox box, Action left) : Component
+    {
+        protected override Visual Build() => box;
+
+        protected override void OnDetached()
+        {
+            left();
+            base.OnDetached();
+        }
+    }
 
     /// <summary>An open folder in its color, for a list with nothing in it.</summary>
     private sealed class EmptySign(FolderPane pane) : Visual

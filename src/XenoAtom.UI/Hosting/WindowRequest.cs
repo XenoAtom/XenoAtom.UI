@@ -74,6 +74,13 @@ public readonly record struct WindowRequest(string Title, SizeF64 Size)
     public bool IsTransparent { get; init; }
 
     /// <summary>
+    /// Gets how the user holds the window, or <see langword="null"/>. While it is there, the platform moves the window with the mouse, from when it opens and also outside of the windows of the
+    /// application, and <see cref="IPlatformWindow.FindWindow"/> does not find it. A new one opens at the pointer, and not where the platform remembers it by the <see cref="Key"/>. It comes only
+    /// with <see cref="PlatformFeatures.HeldWindows"/>.
+    /// </summary>
+    public WindowGrip? Grip { get; init; }
+
+    /// <summary>
     /// Gets where a popup wants to be. A window with an <see cref="Owner"/> can have a place too: it opens there, and in the middle of its owner without one. A place that the platform remembers by
     /// the <see cref="Key"/> comes first.
     /// </summary>

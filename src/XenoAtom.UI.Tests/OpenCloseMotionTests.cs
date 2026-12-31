@@ -103,7 +103,7 @@ public sealed class OpenCloseMotionTests
         var after = GetPlace(app, isLeaving: false);
 
         // It has gone on for one frame, with the speed that it had.
-        Assert.AreEqual(before.Offset.Y, after.Offset.Y, 8);
+        Assert.AreEqual(before.Offset.Y, after.Offset.Y, side == PopupSide.Top ? 8 : 1);
         Assert.AreEqual(before.Clip.Bottom, after.Clip.Bottom, side == PopupSide.Top ? 4 : 8);
         Assert.IsFalse(HasLeaving(app), "There is only one of it.");
         app.FinishMotion();

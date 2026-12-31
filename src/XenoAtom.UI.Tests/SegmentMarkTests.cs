@@ -56,8 +56,9 @@ public sealed class SegmentMarkTests
             app.Advance(TimeSpan.FromMilliseconds(17));
         }
 
-        if (!app.Window.View!.IsMoving)
+        if (frames >= 30)
         {
+            Assert.IsFalse(app.Window.View!.IsMoving);
             Assert.AreEqual(target.Bounds.Left, GetMark(app).Mark.Left, .5);
         }
     }

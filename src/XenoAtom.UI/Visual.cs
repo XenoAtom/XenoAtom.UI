@@ -852,10 +852,27 @@ public abstract partial class Visual : DispatcherObject
         }
     }
 
+    /// <summary>For a window: takes its look from another scope around it.</summary>
+    private protected void SetScopeAround(StyleScope around)
+    {
+        if (_ownScope is { } own)
+        {
+            own.Parent = around;
+        }
+
+        SetScope(_ownScope ?? around);
+    }
+
+    /// <summary>The <see cref="Scope"/> is another one. Not called when the visual comes into a window.</summary>
+    internal virtual void OnScopeChanged()
+    {
+    }
+
     /// <summary>What was read from the scopes around is not all that counts now, so everything runs again.</summary>
     private void SetScope(StyleScope scope)
     {
         Scope = scope;
+        OnScopeChanged();
         foreach (var measure in _measures)
         {
             measure.Invalidate();

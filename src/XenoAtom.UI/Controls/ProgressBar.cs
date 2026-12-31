@@ -4,6 +4,7 @@
 
 using System.Globalization;
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Phases;
 using XenoAtom.UI.Rendering;
 
@@ -18,6 +19,15 @@ namespace XenoAtom.UI.Controls;
 /// </remarks>
 public sealed partial class ProgressBar : Control
 {
+    // What was drawn last without a value: a piece that runs, or one that rests.
+    private const double Runs = -1;
+    private const double Rests = -2;
+
+    // What was drawn last, and since when. So the end can be told from a bar that is made when all is done.
+    private double _last = double.NaN;
+    private TimeSpan? _known;
+    private TimeSpan? _end;
+
     /// <summary>Initializes a new instance of the <see cref="ProgressBar"/> class for something of which nobody knows how long it takes.</summary>
     public ProgressBar() => HorizontalAlignment = HorizontalAlignment.Stretch;
 
@@ -32,8 +42,73 @@ public sealed partial class ProgressBar : Control
     [Bindable(Kind = PropertyKind.Picture)]
     public partial bool IsFailed { get; set; }
 
+    /// <summary>Gets or sets whether the work waits, such as a download that the user has stopped for a while. The bar stays where it is, without its color and its motion.</summary>
+    [Bindable(Kind = PropertyKind.Picture)]
+    public partial bool IsPaused { get; set; }
+
+    /// <summary>
+    /// Gets or sets a second value, from 0 to 1, that is ahead of <see cref="Value"/>: what is loaded in advance, or what is sent and not yet confirmed. It is seen weaker behind the first
+    /// one. By default <see langword="null"/>: there is none.
+    /// </summary>
+    [Bindable(Kind = PropertyKind.Picture)]
+    public partial double? SecondValue { get; set; }
+
+    /// <summary>
+    /// Gets or sets the names of the steps that the work has, such as "Download", "Check" and "Install". Each has an equal part of <see cref="Value"/>: of three, the second one is at work
+    /// from a third on. By default <see langword="null"/>. <see cref="ProgressBarLooks.Steps"/> shows them.
+    /// </summary>
+    [Bindable(Kind = PropertyKind.Content)]
+    public partial IReadOnlyList<string>? Steps { get; set; }
+
+    /// <summary>
+    /// Gets or sets how it looks: one of <see cref="ProgressBarLooks"/>, a <see cref="ProgressBarLook"/> of the application, or a renderer that draws freely. This one counts first, then the
+    /// nearest <c>Use</c>, then the skin. By default <see langword="null"/>: what is around it decides.
+    /// </summary>
+    [Bindable(Kind = PropertyKind.Content)]
+    public partial ControlRenderer<ProgressBar>? Look { get; set; }
+
+    /// <summary>Gets or sets the color while it is at work. By default the look decides, which takes <see cref="ThemeColor.Signal"/>.</summary>
+    [Bindable(Kind = PropertyKind.Picture)]
+    public partial ThemeColor Color { get; set; }
+
+    /// <summary>
+    /// Gets or sets how fast that is what repeats in it, such as stripes, or the piece that runs while nobody knows how much is done: 2 takes half of the time, and with 0 it stands still.
+    /// <see cref="MotionSettings.Speed"/> counts too. By default 1.
+    /// </summary>
+    [Bindable(Kind = PropertyKind.Picture)]
+    public partial double Speed { get; set; } = 1;
+
     /// <summary>Gets <see cref="Value"/> in its range, or <see langword="null"/> when nobody knows how much is done.</summary>
-    public double? Done => Value is { } value && !double.IsNaN(value) ? Math.Clamp(value, 0, 1) : null;
+    public double? Done => Limit(Value);
+
+    /// <summary>Gets <see cref="SecondValue"/> in its range, or <see langword="null"/> when there is none that is ahead.</summary>
+    internal double? SecondDone => Limit(SecondValue) is { } second && second > (Done ?? 0) ? second : null;
+
+    /// <summary>Gets how much is done as a text for a person. It is not 100 before all is done, but 29 for .29, which is a little less in a double.</summary>
+    internal static double GetShownPart(double done) => Math.Min(Math.Floor((done * 100) + 1e-6), done < 1 ? 99 : 100) / 100;
+
+    /// <summary>Gets when somebody knew for the first time how much is done, and when the bar became full. A renderer asks each time that it draws.</summary>
+    /// <returns>The moments, or <see langword="null"/> when nobody has seen them, or when they no longer count.</returns>
+    internal (TimeSpan? Known, TimeSpan? End) GetMoments()
+    {
+        var done = Done;
+        var isAtWork = !IsFailed && !IsPaused;
+        var last = _last;
+        _last = done ?? (isAtWork && Speed > 0 ? Runs : Rests);
+        if (_last != last)
+        {
+            var now = ApplicationInfo.GetTime(SystemWindow!.Application!.TimeProvider);
+            _known = done is null || !isAtWork ? null : last == Runs ? now : _known;
+            _end = done == 1 && isAtWork && last < 1 ? now : null;
+        }
+
+        return isAtWork ? (_known, _end) : default;
+    }
+
+    /// <inheritdoc/>
+    internal override ControlRenderer? OwnLook => Look;
+
+    private static double? Limit(double? value) => value is { } number && !double.IsNaN(number) ? Math.Clamp(number, 0, 1) : null;
 
     /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)
@@ -49,13 +124,22 @@ public sealed partial class ProgressBar : Control
         if (Done is { } done)
         {
             semantics.Range = new SemanticRange(done, 0, 1, 0);
-
-            // Not 100 before it is done, but 29 for .29, which is a little less in a double.
-            semantics.Value = (Math.Min(Math.Floor((done * 100) + 1e-6), done < 1 ? 99 : 100) / 100).ToString("P0", CultureInfo.CurrentCulture);
+            semantics.Value = GetShownPart(done).ToString("P0", CultureInfo.CurrentCulture);
+            if (Steps is { Count: > 0 } steps && done < 1)
+            {
+                var step = (int)Math.Floor((done * steps.Count) + 1e-9);
+                semantics.Value = $"{UIStrings.Of(this).GetStep(steps[step], step + 1, steps.Count)}, {semantics.Value}";
+            }
         }
-        else if (!IsFailed)
+        else if (!IsFailed && !IsPaused)
         {
             semantics.States |= SemanticStates.Busy;
+        }
+
+        if (IsPaused && !IsFailed)
+        {
+            var paused = UIStrings.Of(this).Paused;
+            semantics.Value = semantics.Value is { } value ? $"{value}, {paused}" : paused;
         }
 
         if (IsFailed)

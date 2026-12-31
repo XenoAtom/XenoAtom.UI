@@ -196,7 +196,7 @@ public sealed partial class SplitterHandle : Control
     /// <summary>Gets how far the pointer is from the start of the first part.</summary>
     private double GetPlace(in PointerEvent e)
     {
-        var place = e.GetPosition(_owner);
+        var place = e.GetHeldPosition(_owner);
         return IsVertical ? place.Y : IsRightToLeft ? _owner.Size.Width - place.X : place.X;
     }
 }

@@ -228,7 +228,7 @@ The GPU starts on another thread while the app makes its first window, and compi
 
 When the driver loses the GPU, all windows get their last frame again on a new device, and the app does not notice it. When this fails twice, or the window system takes the window from Vulkan three times in a row, the app gets the error, or `Desktop.Default` goes on with the CPU.
 
-`XenoAtom.UI.Vulkan` has what a window system needs to show frames with Vulkan. `VulkanGraphics` is the GPU for all windows, and `VulkanPresenter` shows the frames of one window. A compositor gives it a function that creates its own swapchain, and `LastChanges` says which pixels of a frame are new. `Present` answers `Later` when no image is free, and with a `Patience` it waits that long first.
+`XenoAtom.UI.Vulkan` has what a window system needs to show frames with Vulkan. `VulkanGraphics` is the GPU for all windows, and `VulkanPresenter` shows the frames of one window. A window system with a GPU device of its own gives `VulkanGraphics` that device, or a file and a function that creates the device with what the file has from earlier runs. A compositor gives `VulkanPresenter` a function that creates its own swapchain, and `LastChanges` says which pixels of a frame are new. `Present` answers `Later` when no image is free, and with a `Patience` it waits that long first.
 
 ## Your own
 
@@ -277,6 +277,8 @@ When `Create` throws for a popup, its content stays in the window of the owner. 
 ### Dragging
 
 With `PlatformFeatures.DragAndDrop`, a window with `WindowRequest.TakesDrops` hears of what the user drags from another app: `IWindowSink.Drag` with `DragEntered`, `DragMoved` for each move, and `DragLeft` or `Dropped` at the end. The content can be `null` until the drop. For a [drag](drag-and-drop.md) from one window of the app to another one, `IPlatformWindow.FindWindow` says which window lies on top at a place outside of the one with the press, and no window when one of another app covers the place. Without an own implementation, a drag stays in its window.
+
+With `PlatformFeatures.HeldWindows`, a window goes with the pointer while its `WindowRequest.Grip` is set, as a [pane](docking.md#windows-of-their-own) does that the user drags out of a window. `Place` is the place of the window below the pointer. The press can be in another window, which must hear the pointer until the end: so a new window with a `Grip` does not take the keyboard. `FindWindow` leaves out the window with the `Grip`. With `IsUnseen` nobody sees it, but it stays open, and with `IsCanceled` it goes back to where it was taken.
 
 With `PlatformFeatures.DragOut`, what the user drags out of all windows of the app goes on as a drag of the system. The window thread calls `IPlatformWindow.DragOut` during the move of the pointer that has left them, with the files that have a path, the text, and what the source allows. A platform that starts a drag, now or at the end of its turn, returns `true`, and tells the end with `IWindowSink.DragOutEnded`. Until then the system has the pointer: what it drags over a window of the app comes with `IWindowSink.Drag`, and the app knows that it is its own.
 

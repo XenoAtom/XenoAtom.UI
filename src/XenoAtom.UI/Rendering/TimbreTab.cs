@@ -21,11 +21,17 @@ public class TimbreTab : ControlRenderer<Tab>
     // A longer name ends with "…".
     private const double Longest = 240;
 
+    // Behind the icon of a tab in a docking area.
+    private const double LeastText = 32;
+
     // With less room for the icon and the name nobody knows which tab it is.
     private const double Shortest = 40;
 
     /// <summary>Gets the renderer.</summary>
     public static TimbreTab Default { get; } = new();
+
+    /// <summary>Gets how high a tab is, when its text is not higher.</summary>
+    internal static double GetLeastHeight(ThemeSizes sizes) => sizes.Control + 4;
 
     /// <inheritdoc/>
     public override SizeHints Measure(Tab control, MeasureContext context)
@@ -40,8 +46,11 @@ public class TimbreTab : ControlRenderer<Tab>
             width = Math.Min(Longest, width + Math.Max(0, GetTextWidth(control, context, TextKind.LabelStrong) - GetTextWidth(control, context, TextKind.Label)));
         }
 
-        var natural = context.RoundUp(new SizeF64(side + width + end, Math.Max(context.Sizes.Control + 4, label.Height)));
-        return new SizeHints { Min = new SizeF64(Math.Min(natural.Width, side + Shortest + end), natural.Height), Natural = natural, ShrinkX = 1 };
+        var natural = context.RoundUp(new SizeF64(side + width + end, Math.Max(GetLeastHeight(context.Sizes), label.Height)));
+
+        // In a narrow pane the open tab stays: with its icon or some letters, and without the cross.
+        var least = control.View?.Dock is null ? side + Shortest + end : (2 * side) + (control.Icon is null ? Shortest : context.Sizes.Icon);
+        return new SizeHints { Min = new SizeF64(Math.Min(natural.Width, least), natural.Height), Natural = natural, ShrinkX = 1 };
     }
 
     /// <inheritdoc/>
@@ -51,6 +60,11 @@ public class TimbreTab : ControlRenderer<Tab>
         var (bounds, side, closeSide) = (context.Bounds, context.Round(Side), context.Round(CloseSide));
         var close = context.Measure(control.ClosePart, LayoutConstraints.Unbounded).Natural.Width;
         var end = GetEnd(control, close, closeSide, context.Round(Gap), side);
+        if (control.View?.Dock is not null && bounds.Width < side + Math.Min(Shortest, context.Measure(control.LabelPart, new LayoutConstraints(Longest, double.PositiveInfinity)).Natural.Width) + end)
+        {
+            (close, end) = (0, side);
+        }
+
         context.Arrange(control.LabelPart, new RectF64(Math.Min(side, bounds.Width), 0, Math.Max(Math.Min(side, bounds.Width), bounds.Width - end), bounds.Height), HorizontalAlignment.Start, VerticalAlignment.Center);
         context.Arrange(control.ClosePart, new RectF64(Math.Max(0, bounds.Width - closeSide - close), 0, Math.Max(0, bounds.Width - closeSide), bounds.Height), HorizontalAlignment.Center, VerticalAlignment.Center);
     }
@@ -60,15 +74,39 @@ public class TimbreTab : ControlRenderer<Tab>
     {
         ArgumentNullException.ThrowIfNull(control);
         DrawFace(control, context);
-        context.Draw(control.LabelPart, GetInk(control));
+        var (part, icon) = (control.LabelPart, context.Theme.Sizes.Icon);
+        if (control is { View.Dock: not null, Icon: not null } && part.Size.Width < icon + LeastText)
+        {
+            // Less than a few letters says nothing, so there is only the icon.
+            using (context.Clipping(RectF64.FromSize(control.IsRightToLeft ? part.Position.X + part.Size.Width - icon : part.Position.X, 0, icon, context.Bounds.Height)))
+            {
+                context.Draw(part, GetInk(control));
+            }
+        }
+        else
+        {
+            context.Draw(part, GetInk(control));
+        }
+
+        if (control.IsPreview)
+        {
+            var label = control.LabelPart;
+            DrawPreview(control, context, RectF64.FromSize(label.Position.X, label.Position.Y, label.Size.Width, label.Size.Height));
+        }
+
         if (control.ClosePart is { IsVisible: true } close)
         {
+            if (close.Size.Width == 0)
+            {
+                return;
+            }
+
             DrawMark(control, context, RectF64.FromSize(close.Position.X, close.Position.Y, close.Size.Width, close.Size.Height));
 
             // It draws nothing itself, and the pointer finds only what is drawn.
             context.Draw(close);
         }
-        else if (control.IsChanged)
+        else if (control.IsChanged || control.WantsAttention)
         {
             // It cannot be closed, and has the dot at its end.
             DrawMark(control, context, RectF64.FromSize(control.IsRightToLeft ? 0 : context.Bounds.Width - Side, 0, Side, context.Bounds.Height));
@@ -110,19 +148,34 @@ public class TimbreTab : ControlRenderer<Tab>
         const double Dot = 7;
         var close = control.ClosePart;
         var isOver = close.IsVisible && control.IsEffectivelyEnabled && (control.IsHovered || close.IsHovered);
-        if (control.IsChanged && !isOver)
+        if ((control.IsChanged || control.WantsAttention) && !isOver)
         {
             var (left, top) = (place.Center.X - (Dot / 2), place.Center.Y - (Dot / 2));
             DrawDot(control, context, RectF64.FromSize(left, top, Dot, Dot));
         }
-        else if (close.IsVisible && (isOver || control.IsSelected))
+        else if (close.IsVisible && (isOver || control.IsSelected || control.IsPinned))
         {
             if (close.IsHovered && isOver)
             {
                 context.Fill(place, context.Theme.Sizes.CapRadius, ThemeColor.Hover);
             }
 
-            context.Icon(Icons.Close, place.Deflate(3), !control.IsEffectivelyEnabled ? ThemeColor.InkOff : close.IsHovered ? ThemeColor.Ink : ThemeColor.InkFaint);
+            context.Icon(control.IsPinned ? Icons.Pin : Icons.Close, place.Deflate(3), !control.IsEffectivelyEnabled ? ThemeColor.InkOff : close.IsHovered ? ThemeColor.Ink : ThemeColor.InkFaint);
+        }
+    }
+
+    /// <summary>Draws the dashes below the name of a document that gives its place to the next one.</summary>
+    /// <param name="control">The tab.</param>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="name">The place of the name.</param>
+    protected virtual void DrawPreview(Tab control, DrawContext context, RectF64 name)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        const double Dash = 5;
+        const double Step = 9;
+        for (var left = name.Left; left + Dash <= name.Right; left += Step)
+        {
+            context.Fill(RectF64.FromSize(left, name.Bottom, Dash, 1), ThemeColor.InkFaint);
         }
     }
 
@@ -133,8 +186,11 @@ public class TimbreTab : ControlRenderer<Tab>
     protected virtual void DrawDot(Tab control, DrawContext context, RectF64 place)
     {
         ArgumentNullException.ThrowIfNull(control);
-        context.Fill(place, 2, control.IsEffectivelyEnabled ? ThemeColor.Accent : ThemeColor.InkOff);
+        context.Fill(place, control.WantsAttention ? place.Width / 2 : 2, GetDotColor(control));
     }
+
+    /// <summary>Gets the color of the dot. One that wants attention has another one than one that is not saved.</summary>
+    private protected static ThemeColor GetDotColor(Tab control) => !control.IsEffectivelyEnabled ? ThemeColor.InkOff : control.WantsAttention ? ThemeColor.Signal : ThemeColor.Accent;
 
     /// <summary>Gets the color of the name and of the icon.</summary>
     /// <param name="control">The tab.</param>
