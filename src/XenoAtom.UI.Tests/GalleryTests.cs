@@ -21,7 +21,11 @@ public sealed class GalleryTests
     /// <summary>The window draws its title, as on each desktop.</summary>
     internal static readonly TestOptions WithTitle = new() { Features = TestPlatform.AllFeatures | PlatformFeatures.WindowParts };
 
-    internal static readonly TestOptions Exploring = new() { WaitsForImages = true };
+    /// <summary>The photos of a page are there before the test looks at it.</summary>
+    internal static readonly TestOptions WithPhotos = new() { WaitsForImages = true };
+
+    /// <summary>For actions at random, which have motion.</summary>
+    internal static readonly TestOptions Exploring = WithPhotos with { HasMotion = true };
 
     // The colors fade from one look to the other, and a picture is made at the end.
     private static readonly TestOptions s_light = new() { SystemSettings = new() { IsDark = false } };
@@ -82,7 +86,7 @@ public sealed class GalleryTests
     {
         // SelectionListTests looks at the memory of a press without the line for all.
         "Selection list" => new ContractOptions().Skip(ContractCheck.Allocations, "A press changes the count in the line for all, which is a new text."),
-        "Tiles" => new ContractOptions { Application = Exploring },
+        "Tiles" => new ContractOptions { Application = WithPhotos },
         "Code editor" => new ContractOptions { WritesTab = true },
         _ => new ContractOptions(),
     });

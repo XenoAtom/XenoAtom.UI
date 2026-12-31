@@ -46,7 +46,7 @@ public sealed class GalleryPhotoTests
     [TestMethod]
     public void TheFrame_StaysInPlaceWhenThePhotoChanges()
     {
-        using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Page = "Image" }), GalleryTests.Exploring);
+        using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Page = "Image" }), GalleryTests.WithPhotos);
         var poppy = SamplePhoto.All.Single(static p => p.Name == "Poppy");
         var image = app.Find(Role.Image, poppy.Description).As<Image>().Visual;
         Assert.IsNotNull(image.Shown);

@@ -59,7 +59,8 @@ public sealed class GalleryLargeTextTests
                         return window;
                     },
                     seed: name.Length + life,
-                    actions: Math.Min(left, ActionsPerLife) / 2, options: GalleryTests.Exploring);
+                    actions: Math.Min(left, ActionsPerLife) / 2,
+                    options: GalleryTests.Exploring);
             }
         }
     }
