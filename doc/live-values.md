@@ -70,7 +70,7 @@ var microphone = new Meter { Name = "Battery", Look = MeterLooks.Battery, Trend 
 - **Which one counts:** the `Look` of the meter, then the nearest `Use`, then the [skin](looks.md#skins). `Application.Current.Use(MeterLooks.Solid)` sets one for the whole app.
 - **`Blocks`, `Dots` and `Leaning`** light only whole segments, and change at once.
 - **`Marker`** shows all zones at full strength and a marker at the value, so it needs limits or `Colors`.
-- **`Battery`** is red when a fifth or less is left, and has a bolt while `Trend` is `Rising`. Without a value, `Battery` and `Signal` have a cross.
+- **`Battery`** is red when a fifth or less is left (`Low` of its look), and never when it is full. `CautionFrom` and `FaultFrom` are for values that are bad when they are large, so for more colors give it zones: `Colors = ColorScale.Zones((0, ThemeColor.Fault), (.2, ThemeColor.Caution), (.4, ThemeColor.Ok))`. It has a bolt while `Trend` is `Rising`. Without a value, `Battery` and `Signal` have a cross.
 - **`Channel`** has a lamp at its end for a value that reaches `Maximum`. With `HoldsPeak` it stays lit for two seconds.
 
 ### Your own meter

@@ -7,7 +7,13 @@ using XenoAtom.UI.Controls;
 namespace XenoAtom.UI.Rendering;
 
 /// <summary>Draws a meter as a battery. All of its light changes the color when little is left, and a bolt is on it while the <see cref="LevelControl.Trend"/> is <see cref="ValueTrend.Rising"/>.</summary>
-/// <remarks>It keeps its proportions, and stands at the start of a longer place.</remarks>
+/// <remarks>
+/// It keeps its proportions, and stands at the start of a longer place. It is red up to <see cref="Low"/>. Limits and <see cref="LevelControl.Colors"/> of the meter take the place of this.
+/// <see cref="LevelControl.CautionFrom"/> and <see cref="LevelControl.FaultFrom"/> are for a value that is bad when it is large, so for more colors of a battery use zones:
+/// <code>
+/// meter.Colors = ColorScale.Zones((0, ThemeColor.Fault), (.2, ThemeColor.Caution), (.4, ThemeColor.Ok));
+/// </code>
+/// </remarks>
 public class BatteryMeterLook : MeterLook
 {
     private const double Ratio = 2.1;
@@ -58,8 +64,12 @@ public class BatteryMeterLook : MeterLook
         var inner = body.Deflate(2 * line);
         if (isKnown)
         {
+            // All of the light has one color, the one of the value. So with another color it is at its new place at once: on its way it would be red while it is still full. A blend changes only a little.
             var color = GetLevelColor(control, context);
-            using (MeterShape.Light(control, context, inner, isLow: false, Math.Max(0, radius - (2 * line)), isFromMinimum: true))
+            var last = Keep(control, static () => new LastColor());
+            var isAtOnce = last.Color != color && control.Colors is not { IsBlend: true };
+            last.Color = color;
+            using (MeterShape.Light(control, context, inner, isLow: false, Math.Max(0, radius - (2 * line)), isFromMinimum: true, isAtOnce))
             {
                 context.Fill(inner, color);
             }
@@ -84,4 +94,9 @@ public class BatteryMeterLook : MeterLook
     private ThemeColor GetLevelColor(Meter control, DrawContext context)
         => control.IsEffectivelyEnabled && control.Colors is null && !LevelShape.HasLimits(control) && control.Fraction <= Low ? ThemeColor.Fault
             : GetColor(control, context, control.Fraction);
+
+    private sealed class LastColor
+    {
+        public ThemeColor? Color { get; set; }
+    }
 }

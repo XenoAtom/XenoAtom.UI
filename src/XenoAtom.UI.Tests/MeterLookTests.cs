@@ -204,6 +204,74 @@ public sealed class MeterLookTests
     }
 
     [TestMethod]
+    public void ABattery_IsRedOnlyWhenLittleIsLeft()
+    {
+        var meter = new Meter { Look = MeterLooks.Battery };
+        using var app = Show(meter);
+        for (var i = 0; i <= 20; i++)
+        {
+            app.Run(() => meter.Value = i / 20.0);
+            Assert.AreEqual(i is > 0 and <= 4, CountRed(app) > 0, $"{i / 20.0}");
+        }
+
+        // The other way round with colors of the application: much is bad.
+        app.Run(() => (meter.Colors, meter.Value) = (ColorScale.Zones((0, ThemeColor.Ok), (.8, ThemeColor.Fault)), 1));
+        Assert.IsGreaterThan(0, CountRed(app));
+        app.Run(() => meter.Value = .1);
+        Assert.AreEqual(0, CountRed(app));
+    }
+
+    [TestMethod]
+    [DataRow(.9, .15)]
+    [DataRow(.1, .9)]
+    [DataRow(.9, .5)]
+    public void ABatteryOnItsWay_HasTheColorOfWhatItShows(double from, double to)
+    {
+        var meter = new Meter { Look = MeterLooks.Battery, Value = to, Height = 40 };
+        using var app = Show(meter, hasMotion: true);
+        app.FinishMotion();
+        var arrived = Count();
+        app.Run(() => meter.Value = from);
+        app.FinishMotion();
+        var begun = Count();
+        meter.Value = to;
+        app.Turn();
+        var isOnItsWay = false;
+        for (var i = 0; i < 20; i++)
+        {
+            var (red, green) = Count();
+            if (from > .2 && to > .2)
+            {
+                // With one color it glides.
+                Assert.AreEqual(0, red);
+                isOnItsWay |= green > arrived.Green + 20 && green < begun.Green - 20;
+            }
+            else
+            {
+                Assert.IsTrue((red, green) == arrived || (red, green) == begun, $"{i}: {red} red, {green} green, and {arrived} in the end");
+            }
+
+            app.Advance(TimeSpan.FromMilliseconds(10));
+        }
+
+        app.FinishMotion();
+        Assert.AreEqual(from > .2 && to > .2, isOnItsWay);
+        Assert.AreEqual(arrived, Count());
+
+        (int Red, int Green) Count()
+        {
+            var (picture, red, green) = (app.Capture(), 0, 0);
+            for (var i = 0; i < picture.Pixels.Length; i += 4)
+            {
+                red += picture.Pixels[i] - picture.Pixels[i + 1] > 100 ? 1 : 0;
+                green += picture.Pixels[i + 1] - picture.Pixels[i] > 100 ? 1 : 0;
+            }
+
+            return (red, green);
+        }
+    }
+
+    [TestMethod]
     public void Parts_AreALevel_WithEachLook_AndAScreenReaderSaysThem()
     {
         var meter = new Meter { Name = "Disk", Maximum = 500, Unit = "GB", Width = 300, Parts = [new("Photos", 120), new("Apps", 80.5), new("Nothing", 0), new("Gone", double.NaN)] };
