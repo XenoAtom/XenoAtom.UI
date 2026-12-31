@@ -13,9 +13,6 @@ namespace XenoAtom.UI.Layout;
 /// </remarks>
 internal static class WrapLayout
 {
-    // Lengths are whole pixels. This is less than one, and more than what calculations with double lose.
-    private const double Epsilon = 1e-3;
-
     public static SizeHints Measure(MeasureContext context, ReadOnlySpan<Visual> children, double spacing, double lineSpacing, bool isVertical)
     {
         var sizes = new ChildSizes(context);
@@ -121,7 +118,7 @@ internal static class WrapLayout
             {
                 (line.First, line.Length) = (i, item.Natural);
             }
-            else if (line.Length + spacing + item.Natural > room + Epsilon)
+            else if (!Visual.FitsInto(line.Length + spacing + item.Natural, room))
             {
                 break;
             }
@@ -134,7 +131,7 @@ internal static class WrapLayout
         }
 
         line.End = i;
-        line.IsTooLong = line.Count == 1 && line.Length > room + Epsilon;
+        line.IsTooLong = line.Count == 1 && !Visual.FitsInto(line.Length, room);
         return line;
     }
 

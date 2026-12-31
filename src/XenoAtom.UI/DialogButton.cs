@@ -41,7 +41,7 @@ public sealed record DialogButton(string Text)
 
     /// <summary>
     /// Gets whether nothing happens with it. It is also the answer when the user presses Escape or closes the window, and when the owner of the dialog goes
-    /// away. A dialog with several buttons needs one.
+    /// away. A dialog with several buttons needs one, and so does one with a <see cref="Check"/>.
     /// </summary>
     public bool IsSafe { get; init; }
 
@@ -53,6 +53,12 @@ public sealed record DialogButton(string Text)
     /// after a change of a bindable value that it has read. It does not count for the safe answer: a dialog can always be left.
     /// </summary>
     public Func<bool>? CanChoose { get; init; }
+
+    /// <summary>
+    /// Gets a function that runs when somebody chooses it, such as <see cref="Form.Check"/>, or <see langword="null"/>. With <see langword="false"/> the dialog stays open, so the function says
+    /// in it what is missing. It does not count for the safe answer: a dialog can always be left.
+    /// </summary>
+    public Func<bool>? Check { get; init; }
 
     /// <summary>Gets from where the text of a button here comes.</summary>
     private Func<UIStrings, string>? Word { get; init; }
@@ -67,10 +73,10 @@ public sealed record DialogButton(string Text)
     /// <param name="other">The other one.</param>
     /// <returns>Whether they have. From where the text comes does not count.</returns>
     public bool Equals(DialogButton? other)
-        => other is not null && Text == other.Text && IsMain == other.IsMain && IsSafe == other.IsSafe && IsDangerous == other.IsDangerous && CanChoose == other.CanChoose;
+        => other is not null && Text == other.Text && IsMain == other.IsMain && IsSafe == other.IsSafe && IsDangerous == other.IsDangerous && CanChoose == other.CanChoose && Check == other.Check;
 
     /// <inheritdoc/>
-    public override int GetHashCode() => HashCode.Combine(Text, IsMain, IsSafe, IsDangerous, CanChoose);
+    public override int GetHashCode() => HashCode.Combine(Text, IsMain, IsSafe, IsDangerous, CanChoose, Check);
 
     internal ButtonKind Kind => IsDangerous ? ButtonKind.Danger : IsMain ? ButtonKind.Primary : ButtonKind.Normal;
 }

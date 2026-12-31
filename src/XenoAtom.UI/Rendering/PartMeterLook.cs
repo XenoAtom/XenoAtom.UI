@@ -120,7 +120,7 @@ public class PartMeterLook : MeterLook
             width += parts[i].IsShown ? Dot + Beside + context.MeasureText(parts[i].Name, TextKind.Caption).Width + GetNumberWidth(context, Write(control, parts[i].Value, text)) + Between : 0;
         }
 
-        var hasNumbers = width <= context.Bounds.Width;
+        var hasNumbers = Visual.FitsInto(width, context.Bounds.Width);
         var (left, isRightToLeft) = (0d, control.IsRightToLeft);
         for (var i = 0; i < parts.Count; i++)
         {

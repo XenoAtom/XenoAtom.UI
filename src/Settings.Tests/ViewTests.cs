@@ -302,7 +302,9 @@ public sealed class ViewTests
         app.Find(Role.Group, "Network cards").FindAll(Role.Button, "Add")[^1].Press();
         app.WaitUntil(() => app.Exists(Role.Dialog));
         app.FinishMotion();
-        Assert.IsFalse(app.Find(Role.Dialog).Find(Role.Button, "Add").IsEnabled);
+        app.Find(Role.Dialog).Find(Role.Button, "Add").Press();
+        app.FinishMotion();
+        Assert.IsTrue(app.Exists(Role.Dialog), "It says what is missing, and stays.");
         app.Type("52:54:00:12:34:57");
         app.PressKey(Key.Enter);
         app.FinishMotion();

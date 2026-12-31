@@ -35,6 +35,18 @@ public sealed class MainWindowTests
     }
 
     [TestMethod]
+    public void NewHabit_NeedsAName()
+    {
+        using var app = Open();
+        app.PressKey(Key.N, KeyModifiers.Control);
+        Assert.IsNull(app.Find(Role.TextBox, "Name").Error);
+
+        app.Find(Role.Button, "Add").Click();
+
+        Assert.AreEqual("This is required.", app.Find(Role.TextBox, "Name").Error);
+    }
+
+    [TestMethod]
     public void NewHabit_NeedsAGoalOfOneWeek()
     {
         using var app = Open();
@@ -42,10 +54,12 @@ public sealed class MainWindowTests
         app.Type("Call a friend");
         app.Find(Role.RadioButton, "Rest").Click();
         app.Find(Role.NumberBox, "Days a week").Fill("29");
-        Assert.IsFalse(app.Find(Role.Button, "Add").IsEnabled);
+        app.Find(Role.Button, "Add").Click();
+        Assert.IsTrue(app.Exists(Role.Dialog));
 
         app.Find(Role.NumberBox, "Days a week").Fill("2");
-        Assert.IsTrue(app.Find(Role.Button, "Add").IsEnabled);
+        app.Find(Role.Button, "Add").Click();
+        Assert.IsFalse(app.Exists(Role.Dialog));
     }
 
     [TestMethod]

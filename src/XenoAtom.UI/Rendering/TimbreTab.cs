@@ -60,7 +60,7 @@ public class TimbreTab : ControlRenderer<Tab>
         var (bounds, side, closeSide) = (context.Bounds, context.Round(Side), context.Round(CloseSide));
         var close = context.Measure(control.ClosePart, LayoutConstraints.Unbounded).Natural.Width;
         var end = GetEnd(control, close, closeSide, context.Round(Gap), side);
-        if (control.View?.Dock is not null && bounds.Width < side + Math.Min(Shortest, context.Measure(control.LabelPart, new LayoutConstraints(Longest, double.PositiveInfinity)).Natural.Width) + end)
+        if (control.View?.Dock is not null && !context.Fits(side + Math.Min(Shortest, context.Measure(control.LabelPart, new LayoutConstraints(Longest, double.PositiveInfinity)).Natural.Width) + end, bounds.Width))
         {
             (close, end) = (0, side);
         }

@@ -517,6 +517,7 @@ public partial class Window
         _keysOfProgram.Clear();
         (_firstKey, _isKeyUsed) = (null, false);
         (_press, _lastPress, _pointerView, PointerPosition, IsPointerResting) = (default, default, null, null, false);
+        _afterPress = null;
         _holding?.Stop();
     }
 

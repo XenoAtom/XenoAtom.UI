@@ -198,10 +198,11 @@ public sealed class InputMethodTests
         private readonly SdlInputTests.RecordedWindow _window = new();
         private readonly TextBox _box = new();
         private int _committed;
+        private int _submitted;
 
         public Session()
         {
-            _box.OnCommitted(_ => _committed++);
+            _box.OnCommitted(_ => _committed++).OnSubmitted(_ => _submitted++);
             App = new TestApplication(() => new Window("Test") { Content = _box });
             App.Activate();
             App.Run(() => _box.Focus());
@@ -236,7 +237,8 @@ public sealed class InputMethodTests
         public void Expect(string text, int committed = 0)
         {
             Assert.AreEqual(text, _box.Text);
-            Assert.AreEqual(committed, _committed);
+            // Nobody leaves the field, so each time it was the key.
+            Assert.AreEqual((committed, committed), (_committed, _submitted));
         }
 
         public void Dispose()

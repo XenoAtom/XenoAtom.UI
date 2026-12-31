@@ -86,16 +86,16 @@ internal sealed partial class BreadcrumbRow : Panel
         }
 
         var hidden = (Start: 1, End: 1);
-        if (width > room + RoundingTolerance && count > 1)
+        if (!FitsInto(width, room) && count > 1)
         {
             width += GetWidth(context, _more);
-            while (hidden.End < count - 1 && width > room + RoundingTolerance)
+            while (hidden.End < count - 1 && !FitsInto(width, room))
             {
                 width -= GetWidth(context, _parts[hidden.End++]);
             }
 
             var last = GetWidth(context, _parts[^1]);
-            if (width - last + Math.Min(last, LeastOfLast) > room + RoundingTolerance)
+            if (!FitsInto(width - last + Math.Min(last, LeastOfLast), room))
             {
                 hidden = (0, count - 1);
             }
@@ -107,7 +107,7 @@ internal sealed partial class BreadcrumbRow : Panel
         }
 
         // Where somebody is comes before the way out: without a place of its own, nobody could see that it has the keyboard.
-        var hasMore = hidden.End > hidden.Start && (hidden.Start > 0 || room - GetWidth(context, _more) >= context.Measure(_parts[^1], new LayoutConstraints(double.PositiveInfinity, context.Bounds.Height)).Min.Width);
+        var hasMore = hidden.End > hidden.Start && (hidden.Start > 0 || FitsInto(GetWidth(context, _more) + context.Measure(_parts[^1], new LayoutConstraints(double.PositiveInfinity, context.Bounds.Height)).Min.Width, room));
         if ((hidden, hasMore) != (_hidden, _showsMore))
         {
             (_hidden, _showsMore) = (hidden, hasMore);

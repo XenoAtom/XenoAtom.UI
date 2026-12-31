@@ -374,7 +374,7 @@ internal sealed partial class OverflowRow : Panel
         var width = GetWidth(context, items, next, spacing, widths) + taken;
 
         // The least important ones go until the others fit beside what stands for them.
-        var hasLeftOut = width > all + RoundingTolerance;
+        var hasLeftOut = !FitsInto(width, all);
         var showsMore = hasLeftOut && CanStandForSome(items);
         var room = showsMore ? all - context.Measure(_more!, LayoutConstraints.Unbounded).Natural.Width - spacing : all;
         if (hasLeftOut)
@@ -383,13 +383,13 @@ internal sealed partial class OverflowRow : Panel
             width = GetWidth(context, items, next, spacing, widths) + taken;
         }
 
-        if (showsMore && !LeavesOut(items, next) && GetWidth(context, items, next, spacing, ofMin: true) <= all + RoundingTolerance)
+        if (showsMore && !LeavesOut(items, next) && FitsInto(GetWidth(context, items, next, spacing, ofMin: true), all))
         {
             // Only one is there, and it gets narrower. Nothing has to stand for others.
             (showsMore, room) = (false, all);
         }
 
-        var isTooNarrow = showsMore && width > room + RoundingTolerance && GetWidth(context, items, next, spacing, ofMin: true) > room + RoundingTolerance;
+        var isTooNarrow = showsMore && !FitsInto(width, room) && !FitsInto(GetWidth(context, items, next, spacing, ofMin: true), room);
         if (isTooNarrow)
         {
             next.Clear();
@@ -518,9 +518,9 @@ internal sealed partial class OverflowRow : Panel
         }
 
         // One pass for all of the same importance. A row can have hundreds of tabs, and looking at all of them for each one that goes takes milliseconds.
-        while (width > room + RoundingTolerance && GetLeast(importances) is < int.MaxValue and var least)
+        while (!FitsInto(width, room) && GetLeast(importances) is < int.MaxValue and var least)
         {
-            for (var i = items.Length - 1; i >= 0 && width > room + RoundingTolerance; i--)
+            for (var i = items.Length - 1; i >= 0 && !FitsInto(width, room); i--)
             {
                 if (importances[i] != least)
                 {

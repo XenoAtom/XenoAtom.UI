@@ -15,6 +15,19 @@ namespace XenoAtom.UI.Tests;
 [TestClass]
 public sealed class FieldTests
 {
+    /// <summary>The label of an outer field is measured before the wider one in it.</summary>
+    [TestMethod]
+    [DataRow("City", true)]
+    [DataRow("City of the company", false)]
+    public void ALabelInAnotherField_CanBeTheWidest(string label, bool isRequired)
+    {
+        var inner = new Field(label, new TextBox()) { IsRequired = isRequired };
+        var outer = new Field("City", new VStack(inner));
+        using var app = TestApplication.Show(new Form(outer));
+        app.Turn();
+        Assert.AreEqual(inner.Content!.Position.X, outer.Content!.Position.X);
+    }
+
     [TestMethod]
     public void Field_KeepsTheContract()
     {

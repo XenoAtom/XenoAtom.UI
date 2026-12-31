@@ -68,8 +68,9 @@ public sealed class ComputerPrograms : IPrograms
 
     private static async Task EndAsync(Process process, Task reading, CancellationToken cancellationToken)
     {
-        // It ends inside of the call that cancels: when the app closes, nothing runs after that call.
-        using var canceled = cancellationToken.UnsafeRegister(static process => Kill((Process)process!), process);
+        // To find all that it has started takes a while, so who cancels does not wait. A thread in the foreground does its work to the end also when the app closes.
+        var killed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var canceled = cancellationToken.UnsafeRegister(_ => new Thread(() => Kill(process, killed)) { Name = "End of a program" }.Start(), null);
         try
         {
             await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
@@ -77,14 +78,14 @@ public sealed class ComputerPrograms : IPrograms
         catch (OperationCanceledException)
         {
             // The next program can need the files that this one holds.
-            await Task.WhenAny(process.WaitForExitAsync(CancellationToken.None), Task.Delay(s_rest, CancellationToken.None)).ConfigureAwait(false);
+            await Task.WhenAny(Task.WhenAll(killed.Task, process.WaitForExitAsync(CancellationToken.None)), Task.Delay(s_rest, CancellationToken.None)).ConfigureAwait(false);
             throw;
         }
 
         await Task.WhenAny(reading, Task.Delay(s_rest, CancellationToken.None)).ConfigureAwait(false);
     }
 
-    private static void Kill(Process process)
+    private static void Kill(Process process, TaskCompletionSource killed)
     {
         try
         {
@@ -94,6 +95,8 @@ public sealed class ComputerPrograms : IPrograms
         {
             // It has ended by itself meanwhile, or a part of it has.
         }
+
+        killed.SetResult();
     }
 
     private static async Task<string> ReadAllAsync(StreamReader reader)

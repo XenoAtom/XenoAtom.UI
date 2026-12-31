@@ -50,8 +50,8 @@ public sealed partial class LogRow : ItemRow
     /// <summary>Gets whether the view shows a column with the sources. A line can have none.</summary>
     public bool ShowsSource => _view.HasSourceColumn && Line.DroppedCount == 0;
 
-    /// <summary>Gets how wide the time of a line is, with the text size of now.</summary>
-    public double TimeWidth => _view.GetTimeWidth(Style);
+    /// <summary>Gets how wide the time of a line is, with the text size of now. It is on whole pixels.</summary>
+    public double TimeWidth => RoundUp(_view.GetTimeWidth(Style), SystemWindow!.Scale);
 
     /// <summary>Gets how wide the column with the sources is, with the text size of now.</summary>
     public double SourceWidth => _view.SourceWidth * Scope!.Sizes.TextScale;
