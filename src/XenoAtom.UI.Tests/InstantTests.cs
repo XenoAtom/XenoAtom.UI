@@ -100,8 +100,8 @@ public sealed class InstantTests
                 getRows = () => [.. app.FindAll<MenuItem>().Select(static row => row.Visual)];
                 break;
             default:
-                app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Page = PageList.All[^1].Name, Skin = isDraft ? SkinChoice.Draft : SkinChoice.Timbre }));
-                
+                app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Page = PageList.All[^1].Name, Skin = isDraft ? SkinChoice.Draft : SkinChoice.Timbre }), new TestOptions { HasMotion = true });
+
                 // The page that is open is the last one, so the list is at its end. The upper row can be cut off, and the last one is lit.
                 getRows = () => [.. app.FindAll<NavigationRow>().Select(static row => row.Visual).OrderBy(static row => row.GetPositionInWindow().Y).TakeLast(11).Take(10)];
                 break;
