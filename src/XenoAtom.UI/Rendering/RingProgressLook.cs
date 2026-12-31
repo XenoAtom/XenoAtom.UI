@@ -57,11 +57,25 @@ public class RingProgressLook : ProgressBarLook
         {
             DrawArc(control, context, place, kept.Path, done, color);
         }
-        else if (control.IsFailed)
+        else
+        {
+            // What is done begins at the top when somebody knows it.
+            context.Sweeping(ProgressShape.Piece, place.Center, radius + 1, Top, place.GetAngle(0), ProgressShape.GetLongest(0)).Dispose();
+            context.Turning(ProgressShape.Light, place.Center, radius, place.GetAngle(0), ProgressShape.GetLongest(0)).Dispose();
+            DrawUnknown(control, context, place, kept, color);
+        }
+
+        DrawMiddle(control, context, place, color);
+    }
+
+    private static void DrawUnknown(ProgressBar control, DrawContext context, in ArcPlace place, Kept kept, ThemeColor color)
+    {
+        var (radius, line, diameter) = (place.Radius, place.Thickness, 2 * place.Radius);
+        if (control.IsFailed)
         {
             place.Stroke(context, kept.Path, radius, line, Top, Math.Tau, context.GetColor(color));
         }
-        else if (IsAtWork(control))
+        else if (IsAtWork(control) && !control.SystemWindow!.Application!.TracksReducedMotion)
         {
             context.Loop(kept.GetRun(line / diameter), RectF64.FromSize(place.Center.X - radius, place.Center.Y - radius, diameter, diameter), color, ProgressShape.GetSpeed(control), start: default, rest: double.NaN);
         }
@@ -69,8 +83,6 @@ public class RingProgressLook : ProgressBarLook
         {
             place.Stroke(context, kept.Path, radius, line, Top, Math.Tau / 4, context.GetColor(color));
         }
-
-        DrawMiddle(control, context, place, color);
     }
 
     private ThemeColor GetColor(ProgressBar control, DrawContext context) => IsOnColor(context) && control.Color.IsInherited ? context.Ink : GetColor(control);

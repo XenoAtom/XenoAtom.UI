@@ -61,6 +61,9 @@ internal sealed class MovingPart(WindowMotions motions, int number, int part, Mo
     /// <summary>Gets whether it was in no scene yet.</summary>
     public bool IsNew => _scene == -1;
 
+    /// <summary>Gets whether it is in the scene with a number, and in no later one.</summary>
+    public bool IsIn(long scene) => _scene == scene;
+
     /// <summary>Gets where it is.</summary>
     public MovingPlace Place => _place;
 

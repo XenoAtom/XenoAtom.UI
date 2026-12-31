@@ -99,13 +99,43 @@ internal static class ProgressShape
     /// <summary>The space between a sign and what is left. Nothing lies below a sign, so that it is clear on each ground.</summary>
     public const double SignGap = 3;
 
-    /// <summary>Gets how much of the bar is filled, or <see langword="null"/> when nobody knows. A failure of which nobody knows how much was done fills the bar.</summary>
+    /// <summary>
+    /// Gets how much of the bar is filled, or <see langword="null"/> when nobody knows. A failure of which nobody knows how much was done fills a bar with a sign. In a thin one it is a piece in the
+    /// middle, because a full bar would differ from one that is done only by its color.
+    /// </summary>
     /// <param name="control">The progress bar.</param>
     /// <param name="room">
     /// The room of the sign, see <see cref="GetSignRoom"/>. Work that waits or has failed before anything was done counts as begun: otherwise nobody would see that it does.
     /// </param>
-    public static double? GetDone(ProgressBar control, double room)
-        => (control.Done ?? (control.IsFailed ? 1 : null)) is { } done ? (done == 0 && (room > 0 || control.IsFailed) ? double.Epsilon : done) : null;
+    /// <param name="isCut">Whether the bar only ends where the work has failed, see <see cref="IsCut"/>. Then it is not quite full at its end.</param>
+    public static double? GetDone(ProgressBar control, double room, bool isCut = false)
+        => (control.Done ?? (control.IsFailed && !isCut ? 1 : null)) is not { } done ? null
+            : done == 0 && (room > 0 || control.IsFailed) ? double.Epsilon
+            : done == 1 && isCut ? Math.BitDecrement(1d)
+            : done;
+
+    /// <summary>Gets whether a bar has failed and is too thin for a sign. Then nothing is left of it after the place where the work has failed.</summary>
+    public static bool IsCut(ProgressBar control, double height) => control.IsFailed && height < LeastSign;
+
+    /// <summary>Gets how far the end of the piece and the end of its sign are from the end of the track. The piece ends before the sign, so the sign is whole at each value.</summary>
+    /// <param name="done">How much is done, see <see cref="GetDone"/>.</param>
+    /// <param name="length">The length of the track.</param>
+    /// <param name="room">The room of the sign, or 0. Then both are the same.</param>
+    /// <param name="least">What is seen at least of the work that has begun, and of the work that is left.</param>
+    /// <returns>Both are less than 0, or a little more when all is done.</returns>
+    public static (double Piece, double Sign) GetWays(double done, double length, double room, double least)
+    {
+        if (room == 0)
+        {
+            var way = GetWay(done, length, least);
+            return (way, way);
+        }
+
+        // Nothing is done yet: the sign stands alone at the start.
+        var begun = Math.Min(length, room + least);
+        var end = done <= double.Epsilon ? room : done == 1 ? length : Math.Clamp(done * length, begun, Math.Max(begun, length - least));
+        return (end > room ? end - room - length : GetWay(0, length, least), Math.Min(end, length) - length);
+    }
 
     /// <summary>Gets the part of the track on which nothing of the rest is drawn, because the sign is there. It counts from the start of the line of text.</summary>
     /// <param name="control">The progress bar, which has a sign.</param>
@@ -115,7 +145,7 @@ internal static class ProgressShape
     /// <param name="piece">The length of the piece that stands in the middle when nobody knows how much is done.</param>
     public static (double Start, double End) GetSignPlace(ProgressBar control, double length, double room, double least, double piece)
     {
-        var end = GetDone(control, room) is { } done ? Math.Min(length, length + GetWay(done, length, Math.Max(least, room))) : GetRest(length, piece) + piece;
+        var end = GetDone(control, room) is { } done ? length + GetWays(done, length, room, least).Sign : GetRest(length, piece) + piece;
         return (end - room, Math.Min(length, end + SignGap));
     }
 
@@ -156,10 +186,22 @@ internal static class ProgressShape
     /// <param name="length">The length of the track.</param>
     /// <param name="least">What is seen at least of the work that has begun, and of the work that is left.</param>
     public static PartScope Follow(ProgressBar control, DrawContext context, int part, double done, double length, double least)
-        => context.Following(part, GetOffset(control, GetWay(done, length, least)), GetLongest(done));
+        => Follow(control, context, part, done, GetWay(done, length, least));
 
-    /// <summary>Lets something in a part of <see cref="Follow"/> go back by the same way, so that it stands still.</summary>
-    /// <inheritdoc cref="Follow"/>
+    /// <param name="control">The progress bar.</param>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="part">The number of the part.</param>
+    /// <param name="done">How much is done, from 0 to 1.</param>
+    /// <param name="way">How far it goes, see <see cref="GetWays"/>.</param>
+    /// <inheritdoc cref="Follow(ProgressBar, DrawContext, int, double, double, double)"/>
+    public static PartScope Follow(ProgressBar control, DrawContext context, int part, double done, double way)
+        => context.Following(part, GetOffset(control, way), GetLongest(done));
+
+    /// <summary>Lets a part wait beside the start of the track while nobody knows how much is done. So what is done grows from there when somebody knows.</summary>
+    public static void Wait(ProgressBar control, DrawContext context, int part, double length) => Follow(control, context, part, 0, GetWay(0, length, 0)).Dispose();
+
+    /// <summary>Lets something in a part of <see cref="Follow(ProgressBar, DrawContext, int, double, double, double)"/> go back by the same way, so that it stands still.</summary>
+    /// <inheritdoc cref="Follow(ProgressBar, DrawContext, int, double, double, double)"/>
     public static PartScope FollowBack(ProgressBar control, DrawContext context, int part, double done, double length, double least)
         => context.Following(part, GetOffset(control, -GetWay(done, length, least)), GetLongest(done));
 

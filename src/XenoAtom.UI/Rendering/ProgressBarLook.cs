@@ -194,7 +194,8 @@ public class ProgressBarLook : ControlRenderer<ProgressBar>
     protected double GetRadius(RectF64 place) => Math.Min(Radius, Math.Min(place.Width, place.Height) / 2);
 
     /// <summary>Gets whether a sign for a pause or a failure is at the end of what is done.</summary>
-    private protected virtual bool HasSign => true;
+    /// <param name="control">The progress bar.</param>
+    private protected virtual bool HasSign(ProgressBar control) => true;
 
     /// <summary>Gets how much shorter the filling is at each end, for the round ends that a look draws itself.</summary>
     private protected virtual double Inset => 0;
@@ -225,18 +226,30 @@ public class ProgressBarLook : ControlRenderer<ProgressBar>
 
         // With round ends what has begun is at least a dot.
         var least = Math.Max(3, 2 * radius);
-        var room = HasSign ? Math.Min(track.Width, ProgressShape.GetSignRoom(control, track.Height)) : 0;
-        var hasRest = !(HasSign && control.IsFailed && track.Height < ProgressShape.LeastSign);
-        var part = ProgressShape.GetDone(control, room);
-        if (hasRest)
+        var hasSign = HasSign(control);
+        var room = hasSign ? Math.Min(track.Width, ProgressShape.GetSignRoom(control, track.Height)) : 0;
+        var isCut = hasSign && ProgressShape.IsCut(control, track.Height);
+        var part = ProgressShape.GetDone(control, room, isCut);
+        var ways = part is { } value ? ProgressShape.GetWays(value, track.Width, room, least) : default;
+        if (!isCut)
         {
             // The rest begins after the sign.
-            DrawRest(control, context, track, radius, Math.Max(least, room), color, part, room > 0 ? Math.Max(Gap, ProgressShape.SignGap) : Gap);
+            DrawRest(control, context, track, radius, least, color, part, ways.Sign, room > 0 ? Math.Max(Gap, ProgressShape.SignGap) : Gap);
         }
 
         if (part is not { } done)
         {
             DrawPiece(control, context, track, radius, color, room, known: null);
+            ProgressShape.Wait(control, context, ProgressShape.Light, track.Width);
+            ProgressShape.Wait(control, context, ProgressShape.Piece, track.Width);
+
+            // The part in it goes back by the same way.
+            ProgressShape.Follow(control, context, StillPart, 0, track.Width + ProgressShape.Beside).Dispose();
+            if (Inset > 0)
+            {
+                ProgressShape.Wait(control, context, EndPart, track.Width);
+            }
+
             return;
         }
 
@@ -246,7 +259,7 @@ public class ProgressBarLook : ControlRenderer<ProgressBar>
         }
 
         // It goes with the front also when it is not seen, so that it is there when it is.
-        using (ProgressShape.Follow(control, context, ProgressShape.Light, done, track.Width, Math.Max(least, room)))
+        using (ProgressShape.Follow(control, context, ProgressShape.Light, done, ways.Sign))
         {
             if (done > 0)
             {
@@ -260,25 +273,24 @@ public class ProgressBarLook : ControlRenderer<ProgressBar>
         }
 
         // The filling ends before the sign.
-        var filled = room == 0 ? done : Math.Max(0, done - (room / track.Width));
+        var way = ways.Piece;
         var sign = control.IsRightToLeft ? -1 : 1;
-        if (filled > 0 && Inset > 0)
+        if (way > -track.Width && Inset > 0)
         {
             var (start, last) = control.IsRightToLeft ? (track.Right, track.Left) : (track.Left, track.Right);
             DrawRoundEnd(control, context, track, start + (sign * Inset), shift: null, color);
-            using (ProgressShape.Follow(control, context, EndPart, filled, track.Width, least))
+            using (ProgressShape.Follow(control, context, EndPart, done, way))
             {
                 // When all is done, the part goes a little beside the end.
-                var shift = (filled - 1) * track.Width;
-                DrawRoundEnd(control, context, track, last - (sign * (Inset + (filled == 1 ? ProgressShape.Beside : 0))), sign * shift, color);
+                DrawRoundEnd(control, context, track, last - (sign * (Inset + Math.Max(0, way))), sign * Math.Min(0, way), color);
             }
         }
 
         using (context.ClippingRound(GetInner(track), Inset > 0 ? 0 : radius))
         {
-            using (ProgressShape.Follow(control, context, ProgressShape.Piece, filled, track.Width, least))
+            using (ProgressShape.Follow(control, context, ProgressShape.Piece, done, way))
             using (context.ClippingRound(GetWindow(control, track, Inset), Inset > 0 ? 0 : radius))
-            using (ProgressShape.FollowBack(control, context, StillPart, filled, track.Width, least))
+            using (ProgressShape.Follow(control, context, StillPart, done, -way))
             {
                 DrawFill(control, context, track, color);
             }
@@ -354,7 +366,7 @@ public class ProgressBarLook : ControlRenderer<ProgressBar>
         }
     }
 
-    private void DrawRest(ProgressBar control, DrawContext context, RectF64 track, double radius, double least, ThemeColor color, double? part, double gap)
+    private void DrawRest(ProgressBar control, DrawContext context, RectF64 track, double radius, double least, ThemeColor color, double? part, double way, double gap)
     {
         if (gap == 0)
         {
@@ -368,9 +380,9 @@ public class ProgressBarLook : ControlRenderer<ProgressBar>
         if (part is { } done)
         {
             using (context.ClippingRound(track, radius))
-            using (ProgressShape.Follow(control, context, RestPart, done, track.Width, least))
+            using (ProgressShape.Follow(control, context, RestPart, done, way))
             using (context.ClippingRound(track.Offset(new SizeF64(sign * (track.Width + (done > 0 ? gap : 0)), 0)), radius))
-            using (ProgressShape.FollowBack(control, context, StillRestPart, done, track.Width, least))
+            using (ProgressShape.Follow(control, context, StillRestPart, done, -way))
             {
                 DrawRest(control, context, track);
                 DrawSecond(control, context, track, radius, least, color);
@@ -379,6 +391,8 @@ public class ProgressBarLook : ControlRenderer<ProgressBar>
             return;
         }
 
+        ProgressShape.Wait(control, context, RestPart, track.Width);
+        ProgressShape.Follow(control, context, StillRestPart, 0, track.Width + ProgressShape.Beside).Dispose();
         var (piece, runs) = (GetPiece(track), IsAtWork(control));
         var start = !runs ? track.Center.X - (piece.Width / 2) : control.IsRightToLeft ? track.Right - piece.Width : track.Left;
         using (context.ClippingRound(track, radius))
