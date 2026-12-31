@@ -831,7 +831,8 @@ public sealed class Application
 
     internal RunQueue CreateQueue()
     {
-        var queue = new RunQueue(Loop.RequestFrame);
+        // The first layout of a list in a new window can need more than the 8 rounds of a queue: its size, the height of a row and the scroll bars follow each other.
+        var queue = new RunQueue(Loop.RequestFrame) { MaxRounds = UILoop.MaxRounds };
         queue.LoopDetected += WarnOfLoop;
         return queue;
     }
