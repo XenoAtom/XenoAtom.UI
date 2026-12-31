@@ -103,6 +103,9 @@ internal sealed class EditorLines
     /// <summary>Gets the height of a row.</summary>
     public double RowHeight => _look.RowHeight / _look.Scale;
 
+    /// <summary>Gets the height of a row in the look that comes next. It is known from <see cref="Measure"/> on, when the look still waits for the width of the margins.</summary>
+    public double NextRowHeight => _measured.LineHeight;
+
     /// <summary>Gets the width of a digit.</summary>
     public double CharacterWidth { get; private set; }
 
