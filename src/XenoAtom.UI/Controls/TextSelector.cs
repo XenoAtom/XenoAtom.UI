@@ -246,7 +246,7 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
         _active = active = FindTarget(active, move, ref column);
         _column = column;
         Apply();
-        if (active.Text.Shown is null && !active.Text.IsWhole)
+        if (!active.Text.HasHost || (active.Text.Shown is null && !active.Text.IsWhole))
         {
             region.Show(active.Text);
         }
@@ -668,9 +668,9 @@ internal sealed class TextSelector(Visual owner, ITextRegion region)
     {
         for (var i = 0; i < _texts.Count; i++)
         {
-            if (_texts[i].Host.CanBeSeen())
+            if (_texts[i] is { HasHost: true } text && text.Host.CanBeSeen())
             {
-                return new TextPlace(_texts[i], 0);
+                return new TextPlace(text, 0);
             }
         }
 

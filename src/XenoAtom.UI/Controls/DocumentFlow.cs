@@ -42,6 +42,7 @@ public sealed partial class DocumentFlow : ItemsView<FlowPart, FlowPart>, ITextR
     private ISelectableText? _held;
 
     private double _offset = double.NaN;
+    private bool _hasFollowed;
 
     /// <summary>Initializes a new instance of the <see cref="DocumentFlow"/> class.</summary>
     public DocumentFlow() : this([])
@@ -54,6 +55,7 @@ public sealed partial class DocumentFlow : ItemsView<FlowPart, FlowPart>, ITextR
     public DocumentFlow(BindableList<FlowPart> parts) : base(new ListItems<FlowPart>(parts ?? throw new ArgumentNullException(nameof(parts))), static part => part)
     {
         Parts = parts;
+        Weak = new WeakReference<DocumentFlow>(this);
 
         // A text is selected here, and not a row.
         SelectionMode = SelectionMode.None;
@@ -78,6 +80,9 @@ public sealed partial class DocumentFlow : ItemsView<FlowPart, FlowPart>, ITextR
     /// <summary>Gets the part at the top of the view, or <see langword="null"/>. A table of contents marks its chapter with it.</summary>
     [Bindable]
     public partial FlowPart? TopPart { get; private set; }
+
+    /// <summary>Gets what its parts know of it.</summary>
+    internal WeakReference<DocumentFlow> Weak { get; }
 
     /// <summary>Gets what selects in it.</summary>
     internal TextSelector Selector { get; }
@@ -243,8 +248,15 @@ public sealed partial class DocumentFlow : ItemsView<FlowPart, FlowPart>, ITextR
         }
 
         _offset = offset;
+        var follows = FollowsEnd;
+        if (follows && !_hasFollowed)
+        {
+            IsAtEnd = true;
+        }
+
+        _hasFollowed = follows;
         base.UpdateItems();
-        Rows.StaysAtEnd = FollowsEnd && IsAtEnd;
+        Rows.StaysAtEnd = follows && IsAtEnd;
         TopPart = Rows.HasHeights && Rows.FindIndex(offset + Rows.ComingShift + 1) is >= 0 and var top ? GetItem(top) : null;
     }
 
@@ -331,9 +343,11 @@ public sealed partial class DocumentFlow : ItemsView<FlowPart, FlowPart>, ITextR
         if (!ReferenceEquals(_held, text))
         {
             _held = text;
-            if (text is FlowPart part)
+            SetCurrentIndex(text is FlowPart part ? part.Index : -1);
+            if (text is null && ScrollPart.Bind.Offset.Peek().Y >= ScrollPart.PeekMaxOffset().Y)
             {
-                SetCurrentIndex(part.Index);
+                // Nothing came meanwhile, or the user has read it.
+                IsAtEnd = true;
             }
         }
     }
@@ -344,7 +358,7 @@ public sealed partial class DocumentFlow : ItemsView<FlowPart, FlowPart>, ITextR
     private void Add(TextOrder order, int index)
     {
         var part = GetItem(index);
-        (part.Flow, part.Index) = (this, index);
+        (part.Flow, part.Index) = (Weak, index);
         if (part.Row?.ContentPart is ScrollViewer view && part is CodePart)
         {
             var group = order.BeginGroup(view);

@@ -27,8 +27,8 @@ public abstract partial class FlowPart : ISelectableText
     [Bindable, DefaultValue(double.NaN)]
     public partial double SpaceAbove { get; set; } = double.NaN;
 
-    /// <summary>Gets or sets the flow in which it is, while something is selected or it can be seen.</summary>
-    internal DocumentFlow? Flow { get; set; }
+    /// <summary>Gets or sets the flow in which it was used last. The app can keep a part without its flow, so it does not keep it in memory.</summary>
+    internal WeakReference<DocumentFlow>? Flow { get; set; }
 
     /// <summary>Gets or sets where it is in the flow. The flow has just written it when it uses it.</summary>
     internal int Index { get; set; }
@@ -66,11 +66,19 @@ public abstract partial class FlowPart : ISelectableText
     }
 
     /// <inheritdoc/>
-    Visual ISelectableText.Host => (Visual?)Row?.TextPart ?? Row?.ContentPart ?? Flow!.Rows;
+    Visual ISelectableText.Host => OwnHost ?? Rows;
+
+    /// <inheritdoc/>
+    bool ISelectableText.HasHost => OwnHost is not null;
 
     /// <inheritdoc/>
     RectF64 ISelectableText.Place
-        => ((ISelectableText)this).Host is var host && ReferenceEquals(host, Flow?.Rows) ? Flow.Rows.GetBounds(Index) : RectF64.FromSize(0, 0, host.Bind.Size.Peek().Width, host.Bind.Size.Peek().Height);
+        => OwnHost is { } host ? RectF64.FromSize(0, 0, host.Bind.Size.Peek().Width, host.Bind.Size.Peek().Height) : Rows.GetBounds(Index);
+
+    private Visual? OwnHost => (Visual?)Row?.TextPart ?? Row?.ContentPart;
+
+    // The flow asks for it, so it is alive.
+    private ItemRows Rows => Flow!.TryGetTarget(out var flow) ? flow.Rows : throw new InvalidOperationException("The flow of the part has gone.");
 
     /// <summary>Gets whether the user can only select all of it.</summary>
     private protected virtual bool IsWhole => false;

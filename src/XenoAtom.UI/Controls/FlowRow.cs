@@ -61,7 +61,7 @@ public sealed partial class FlowRow : ItemRow
     public partial RectF64 Ground { get; private set; }
 
     /// <summary>Gets the part above it, or <see langword="null"/> for the first one. It says how much room a renderer leaves between them.</summary>
-    public FlowPart? PartAbove => Index is > 0 and var index && index <= Flow.Parts.Count ? Flow.Parts[index - 1] : null;
+    public FlowPart? PartAbove => Index is > 0 and var index && index <= Flow.ItemCount ? Flow.GetItem(index - 1) : null;
 
     /// <summary>Gets the color over a visual that is selected, or <see cref="ThemeColor.Inherited"/>. A text draws its selection itself.</summary>
     public ThemeColor SelectionColor => WholeSelection is { HasRange: true } selection ? selection.Color : ThemeColor.Inherited;
@@ -229,7 +229,7 @@ public sealed partial class FlowRow : ItemRow
             return;
         }
 
-        (part.Row, part.Flow, Part) = (this, Flow, part);
+        (part.Row, part.Flow, Part) = (this, Flow.Weak, part);
         part.Fill(this);
         ShowSelection(part.Selection);
     }

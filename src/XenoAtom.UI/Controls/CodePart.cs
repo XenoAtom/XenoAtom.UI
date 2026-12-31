@@ -94,9 +94,10 @@ public sealed partial class CodePart : FlowPart
             start = end + 1;
         }
 
-        // All up to a place that has no run yet.
+        // All up to a place that has no run yet. A colorizer of the app can be wrong about the end of the text.
         void Add(int end, ThemeColor color)
         {
+            end = Math.Min(end, code.Length);
             if (end > done)
             {
                 runs.Add(new TextRun(code[done..end]) { Color = color });

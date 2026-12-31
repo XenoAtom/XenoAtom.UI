@@ -235,6 +235,144 @@ public sealed class DocumentFlowTests
     }
 
     [TestMethod]
+    public void FollowsEnd_GoesOn_WhenNothingIsSelectedAnyMore()
+    {
+        var flow = CreateLongPage(60);
+        flow.FollowsEnd = true;
+        using var app = Show(flow);
+        app.Run(flow.SelectAllText);
+        app.Run(flow.ClearSelection);
+        app.Run(() => flow.Parts.Add(new TextPart("Below")));
+        Assert.AreEqual(flow.ScrollPart.PeekMaxOffset().Y, flow.ScrollPart.Offset.Y, .6);
+
+        // What came meanwhile is read first.
+        app.Run(flow.SelectAllText);
+        var offset = flow.ScrollPart.Offset.Y;
+        app.Run(() => flow.Parts.Add(new TextPart("Below again")));
+        app.Run(flow.ClearSelection);
+        app.Run(() => flow.Parts.Add(new TextPart("And again")));
+        Assert.AreEqual(offset, flow.ScrollPart.Offset.Y, .6);
+    }
+
+    [TestMethod]
+    public void FollowsEnd_GoesThere_WhenItIsTurnedOn()
+    {
+        var flow = CreateLongPage(60);
+        using var app = Show(flow);
+        app.Run(() => flow.ScrollPart.ScrollTo(new PointF64(0, 50), Motion.None));
+        app.Run(() => flow.FollowsEnd = true);
+        app.Turn();
+        Assert.IsGreaterThan(50, flow.ScrollPart.Offset.Y);
+        Assert.AreEqual(flow.ScrollPart.PeekMaxOffset().Y, flow.ScrollPart.Offset.Y, .6);
+    }
+
+    [TestMethod]
+    public void HotReload_StaysWhereSomebodyReads()
+    {
+        using var app = new HotReloadTests.Reloaded(static () => new Window("Test") { Width = 500, Height = 400, Content = CreateLongPage(60).FollowsEnd(true) });
+        app.Turn();
+        Find().ScrollPart.ScrollTo(new PointF64(0, 50), Motion.None);
+        app.Turn();
+        Assert.IsTrue(app.Reload());
+        app.Turn();
+        Find().Parts.Add(new TextPart("Below"));
+        app.Turn();
+        Assert.AreEqual(50, Find().ScrollPart.Offset.Y, .6);
+
+        DocumentFlow Find() => (DocumentFlow)app.Window.Content!;
+    }
+
+    [TestMethod]
+    public void Keys_SelectFromTheFirstTextInTheView()
+    {
+        var flow = CreateLongPage(100);
+        using var app = Show(flow);
+        app.PressKey(Key.Tab);
+        app.Run(() => flow.GoTo(flow.Parts[50]));
+        app.PressKey(Key.Right, KeyModifiers.Shift);
+        Assert.AreEqual(Text(flow.Parts[50])[..1], flow.GetSelectedText());
+    }
+
+    /// <summary>The height of what nobody has seen is an estimate, so its row has to come first.</summary>
+    [TestMethod]
+    public void Keys_ShowAPictureThatNobodyHasSeen()
+    {
+        var flow = CreateLongPage(400);
+        flow.Parts.Add(new VisualPart(() => new Plate { Width = 40, Height = 300 }) { Text = "Picture" });
+        using var app = Show(flow);
+        app.PressKey(Key.Tab);
+        app.PressKey(Key.End, KeyModifiers.Shift | KeyModifiers.Control);
+        app.Turn();
+        var (row, view) = (Row(flow, 400), flow.ScrollPart);
+        Assert.AreEqual(view.PeekMaxOffset().Y, view.Offset.Y, 100);
+        Assert.IsTrue(row.ContentPart!.CanBeSeen());
+    }
+
+    [TestMethod]
+    public void ARow_GoesWithTheSelection()
+    {
+        var (flow, count) = (CreateLongPage(100), 0);
+        flow.Parts.Add(new VisualPart(() =>
+        {
+            count++;
+            return new Plate { Width = 40, Height = 30 };
+        }));
+        using var app = Show(flow);
+        app.Run(flow.SelectAllText);
+        app.Turn();
+        Assert.AreEqual(1, count);
+        Assert.IsNotNull(flow.Rows.Find(100));
+        app.Run(flow.ClearSelection);
+        app.Turn();
+        Assert.IsNull(flow.Rows.Find(100));
+        Assert.IsNull(flow.Parts[100].Row);
+    }
+
+    [TestMethod]
+    [DoNotParallelize]
+    public void APartThatWasTakenOut_DoesNotKeepTheFlow()
+    {
+        var part = new TextPart("Kept by the app");
+        var flow = Use(part);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        Assert.IsFalse(flow.TryGetTarget(out _));
+        GC.KeepAlive(part);
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static WeakReference<DocumentFlow> Use(TextPart part)
+        {
+            var flow = CreateLongPage(5);
+            using var app = Show(flow);
+            app.Run(() => flow.Parts.Insert(0, part));
+            app.Run(flow.SelectAllText);
+            app.Run(() => flow.Parts.Remove(part));
+            app.Turn();
+            return new WeakReference<DocumentFlow>(flow);
+        }
+    }
+
+    [TestMethod]
+    public void AColorizerOfTheApp_CanBeWrong()
+    {
+        var flow = new DocumentFlow { Parts = { new CodePart("abc\ndef") { Colorizer = new WrongColorizer() } } };
+        using var app = Show(flow);
+        Assert.AreEqual("abc\ndef", Row(flow, 0).TextPart!.Shown!.Text.ToString());
+    }
+
+    [TestMethod]
+    public void PartAbove_IsOneThatIsShown()
+    {
+        var flow = CreateLongPage(4);
+        flow.ItemFilter = part => !ReferenceEquals(part, flow.Parts[1]);
+        using var app = Show(flow);
+        Assert.AreSame(flow.Parts[0], Row(flow, 1).PartAbove);
+        Assert.AreSame(flow.Parts[2], Row(flow, 2).PartAbove);
+        Assert.IsNull(Row(flow, 0).PartAbove);
+    }
+
+    [TestMethod]
     public void OneVisual_ComesBackAsItWas()
     {
         var flow = CreateLongPage(300);
@@ -411,6 +549,15 @@ public sealed class DocumentFlowTests
         var app = new TestApplication(() => new Window("Test") { Width = 500, Height = 400, Content = flow });
         app.Activate();
         return app;
+    }
+
+    private sealed class WrongColorizer : ITextColorizer
+    {
+        public int ColorLine(ReadOnlySpan<char> line, int state, TextColorSpans colors)
+        {
+            colors.Add(0, line.Length + 10, TextColorKind.Keyword);
+            return state;
+        }
     }
 
     private sealed class HashColorizer : ITextColorizer
