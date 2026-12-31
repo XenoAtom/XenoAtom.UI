@@ -11,7 +11,7 @@ using XenoAtom.UI.Scenes;
 
 namespace XenoAtom.UI;
 
-/// <summary>A window with one visual in it.</summary>
+/// <summary>A window of an application, with a title bar and one visual that fills the rest.</summary>
 /// <remarks>
 /// <para>
 /// <see cref="Visual.Width"/> and <see cref="Visual.Height"/> are the size with which it opens, 960 by 640 when they are not set. After this the user
@@ -20,6 +20,11 @@ namespace XenoAtom.UI;
 /// </para>
 /// <para>It has a <see cref="TitleBar"/> without a line of code. <see cref="FrameKind"/> gives the frame back to the system.</para>
 /// </remarks>
+/// <example>
+/// <code>
+/// new Window("Notes") { Width = 640, Height = 480, Content = new TextArea() }
+/// </code>
+/// </example>
 public sealed partial class Window : Visual
 {
     private GroupRun? _groups;

@@ -8,12 +8,6 @@ using XenoAtom.UI.Rendering;
 
 namespace XenoAtom.UI;
 
-/// <summary>A window of an application, with a title bar and one visual that fills the rest.</summary>
-/// <example>
-/// <code>
-/// new Window("Notes") { Width = 640, Height = 480, Content = new TextArea() }
-/// </code>
-/// </example>
 public partial class Window
 {
     // The first visual in the window, with the bar in it. It hides the bar where the system draws the title, and what the app has set on its bar stays.

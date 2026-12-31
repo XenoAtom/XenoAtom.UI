@@ -5,7 +5,7 @@
 namespace XenoAtom.UI.Inspection;
 
 /// <summary>
-/// Gets each property of a visual with its type, without reflection: the generator writes <see cref="Visual.VisitProperties"/>, which calls it for each one. The tools that
+/// Gets each public bindable property of a visual with its type, without reflection: the generator writes <see cref="Visual.VisitProperties"/>, which calls it for each one. The tools that
 /// show and set properties derive from it.
 /// </summary>
 public abstract class PropertyVisitor

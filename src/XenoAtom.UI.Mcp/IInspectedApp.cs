@@ -800,7 +800,7 @@ public sealed record ExplainQuery(string? Node = null, double? Seconds = null, i
 /// </param>
 public sealed record Explanation(IReadOnlyList<string> Lines);
 
-/// <summary>Which theme, density, text size or window size <see cref="IInspectedApp.LookAsync"/> tries. What is null stays as it is.</summary>
+/// <summary>Which theme, density, text size or window size <see cref="IInspectedApp.LookAsync"/> tries. What is null stays as it is, or with <paramref name="IsReset"/> as it was before the tools.</summary>
 /// <param name="Node">The visual that changes with everything in it, or <see langword="null"/> for the whole application.</param>
 /// <param name="Theme">Nocturne, Aubade or Marcato, or its <see cref="ThemeMode"/>.</param>
 /// <param name="Accent">A color such as <c>#2F6FED</c>.</param>
