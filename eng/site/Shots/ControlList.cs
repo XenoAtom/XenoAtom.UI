@@ -112,7 +112,7 @@ internal static class ControlList
         new("Meter", typeof(Meter)) { Card = ControlCards.Only(MeterSample.Create, 0, 1) },
         new("Gauge", typeof(Gauge)) { Card = ControlCards.Gauges },
         new("Progress bar", typeof(ProgressBar)) { Card = ControlCards.Progress },
-        new("Task list", typeof(TaskList)) { Main = ControlCards.Tasks, Steps = StartTask, Room = new SizeF64(460, 300), HasExamples = false, Card = ControlCards.Tasks, CardSteps = static app => { StartTask(app); app.Advance(TimeSpan.FromSeconds(2)); } },
+        new("Task list", typeof(TaskList)) { Main = ControlCards.Tasks, Steps = StartTask, Room = new SizeF64(460, 300), HasExamples = false, Card = ControlCards.Tasks, CardSteps = StartTask },
         new("Scope", typeof(Scope)) { Moves = static film => film.Pass(5) },
         new("Sparkline", typeof(Sparkline)),
         new("Spinner", typeof(Spinner)) { Moves = static film => film.Pass(2), Steps = static app => app.Advance(TimeSpan.FromMilliseconds(700)), Card = ControlCards.Spinners },
@@ -170,6 +170,7 @@ internal static class ControlList
         app.Find(Role.Button).Click();
         app.LeavePointer();
         app.WaitUntil(() => app.FindAll(Role.ProgressBar) is [{ Value: "65 %" }]); // The work reports from another thread
+        app.Advance(TimeSpan.FromSeconds(2)); // The bar moves until it is there
         app.FinishMotion();
     }
 
