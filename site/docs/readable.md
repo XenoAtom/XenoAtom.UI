@@ -60,9 +60,10 @@ When the user wants less motion, nothing glides any more, and what appears only 
 If you start something yourself, such as a video, ask first:
 
 ```csharp
-var app = Application.Current;
-var isCalm = app.ReducesMotion ?? app.SystemSettings.HasReducedMotion ?? false;
+var startsAlone = !Application.Current.HasReducedMotion;
 ```
+
+`HasReducedMotion` is `true` if the app or the system wants less motion. A function of your view that reads it runs again when that changes.
 
 ## Check it in a test
 

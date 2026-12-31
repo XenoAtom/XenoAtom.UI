@@ -40,7 +40,7 @@ McpEndpoint.Start(Application.Current);
 | Question | Where to look |
 | :--- | :--- |
 | What is this thing? | **Pick** (<kbd>Ctrl</kbd>+<kbd>P</kbd>), then rest the pointer on it in your app |
-| Why does it have this value? | **Properties**: a value that follows something has an orange name. **Why** shows what it follows |
+| Why does it have this value? | **Properties**: a value that follows something has an orange name. **Why** shows what it follows, with the file and the line |
 | Why is it so wide? | **Layout**: its margin, its padding, and the size it wants |
 | Why is it off? | **Layout** also says what disables or covers it |
 | What does a screen reader see? | **Semantics** instead of **Visuals**, above the tree |

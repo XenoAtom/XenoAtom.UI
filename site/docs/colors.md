@@ -43,10 +43,10 @@ A color of your data, such as the color of a label, does not depend on the theme
 
 ```csharp
 var label = Color.Parse("#E85D9E");
-new Icon(Icons.Folder) { Color = label };
+new Icon(Icons.Folder).Color(label);
 ```
 
-Every property for a `ThemeColor` also takes a `Color`. Set it as a property, as here, because the method `Color(…)` needs a `ThemeColor`. You then have to check yourself that it can be seen in every theme.
+Wherever a role fits, a `Color` fits too. You then have to check yourself that it can be seen in every theme.
 
 ## Let the user choose
 
