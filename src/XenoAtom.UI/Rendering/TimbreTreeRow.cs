@@ -59,11 +59,12 @@ public class TimbreTreeRow : ControlRenderer<TreeRow>
         var place = bounds.Deflate(context.Round(GetPadding(control, sizes, bounds.Width)));
 
         // While the actions are there, they have the place of the end.
-        var (content, last) = (control.Content!, control.ActionsPart ?? control.EndPart);
+        var shown = control.ShowsActions ? control.ActionsPart : null;
+        var (content, last) = (control.Content!, shown ?? control.EndPart);
         var natural = context.Measure(content, new LayoutConstraints(place.Width, double.PositiveInfinity));
         var wanted = natural.Natural.Width;
         var parts = TreeShape.Share(place.Width, wanted, Measure(control.BadgePart, context), Measure(control.EndPart, context));
-        var (name, badge, end) = control.ActionsPart is { } actions ? TreeShape.ShareWithActions(place.Width, parts, wanted, Measure(actions, context)) : parts;
+        var (name, badge, end) = shown is { } actions ? TreeShape.ShareWithActions(place.Width, parts, wanted, Measure(actions, context)) : parts;
         natural = context.Measure(content, new LayoutConstraints(name, double.PositiveInfinity));
 
         var second = control.DetailPart is { } detail ? context.Measure(detail, new LayoutConstraints(place.Width, double.PositiveInfinity)).Natural.Height : 0;
@@ -106,10 +107,10 @@ public class TimbreTreeRow : ControlRenderer<TreeRow>
         if (last is not null)
         {
             var hints = context.Measure(last, LayoutConstraints.Unbounded);
-            ArrangeInLine(context, last, place.Right - end, end, control.ActionsPart is null ? GetTop(hints) : control.LineCenter - (hints.Natural.Height / 2), hints.Natural.Height);
+            ArrangeInLine(context, last, place.Right - end, end, shown is null ? GetTop(hints) : control.LineCenter - (hints.Natural.Height / 2), hints.Natural.Height);
         }
 
-        if (control.ActionsPart is not null && control.EndPart is { } hidden)
+        if (shown is not null && control.EndPart is { } hidden)
         {
             context.Arrange(hidden, default);
         }
@@ -170,7 +171,9 @@ public class TimbreTreeRow : ControlRenderer<TreeRow>
         {
             context.Draw(control.Content!, isEnabled ? ThemeColor.Ink : ThemeColor.InkOff);
             Draw(context, control.BadgePart, isEnabled ? ThemeColor.InkSoft : ThemeColor.InkOff);
-            Draw(context, control.ActionsPart ?? control.EndPart, !isEnabled ? ThemeColor.InkOff : control.IsSelected ? ThemeColor.InkSoft : ThemeColor.InkFaint);
+            var quiet = !isEnabled ? ThemeColor.InkOff : control.IsSelected ? ThemeColor.InkSoft : ThemeColor.InkFaint;
+            Draw(context, control.EndPart, quiet);
+            Draw(context, control.ActionsPart, quiet);
         }
 
         Draw(context, control.DetailPart, !isEnabled ? ThemeColor.InkOff : control.IsSelected ? ThemeColor.InkSoft : ThemeColor.InkFaint);

@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Phases;
 
 namespace XenoAtom.UI.Controls;
 
@@ -64,13 +65,13 @@ public abstract partial class ItemRow : Control
     public partial bool IsMenuOpen { get; internal set; }
 
     /// <summary>
-    /// Gets the buttons of the <see cref="ItemsView{T, TKey}.ItemActions"/> while the row shows them, and otherwise <see langword="null"/>. A renderer gives them their place at the end of the
-    /// row, and draws them last.
+    /// Gets the buttons of the <see cref="ItemsView{T, TKey}.ItemActions"/>, or <see langword="null"/> as long as nobody has needed them. They are not visible while <see cref="ShowsActions"/> is
+    /// <see langword="false"/>. So a renderer always draws them, and gives them a place while they are shown.
     /// </summary>
-    public Visual? ActionsPart => ShowsActions ? Strip : null;
+    [Bindable(Kind = PropertyKind.Content)]
+    public partial Visual? ActionsPart { get; private set; }
 
-    /// <summary>Gets the buttons of the row, also while nobody sees them. A row that has never shown them has none.</summary>
-    internal ActionStrip? Strip { get; private set; }
+    internal ActionStrip? Strip => (ActionStrip?)Bind.ActionsPart.Peek();
 
     /// <summary>Gets whether the buttons lie over what the row shows. They do where the app makes all of it, so that nothing in it moves.</summary>
     internal virtual bool LetsActionsFloat => true;
@@ -86,7 +87,9 @@ public abstract partial class ItemRow : Control
             RemoveChild(old);
         }
 
-        AddChild(Strip = strip.IsVisible(() => ShowsActions));
+        strip.IsVisible(() => ShowsActions);
+        AddChild(strip);
+        ActionsPart = strip;
     }
 
     /// <summary>Gets what the row shows.</summary>

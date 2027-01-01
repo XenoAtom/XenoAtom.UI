@@ -25,7 +25,7 @@ internal static class RowShape
     /// <summary>Gives the actions of a row their place at its end, over what the row shows. In a high row or a tile they are at the top, beside its first line.</summary>
     public static void ArrangeActions(ArrangeContext context, ItemRow row)
     {
-        if (row.ActionsPart is not { } actions)
+        if (!row.ShowsActions || row.ActionsPart is not { } actions)
         {
             return;
         }

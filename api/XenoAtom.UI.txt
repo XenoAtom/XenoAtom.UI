@@ -2097,7 +2097,7 @@ sealed class ItemMenu<T>
   Func<T, bool>? ShownWhen { get; init; }
 
 abstract class ItemRow : Control
-  Visual? ActionsPart { get; }
+  [Bindable] Visual? ActionsPart { get; }
   Visual? Content { get; }
   [Bindable] int Index { get; }
   [Bindable] bool IsCurrent { get; }
