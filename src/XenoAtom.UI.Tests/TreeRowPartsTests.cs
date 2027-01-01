@@ -97,15 +97,15 @@ public sealed partial class TreeRowPartsTests
     [DataRow(100, 400, 0, 0, 100, 0, 0)]
     [DataRow(0, 400, 30, 40, 0, 0, 0)]
     public void Room_GoesToTheEndFirst_ThenToTheBadge(double room, double name, double badge, double end, double forName, double forBadge, double forEnd)
-        => Assert.AreEqual((forName, forBadge, forEnd), TreeShape.Share(room, name, badge, end));
+        => Assert.AreEqual((forName, forBadge, forEnd), TreeShape.Share(room, 80, name, badge, end));
 
     [TestMethod]
     [DataRow(200, 400, 30, 40, 70, 110, 0, 70, DisplayName = "The badge goes")]
     [DataRow(200, 60, 30, 40, 70, 60, 30, 70, DisplayName = "All have room")]
     [DataRow(200, 400, 0, 20, 70, 118, 0, 70, DisplayName = "The name gives some letters")]
     [DataRow(200, 400, 30, 40, 300, 80, 0, 108, DisplayName = "Actions go into the menu")]
-    public void Name_StaysAsItIs_WhenTheActionsCome(double room, double name, double badge, double end, double actions, double forName, double forBadge, double forActions)
-        => Assert.AreEqual((forName, forBadge, forActions), TreeShape.ShareWithActions(room, TreeShape.Share(room, name, badge, end), name, actions));
+    public void Name_StaysAsItIs_WhenTheActionsHaveRoom(double room, double name, double badge, double end, double actions, double forName, double forBadge, double forActions)
+        => Assert.AreEqual((forName, forBadge, forActions), TreeShape.ShareWithActions(room, 80, TreeShape.Share(room, 80, name, badge, end), name, actions));
 
     [TestMethod]
     public void AReader_HearsTheParts()

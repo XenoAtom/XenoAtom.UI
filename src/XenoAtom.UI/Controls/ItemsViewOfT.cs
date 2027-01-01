@@ -122,6 +122,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
     /// <remarks>
     /// A button is about the item of its row, whatever is selected. A menu for several items does not have it: <see cref="ItemMenu"/> has what is for all of them. A <see cref="LogView"/> and a
     /// <see cref="DocumentFlow"/> have rows without buttons, and throw an <see cref="InvalidOperationException"/> when they show them.
+    /// With a <see cref="BindableList{T}"/> the app can add and remove actions later.
     /// </remarks>
     [Bindable]
     public partial IReadOnlyList<ItemAction<T>> ItemActions { get; set; } = [];
@@ -272,10 +273,26 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
 
     State<T> IRowItems<T>.GetItemOf(ItemRow row) => ((Slot)row.Slot!).Item;
 
-    object? IRowItems<T>.GetKeyOf(ItemRow row) => row.Slot is Slot slot && row.Bind.Index.Peek() >= 0 ? slot.Key : null;
+    object IRowItems<T>.GetKeyOf(ItemRow row) => ((Slot)row.Slot!).Key;
 
-    IReadOnlyList<T>? IRowItems<T>.GetItemsWith(ItemRow row)
+    bool IRowItems<T>.HasKey(ItemRow row, object key) => row.Slot is Slot slot && row.Bind.Index.Peek() >= 0 && Bind.Selection.Peek().Comparer.Equals(slot.Key, (TKey)key);
+
+    bool IRowItems<T>.HasAll(object keys)
     {
+        foreach (var key in (TKey[])keys)
+        {
+            if (IndexOf(key) < 0)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    IReadOnlyList<T>? IRowItems<T>.GetItemsWith(ItemRow row, out object? keys)
+    {
+        keys = null;
         Sync();
         if (row.Bind.Index.Peek() is not (>= 0 and var index) || GetDraggedRows(index) is not { } rows)
         {
@@ -288,6 +305,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
             items[i] = _items[rows[i]];
         }
 
+        keys = Array.ConvertAll(items, GetKey);
         return items;
     }
 

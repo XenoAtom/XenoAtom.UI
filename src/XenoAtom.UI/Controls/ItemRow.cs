@@ -79,18 +79,25 @@ public abstract partial class ItemRow : Control
     /// <summary>Gets whether somebody writes in the row, where the buttons would be in the way.</summary>
     internal virtual bool IsEdited => false;
 
-    /// <summary>Gives the row its buttons.</summary>
-    internal void SetStrip(ActionStrip strip)
+    /// <summary>Gives the row its buttons, or takes them away.</summary>
+    internal void SetStrip(ActionStrip? strip)
     {
         if (Strip is { } old)
         {
+            ActionsPart = null;
             RemoveChild(old);
         }
 
-        strip.IsVisible(() => ShowsActions);
-        AddChild(strip);
-        ActionsPart = strip;
+        if (strip is not null)
+        {
+            strip.IsVisible(() => ShowsActions);
+            AddChild(strip);
+            ActionsPart = strip;
+        }
     }
+
+    /// <summary>Gets whether a press on something in the row is not about its item, so that nobody drags this from there.</summary>
+    internal virtual bool HasOwnPress(Visual pressed) => Strip?.IsSelfOrAround(pressed) == true;
 
     /// <summary>Gets what the row shows.</summary>
     public Visual? Content => GetOnlyChild();

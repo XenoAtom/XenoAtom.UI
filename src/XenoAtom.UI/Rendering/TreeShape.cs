@@ -12,9 +12,6 @@ internal static class TreeShape
     private const double ArrowGap = 5;
     private const double IconGap = 8;
 
-    // About ten letters of a name, so that somebody knows which item it is. A badge that leaves less room goes.
-    private const double Letters = 80;
-
     /// <summary>The space between the name and the badge.</summary>
     public const double PartGap = 8;
 
@@ -50,13 +47,14 @@ internal static class TreeShape
     /// A badge never comes back where the end has gone: that would be one more change while somebody pulls at the edge.
     /// </summary>
     /// <param name="room">The room for all of them.</param>
+    /// <param name="letters">What the name keeps, see <see cref="GetLetters"/>.</param>
     /// <param name="name">How wide the name would like to be.</param>
     /// <param name="badge">How wide the badge is, or 0 without one.</param>
     /// <param name="end">How wide the end is, or 0 without one.</param>
     /// <returns>The widths, without the gaps. A part that has no room is 0.</returns>
-    public static (double Name, double Badge, double End) Share(double room, double name, double badge, double end)
+    public static (double Name, double Badge, double End) Share(double room, double letters, double name, double badge, double end)
     {
-        var least = Math.Min(name, Letters);
+        var least = Math.Min(name, letters);
         (badge, end) = end <= room - least - EndGap ? (badge, end) : (end > 0 ? 0 : badge, 0);
         room -= end > 0 ? end + EndGap : 0;
         badge = badge > 0 && least + PartGap + badge <= room ? badge : 0;
@@ -66,21 +64,25 @@ internal static class TreeShape
     }
 
     /// <summary>
-    /// Gives the actions their width where the end was. The name stays as it is, so that no text moves while the pointer runs over the rows. The badge goes when it is in the way, and then the name
-    /// gives some of its letters.
+    /// Gives the actions their width where the end was. The name stays as it is when the end and the badge have left enough room, so that no text moves while the pointer runs over the rows. A name
+    /// that is in the way gives some of its letters.
     /// </summary>
     /// <param name="room">The room for all of them.</param>
+    /// <param name="letters">What the name keeps, see <see cref="GetLetters"/>.</param>
     /// <param name="parts">The widths without the actions.</param>
     /// <param name="name">How wide the name would like to be.</param>
     /// <param name="actions">How wide the actions would like to be. Those without room go into the menu.</param>
     /// <returns>The widths, with the one of the actions as the end.</returns>
-    public static (double Name, double Badge, double End) ShareWithActions(double room, (double Name, double Badge, double End) parts, double name, double actions)
+    public static (double Name, double Badge, double End) ShareWithActions(double room, double letters, (double Name, double Badge, double End) parts, double name, double actions)
     {
-        actions = Math.Min(actions, Math.Max(0, room - Math.Min(name, Letters) - EndGap));
+        actions = Math.Min(actions, Math.Max(0, room - Math.Min(name, letters) - EndGap));
         room = Math.Max(0, room - (actions > 0 ? actions + EndGap : 0));
         name = Math.Min(Math.Min(name, parts.Name), room);
         return (name, parts.Badge > 0 && name + PartGap + parts.Badge <= room ? parts.Badge : 0, actions);
     }
+
+    /// <summary>Gets how wide about ten letters of a name are, so that somebody knows which item it is. A badge that leaves less room goes.</summary>
+    public static double GetLetters(ThemeSizes sizes) => 5 * sizes.Icon;
 
     /// <summary>Gets where a press opens and closes the item. It is larger than the arrow, and as high as the row.</summary>
     public static RectF64 GetArrowTarget(double start, double height, ThemeSizes sizes) => new(Math.Max(0, start - 5), 0, GetIconStart(start, sizes) - 1, height);

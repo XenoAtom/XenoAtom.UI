@@ -118,7 +118,9 @@ var sideBar = new TreeView<Job, string>(jobs, static j => j.Name, static j => j.
 
 `ItemMenu` adds a button with three dots. The same menu opens with the right mouse button, with the menu key, and with a finger that stays on the row. The actions are at its top, so you write them only once. They also open as a menu when you have no `ItemMenu`, and when a narrow row has no room for all buttons.
 
-The function of `ItemMenu` gets all selected items when the row is one of them, and otherwise the item of the row. So one menu can offer "Rename" for one file, and "Delete 3 files" for several. An action is for one item, and is not in a menu for several.
+The function of `ItemMenu` gets all selected items when the row is one of them, and otherwise the item of the row. So one menu can offer "Rename" for one file, and "Delete 3 files" for several. An action is for one item, and is not in a menu for several. An action whose function returns a `Task` is off for its item until the task has ended.
+
+The menu closes when one of its items goes.
 
 Lists, tiles and selection lists have `ItemActions` and `ItemMenu` too.
 

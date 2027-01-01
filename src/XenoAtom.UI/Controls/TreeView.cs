@@ -39,6 +39,9 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
     private RowParts _parts;
     private (TreeRow Row, TextBox Editor, State<string> Text)? _edit;
 
+    // The marks that names have got.
+    private List<TextSpan[]>? _marks;
+
     /// <summary>Initializes a new instance of the <see cref="TreeView{T, TKey}"/> class for items of the app.</summary>
     /// <param name="items">The items that are in no other one.</param>
     /// <param name="getKey">Gets what is different for each item of the tree, such as its path or its number.</param>
@@ -378,21 +381,70 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
         return hasMarks ? name.Spans(() => FindMarks(name.Text, MarkedText)) : name;
     }
 
-    /// <summary>Finds the letters to mark in a text.</summary>
-    private static List<TextSpan>? FindMarks(string? text, string? letters)
+    /// <summary>Finds the letters to mark in a text. Many names have them at the same places, so that a scroll mostly finds marks that are there already.</summary>
+    private TextSpan[]? FindMarks(string? text, string? letters)
     {
+        // More marks in one name would help nobody, and more sets than this come only from very different names.
+        const int Most = 16;
+        const int MostSets = 256;
         if (string.IsNullOrEmpty(text) || string.IsNullOrEmpty(letters))
         {
             return null;
         }
 
-        List<TextSpan>? marks = null;
-        for (var start = 0; text.IndexOf(letters, start, StringComparison.OrdinalIgnoreCase) is >= 0 and var next; start = next + letters.Length)
+        Span<int> starts = stackalloc int[Most];
+        var count = 0;
+        for (var start = 0; count < Most && text.IndexOf(letters, start, StringComparison.OrdinalIgnoreCase) is >= 0 and var next; start = next + letters.Length)
         {
-            (marks ??= []).Add(new TextSpan(next, letters.Length) { Weight = 700, Color = ThemeColor.AccentInk });
+            starts[count++] = next;
         }
 
+        if (count == 0)
+        {
+            return null;
+        }
+
+        starts = starts[..count];
+        var sets = _marks ??= [];
+        foreach (var set in sets)
+        {
+            if (AreAt(set, starts, letters.Length))
+            {
+                return set;
+            }
+        }
+
+        if (sets.Count == MostSets)
+        {
+            sets.Clear();
+        }
+
+        var marks = new TextSpan[count];
+        for (var i = 0; i < count; i++)
+        {
+            marks[i] = new TextSpan(starts[i], letters.Length) { Weight = 700, Color = ThemeColor.AccentInk };
+        }
+
+        sets.Add(marks);
         return marks;
+
+        static bool AreAt(TextSpan[] set, ReadOnlySpan<int> starts, int length)
+        {
+            if (set.Length != starts.Length || set[0].Length != length)
+            {
+                return false;
+            }
+
+            for (var i = 0; i < set.Length; i++)
+            {
+                if (set[i].Start != starts[i])
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
     }
 
     private CheckBox? CreateCheck(State<T> item, TreeRow row)
@@ -444,7 +496,7 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
         {
             base.PressSpace(index, modifiers);
         }
-        else if (Rows.FindCurrent(index) is { } row && ((IRowItems<T>)this).GetItemsWith(row) is { } items && GetItem(index) is var item && checks.ShownWhen?.Invoke(item) != false)
+        else if (Rows.FindCurrent(index) is { } row && ((IRowItems<T>)this).GetItemsWith(row, out _) is { } items && GetItem(index) is var item && checks.ShownWhen?.Invoke(item) != false)
         {
             Turn(items, item);
         }
