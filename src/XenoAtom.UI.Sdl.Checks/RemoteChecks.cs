@@ -15,8 +15,8 @@ namespace XenoAtom.UI.Sdl.Checks;
 /// <summary>An app with a real window in another process, which a test or an agent drives through its endpoint.</summary>
 internal static class RemoteChecks
 {
-    /// <summary>The argument with which this program is the app.</summary>
-    public const string AppArgument = "remote-app";
+    /// <summary>The command with which this program is the app.</summary>
+    public const string AppCommand = "remote-app";
 
     public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("remote", IsDrivenFromOutside)];
 
@@ -41,7 +41,7 @@ internal static class RemoteChecks
 
     private static void IsDrivenFromOutside(CheckOptions options)
     {
-        using var app = RemoteApplication.Start(typeof(RemoteChecks).Assembly.Location, options.IsSoftware ? ["--app", AppArgument, "--software"] : ["--app", AppArgument]);
+        using var app = RemoteApplication.Start(typeof(RemoteChecks).Assembly.Location, [AppCommand, .. options.RendererArguments]);
         var host = app.Find(Role.TextBox, "Host");
         host.Fill("melody");
         host.Click();

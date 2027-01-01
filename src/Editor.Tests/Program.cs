@@ -11,16 +11,19 @@ internal static class Program
 {
     private static int Main(string[] args)
     {
-        var isChild = false;
         string? folder = null;
         string? scene = null;
-        var commandApp = new CommandApp("Editor.Tests", "Headless child host for Editor crash-recovery tests.")
+        var commandApp = new CommandApp("Editor.Tests", "Run the editor without a window, for a test that ends it at any moment")
         {
-            { "child", "Runs the headless child app.", _ => isChild = true },
+            new CommandUsage(),
+            "",
+            "Options:",
             new HelpOption(),
-            { "<folder>", "The folder for the child app.", v => folder = v },
-            { "<scene>", "The scene to run.", v => scene = v },
-            (_, _) => ValueTask.FromResult(isChild ? ChildApp.Run(folder!, scene!) : 1),
+            "",
+            "Arguments:",
+            { "<folder>", "Folder of the app", v => folder = v },
+            { "<scene>", "What the app does: write, save, full", v => scene = v, Validate.OneOf("write", "save", "full") },
+            (_, _) => ValueTask.FromResult(ChildApp.Run(folder!, scene!)),
         };
         return commandApp.RunAsync(args).AsTask().GetAwaiter().GetResult();
     }

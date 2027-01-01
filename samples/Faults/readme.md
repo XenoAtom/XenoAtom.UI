@@ -3,8 +3,8 @@
 A small app with six faults of the kind that people write. Use it to try the [tools for agents](../../doc/agents.md), or to learn what each fault looks like. The app is called *Stations*, and nothing in it names a fault.
 
 ```sh
-dotnet run              # with the GPU
-dotnet run -- --software  # with the CPU
+dotnet run                          # with the GPU
+dotnet run -- --renderer software   # with the CPU
 ```
 
 | What a person sees | Where | Why |

@@ -16,26 +16,38 @@ Desktop.UseParentConsole();
 
 string? app = null;
 string? starter = null;
-var isSoftware = false;
+var renderer = RendererKind.Default;
 var waits = false;
 
-var commandApp = new CommandApp("xenoatom-ui-inspector", "Shows a running XenoAtom.UI application or a recording.")
+var commandApp = new CommandApp("xenoatom-ui-inspector", "Look into a running app of XenoAtom.UI, or into a recording")
 {
     new CommandUsage(),
     "",
     "Options:",
-    { "software", "Draws with the processor.", v => isSoftware = v is not null },
-    { "wait", "Keeps the terminal until the window closes.", v => waits = v is not null },
-    { $"{ToolStart.WordOption}=", "The first of the two processes of the inspector.", v => starter = v, true },
+    { "r|renderer=", $"Draw with {{RENDERER}}: {EnumWrapper<RendererKind>.Names}", (EnumWrapper<RendererKind> v) => renderer = v },
+    { "wait", "Keep the terminal until the window closes", (bool v) => waits = v },
+    { $"{ToolStart.WordOption}=", "Word of the process that has started this one", v => starter = v, true },
     new HelpOption(),
     new VersionOption(),
     "",
     "Arguments:",
-    { "<target>?", "The name of a running app, the number of its process, or a recording file.", v => app = v },
-    (_, _) => waits || starter is not null || ToolStart.IsStartedByAgent
-        ? ValueTask.FromResult(Show())
+    { "<target>?", "Name of a running app, number of its process, or file with a recording. Without it, the only app that runs or a list", v => app = v },
+    (_, _) =>
+    {
+        if (app is not null && !File.Exists(app) && !RunningApp.Find(RunningApp.DefaultFolder).Any(running => InspectorWindow.IsWanted(running, app)))
+        {
+            throw new CommandException($"There is no running app and no file `{app}`.");
+        }
+
+        if (waits || starter is not null || ToolStart.IsStartedByAgent)
+        {
+            return ValueTask.FromResult(Show());
+        }
+
         // The other process starts in another folder.
-        : new ValueTask<int>(ToolStart.RunApartAsync([.. args.Select(argument => argument == app && File.Exists(argument) ? Path.GetFullPath(argument) : argument)])),
+        string[] target = app is null ? [] : ["--", File.Exists(app) ? Path.GetFullPath(app) : app];
+        return new ValueTask<int>(ToolStart.RunApartAsync([$"--renderer={renderer}", .. target]));
+    }
 };
 
 return await commandApp.RunAsync(args).ConfigureAwait(false);
@@ -43,7 +55,7 @@ return await commandApp.RunAsync(args).ConfigureAwait(false);
 int Show()
 {
     var info = new ApplicationInfo { AppId = "io.xenoatom.ui.inspector", Name = "XenoAtom.UI Inspector" };
-    return ToolStart.Run(starter, (isSoftware ? Desktop.Software : Desktop.Default).WithScreenReaders(), info, () =>
+    return ToolStart.Run(starter, renderer.CreatePlatform().WithScreenReaders(), info, () =>
     {
 #if DEBUG
         // An agent can look at the inspector too.

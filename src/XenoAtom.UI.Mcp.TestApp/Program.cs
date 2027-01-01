@@ -13,7 +13,7 @@ string? starterProgram = null;
 string? ordinaryKind = null;
 var lingerMs = 700;
 
-var commandApp = new CommandApp("XenoAtom.UI.Mcp.TestApp", "Headless test application for MCP server tests.")
+var commandApp = new CommandApp("XenoAtom.UI.Mcp.TestApp", "Run an app without a window, for the tests of the MCP server")
 {
     new CommandUsage(),
     "",
@@ -21,9 +21,9 @@ var commandApp = new CommandApp("XenoAtom.UI.Mcp.TestApp", "Headless test applic
     new HelpOption(),
     "",
     "Commands:",
-    new Command("starter", "Starts the app in another process and exits once it is running.")
+    new Command("starter", "Start the app in another process, and end when it runs")
     {
-        { "<program>", "Path to the test app assembly.", v => starterProgram = v },
+        { "<program>", "Path of this program", v => starterProgram = v },
         (_, _) =>
         {
             // Starts the app in another process and ends as soon as this is there, as some programs do.
@@ -37,12 +37,12 @@ var commandApp = new CommandApp("XenoAtom.UI.Mcp.TestApp", "Headless test applic
             return ValueTask.FromResult(0);
         }
     },
-    new Command("ordinary", "Runs an ordinary app scenario.")
+    new Command("ordinary", "Run an app as people write it")
     {
-        { "<kind>", "The scenario kind.", v => ordinaryKind = v },
+        { "<kind>", "Which one", v => ordinaryKind = v },
         (_, _) => ValueTask.FromResult(OrdinaryApp.Run(ordinaryKind!))
     },
-    new Command("fail", "Exits immediately with a startup failure.")
+    new Command("fail", "Fail at the start")
     {
         (_, _) =>
         {
@@ -50,21 +50,21 @@ var commandApp = new CommandApp("XenoAtom.UI.Mcp.TestApp", "Headless test applic
             return ValueTask.FromResult(3);
         }
     },
-    new Command("slow", "Starts the MCP endpoint well before the first picture.")
+    new Command("slow", "Start the endpoint long before the first picture")
     {
         (_, _) => ValueTask.FromResult(RunCounter(mode: "slow"))
     },
-    new Command("two", "Opens two windows.")
+    new Command("two", "Open two windows")
     {
         (_, _) => ValueTask.FromResult(RunCounter(mode: "two"))
     },
-    new Command("mute", "Disposes only the MCP endpoint when Crash is clicked.")
+    new Command("mute", "Let Crash end only the endpoint")
     {
         (_, _) => ValueTask.FromResult(RunCounter(mode: "mute"))
     },
-    new Command("linger", "Keeps the process alive briefly after closing the endpoint on crash.")
+    new Command("linger", "Let the process live a little longer than the endpoint after Crash")
     {
-        { "<milliseconds>?", "Duration to linger in milliseconds (default: 700).", (int v) => lingerMs = v },
+        { "<milliseconds>?", "How long (default: 700)", (int v) => lingerMs = v },
         (_, _) => ValueTask.FromResult(RunCounter(mode: "linger", lingerMs))
     },
     (_, _) => ValueTask.FromResult(RunCounter())

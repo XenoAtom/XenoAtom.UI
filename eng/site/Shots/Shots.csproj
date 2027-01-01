@@ -11,6 +11,7 @@
     <!-- A test takes the pictures again. -->
     <InternalsVisibleTo Include="XenoAtom.UI.Site.Tests" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <Compile Include="..\..\..\src\Renderers\RendererKind.cs" Link="%(Filename)%(Extension)" />
     <PackageReference Include="XenoAtom.CommandLine" />
     <PackageReference Include="XenoAtom.Drawing.Svg" />
     <PackageReference Include="XenoAtom.Reactive" GeneratePathProperty="true" />

@@ -14,15 +14,15 @@ dnx XenoAtom.UI.Gallery
 
 It needs the SDK of .NET 11, and runs on Windows, macOS and Linux. The terminal is free again when the window is open.
 
-| Option | |
+| Argument | |
 | :--- | :--- |
-| `--page Button` | Opens this page |
-| `--theme Aubade` | Starts with the light theme |
-| `--software` | Draws with the CPU |
+| `button` | Opens the page with this name |
+| `--theme aubade` | Starts with the light theme |
+| `--renderer software` | Draws with the CPU |
 | `--agent` | Lets an agent on your computer see and use the gallery, with [XenoAtom.UI.Mcp.Tool](https://xenoatom.github.io/ui/docs/agents/) |
 | `--wait` | Keeps the terminal until the window closes |
 | `--help` | Shows all options |
 
-Write options after `--`, as in `dnx XenoAtom.UI.Gallery -- --page Button`.
+Write them after `--`, as in `dnx XenoAtom.UI.Gallery -- button --theme aubade`.
 
 Ready for an app of your own? Begin with [the guide](https://xenoatom.github.io/ui/docs/first-app/).

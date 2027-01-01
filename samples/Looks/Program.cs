@@ -6,20 +6,21 @@ using Looks;
 using XenoAtom.CommandLine;
 using XenoAtom.UI;
 using XenoAtom.UI.Sdl;
+using XenoAtom.UI.Tools;
 
 Desktop.UseParentConsole();
-var isSoftware = false;
+var renderer = RendererKind.Default;
 
-var commandApp = new CommandApp("Looks", "Themes, skins, and custom renderers sample.")
+var commandApp = new CommandApp("Looks", "Sample with themes, skins and a renderer of its own")
 {
     new CommandUsage(),
     "",
     "Options:",
-    { "software", "Draws with the CPU.", _ => isSoftware = true },
+    { "r|renderer=", $"Draw with {{RENDERER}}: {EnumWrapper<RendererKind>.Names}", (EnumWrapper<RendererKind> v) => renderer = v },
     new HelpOption(),
     (_, _) =>
     {
-        Application.Run(isSoftware ? Desktop.Software : Desktop.Default, MainWindow.Create);
+        Application.Run(renderer.CreatePlatform(), MainWindow.Create);
         return ValueTask.FromResult(0);
     }
 };

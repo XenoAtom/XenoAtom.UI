@@ -2,10 +2,12 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.CommandLine;
 using XenoAtom.Drawing.Metal;
 using XenoAtom.Graphics;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Metal;
+using XenoAtom.UI.Tools;
 
 namespace XenoAtom.UI.Sdl.Checks;
 
@@ -18,8 +20,19 @@ internal static class Renderers
     /// <summary>Gets whether the GPU draws with Metal, and not with Vulkan.</summary>
     public static bool IsMetal => MetalGraphics.IsSupported && Environment.GetEnvironmentVariable(VulkanVariable) is null;
 
-    /// <summary>Takes Vulkan also on a Mac that has Metal.</summary>
-    public static void UseVulkan() => Environment.SetEnvironmentVariable(VulkanVariable, "1");
+    /// <summary>Takes Vulkan also on a Mac that has Metal, when somebody asks for it.</summary>
+    /// <exception cref="CommandOptionException">Somebody asks for Metal, and this computer has none.</exception>
+    public static void Use(RendererKind renderer)
+    {
+        if (renderer == RendererKind.Vulkan)
+        {
+            Environment.SetEnvironmentVariable(VulkanVariable, "1");
+        }
+        else if (renderer == RendererKind.Metal && !MetalGraphics.IsSupported)
+        {
+            throw new CommandOptionException("Metal needs a Mac with Apple silicon and macOS 26.", "renderer");
+        }
+    }
 
     public static IWindowPlatform Create(bool isSoftware) => isSoftware ? Desktop.Software : IsMetal ? Desktop.Metal : Desktop.Vulkan;
 
