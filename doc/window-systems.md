@@ -230,6 +230,10 @@ When the driver loses the GPU, all windows get their last frame again on a new d
 
 `XenoAtom.UI.Vulkan` has what a window system needs to show frames with Vulkan. `VulkanGraphics` is the GPU for all windows, and `VulkanPresenter` shows the frames of one window. A window system with a GPU device of its own gives `VulkanGraphics` that device, or a file and a function that creates the device with what the file has from earlier runs. A compositor gives `VulkanPresenter` a function that creates its own swapchain, and `LastChanges` says which pixels of a frame are new. `Present` answers `Later` when no image is free, and with a `Patience` it waits that long first.
 
+## Metal
+
+`XenoAtom.UI.Metal` has what a window system needs to show frames with Metal, on a Mac with Apple silicon and macOS 26: `MetalGraphics` for all windows, and `MetalPresenter` for the `CAMetalLayer` of one window. It says with `ImageReady` when an image is free after the answer `Later`, and with `Rest` it gives back what only the next frame needs. An app that is not native has its assemblies and those of Pomme on each system, which is about 14 MB, and only a Mac loads them. A native program has them only where it can use them.
+
 ## Your own
 
 `XenoAtom.UI` knows no window system. One implements two interfaces of `XenoAtom.UI.Hosting`, and calls two others:

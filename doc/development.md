@@ -12,7 +12,8 @@ dotnet test -c Release
 | :--- | :--- |
 | `XenoAtom.UI` | Visuals, phases, controls, renderers, themes, input, hosting |
 | `XenoAtom.UI.Generators` | The generator of the fluent methods and the [analyzers](https://xenoatom.github.io/ui/docs/warnings/). They are in the package `XenoAtom.UI` |
-| `XenoAtom.UI.Vulkan` | Shows frames with the GPU |
+| `XenoAtom.UI.Vulkan` | Shows frames with the GPU and Vulkan |
+| `XenoAtom.UI.Metal` | Shows frames with the GPU of a Mac with Apple silicon and macOS 26. See [its size](window-systems.md#metal) |
 | `XenoAtom.UI.Sdl` | Windows with SDL |
 | `XenoAtom.UI.AccessKit` | Connects a window with the [screen readers](screen-readers.md) of the system |
 | `XenoAtom.UI.Sdl.Checks` | Checks SDL on real windows, without a person: see [below](#real-windows) |
