@@ -95,8 +95,9 @@ internal sealed class RowActionsPart<T> : RowActions<T>
 
         foreach (var row in _list.Rows.Rows)
         {
-            var shows = (ReferenceEquals(row, pointed) || ReferenceEquals(row, menuRow) || ReferenceEquals(row, keyRow))
-                && row is { Kind: RowKind.Item, IsLifted: false, IsEdited: false } && _list.HasMenuFor(row);
+            // Each row is asked first whether somebody writes in it. So its readers stay the same while the pointer goes from row to row, and nothing is allocated for them.
+            var shows = row is { Kind: RowKind.Item, IsLifted: false, IsEdited: false }
+                && (ReferenceEquals(row, pointed) || ReferenceEquals(row, menuRow) || ReferenceEquals(row, keyRow)) && _list.HasMenuFor(row);
             if (shows && !ReferenceEquals(row.Strip?.Look, _look))
             {
                 row.SetStrip(CreateStrip(row));

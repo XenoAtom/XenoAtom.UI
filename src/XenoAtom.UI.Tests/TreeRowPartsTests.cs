@@ -179,17 +179,26 @@ public sealed partial class TreeRowPartsTests
         };
         using var app = TestApplication.Show(tree);
         app.MovePointer(new PointF64(100, 100));
-        var step = 0;
-        for (var i = 0; i < 5; i++)
+
+        // Down and up in the middle of the list. At its start it puts some rows away, and what reads their values comes back with them. The counting always begins at the same step.
+        for (var i = 0; i < 50; i++)
         {
-            app.Allocations(Scroll);
+            Scroll(3);
         }
 
-        Assert.AreEqual(0, app.Allocations(Scroll));
-
-        void Scroll()
+        var step = 0;
+        for (var i = 0; i < 400; i++)
         {
-            app.Send(new InputEvent { Kind = InputEventKind.PointerScrolled, Position = new PointF64(100, 100), Scroll = new ScrollDelta(0, ++step % 200 < 100 ? 3 : -3) });
+            ScrollOn();
+        }
+
+        Assert.AreEqual(0, app.Allocations(ScrollOn));
+
+        void ScrollOn() => Scroll(step++ % 200 < 100 ? 3 : -3);
+
+        void Scroll(double lines)
+        {
+            app.Send(new InputEvent { Kind = InputEventKind.PointerScrolled, Position = new PointF64(100, 100), Scroll = new ScrollDelta(0, lines) });
             app.FinishMotion();
         }
     }
