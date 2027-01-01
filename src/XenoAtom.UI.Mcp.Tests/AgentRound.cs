@@ -84,7 +84,8 @@ internal static class AgentRound
     /// <summary>Does all gestures, and tells what the app has afterwards.</summary>
     /// <param name="app">The endpoint of the app.</param>
     /// <param name="pace">How fast the agent is.</param>
-    public static async Task<string> PlayAsync(IInspectedApp app, string pace)
+    /// <param name="commandKey">The key for copying and pasting in this app. With the windows of a Mac it is "System".</param>
+    public static async Task<string> PlayAsync(IInspectedApp app, string pace, string commandKey = "Control")
     {
         await app.IntroduceAsync(new AgentRequest("Claude"));
         var text = new StringBuilder();
@@ -92,7 +93,7 @@ internal static class AgentRound
         {
             // A row has no id, so the agent looks for its number in the tree.
             var nodes = (await app.GetTreeAsync(new TreeQuery())).Nodes;
-            InputStep[] found = [.. steps.Select(step => step.Node is [not '#', ..] row ? step with { Node = nodes.First(node => node.Role == nameof(Role.ListItem) && node.Name == row).Node } : step)];
+            InputStep[] found = [.. steps.Select(step => step.Modifiers is not null ? step with { Modifiers = commandKey } : step.Node is [not '#', ..] row ? step with { Node = nodes.First(node => node.Role == nameof(Role.ListItem) && node.Name == row).Node } : step)];
             var result = await app.InputAsync(new InputRequest(InputKind.Steps, Steps: found, Pace: pace));
             text.Append(what).Append(": ").AppendLine(result is { IsDone: true, Note: null } ? "done" : $"not done, {result.Note}").Append(await DescribeAsync(app));
         }

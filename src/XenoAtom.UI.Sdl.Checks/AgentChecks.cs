@@ -81,7 +81,7 @@ internal static class AgentChecks
 
     private static async Task PlayAsync(IInspectedApp app)
     {
-        var actual = (await AgentRound.PlayAsync(app, InputPace.Person)).ReplaceLineEndings("\n").Split('\n');
+        var actual = (await AgentRound.PlayAsync(app, InputPace.Person, OperatingSystem.IsMacOS() ? "System" : "Control")).ReplaceLineEndings("\n").Split('\n');
         var expected = (await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Round.txt"))).ReplaceLineEndings("\n").Split('\n');
         var same = actual.AsSpan().CommonPrefixLength(expected);
         if (same < actual.Length || same < expected.Length)
