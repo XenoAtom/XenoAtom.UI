@@ -292,6 +292,10 @@ void TurnAll() { }
 // only for: src/XenoAtom.UI/Controls/ToolBar.cs
 Command undo = null!, redo = null!, cut = null!, copy = null!, paste = null!, find = null!;
 
+// only for: src/XenoAtom.UI/Controls/TreeItems.cs
+Disk disk = null!;
+sealed record Disk(BindableList<Folder> Folders);
+
 // only for: src/XenoAtom.UI/Controls/TreeView.cs
 Disk disk = null!;
 sealed record Disk(BindableList<Folder> Folders);
