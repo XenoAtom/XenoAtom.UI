@@ -12,8 +12,6 @@ Try the controls in the gallery, start a project from a template, and read a sam
 dnx XenoAtom.UI.Demo.Gallery
 ```
 
-{{ include "gallery-before-release.md" }}
-
 ![The Gallery: a list of controls on the left, the start page, and settings for the look on the right](../img/shots/gallery-light.webp)
 
 The gallery shows every control. Change its properties, try it with another theme or a larger text, and copy its code. One command is enough: you need the SDK of .NET 11, and no project.

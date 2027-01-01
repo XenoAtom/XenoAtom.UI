@@ -14,7 +14,7 @@ The maintainers answer in the report. A fix comes with an advisory that names yo
 
 ## Which versions
 
-There is no release yet. Until then, fixes go into the branch `main`.
+Fixes go into the newest version on [nuget.org](https://www.nuget.org/packages/XenoAtom.UI/). Older versions get none, so update before you report a problem.
 
 ## What belongs here
 

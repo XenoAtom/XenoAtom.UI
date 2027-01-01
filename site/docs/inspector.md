@@ -12,8 +12,6 @@ dnx XenoAtom.UI.Mcp.Tool inspect
 
 ![The inspector: the tree at the left, the properties of a progress bar in the middle, a picture of the app at the right](../img/shots/inspector-light.webp)
 
-{{ include "tool-before-release.md" }}
-
 If several apps are running, it shows a list. The terminal is free again when the window is open.
 
 ## Prepare the app

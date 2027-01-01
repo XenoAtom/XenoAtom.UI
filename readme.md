@@ -1,4 +1,4 @@
-# XenoAtom.UI [![ci](https://github.com/XenoAtom/XenoAtom.UI/actions/workflows/ci.yml/badge.svg)](https://github.com/XenoAtom/XenoAtom.UI/actions/workflows/ci.yml)
+# XenoAtom.UI [![ci](https://github.com/XenoAtom/XenoAtom.UI/actions/workflows/ci.yml/badge.svg)](https://github.com/XenoAtom/XenoAtom.UI/actions/workflows/ci.yml) [![NuGet](https://img.shields.io/nuget/v/XenoAtom.UI.svg)](https://www.nuget.org/packages/XenoAtom.UI/)
 
 <img align="right" width="160px" height="160px" src="https://raw.githubusercontent.com/XenoAtom/XenoAtom.UI/main/img/XenoAtom.UI.png">
 
@@ -8,8 +8,18 @@ It is powered by [XenoAtom.Drawing](https://xenoatom.github.io/drawing/), a fast
 
 It is made for Windows, macOS and Linux, and for [XenoAtom.Melody](https://github.com/XenoAtom/XenoAtom.Melody), an operating system written in C#.
 
-> [!NOTE]
-> This project is in development. There is no package yet. Once there is one, `dnx XenoAtom.UI.Demo.Gallery` shows you all controls, and each of the [samples](https://xenoatom.github.io/ui/samples/) starts in the same way.
+See all controls, without a project. Each of the [samples](https://xenoatom.github.io/ui/samples/) starts in the same way:
+
+```sh
+dnx XenoAtom.UI.Demo.Gallery
+```
+
+Or begin [your first app](https://xenoatom.github.io/ui/docs/first-app/):
+
+```sh
+dotnet new install XenoAtom.UI.Templates
+dotnet new xenoui -n MyApp
+```
 
 ![The sample Files: a folder with pictures](https://raw.githubusercontent.com/XenoAtom/XenoAtom.UI/main/site/img/shots/files-light-1500.webp)
 

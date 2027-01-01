@@ -6,8 +6,6 @@ title: Your first app
 
 In ten minutes, you build a window with a button that counts, a test for it, and a native program to share.
 
-{{ include "before-release.md" }}
-
 ## Create it
 
 You need the [.NET 11 SDK](https://dotnet.microsoft.com/download). In a terminal, run:
