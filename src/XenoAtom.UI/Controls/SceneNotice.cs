@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.Drawing.Text;
 using XenoAtom.Reactive;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Layout;
@@ -18,7 +19,7 @@ internal sealed class SceneNotice : Structure
         SetContent(new SceneNoticeLines(
             new TextBlock { Kind = TextKind.Subheading, TextAlign = TextAlign.Center, HorizontalAlignment = HorizontalAlignment.Center }.Text(() => error is null ? UIStrings.Of(view).SceneIsNotSupported : UIStrings.Of(view).SceneHasFailed),
             new TextBlock { Color = ThemeColor.InkSoft, TextAlign = TextAlign.Center, HorizontalAlignment = HorizontalAlignment.Center }.Text(() => error?.Message ?? UIStrings.Of(view).SceneNeedsGraphics),
-            error is null ? null : new Button(new TextBlock().Text(() => UIStrings.Of(view).TryAgain)) { HorizontalAlignment = HorizontalAlignment.Center }.Click(view.Retry)));
+            error is null ? null : new Button(new TextBlock { Wrapping = TextWrapping.NoWrap, MaxLines = 1 }.Text(() => UIStrings.Of(view).TryAgain)) { HorizontalAlignment = HorizontalAlignment.Center }.Click(view.Retry)));
     }
 
     /// <inheritdoc/>
