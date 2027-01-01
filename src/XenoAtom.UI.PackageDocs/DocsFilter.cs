@@ -74,6 +74,13 @@ public sealed class DocsFilter
         }
     }
 
+    /// <summary>Finds the comments that others need and that a file does not have.</summary>
+    /// <param name="all">The file of the compiler.</param>
+    /// <param name="docs">The file for others.</param>
+    /// <returns>A sentence for each.</returns>
+    public IEnumerable<string> FindMissing(XDocument all, XDocument docs)
+        => GetMembers(all).Select(GetId).Where(IsVisible).Except(GetMembers(docs).Select(GetId)).Select(static id => $"{id} is not in the docs, and others can use it.");
+
     private static IEnumerable<XElement> GetMembers(XDocument docs) => docs.Root!.Elements("members").Elements("member");
 
     private static string GetId(XElement member) => (string)member.Attribute("name")!;
@@ -82,7 +89,8 @@ public sealed class DocsFilter
     {
         foreach (var member in around.GetMembers())
         {
-            if (member is not INamespaceSymbol && member.GetDocumentationCommentId() is { } id)
+            // Two members can have one id, such as overloads that only differ in a function pointer. Then the one that others can use counts.
+            if (member is not INamespaceSymbol && member.GetDocumentationCommentId() is { } id && !(_symbols.TryGetValue(id, out var other) && PublicSymbols.IsVisible(other)))
             {
                 _symbols[id] = member;
             }

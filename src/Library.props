@@ -28,6 +28,16 @@
     <None Include="$(MSBuildThisFileDirectory)../readme.md" Pack="true" PackagePath="/" Visible="false" />
   </ItemGroup>
 
+  <!-- The package that a pack has written. NuGet shortens a version such as 1.2.3.0 in its name, so only NuGet knows it. -->
+  <Target Name="SetPackedFile">
+    <ItemGroup>
+      <_PackedFileItem Include="@(NuGetPackOutput)" Condition="'%(Extension)' == '.nupkg'" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_PackedFile>@(_PackedFileItem->'%(FullPath)')</_PackedFile>
+    </PropertyGroup>
+  </Target>
+
   <!--
     The skills for agents that a package brings, from the folder skills/: a project names its ones in the property PackageSkills. doc/development.md, "Skills",
     says more. An installer looks for them at this place, and says nothing when they are missing, so a package without them is not made.
@@ -42,20 +52,19 @@
       <TfmSpecificPackageFile Include="$(MSBuildThisFileDirectory)../skills/%(_PackageSkill.Identity)/references/*.md" PackagePath="skills/%(_PackageSkill.Identity)/references/" />
     </ItemGroup>
   </Target>
-  <Target Name="CheckSkills" AfterTargets="Pack" Condition="'$(PackageSkills)' != ''">
+  <Target Name="CheckSkills" AfterTargets="Pack" DependsOnTargets="SetPackedFile" Condition="'$(PackageSkills)' != ''">
     <PropertyGroup>
-      <_SkillsPackage>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(PackageOutputPath)', '$(PackageId).$(PackageVersion).nupkg'))</_SkillsPackage>
       <_SkillsFolder>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'package-skills'))</_SkillsFolder>
     </PropertyGroup>
     <RemoveDir Directories="$(_SkillsFolder)" />
-    <Unzip SourceFiles="$(_SkillsPackage)" DestinationFolder="$(_SkillsFolder)" Include="skills/*" />
+    <Unzip SourceFiles="$(_PackedFile)" DestinationFolder="$(_SkillsFolder)" Include="skills/*" />
     <ItemGroup>
       <_ExpectedSkill Include="$(PackageSkills)" />
       <_ExpectedSkillFile Include="$(MSBuildThisFileDirectory)../skills/%(_ExpectedSkill.Identity)/**/*" />
       <_PackedSkillFile Include="$(_SkillsFolder)skills/**/*" />
     </ItemGroup>
-    <Error Condition="!Exists('$(_SkillsFolder)skills/%(_ExpectedSkill.Identity)/SKILL.md')" Text="$(_SkillsPackage) does not have the skill %(_ExpectedSkill.Identity)." />
-    <Error Condition="'@(_ExpectedSkillFile->Count())' != '@(_PackedSkillFile->Count())'" Text="$(_SkillsPackage) has @(_PackedSkillFile->Count()) files of skills, and not @(_ExpectedSkillFile->Count())." />
+    <Error Condition="!Exists('$(_SkillsFolder)skills/%(_ExpectedSkill.Identity)/SKILL.md')" Text="$(_PackedFile) does not have the skill %(_ExpectedSkill.Identity)." />
+    <Error Condition="'@(_ExpectedSkillFile->Count())' != '@(_PackedSkillFile->Count())'" Text="$(_PackedFile) has @(_PackedSkillFile->Count()) files of skills, and not @(_ExpectedSkillFile->Count())." />
   </Target>
 
   <!--
@@ -69,11 +78,14 @@
     <TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);UsePackageDocs</TargetsForTfmSpecificBuildOutput>
   </PropertyGroup>
   <Target Name="SetPackageDocs" Condition="'$(PackAsTool)' != 'true' and '$(PackageType)' != 'Template'">
+    <!-- Without the properties of the package, which this project does not know. -->
+    <MSBuild Projects="$(MSBuildThisFileDirectory)XenoAtom.UI.PackageDocs/XenoAtom.UI.PackageDocs.csproj" Targets="GetTargetPath" RemoveProperties="TargetFramework;RuntimeIdentifier;SelfContained;PublishAot">
+      <Output TaskParameter="TargetOutputs" PropertyName="_PackageDocsTool" />
+    </MSBuild>
     <PropertyGroup>
       <_PackageDocsFolder>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'package-docs'))</_PackageDocsFolder>
       <_PackageDocs>$(_PackageDocsFolder)$(AssemblyName).xml</_PackageDocs>
       <_PackageDocsReferences>$(_PackageDocsFolder)references.txt</_PackageDocsReferences>
-      <_PackageDocsTool>$(MSBuildThisFileDirectory)XenoAtom.UI.PackageDocs/bin/$(Configuration)/net11.0/XenoAtom.UI.PackageDocs.dll</_PackageDocsTool>
       <_PackageDocsCommand>"$(DOTNET_HOST_PATH)" "$(_PackageDocsTool)"</_PackageDocsCommand>
     </PropertyGroup>
   </Target>
@@ -87,8 +99,8 @@
     <WriteLinesToFile File="$(_PackageDocsReferences)" Lines="@(ReferencePath)" Overwrite="true" />
     <Exec Command="$(_PackageDocsCommand) write &quot;$(TargetPath)&quot; &quot;$(_PackageDocsReferences)&quot; &quot;$(_PackageDocs)&quot;" />
   </Target>
-  <Target Name="CheckPackageDocs" AfterTargets="Pack" DependsOnTargets="SetPackageDocs" Condition="'$(PackAsTool)' != 'true' and '$(PackageType)' != 'Template'">
-    <Exec Command="$(_PackageDocsCommand) check &quot;$(TargetPath)&quot; &quot;$(_PackageDocsReferences)&quot; &quot;$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(PackageOutputPath)', '$(PackageId).$(PackageVersion).nupkg'))&quot;" />
+  <Target Name="CheckPackageDocs" AfterTargets="Pack" DependsOnTargets="SetPackageDocs;SetPackedFile" Condition="'$(PackAsTool)' != 'true' and '$(PackageType)' != 'Template'">
+    <Exec Command="$(_PackageDocsCommand) check &quot;$(TargetPath)&quot; &quot;$(_PackageDocsReferences)&quot; &quot;$(_PackedFile)&quot;" />
   </Target>
 
   <!--

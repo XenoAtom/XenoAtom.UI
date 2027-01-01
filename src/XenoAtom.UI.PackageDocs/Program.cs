@@ -10,15 +10,15 @@ using Microsoft.CodeAnalysis;
 using XenoAtom.UI.PackageDocs;
 
 // write <assembly> <references> <new file>   Writes the XML docs beside the assembly again, with only what others can use.
-// check <assembly> <references> <package>    Looks at the XML docs in the package.
+// check <assembly> <references> <package>    Compares the XML docs in the package with those beside the assembly.
 // <references> is a file with a path in each line. Each problem is an error of MSBuild.
 var (command, assembly, references, target) = (args[0], args[1], args[2], args[3]);
 var filter = new DocsFilter(MetadataReference.CreateFromFile(assembly), File.ReadLines(references).Select(static path => MetadataReference.CreateFromFile(path)));
 var source = Path.ChangeExtension(assembly, ".xml");
-XDocument docs;
+var docs = XDocument.Load(source, LoadOptions.PreserveWhitespace);
+IEnumerable<string> missing = [];
 if (command == "write")
 {
-    docs = XDocument.Load(source, LoadOptions.PreserveWhitespace);
     filter.RemoveHidden(docs);
 }
 else
@@ -33,10 +33,12 @@ else
     }
 
     using var stream = entry.Open();
+    var all = docs;
     docs = XDocument.Load(stream);
+    missing = filter.FindMissing(all, docs);
 }
 
-var problems = filter.FindProblems(docs).ToArray();
+var problems = filter.FindProblems(docs).Concat(missing).ToArray();
 foreach (var problem in problems)
 {
     Console.Error.WriteLine($"{source}: error XAD0002: {problem}");

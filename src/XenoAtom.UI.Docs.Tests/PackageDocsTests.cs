@@ -25,7 +25,7 @@ public sealed class PackageDocsTests
         filter.RemoveHidden(docs);
         var problems = filter.FindProblems(docs).ToArray();
         Assert.IsEmpty(problems, string.Join('\n', problems));
-        Assert.AreNotEqual(0, docs.Descendants("member").Count());
+        Assert.IsEmpty(filter.FindMissing(XDocument.Load(Path.ChangeExtension(path, ".xml")), docs));
     }
 
     [TestMethod]
@@ -144,10 +144,49 @@ public sealed class PackageDocsTests
             filter.FindProblems(docs).ToArray());
     }
 
+    [TestMethod]
+    public void Missing_AreCommentsThatOthersNeed()
+    {
+        var (filter, docs) = Compile("""
+            /// <summary>1</summary>
+            public class Shown
+            {
+                /// <summary>2</summary>
+                public void Do() { }
+                /// <summary>-</summary>
+                internal void Hidden() { }
+            }
+            """);
+        var all = new XDocument(docs);
+        filter.RemoveHidden(docs);
+        Assert.IsEmpty(filter.FindMissing(all, docs));
+        docs.Descendants("member").Last().Remove();
+        CollectionAssert.AreEqual(new[] { "M:Shown.Do is not in the docs, and others can use it." }, filter.FindMissing(all, docs).ToArray());
+    }
+
+    [TestMethod]
+    [DataRow("public", "internal")]
+    [DataRow("internal", "public")]
+    public void Filter_KeepsTheTextOfAnIdThatIsAlsoHidden(string first, string second)
+    {
+        var (filter, docs) = Compile($$"""
+            /// <summary>Has two methods.</summary>
+            public unsafe class Shown
+            {
+                /// <summary>Sets it.</summary>
+                {{first}} void Set(delegate*<int, void> value) { }
+                /// <summary>Sets it.</summary>
+                {{second}} void Set(delegate*<long, void> value) { }
+            }
+            """);
+        filter.RemoveHidden(docs);
+        Assert.Contains("M:Shown.Set()", docs.Descendants("member").Select(static member => (string)member.Attribute("name")!));
+    }
+
     private static (DocsFilter Filter, XDocument Docs) Compile(string source)
     {
         MetadataReference[] references = [.. s_references.Select(static path => MetadataReference.CreateFromFile(path))];
-        var compilation = CSharpCompilation.Create("Shown", [CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(documentationMode: DocumentationMode.Diagnose))], references, new(OutputKind.DynamicallyLinkedLibrary));
+        var compilation = CSharpCompilation.Create("Shown", [CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(documentationMode: DocumentationMode.Diagnose))], references, new(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true));
         using var assembly = new MemoryStream();
         using var docs = new MemoryStream();
         var result = compilation.Emit(assembly, xmlDocumentationStream: docs);
