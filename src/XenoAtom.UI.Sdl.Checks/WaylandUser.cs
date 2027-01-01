@@ -276,6 +276,8 @@ internal sealed unsafe partial class WaylandUser : RealUser
     private static int GetNumber(Key key) => key switch
     {
         >= Key.A and <= Key.Z => 16 + "qwertyuiop[]\n~asdfghjkl;'`~\\zxcvbnm".IndexOf((char)('a' + (key - Key.A))),
+        Key.D0 => 11,
+        >= Key.D1 and <= Key.D9 => 2 + (key - Key.D1),
         >= Key.F1 and <= Key.F10 => 59 + (key - Key.F1),
         Key.Escape => 1,
         Key.Backspace => 14,
