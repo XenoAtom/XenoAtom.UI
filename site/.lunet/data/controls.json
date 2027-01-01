@@ -4081,9 +4081,14 @@
         "shot": "control-cell-grid-1"
       },
       {
+        "title": "Groups of rows and columns",
+        "text": "The visitors of museums in thousands. The buttons at the edge show the quarters of a year and the cities of a country, or only their sums.",
+        "shot": "control-cell-grid-2"
+      },
+      {
         "title": "From a function",
         "text": "One line is enough for cells that only show a text.",
-        "shot": "control-cell-grid-2"
+        "shot": "control-cell-grid-3"
       }
     ],
     "properties": [
@@ -4193,6 +4198,10 @@
       {
         "keys": "A click on a title, or on the corner",
         "text": "Selects the row, the column or everything"
+      },
+      {
+        "keys": "Alt+Shift+Up, Alt+Shift+Down",
+        "text": "Close and open the group of rows, or else of columns, in which the cell is"
       },
       {
         "keys": "A drag at the end of a title",

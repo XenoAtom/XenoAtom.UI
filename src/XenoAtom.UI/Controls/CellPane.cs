@@ -9,6 +9,12 @@ namespace XenoAtom.UI.Controls;
 /// <summary>A part of a <see cref="CellGrid"/> that goes together when it is scrolled, such as the titles of the rows, or the cells of the rows that stay. It has the tiles near the view.</summary>
 internal sealed partial class CellPane : Visual
 {
+    public const int RowNumbersSlot = (int)CellArea.ColumnOutlines + 1;
+
+    public const int ColumnNumbersSlot = RowNumbersSlot + 1;
+
+    public const int SlotCount = ColumnNumbersSlot + 1;
+
     private readonly CellSurface _surface;
     private readonly List<CellTile> _tiles = [];
     private readonly CellCover? _cover;
@@ -19,7 +25,7 @@ internal sealed partial class CellPane : Visual
         (_surface, RowPart, ColumnPart) = (surface, rows, columns);
         HorizontalAlignment = HorizontalAlignment.Stretch;
         VerticalAlignment = VerticalAlignment.Stretch;
-        if (Area != CellArea.Corner)
+        if (Area is CellArea.Cells or CellArea.ColumnTitles or CellArea.RowTitles)
         {
             AddChild(_cover = new CellCover(this, surface));
         }
@@ -45,9 +51,20 @@ internal sealed partial class CellPane : Visual
     public static CellArea GetArea(CellPartKind rows, CellPartKind columns) => (rows, columns) switch
     {
         (CellPartKind.Titles, CellPartKind.Titles) => CellArea.Corner,
+        (CellPartKind.Outlines, CellPartKind.Outlines) => CellArea.None,
+        (_, CellPartKind.Outlines) => CellArea.RowOutlines,
+        (CellPartKind.Outlines, _) => CellArea.ColumnOutlines,
         (CellPartKind.Titles, _) => CellArea.ColumnTitles,
         (_, CellPartKind.Titles) => CellArea.RowTitles,
         _ => CellArea.Cells,
+    };
+
+    /// <summary>Gets a number for what it shows. All parts with the same one have the same source.</summary>
+    public int Slot => (RowPart.Kind, ColumnPart.Kind) switch
+    {
+        (CellPartKind.Titles, CellPartKind.Outlines) => RowNumbersSlot,
+        (CellPartKind.Outlines, CellPartKind.Titles) => ColumnNumbersSlot,
+        _ => (int)Area,
     };
 
     /// <summary>Gets or sets what it shows.</summary>
@@ -59,8 +76,8 @@ internal sealed partial class CellPane : Visual
     /// <summary>Gets or sets how wide a # is in the look of the last number that had no room.</summary>
     public (ThemeText Look, double Width) HashWidth { get; set; }
 
-    /// <summary>Gets whether there are lines between the cells. Titles always have them.</summary>
-    public bool ShowsLines => Area != CellArea.Cells || _surface.Grid.ShowsLines;
+    /// <summary>Gets whether there are lines between the cells. Titles always have them, and groups never.</summary>
+    public bool ShowsLines => Area is CellArea.Cells ? _surface.Grid.ShowsLines : Area is CellArea.ColumnTitles or CellArea.RowTitles or CellArea.Corner;
 
     /// <summary>Gets a number that changes when all tiles have to be drawn again.</summary>
     [Bindable]

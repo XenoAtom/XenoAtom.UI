@@ -86,6 +86,38 @@ The user drags the end of a title to change a size. A double-click there makes i
 grid.Frozen = new CellPanes(Rows: 1, Columns: 2, RowsAtEnd: 1);
 ```
 
+The user can also drag the titles of selected rows or columns to another place. For that, say in `CanMoveLines` that it is allowed, and change your data and the axis in `MoveLines`.
+
+## Group rows and columns
+
+A group hides its rows when the user closes it, and the row with the sum stays:
+
+```csharp
+(string Place, int Visitors)[] visits =
+[
+    ("Bergen", 48), ("Oslo", 330), ("Trondheim", 41), ("Norway", 419),
+    ("Kyoto", 260), ("Tokyo", 890), ("Japan", 1150), ("Both", 1569),
+];
+var museums = new CellGrid(CellSource.Create(visits.Length, 2, cell => cell.Column == 0
+    ? visits[cell.Row].Place
+    : visits[cell.Row].Visitors.ToString("N0"))) { Name = "Visitors" };
+
+var groups = museums.Source.Rows.Outlines;
+groups.Group(first: 0, count: 3);
+groups.Group(first: 4, count: 2);
+groups.Close(index: 4, level: 1);
+```
+
+![Visitors of museums. A line beside the titles goes from Bergen to the sum of Norway, and the cities of Japan are closed](../img/shots/cell-grids-groups-light.webp)
+
+The buttons are beside the titles, and the numbers above them show all groups up to a level, as `ShowLevels` does. Columns have `Outlines` too.
+
+- **Groups in groups:** call `Group` for a range around others. Each line can be in up to 8.
+- **Two groups side by side** need a row between them. Without one, they are one group.
+- **A sum before its group:** set `IsSummaryFirst`.
+
+Groups follow when you insert or remove rows. Without a mouse, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd> closes the group of the active cell, and <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↓</kbd> opens it.
+
 ## Titles
 
 Without any code, the titles are `A`, `B`, `C` and `1`, `2`, `3`. They are a source too, so they can have several lines, colors and merged cells. Give yours the axis of the sheet:
@@ -247,6 +279,16 @@ grid.EditBar = bar;
 ```csharp
 var months = new CellRange(row: 0, column: 1, rowCount: 5, columnCount: 3);
 grid.Marks.Add(new CellMark(grid.Source, months, ThemeColor.Ok) { HasGround = true });
+```
+
+## Put a control on the cells
+
+A `CellPin` holds any control above a range, such as a chart. It scrolls with its cells, and follows when rows are inserted before it:
+
+```csharp
+var chart = new LineChart { Name = "Rain" };
+var place = new CellRange(row: 6, column: 1, rowCount: 8, columnCount: 4);
+grid.Pins.Add(new CellPin(grid.Source, place, chart));
 ```
 
 ## Switch between sheets

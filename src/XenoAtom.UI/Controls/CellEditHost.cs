@@ -76,7 +76,7 @@ internal sealed class CellEditHost(CellSurface surface) : CellHost(surface)
     {
         foreach (var part in lines.Parts)
         {
-            if (part.Kind != CellPartKind.Titles && !part.Axis.IsHidden(line) && part.Axis.CountVisibleBefore(line) - part.FirstNumber is >= 0 and var number && number < part.Count)
+            if (part.HasCells && !part.Axis.IsHidden(line) && part.Axis.CountVisibleBefore(line) - part.FirstNumber is >= 0 and var number && number < part.Count)
             {
                 return part;
             }

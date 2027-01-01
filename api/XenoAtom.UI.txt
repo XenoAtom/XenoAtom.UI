@@ -1466,12 +1466,13 @@ sealed class CanvasNodeMovedEventArgs : RoutedEventArgs
 
 readonly record struct CellAddress(CellSource Source, CellPosition Cell)
 
-enum CellArea { None, Cells, ColumnTitles, RowTitles, Corner }
+enum CellArea { None, Cells, ColumnTitles, RowTitles, Corner, RowOutlines, ColumnOutlines }
 
 sealed class CellAxis
   CellAxis(int count, double defaultSize)
   int Count { get; }
   double DefaultSize { get; set; }
+  CellOutlines Outlines { get; }
   int Find(double position)
   double GetSize(int index)
   double GetStart(int index)
@@ -1616,6 +1617,22 @@ sealed class CellMerges : IEnumerable<CellRange>
   bool Remove(CellRange range)
   bool Touches(CellRange range)
 
+readonly record struct CellOutline(int First, int Count, int Level, bool IsOpen)
+
+[Flags] enum CellOutlineParts { None, LineBefore, LineAfter, Close = 4, Open = 8 }
+
+sealed class CellOutlines // only the library creates one
+  const int MostLevels = 8
+  bool IsSummaryFirst { get; set; }
+  int LevelCount { get; }
+  void Close(int index, int level)
+  CellOutline? Find(int index, int level)
+  int GetLevel(int index)
+  void Group(int first, int count)
+  void Open(int index, int level)
+  void ShowLevels(int count)
+  void Ungroup(int first, int count)
+
 readonly record struct CellPanes(int Rows = 0, int Columns = 0, int RowsAtEnd = 0, int ColumnsAtEnd = 0)
 
 sealed class CellPin
@@ -1693,10 +1710,12 @@ abstract class CellSource
   void Invalidate(CellRange range)
   virtual bool IsEmpty(CellPosition cell)
   virtual string? MoveLines(CellAxis axis, int first, int count, int newIndex)
+  virtual void OpenOutline(CellAxis axis, CellOutline outline, bool isOpen)
   virtual bool Press(CellPosition cell, in CellPress press)
   virtual bool ResizeLines(CellAxis axis, int first, int count, double size)
   virtual string? SetText(CellPosition cell, string text)
   abstract void Show(CellPosition cell, in CellWriter writer)
+  virtual void ShowOutlineLevels(CellAxis axis, int count)
   virtual string? Write(CellChange change)
 
 abstract class CellStrip : Control
@@ -1727,6 +1746,7 @@ sealed record CellViewState(CellPosition First, IReadOnlyList<CellRange> Ranges,
 
 readonly ref struct CellWriter
   ThemeSizes Sizes { get; }
+  Theme Theme { get; }
   void Border(CellEdges edges, ThemeColor color)
   void Border(CellEdges edges, ThemeColor color, CellLine line)
   void Check(bool isOn, bool canChange)
@@ -4862,6 +4882,7 @@ abstract class CellRenderer : ControlRenderer<CellStrip>
   protected virtual void DrawGround(CellStrip control, DrawContext context, RectF64 place)
   protected abstract void DrawLamp(CellStrip control, DrawContext context, RectF64 place, LampState state)
   protected virtual void DrawMark(CellStrip control, DrawContext context, RectF64 place, ThemeColor color, bool isDashed, bool hasGround)
+  protected virtual void DrawOutline(CellStrip control, DrawContext context, RectF64 place, CellOutlineParts parts)
   protected virtual void DrawSelectedTitle(CellStrip control, DrawContext context, RectF64 place, bool isWhole)
   protected virtual void DrawSelection(CellStrip control, DrawContext context, RectF64 place)
   protected virtual void DrawSelectionFrame(CellStrip control, DrawContext context, RectF64 place, bool isActive)

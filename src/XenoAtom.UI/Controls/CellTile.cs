@@ -317,7 +317,9 @@ internal sealed partial class CellTile(CellPane pane, CellBlock rows, CellBlock 
     private void Show(DrawContext context, CellRenderer renderer, CellSource source, CellPosition cell, RectF64 place, CellPass pass)
     {
         (_pass, _place) = (pass, Mirror(place));
-        (_room, _isTooLong) = ((place.Left + Side, place.Right - Side - 1), false);
+        // The numbers of the levels are in narrow cells without lines.
+        var side = Area is CellArea.RowOutlines or CellArea.ColumnOutlines ? 0 : Side;
+        (_room, _isTooLong) = ((place.Left + side, place.Right - side - 1), false);
         if (place.Width > 0 && place.Height > 0)
         {
             source.Show(cell, pass is CellPass.DrawLong or CellPass.DrawCut ? new CellWriter(this, renderer, context, isTextOnly: true) : new CellWriter(this, renderer, context));

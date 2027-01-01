@@ -103,10 +103,22 @@ internal sealed class CellReader : Visual
             {
                 semantics.Actions |= SemanticActions.SetValue;
             }
+
+            if (grid.FindActiveOutline(isOpen: true) is var open && grid.FindActiveOutline(isOpen: false) is var closed && (open ?? closed) is not null)
+            {
+                semantics.States |= closed is null ? SemanticStates.Expanded : SemanticStates.Collapsed;
+                semantics.Actions |= (open is null ? SemanticActions.None : SemanticActions.Collapse) | (closed is null ? SemanticActions.None : SemanticActions.Expand);
+            }
         }
 
         /// <inheritdoc/>
         protected internal override bool OnAction(in SemanticRequest request)
-            => request.Action == SemanticActions.SetValue && request.Value is { } text && _reader._surface.Grid.WriteActive(text);
+            => request.Action switch
+            {
+                SemanticActions.SetValue => request.Value is { } text && _reader._surface.Grid.WriteActive(text),
+                SemanticActions.Expand => _reader._surface.Grid.OpenActive(isOpen: true),
+                SemanticActions.Collapse => _reader._surface.Grid.OpenActive(isOpen: false),
+                _ => base.OnAction(request),
+            };
     }
 }

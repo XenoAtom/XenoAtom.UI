@@ -81,7 +81,7 @@ internal sealed class CellPinHost : CellHost
         var seen = (Start: double.PositiveInfinity, End: double.NegativeInfinity);
         foreach (var part in lines.Parts)
         {
-            if (part.Kind != CellPartKind.Titles && number < last && number < part.FirstNumber + part.Count && last > part.FirstNumber)
+            if (part.HasCells && number < last && number < part.FirstNumber + part.Count && last > part.FirstNumber)
             {
                 found = found is null || part.Kind == CellPartKind.Scrolled ? part : found;
                 seen = (Math.Min(seen.Start, part.Seen.Start), Math.Max(seen.End, part.Seen.End));

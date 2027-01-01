@@ -156,6 +156,8 @@ public partial class CellGrid
         e.IsHandled = true;
         switch (e.Key)
         {
+            case Key.Up or Key.Down when modifiers == (KeyModifiers.Alt | KeyModifiers.Shift) && OpenActive(e.Key == Key.Down):
+                break;
             case Key.Up or Key.Down or Key.Left or Key.Right when !isAlt:
                 var direction = e.Key switch
                 {
@@ -695,6 +697,11 @@ public partial class CellGrid
         }
 
         var area = begin?.Area ?? CellPane.GetArea(rowPart.Kind, columnPart.Kind);
+        if (area is CellArea.None or CellArea.RowOutlines or CellArea.ColumnOutlines)
+        {
+            return null;
+        }
+
         var source = _surface.GetPane(rowPart.Kind, columnPart.Kind)?.Source;
         var cell = new CellPosition(row, column);
         var merged = source?.Merges?.Find(cell) ?? new CellRange(cell);

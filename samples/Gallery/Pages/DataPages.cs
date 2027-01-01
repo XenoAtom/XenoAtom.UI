@@ -295,6 +295,12 @@ internal static class DataPages
                     (grid.Height, grid.HorizontalAlignment) = (328, HorizontalAlignment.Stretch);
                     return grid;
                 }),
+                new("Groups of rows and columns", "The visitors of museums in thousands. The buttons at the edge show the quarters of a year and the cities of a country, or only their sums.", static () =>
+                {
+                    var grid = CellSheets.CreatePivot(CultureInfo.InvariantCulture);
+                    (grid.Height, grid.HorizontalAlignment) = (404, HorizontalAlignment.Stretch);
+                    return grid;
+                }),
                 new("From a function", "One line is enough for cells that only show a text.", static () =>
                     new CellGrid(CellSource.Create(10_000, 10_000, static cell => ((cell.Row + 1) * (cell.Column + 1)).ToString("N0", CultureInfo.InvariantCulture)))
                     {
@@ -320,6 +326,7 @@ internal static class DataPages
                 ("The handle at the corner of a selection", "Fills more cells: numbers count on, and all else is repeated"),
                 ("The frame of a selection", "Moves the cells, and copies them with Ctrl"),
                 ("A click on a title, or on the corner", "Selects the row, the column or everything"),
+                ("Alt+Shift+Up, Alt+Shift+Down", "Close and open the group of rows, or else of columns, in which the cell is"),
                 ("A drag at the end of a title", "Makes the row or the column larger or smaller"),
                 ("A double click there", "Gives it the size of its content"),
             ],

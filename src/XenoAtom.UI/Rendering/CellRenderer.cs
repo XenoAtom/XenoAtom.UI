@@ -126,6 +126,70 @@ public abstract class CellRenderer : ControlRenderer<CellStrip>
         context.Icon(isExpanded ? Icons.ChevronDown : Icons.ChevronRight, place, !control.IsEffectivelyEnabled ? ThemeColor.InkOff : control.IsSelected ? ThemeColor.InkSoft : ThemeColor.InkFaint);
     }
 
+    /// <summary>Draws what belongs to a group of rows or columns in a <see cref="CellGrid"/>: its line, and the button that opens and closes it.</summary>
+    /// <param name="control">The cells. Its <see cref="CellStrip.Area"/> tells whether these are groups of rows or of columns.</param>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="place">The place of a row or column at one level.</param>
+    /// <param name="parts">What is there.</param>
+    protected internal virtual void DrawOutline(CellStrip control, DrawContext context, RectF64 place, CellOutlineParts parts)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        const double Button = 13;
+        var isForRows = control.Area == CellArea.RowOutlines;
+        var (isButton, isOpen) = ((parts & (CellOutlineParts.Open | CellOutlineParts.Close)) != 0, (parts & CellOutlineParts.Close) != 0);
+        var (hasBefore, hasAfter) = ((parts & CellOutlineParts.LineBefore) != 0, (parts & CellOutlineParts.LineAfter) != 0);
+        if (!isForRows && control.IsRightToLeft)
+        {
+            (hasBefore, hasAfter) = (hasAfter, hasBefore);
+        }
+
+        var center = new PointF64(Math.Floor(place.Left + (place.Width / 2)), Math.Floor(place.Top + (place.Height / 2)));
+        var half = Math.Floor(Math.Min(Button, Math.Min(place.Width, place.Height) - 2) / 2);
+        var line = ThemeColor.LineStrong;
+        var (start, middle, end) = isForRows ? (place.Top, center.Y, place.Bottom) : (place.Left, center.X, place.Right);
+        var gap = isButton ? half : 0;
+        if (hasBefore)
+        {
+            Draw(context, start, middle - gap + (isButton ? 0 : 1), 0, 1);
+        }
+
+        if (hasAfter)
+        {
+            Draw(context, middle + gap + (isButton ? 1 : 0), end, 0, 1);
+        }
+
+        if (!isButton)
+        {
+            if (hasBefore != hasAfter)
+            {
+                // The end of the group: a short line to the side where the titles are.
+                Draw(context, middle, middle + 1, 0, isForRows && control.IsRightToLeft ? -4 : 5);
+            }
+
+            return;
+        }
+
+        var box = RectF64.FromSize(center.X - half, center.Y - half, (2 * half) + 1, (2 * half) + 1);
+        context.Fill(box, 2, ThemeColor.Key);
+        context.Outline(box, 2, 1, line);
+        var reach = Math.Max(1, half - 3);
+        context.Fill(RectF64.FromSize(center.X - reach, center.Y, (2 * reach) + 1, 1), ThemeColor.Ink);
+        if (!isOpen)
+        {
+            context.Fill(RectF64.FromSize(center.X, center.Y - reach, 1, (2 * reach) + 1), ThemeColor.Ink);
+        }
+
+        void Draw(DrawContext context, double from, double to, double side, double width)
+        {
+            if (to > from)
+            {
+                var across = isForRows ? center.X : center.Y;
+                var (near, far) = (Math.Min(across + side, across + side + width), Math.Max(across + side, across + side + width));
+                context.Fill(isForRows ? new RectF64(near, from, far, to) : new RectF64(from, near, to, far), line);
+            }
+        }
+    }
+
     /// <summary>Draws a mark around the cell to which the keys have gone.</summary>
     /// <param name="control">The cells.</param>
     /// <param name="context">What it draws with.</param>

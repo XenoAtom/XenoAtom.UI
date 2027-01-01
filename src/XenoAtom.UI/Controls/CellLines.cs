@@ -15,7 +15,7 @@ internal sealed class CellLines
     private double _scale = 1;
     private long _changes = -1;
     private long _titleChanges = -1;
-    private (int Count, int CountAtEnd, CellAxis? Titles, double Viewport) _last;
+    private (int Count, int CountAtEnd, CellAxis? Titles, CellAxis? Outlines, int Levels, double Viewport) _last;
 
     // The line that the hand makes larger or smaller. Its axis hears of it when the hand lets go.
     private (int Line, double Size)? _held;
@@ -27,7 +27,7 @@ internal sealed class CellLines
     // How far the lines were scrolled then.
     private double _seen;
 
-    public CellLines() => _parts = [new(this, CellPartKind.Titles), new(this, CellPartKind.Start), new(this, CellPartKind.Scrolled), new(this, CellPartKind.End)];
+    public CellLines() => _parts = [new(this, CellPartKind.Titles), new(this, CellPartKind.Start), new(this, CellPartKind.Scrolled), new(this, CellPartKind.End), new(this, CellPartKind.Outlines)];
 
     public CellAxis? Axis { get; private set; }
 
@@ -35,8 +35,8 @@ internal sealed class CellLines
 
     public CellPart Scrolled => _parts[(int)CellPartKind.Scrolled];
 
-    /// <summary>Gets the length of all: the titles, and all lines.</summary>
-    public double Extent => _parts[0].Length + _parts[1].Length + _parts[2].Length + _parts[3].Length;
+    /// <summary>Gets the length of all: the levels of the groups, the titles, and all lines.</summary>
+    public double Extent => _parts[0].Length + _parts[1].Length + _parts[2].Length + _parts[3].Length + _parts[4].Length;
 
     /// <summary>Gets how long the view of the lines is that are scrolled.</summary>
     public double ScrolledView => Math.Max(0, Scrolled.Seen.End - Scrolled.Seen.Start);
@@ -93,6 +93,7 @@ internal sealed class CellLines
     /// <summary>Takes the lines as they are now.</summary>
     /// <param name="axis">The rows or the columns.</param>
     /// <param name="titles">The lines of the titles in this direction, or <see langword="null"/>.</param>
+    /// <param name="outlines">The levels of the groups of the other direction, or <see langword="null"/>.</param>
     /// <param name="count">How many stay at the start.</param>
     /// <param name="countAtEnd">How many stay at the end.</param>
     /// <param name="viewport">The length of the view, with everything that stays.</param>
@@ -100,7 +101,7 @@ internal sealed class CellLines
     /// <param name="scale">The pixels for a unit.</param>
     /// <param name="shift">How far the lines have gone that the user sees, because something before them has changed.</param>
     /// <returns>Whether something is another one.</returns>
-    public bool Sync(CellAxis axis, CellAxis? titles, int count, int countAtEnd, double viewport, double zoom, double scale, out double shift)
+    public bool Sync(CellAxis axis, CellAxis? titles, CellAxis? outlines, int count, int countAtEnd, double viewport, double zoom, double scale, out double shift)
     {
         shift = 0;
         FirstMoved = int.MaxValue;
@@ -115,7 +116,7 @@ internal sealed class CellLines
             areTitlesKnown = titles.TryGetChanges(ref _titleChanges, out titleChanges);
         }
 
-        var last = (count, countAtEnd, titles, viewport);
+        var last = (count, countAtEnd, titles, outlines, outlines?.Count ?? 0, viewport);
         if (isKnown && changes.IsEmpty && areTitlesKnown && titleChanges.IsEmpty && last == _last && zoom == _zoom && scale == _scale && !_isHeldNew)
         {
             return false;
@@ -139,7 +140,7 @@ internal sealed class CellLines
         var all = axis.Count;
         count = Math.Clamp(count, 0, all);
         countAtEnd = Math.Clamp(countAtEnd, 0, all - count);
-        var room = viewport - (titles is null ? 0 : Visual.Round(titles.Length * zoom, scale)) - RoomToScroll;
+        var room = viewport - (titles is null ? 0 : Visual.Round(titles.Length * zoom, scale)) - (outlines is null ? 0 : Visual.Round(outlines.Length * zoom, scale)) - RoomToScroll;
         if (GetEdge(axis, all) > room + RoomToScroll)
         {
             countAtEnd = countAtEnd > 0 && GetEdge(axis, all) - GetEdge(axis, all - countAtEnd) + GetEdge(axis, count) > room ? 0 : countAtEnd;
@@ -147,15 +148,19 @@ internal sealed class CellLines
         }
 
         _parts[0].Set(titles ?? axis, 0, titles?.Count ?? 0);
+        _parts[4].Set(outlines ?? axis, 0, outlines?.Count ?? 0);
         _parts[1].Set(axis, 0, count);
         _parts[2].Set(axis, count, all - countAtEnd);
         _parts[3].Set(axis, all - countAtEnd, all);
-        var (before, atEnd) = (_parts[0].Length + _parts[1].Length, _parts[3].Length);
+        var titlesAt = _parts[4].Length;
+        var cellsAt = titlesAt + _parts[0].Length;
+        var (before, atEnd) = (cellsAt + _parts[1].Length, _parts[3].Length);
         var end = Math.Max(before, Math.Min(viewport - atEnd, before + Scrolled.Length));
-        _parts[1].Place = _parts[0].Length;
+        (_parts[0].Place, _parts[1].Place) = (titlesAt, cellsAt);
         (_parts[2].Place, _parts[3].Place) = (before, end);
-        _parts[0].Seen = (0, Math.Min(viewport, _parts[0].Length));
-        _parts[1].Seen = (_parts[0].Length, Math.Min(viewport, before));
+        _parts[4].Seen = (0, Math.Min(viewport, titlesAt));
+        _parts[0].Seen = (titlesAt, Math.Min(viewport, cellsAt));
+        _parts[1].Seen = (cellsAt, Math.Min(viewport, before));
         _parts[2].Seen = (before, end);
         _parts[3].Seen = (end, Math.Min(viewport, end + atEnd));
         if (!isOtherAxis && all > 0 && _anchor is { Inside: var inside })

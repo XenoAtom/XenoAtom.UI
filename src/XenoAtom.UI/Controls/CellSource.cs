@@ -203,6 +203,36 @@ public abstract class CellSource
         return true;
     }
 
+    /// <summary>The user opens or closes a group of rows or columns. A source that loads the lines of a group only then begins with it here.</summary>
+    /// <param name="axis">Either <see cref="Rows"/> or <see cref="Columns"/>.</param>
+    /// <param name="outline">The group as it is now.</param>
+    /// <param name="isOpen">Whether it opens.</param>
+    /// <remarks>The base class calls <see cref="CellOutlines.Open"/> or <see cref="CellOutlines.Close"/>. Without this the group stays as it is.</remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="axis"/> is <see langword="null"/>.</exception>
+    public virtual void OpenOutline(CellAxis axis, CellOutline outline, bool isOpen)
+    {
+        ArgumentNullException.ThrowIfNull(axis);
+        if (isOpen)
+        {
+            axis.Outlines.Open(outline.First, outline.Level);
+        }
+        else
+        {
+            axis.Outlines.Close(outline.First, outline.Level);
+        }
+    }
+
+    /// <summary>The user opens all groups up to a level, and closes the others.</summary>
+    /// <param name="axis">Either <see cref="Rows"/> or <see cref="Columns"/>.</param>
+    /// <param name="count">How many levels are open.</param>
+    /// <remarks>The base class calls <see cref="CellOutlines.ShowLevels"/>.</remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="axis"/> is <see langword="null"/>.</exception>
+    public virtual void ShowOutlineLevels(CellAxis axis, int count)
+    {
+        ArgumentNullException.ThrowIfNull(axis);
+        axis.Outlines.ShowLevels(count);
+    }
+
     /// <summary>Gets whether somebody can move rows or columns to another place. By default nobody can. When somebody can, the titles of selected ones are held and dragged.</summary>
     /// <param name="axis">Either <see cref="Rows"/> or <see cref="Columns"/>.</param>
     /// <returns>Whether <see cref="MoveLines"/> can do it.</returns>

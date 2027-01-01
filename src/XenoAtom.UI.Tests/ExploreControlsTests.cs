@@ -158,6 +158,9 @@ public sealed class ExploreControlsTests
         twigGrid.Bind.TreeColumn.BindTo(new Computed<DataGridColumn?>(() => count.Value % 5 == 3 ? twigGrid.Columns[count.Value % 3] : null));
         var sheet = new CellGridTests.Sheet(60, 30);
         sheet.Merge(new CellRange(2, 1, 2, 2));
+        sheet.Rows.Outlines.Group(1, 2);
+        sheet.Rows.Outlines.Group(0, 6);
+        sheet.Columns.Outlines.Group(1, 2);
         sheet.Set(4, 0, "A text that goes over others", new CellTextStyle { Long = LongText.OverEmpty });
         var cellGrid = new CellGrid(sheet) { Name = "Sheet", Width = 260, Height = 150 }.ShowsLines(() => count.Value % 2 == 0).ShowsRowTitles(() => count.Value % 5 != 4)
             .Frozen(() => new CellPanes(count.Value % 3, count.Value / 2 % 2, count.Value / 3 % 2, count.Value / 4 % 2));

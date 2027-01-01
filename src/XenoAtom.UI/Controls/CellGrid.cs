@@ -43,6 +43,7 @@ public partial class CellGrid : Control, ICellTexts
     private CellSource? _shown;
     private (CellSource Cells, CellTitles Columns, CellTitles Rows)? _ownTitles;
     private (CellSource Columns, CellSource Rows, CellTitles Corner)? _ownCorner;
+    private CellOutlineBars? _outlines;
 
     // Where the app wants to go. The next frame does it, when all sizes are known.
     private (CellRange Range, Motion Motion)? _target;
@@ -124,7 +125,7 @@ public partial class CellGrid : Control, ICellTexts
             {
                 foreach (var columns in _surface.Columns.Parts)
                 {
-                    if (rows.Kind != CellPartKind.Titles && columns.Kind != CellPartKind.Titles && GetSeen(rows, offset.Y) is var (firstRow, lastRow) && GetSeen(columns, offset.X) is var (first, last))
+                    if (rows.HasCells && columns.HasCells && GetSeen(rows, offset.Y) is var (firstRow, lastRow) && GetSeen(columns, offset.X) is var (first, last))
                     {
                         ranges.Add(CellRange.FromEnds(firstRow, first, lastRow + 1, last + 1));
                     }
@@ -277,7 +278,7 @@ public partial class CellGrid : Control, ICellTexts
             var needed = 0d;
             foreach (var part in across.Parts)
             {
-                var asked = part.Kind != CellPartKind.Titles ? source : isColumn ? parts.ColumnTitles : parts.RowTitles;
+                var asked = part.HasCells ? source : part.Kind == CellPartKind.Outlines ? null : isColumn ? parts.ColumnTitles : parts.RowTitles;
                 foreach (var block in asked is null ? [] : part.Blocks)
                 {
                     for (var i = 0; i < block.Count; i++)
@@ -423,6 +424,7 @@ public partial class CellGrid : Control, ICellTexts
     {
         var source = Source ?? throw new InvalidOperationException($"{nameof(Source)} is null. A grid always needs cells.");
         var parts = GetParts(source);
+        parts = parts with { Outlines = GetOutlines(parts) };
         var isOther = _shown is not null && !ReferenceEquals(_shown, source);
         if (isOther)
         {
@@ -512,7 +514,14 @@ public partial class CellGrid : Control, ICellTexts
 
     internal void OnSurfacePressed(ref PointerEvent e)
     {
-        if (e.Button != PointerButton.Left || HitTestSurface(e.GetPosition(_surface)) is not { SeamAxis: { } axis, SeamLine: var line })
+        var hit = HitTestSurface(e.GetPosition(_surface));
+        if (hit.Area is CellArea.RowOutlines or CellArea.ColumnOutlines)
+        {
+            PressOutlines(hit, ref e);
+            return;
+        }
+
+        if (e.Button != PointerButton.Left || hit is not { SeamAxis: { } axis, SeamLine: var line })
         {
             SelectByPress(ref e);
             return;
@@ -611,6 +620,11 @@ public partial class CellGrid : Control, ICellTexts
         }
 
         var area = CellPane.GetArea(rowPart.Kind, columnPart.Kind);
+        if (area is CellArea.None or CellArea.RowOutlines or CellArea.ColumnOutlines)
+        {
+            return area == CellArea.None ? default : new CellHit(area, new CellPosition(rowPart.Kind == CellPartKind.Titles ? -1 : row, columnPart.Kind == CellPartKind.Titles ? -1 : column));
+        }
+
         var cell = new CellPosition(row, column);
         cell = _surface.GetPane(rowPart.Kind, columnPart.Kind)?.Source?.Merges?.Find(cell)?.Start ?? cell;
         var seam = area switch
@@ -652,7 +666,7 @@ public partial class CellGrid : Control, ICellTexts
         (double Start, double End)? found = null;
         foreach (var part in lines.Parts)
         {
-            if (part.Kind == CellPartKind.Titles || part.Count == 0)
+            if (!part.HasCells || part.Count == 0)
             {
                 continue;
             }
