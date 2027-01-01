@@ -1997,6 +1997,7 @@ sealed class DataGrid<T, TKey> : ItemsView<T, TKey> where TKey : notnull
   [Bindable] bool IsEditing { get; }
   [Bindable] Func<T, ThemeColor?>? RowFill { get; set; }
   [Bindable] bool ShowsFilters { get; set; }
+  [Bindable] bool ShowsFooter { get; set; }
   BindableList<DataGridSort> Sorts { get; }
   [Bindable] bool SortsItems { get; set; }
   [Bindable] DataGridColumn? TreeColumn { get; set; }
@@ -2026,7 +2027,7 @@ abstract class DataGridCellEditor<T>
 
 abstract class DataGridCells : CellStrip
   bool IsFrozen { get; }
-  DataGridRow Row { get; }
+  DataGridRow? Row { get; }
 
 abstract class DataGridColumn
   [Bindable] TextAlign? Align { get; set; }
@@ -2035,6 +2036,8 @@ abstract class DataGridColumn
   [Bindable] [DefaultValue(true)] bool CanResize { get; set; }
   [Bindable] [DefaultValue(true)] bool CanSort { get; set; }
   [Bindable] [DefaultValue("")] string Filter { get; set; }
+  Func<string>? Footer { get; init; }
+  [Bindable] string? Group { get; set; }
   [Bindable] [DefaultValue(true)] bool IsVisible { get; set; }
   string Name { get; }
   [Bindable] int Priority { get; set; }
@@ -2050,6 +2053,15 @@ abstract class DataGridColumn<T> : DataGridColumn
   protected abstract string GetText(T item)
   protected abstract void Show(T item, in CellWriter cell)
   protected virtual void Toggle(T item)
+
+sealed class DataGridFooter : Control // only the library creates one
+  void ArrangeTexts(ArrangeContext context, RectF64 place)
+  void DrawTexts(DrawContext context)
+  SizeHints MeasureTexts(MeasureContext context)
+
+sealed class DataGridGroupTitle : Control // only the library creates one
+  Visual Label { get; }
+  [Bindable] string Text { get; }
 
 sealed class DataGridHeader : Control // only the library creates one
   void ArrangeTitles(ArrangeContext context)
@@ -2432,6 +2444,7 @@ abstract class ItemsView : Control
   [Bindable] int CurrentIndex { get; }
   [Bindable] Func<Visual>? EmptyContent { get; set; }
   Visual EmptyPart { get; }
+  Visual? FooterPart { get; }
   [Bindable] [DefaultValue(NaN)] double GroupHeaderHeight { get; set; }
   [Bindable] ListHeaderKind GroupHeaderKind { get; set; }
   Visual? HeaderPart { get; }
@@ -2756,6 +2769,7 @@ sealed class NumberColumn<T, TValue> : ValueColumn<T, TValue> where TValue : str
   Func<State<TValue>, Visual>? Editor { get; init; }
   [StringSyntax("NumericFormat")] string? Format { get; init; }
   Func<T, bool>? HasValue { get; init; }
+  NumberSummary Summary { get; init; }
   string? Unit { get; init; }
 
 sealed class NumberProperty<T> : Property<T> where T : struct, INumber<T>, IMinMaxValue<T>
@@ -2764,6 +2778,8 @@ sealed class NumberProperty<T> : Property<T> where T : struct, INumber<T>, IMinM
   T Minimum { get; init; }
   T Step { get; init; }
   string? Unit { get; init; }
+
+enum NumberSummary { None, Sum, Average, Minimum, Maximum }
 
 readonly record struct Page<T>(IReadOnlyList<T> Items, int Total)
 
@@ -5008,6 +5024,10 @@ class DraftCompletionRow : TimbreCompletionRow
   DraftCompletionRow()
   static DraftCompletionRow Default { get; }
 
+class DraftDataGridFooter : TimbreDataGridFooter
+  DraftDataGridFooter()
+  static DraftDataGridFooter Default { get; }
+
 class DraftDataGridHeader : TimbreDataGridHeader
   DraftDataGridHeader()
   static DraftDataGridHeader Default { get; }
@@ -5476,6 +5496,8 @@ class Skin
   virtual ControlRenderer<ComboRow> GetComboRow(ComboRow row)
   virtual ControlRenderer<CommandRow> GetCommandRow(CommandRow row)
   virtual ControlRenderer<CompletionRow> GetCompletionRow(CompletionRow row)
+  virtual ControlRenderer<DataGridFooter> GetDataGridFooter(DataGridFooter footer)
+  virtual ControlRenderer<DataGridGroupTitle> GetDataGridGroupTitle(DataGridGroupTitle title)
   virtual ControlRenderer<DataGridHeader> GetDataGridHeader(DataGridHeader header)
   virtual ControlRenderer<DataGridRow> GetDataGridRow(DataGridRow row)
   virtual ControlRenderer<DataGridTitle> GetDataGridTitle(DataGridTitle title)
@@ -5727,6 +5749,15 @@ class TimbreCompletionRow : ControlRenderer<CompletionRow>
   static TimbreCompletionRow Default { get; }
   protected virtual InsetsF64 Padding { get; }
   protected virtual void DrawFace(CompletionRow control, DrawContext context)
+
+class TimbreDataGridFooter : ControlRenderer<DataGridFooter>
+  TimbreDataGridFooter()
+  static TimbreDataGridFooter Default { get; }
+  protected virtual void DrawFace(DataGridFooter control, DrawContext context)
+
+class TimbreDataGridGroupTitle : ControlRenderer<DataGridGroupTitle>
+  TimbreDataGridGroupTitle()
+  static TimbreDataGridGroupTitle Default { get; }
 
 class TimbreDataGridHeader : ControlRenderer<DataGridHeader>
   TimbreDataGridHeader()

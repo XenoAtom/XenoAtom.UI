@@ -34,6 +34,12 @@ public abstract partial class DataGridColumn
     public partial string? Group { get; set; }
 
     /// <summary>
+    /// Gets what writes the text below the column when the grid shows its footer, or <see langword="null"/>. It runs again when what it reads changes. It goes before the
+    /// <see cref="NumberColumn{T, TValue}.Summary"/>.
+    /// </summary>
+    public Func<string>? Footer { get; init; }
+
+    /// <summary>
     /// Gets or sets how wide the column is. By default <see cref="Track.Auto"/>: as wide as the widest of the first cells, and never less than its title. It grows when a value in view changes or
     /// an item comes, and not when somebody scrolls to a wider one. A <see cref="Track.Share"/> takes what the others leave. When the user changes the width, it becomes <see cref="Track.Fixed"/>.
     /// They cannot change one that follows a function.

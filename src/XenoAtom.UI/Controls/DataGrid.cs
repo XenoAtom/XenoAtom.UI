@@ -91,7 +91,15 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
     {
     }
 
-    private DataGrid(TreeSource<T, TKey> tree, Func<T, TKey> getKey) : this((ItemsSource<T>)tree, getKey) => _tree = new TreePart(this, tree);
+    private DataGrid(TreeSource<T, TKey> tree, Func<T, TKey> getKey) : this((ItemsSource<T>)tree, getKey)
+    {
+        _tree = new TreePart(this, tree);
+        _columns.Totals = new ColumnTotals<T>(Columns, found =>
+        {
+            var control = (ITreeControl<T, TKey>)this;
+            tree.Visit(control.Search, control.LevelQuery.Filter, found);
+        });
+    }
 
     private DataGrid(ItemsSource<T> source, Func<T, TKey> getKey) : base(source, getKey)
     {
@@ -100,6 +108,10 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
         ScrollPart.GetWidthAcross = width => BesideColumns is var around ? _columns.GetTotal(Math.Max(0, width - around)) + around : 0;
         HeaderPart = new DataGridHeader(this, _columns);
         AddChild(HeaderPart);
+        _columns.Totals = new ColumnTotals<T>(Columns, () => Query.Filter, () => (source as ListItems<T>)?.Items
+            ?? throw new InvalidOperationException($"{this} loads its items when somebody looks at them, so it has no total of all. Use {nameof(DataGridColumn.Footer)} for what the server says."));
+        FooterPart = new DataGridFooter(this, _columns).IsVisible(() => ShowsFooter);
+        AddChild(FooterPart);
     }
 
     /// <summary>Gets the room at both sides of the columns, in the whole pixels that the rows and the titles leave free.</summary>
@@ -130,6 +142,10 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
     /// <summary>Gets or sets whether there is a field below each title in which the user filters the column.</summary>
     [Bindable]
     public partial bool ShowsFilters { get; set; }
+
+    /// <summary>Gets or sets whether there is a row below all others with the <see cref="DataGridColumn.Footer"/> or the <see cref="NumberColumn{T, TValue}.Summary"/> of each column.</summary>
+    [Bindable]
+    public partial bool ShowsFooter { get; set; }
 
     /// <summary>
     /// Gets or sets whether the grid puts its items into the order of <see cref="Sorts"/>. With <see langword="false"/> the app does it, for example on another thread because there are very many:
@@ -531,6 +547,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
         if (column.CanToggle(item))
         {
             column.Toggle(item);
+            _columns.Totals.OnWritten();
             return true;
         }
 
@@ -660,6 +677,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
                 if (!e.IsRepeat)
                 {
                     column.Toggle(item);
+                    _columns.Totals.OnWritten();
                 }
 
                 break;
@@ -726,7 +744,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
     private void EditNext(CellEdit edit, int step)
     {
         // The app can change the items when it gets the value. The item can also have another key then, and still be at its place.
-        var row = edit.Cells.Row;
+        var row = edit.Cells.Row!;
         FollowedRow = row.Bind.Index.Peek();
         var hasEnded = EndEdit(keeps: true);
         Sync();
@@ -758,7 +776,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
 
     private bool Begin(DataGridColumn column)
     {
-        if (_edit is { } edit && edit.Column == column && edit.Cells.Row.Bind.Index.Peek() == Bind.CurrentIndex.Peek())
+        if (_edit is { } edit && edit.Column == column && edit.Cells.Row!.Bind.Index.Peek() == Bind.CurrentIndex.Peek())
         {
             return true;
         }
@@ -809,13 +827,14 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
 
         edit.Cells.EndEdit(edit.Editor.Visual);
         Sync();
-        if (keeps && edit.Cells.Row.Bind.Index.Peek() >= 0)
+        if (keeps && edit.Cells.Row!.Bind.Index.Peek() >= 0)
         {
             // The app can have said meanwhile that nobody writes here.
             var item = edit.Cells.PeekItem();
             if (edit.Column.CanEdit(item))
             {
                 edit.Editor.Write(item);
+                _columns.Totals.OnWritten();
             }
 
             if (_tree is not null)
@@ -933,7 +952,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
         public DataGridCellEditor<T> Editor => editor;
 
         /// <summary>Gets whether the cells still have this column.</summary>
-        public bool HasPlace => ReferenceEquals(cells.Row.GetPart(column), cells);
+        public bool HasPlace => ReferenceEquals(cells.Row!.GetPart(column), cells);
 
         public void EndWithoutColumn() => grid.EndWithoutColumn(this);
 

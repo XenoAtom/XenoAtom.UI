@@ -48,13 +48,13 @@ public abstract partial class DataGridCells : CellStrip
     private DataGridColumn? _source;
     private double _needed;
 
-    private protected DataGridCells(DataGridRow row, GridColumns columns, ColumnPart part)
+    private protected DataGridCells(DataGridRow? row, GridColumns columns, ColumnPart part)
     {
         (Row, Columns, Part, _leaving) = (row, columns, part, new LeavingParts(this, RemoveChild));
     }
 
-    /// <summary>Gets the row.</summary>
-    public DataGridRow Row { get; }
+    /// <summary>Gets the row, or <see langword="null"/> for the texts in the footer of the grid.</summary>
+    public DataGridRow? Row { get; }
 
     /// <summary>Gets whether these are the cells that stay while the others are scrolled to the side.</summary>
     public bool IsFrozen => Part != ColumnPart.Scrolled;
@@ -63,13 +63,13 @@ public abstract partial class DataGridCells : CellStrip
     internal ColumnPart Part { get; }
 
     /// <inheritdoc/>
-    public override bool IsSelected => Row.IsSelected;
+    public override bool IsSelected => Row is { IsSelected: true };
 
     /// <inheritdoc/>
-    public override bool IsPointed => Row.IsHovered;
+    public override bool IsPointed => Row is { IsHovered: true };
 
     /// <inheritdoc/>
-    public override bool HasKeyboard => Row.IsListFocused;
+    public override bool HasKeyboard => Row is { IsListFocused: true };
 
     /// <inheritdoc/>
     internal override RectF64 CellPlace
@@ -98,7 +98,7 @@ public abstract partial class DataGridCells : CellStrip
 
     /// <inheritdoc/>
     internal override ScrollLink? FollowedScroll
-        => !IsFrozen && Row.Owner.ScrollPart.Scroller is { } scroller ? new ScrollLink(scroller, new SizeF64(1, 0), SeenPart) : null;
+        => !IsFrozen && Columns.Grid.ScrollPart.Scroller is { } scroller ? new ScrollLink(scroller, new SizeF64(1, 0), SeenPart) : null;
 
     /// <summary>Gets for which of the columns there are cells now.</summary>
     private (int First, int End) Range => Columns.Places is not { } places ? default : IsFrozen ? places.GetRange(Part) : Columns.Reach;
@@ -143,7 +143,7 @@ public abstract partial class DataGridCells : CellStrip
             }
         }
 
-        var isLoading = Row.Tree is { IsLoading: true } && Columns.TreeColumn is { } treeColumn && places.IndexOf(treeColumn) is var place && place >= first && place < end;
+        var isLoading = Row?.Tree is { IsLoading: true } && Columns.TreeColumn is { } treeColumn && places.IndexOf(treeColumn) is var place && place >= first && place < end;
         if (isLoading != _spinner is not null)
         {
             if (_spinner is { } old)
@@ -176,7 +176,7 @@ public abstract partial class DataGridCells : CellStrip
     }
 
     /// <inheritdoc/>
-    internal override void OnFocusLeft(Visual? next) => Row.Grid.OnFocusLeft(this, next);
+    internal override void OnFocusLeft(Visual? next) => Row?.Grid.OnFocusLeft(this, next);
 
     /// <summary>Finds the column at a place in this strip, or <see langword="null"/>.</summary>
     internal DataGridColumn? FindColumn(double x) => FindCell(x) is (>= 0 and var index, _) ? Columns.Bind.Places.Peek()!.Items[index].Column : null;
@@ -205,12 +205,12 @@ public abstract partial class DataGridCells : CellStrip
     internal bool HitsArrow(double x)
     {
         using var untracked = Run.Untracked();
-        return FindCell(x) is (>= 0 and var index, var inside) && Columns.Places!.Items[index] is var place && GetTreeStart(place) is { } start && Row.Tree!.HasChildren
+        return FindCell(x) is (>= 0 and var index, var inside) && Columns.Places!.Items[index] is var place && GetTreeStart(place) is { } start && Row!.Tree!.HasChildren
             && TreeShape.GetArrowTarget(start, 0, Sizes) is var target && inside >= target.Left && inside < Math.Min(target.Right, place.Width);
     }
 
     /// <summary>Gets where the arrow begins in a cell, or <see langword="null"/> when this is not the column with the arrows.</summary>
-    private double? GetTreeStart(in ColumnPlace place) => Row.Tree is { } tree && ReferenceEquals(Columns.TreeColumn, place.Column) ? tree.GetStart(place.Width, Sizes) : null;
+    private double? GetTreeStart(in ColumnPlace place) => Row?.Tree is { } tree && ReferenceEquals(Columns.TreeColumn, place.Column) ? tree.GetStart(place.Width, Sizes) : null;
 
     /// <summary>Gets the room that the arrow and the depth of the item take from a cell.</summary>
     private double GetInset(in ColumnPlace place) => GetTreeStart(place) is { } start ? TreeShape.GetIconStart(start, Sizes) - Side : 0;
@@ -288,7 +288,7 @@ public abstract partial class DataGridCells : CellStrip
             if (isByContent && !ReferenceEquals(column, Edited))
             {
                 // The levels have all the room that they want then.
-                inset = inset > 0 ? TreeShape.GetIconStart(Row.Tree!.GetStart(double.PositiveInfinity, Sizes), Sizes) - Side : 0;
+                inset = inset > 0 ? TreeShape.GetIconStart(Row!.Tree!.GetStart(double.PositiveInfinity, Sizes), Sizes) - Side : 0;
                 Tell(i, column, _needed + inset + (2 * Side));
             }
         }
@@ -301,6 +301,12 @@ public abstract partial class DataGridCells : CellStrip
     /// <summary>Tells how wide a cell wants to be, unless it only came into view because somebody has scrolled.</summary>
     private void Tell(int index, DataGridColumn column, double width)
     {
+        if (Row is null)
+        {
+            Columns.Tell(column, width);
+            return;
+        }
+
         ref var cell = ref GetCell(index);
         var isSettled = Columns.IsSettled(column);
         if (isSettled && !Columns.FollowsNewItems && (_hasOtherItem || double.IsNaN(cell.Ignored)))
@@ -380,9 +386,9 @@ public abstract partial class DataGridCells : CellStrip
                 {
                     context.Draw(_spinner);
                 }
-                else if (Row.Tree!.HasChildren && inset <= width)
+                else if (Row!.Tree!.HasChildren && inset <= width)
                 {
-                    renderer.DrawArrow(this, context, Mirror(TreeShape.GetArrowPlace(arrow, context.Bounds.Height, Sizes).Offset(new SizeF64(left - start, 0))), Row.Tree.IsExpanded);
+                    renderer.DrawArrow(this, context, Mirror(TreeShape.GetArrowPlace(arrow, context.Bounds.Height, Sizes).Offset(new SizeF64(left - start, 0))), Row!.Tree!.IsExpanded);
                 }
             }
 
@@ -396,7 +402,7 @@ public abstract partial class DataGridCells : CellStrip
                 ShowCell(column, new CellWriter(this, renderer, context));
             }
 
-            if (ReferenceEquals(column, Columns.Current) && Row.ShowsCurrentCell && !ReferenceEquals(column, Edited))
+            if (ReferenceEquals(column, Columns.Current) && Row is { ShowsCurrentCell: true } && !ReferenceEquals(column, Edited))
             {
                 renderer.DrawCurrent(this, context, Mirror(RectF64.FromSize(left - start, 0, width, context.Bounds.Height)));
             }
@@ -466,7 +472,7 @@ public abstract partial class DataGridCells : CellStrip
         {
             // Both stand on the same line, also with styles of different sizes.
             var shift = lines.Lines is [var first, ..] && after.Lines is [var second, ..] ? first.Baseline - second.Baseline : 0;
-            DrawLines(context, after, left + lines.Width + UnitGap, top + shift, isOff ? ThemeColor.InkOff : Row.IsSelected ? ThemeColor.InkSoft : ThemeColor.InkFaint);
+            DrawLines(context, after, left + lines.Width + UnitGap, top + shift, isOff ? ThemeColor.InkOff : IsSelected ? ThemeColor.InkSoft : ThemeColor.InkFaint);
         }
 
         _room.Start = left + lines.Width + unitWidth + CellWriter.Gap;
@@ -499,7 +505,7 @@ public abstract partial class DataGridCells : CellStrip
         var top = (Bounds.Height - first.Height - second.Height) / 2;
         var isOff = !IsEffectivelyEnabled;
         DrawLines(context, first, GetLeft(first), top, isOff ? ThemeColor.InkOff : color);
-        DrawLines(context, second, GetLeft(second), top + first.Height, isOff ? ThemeColor.InkOff : Row.IsSelected ? ThemeColor.InkSoft : ThemeColor.InkFaint);
+        DrawLines(context, second, GetLeft(second), top + first.Height, isOff ? ThemeColor.InkOff : IsSelected ? ThemeColor.InkSoft : ThemeColor.InkFaint);
         _room.Start += Math.Max(first.Width, second.Width) + CellWriter.Gap;
 
         double GetLeft(TextLines lines) => _room.Start + (Math.Max(0, room - lines.Width) * (_align switch

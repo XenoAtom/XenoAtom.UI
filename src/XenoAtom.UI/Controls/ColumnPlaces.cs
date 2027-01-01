@@ -4,6 +4,7 @@
 
 using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Layout;
+using XenoAtom.UI.Rendering;
 
 namespace XenoAtom.UI.Controls;
 
@@ -76,7 +77,7 @@ internal sealed class ColumnPlaces(ColumnPlace[] items, int frozen, int frozenAt
     /// <param name="context">What it draws with.</param>
     /// <param name="left">Where the first column begins.</param>
     /// <param name="isRightToLeft">Whether the first column is at the right.</param>
-    public void DrawEdges(Rendering.DrawContext context, double left, bool isRightToLeft)
+    public void DrawEdges(DrawContext context, double left, bool isRightToLeft)
     {
         if (Visual.FitsInto(Total, width))
         {
@@ -93,8 +94,21 @@ internal sealed class ColumnPlaces(ColumnPlace[] items, int frozen, int frozenAt
             Draw(context, left + EndLeft);
         }
 
-        void Draw(Rendering.DrawContext context, double x)
+        void Draw(DrawContext context, double x)
             => context.Fill(RectF64.FromSize(isRightToLeft ? context.Bounds.Width - x - 1 : x, 0, 1, context.Bounds.Height), ThemeColor.Line);
+    }
+
+    /// <summary>Gets where the columns are in something as wide as the grid, such as its header.</summary>
+    /// <param name="grid">The grid. Its rows have some space around them, and a scroll bar beside them.</param>
+    /// <param name="context">What arranges them.</param>
+    /// <returns>The places of the parts, and where those are seen that are scrolled. All are from the start of the line, except this one.</returns>
+    public ((double Left, double Width) Start, (double Left, double Width) Scrolled, (double Left, double Width) End, RectF64 Seen) GetPlacesBeside(ItemsView grid, ArrangeContext context)
+    {
+        var (bounds, padding) = (context.Bounds, context.Round(grid.Rows.Padding));
+        var room = Math.Max(0, grid.ScrollPart.Viewport.Width - padding.Size.Width);
+        var (start, end) = (padding.Left + FrozenWidth, padding.Left + (frozenAtEnd == 0 ? Math.Max(room, FrozenWidth) : EndLeft));
+        var seen = grid.IsRightToLeft ? new RectF64(bounds.Width - end, 0, bounds.Width - start, bounds.Height) : new RectF64(start, 0, end, bounds.Height);
+        return ((padding.Left, FrozenWidth), (start, frozenAtEnd == 0 ? Math.Max(Total, room) - FrozenWidth : GetWidth(ColumnPart.Scrolled)), (end, EndWidth), seen);
     }
 
     /// <summary>Gets which columns are in a part.</summary>

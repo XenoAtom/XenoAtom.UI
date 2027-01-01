@@ -101,7 +101,7 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<Link> GetLink(Link link) => TimbreLink.Default;
 
-    /// <summary>Gets what draws a list or a grid, without its rows and the <see cref="ItemsView.HeaderPart"/>.</summary>
+    /// <summary>Gets what draws a list or a grid, without its rows, the <see cref="ItemsView.HeaderPart"/> and the <see cref="ItemsView.FooterPart"/>.</summary>
     /// <param name="list">The list.</param>
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<ItemsView> GetListView(ItemsView list) => TimbreListView.Default;
@@ -120,6 +120,11 @@ public class Skin
     /// <param name="header">The header.</param>
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<DataGridHeader> GetDataGridHeader(DataGridHeader header) => TimbreDataGridHeader.Default;
+
+    /// <summary>Gets what draws what stands below the rows of a grid.</summary>
+    /// <param name="footer">The footer.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<DataGridFooter> GetDataGridFooter(DataGridFooter footer) => TimbreDataGridFooter.Default;
 
     /// <summary>Gets what draws a row of a grid, below its cells.</summary>
     /// <param name="row">The row.</param>

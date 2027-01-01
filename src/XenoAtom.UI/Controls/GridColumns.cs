@@ -66,6 +66,9 @@ internal abstract partial class GridColumns(ItemsView grid)
     /// <summary>Brings a column to another place.</summary>
     protected abstract void MoveColumn(int index, int newIndex);
 
+    /// <summary>Gets what stands in the footer below a column, or <see langword="null"/>.</summary>
+    public abstract FooterText? GetFooter(DataGridColumn column);
+
     /// <summary>Gets the width of all columns together in a room.</summary>
     public double GetTotal(double width) => Set.GetPlaces(width, grid.SystemWindow?.Scale ?? 1).Total;
 
@@ -435,6 +438,9 @@ internal sealed class GridColumns<T>(ItemsView grid) : GridColumns(grid)
     /// <summary>Gets all columns, in their order.</summary>
     public BindableList<DataGridColumn<T>> Items { get; } = [];
 
+    /// <summary>Gets or sets what counts all items for the footer.</summary>
+    public ColumnTotals<T> Totals { get; set; } = null!;
+
     /// <summary>Gets what says whether an item matches the filters of all columns, or <see langword="null"/> without one.</summary>
     public Func<T, bool>? Filter => (_filter ??= new Computed<Func<T, bool>?>(CreateFilter)).Value;
 
@@ -443,6 +449,10 @@ internal sealed class GridColumns<T>(ItemsView grid) : GridColumns(grid)
 
     /// <inheritdoc/>
     protected override int Count => Items.Count;
+
+    /// <inheritdoc/>
+    public override FooterText? GetFooter(DataGridColumn column)
+        => column.Footer is { } get ? new FooterText(get(), null, IsNumber: false) : ((DataGridColumn<T>)column).HasTotal ? Totals.GetText((DataGridColumn<T>)column) : null;
 
     private CultureInfo Language => UIStrings.Of(Grid).Language;
 

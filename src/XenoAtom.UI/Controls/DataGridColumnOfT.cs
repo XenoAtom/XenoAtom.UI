@@ -98,4 +98,10 @@ public abstract class DataGridColumn<T> : DataGridColumn
     protected internal virtual void Toggle(T item)
     {
     }
+
+    /// <summary>Gets whether the column has a total of all items.</summary>
+    internal virtual bool HasTotal => false;
+
+    /// <summary>Makes what counts the total.</summary>
+    internal virtual ColumnTotal<T> CreateTotal() => throw new NotSupportedException();
 }

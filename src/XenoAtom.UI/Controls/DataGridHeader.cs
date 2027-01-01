@@ -99,22 +99,21 @@ public sealed partial class DataGridHeader : Control
             return;
         }
 
-        // The rows have some space around them, and a scroll bar beside them.
-        var (bounds, frozen) = (context.Bounds, places.FrozenWidth);
-        var padding = context.Round(Grid.Rows.Padding);
-        var room = Math.Max(0, Grid.ScrollPart.Viewport.Width - padding.Size.Width);
-        var (start, end) = (padding.Left + frozen, padding.Left + (_frozenAtEnd is null ? Math.Max(room, frozen) : places.EndLeft));
-        _scrolled.SeenPart = IsRightToLeft ? new RectF64(bounds.Width - end, 0, bounds.Width - start, bounds.Height) : new RectF64(start, 0, end, bounds.Height);
-        context.Arrange(_scrolled, RectF64.FromSize(start, 0, _frozenAtEnd is null ? Math.Max(places.Total, room) - frozen : places.GetWidth(ColumnPart.Scrolled), bounds.Height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        var parts = places.GetPlacesBeside(Grid, context);
+        _scrolled.SeenPart = parts.Seen;
+        Arrange(context, _scrolled, parts.Scrolled);
         if (_frozen is { } part)
         {
-            context.Arrange(part, RectF64.FromSize(padding.Left, 0, frozen, bounds.Height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+            Arrange(context, part, parts.Start);
         }
 
         if (_frozenAtEnd is { } last)
         {
-            context.Arrange(last, RectF64.FromSize(end, 0, places.EndWidth, bounds.Height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+            Arrange(context, last, parts.End);
         }
+
+        void Arrange(ArrangeContext context, Visual titles, (double Left, double Width) room)
+            => context.Arrange(titles, RectF64.FromSize(room.Left, 0, room.Width, context.Bounds.Height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
     }
 
     /// <summary>For a renderer: draws the titles.</summary>

@@ -128,6 +128,9 @@ public abstract partial class ItemsView : Control, IItemList
     /// <summary>Gets what stands above the rows and does not go up and down with them, such as the titles of columns, or <see langword="null"/>. A renderer gives it its place, and draws it last.</summary>
     public Visual? HeaderPart { get; private protected init; }
 
+    /// <summary>Gets what stands below the rows and does not go up and down with them, such as the sums of columns, or <see langword="null"/>. A renderer gives it its place, and draws it last.</summary>
+    public Visual? FooterPart { get; private protected init; }
+
     /// <summary>Gets what shows the <see cref="EmptyContent"/>. A renderer gives it its place.</summary>
     public Visual EmptyPart { get; }
 
