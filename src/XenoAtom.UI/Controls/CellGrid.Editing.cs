@@ -312,7 +312,7 @@ public partial class CellGrid : IEditBarOwner
                 }
 
                 var value = edit.Editor.Value;
-                if ((toAll || !Equals(value, edit.Before)) && !WriteValue(edit.Place.Source, toAll ? [.. Selection.Ranges] : [new CellRange(range.Start)], value))
+                if ((toAll || !Equals(value, edit.Before)) && !WriteValue(edit.Place.Source, range.Start, toAll ? [.. Selection.Ranges] : [new CellRange(range.Start)], value))
                 {
                     return false;
                 }

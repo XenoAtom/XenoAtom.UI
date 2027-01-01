@@ -81,6 +81,21 @@ internal sealed class CellFill
         return _texts[at, _isBack ? count - 1 - (number % count) : number % count];
     }
 
+    /// <summary>Gets the cell that another one repeats, also where numbers count on.</summary>
+    public CellPosition? GetOrigin(CellPosition cell)
+    {
+        var (line, other) = _isVertical ? (cell.Row, cell.Column) : (cell.Column, cell.Row);
+        var (number, count) = (_targetLines.Find(line), _seedLines.Count);
+        if (number < 0 || _across.Find(other) < 0)
+        {
+            return null;
+        }
+
+        number = _isBack ? count - 1 - ((_targetLines.Count - 1 - number) % count) : number % count;
+        var origin = _seedLines.GetLine(number);
+        return _isVertical ? cell with { Row = origin } : cell with { Column = origin };
+    }
+
     private (decimal First, decimal Last, decimal Step)? FindSeries(int at, bool turnsSeries)
     {
         var count = _seedLines.Count;

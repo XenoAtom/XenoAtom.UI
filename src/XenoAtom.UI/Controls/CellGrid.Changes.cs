@@ -120,7 +120,7 @@ public partial class CellGrid
         if (height == 1 && width == 1)
         {
             var value = lines[0][0];
-            return Write(new CellChange(source, CellChangeKind.Paste, GetVisible(ranges), _ => value) { Clipboard = data }, selected: null);
+            return Write(new CellChange(source, CellChangeKind.Paste, GetVisible(ranges), _ => value) { Clipboard = data, OriginFinder = static _ => default(CellPosition) }, selected: null);
         }
 
         // As often as it fits into what is selected. Otherwise once, from the first cell on.
@@ -140,7 +140,7 @@ public partial class CellGrid
         {
             var line = lines[downMap.Find(cell.Row) % height];
             return acrossMap.Find(cell.Column) % width is var at && at < line.Count ? line[at] : "";
-        }) { Clipboard = data };
+        }) { Clipboard = data, OriginFinder = cell => new CellPosition(downMap.Find(cell.Row) % height, acrossMap.Find(cell.Column) % width) };
         return Write(change, CellRange.FromEnds(downMap.Runs[0].First, acrossMap.Runs[0].First, downMap.Runs[^1].End, acrossMap.Runs[^1].End));
     }
 
@@ -210,7 +210,7 @@ public partial class CellGrid
         }
 
         var fill = new CellFill(source, seed, rest, direction, turnsSeries, System.Globalization.CultureInfo.CurrentCulture);
-        return !fill.IsEmpty && Write(new CellChange(source, CellChangeKind.Fill, fill.Targets, fill.GetValue) { Origin = seed, OriginSource = source, KeepsOrigin = true, Direction = direction, IsSeries = fill.IsSeries }, target);
+        return !fill.IsEmpty && Write(new CellChange(source, CellChangeKind.Fill, fill.Targets, fill.GetValue) { Origin = seed, OriginSource = source, KeepsOrigin = true, Direction = direction, IsSeries = fill.IsSeries, OriginFinder = fill.GetOrigin }, target);
     }
 
     /// <summary>Goes on with the first row or column of what is selected over the rest of it. From one row alone it takes the one before it.</summary>
@@ -236,11 +236,11 @@ public partial class CellGrid
             : Fill(CellRange.FromEnds(range.Row, seed, range.RowEnd, seed + 1), CellRange.FromEnds(range.Row, seed, range.RowEnd, range.ColumnEnd), turnsSeries: false));
     }
 
-    private bool WriteValue(CellSource source, CellRange[] targets, object? value)
-        => Write(new CellChange(source, CellChangeKind.Edit, targets is [{ IsOneCell: true }] ? targets : GetVisible(source, targets), _ => value), selected: null);
+    private bool WriteValue(CellSource source, CellPosition cell, CellRange[] targets, object? value)
+        => Write(new CellChange(source, CellChangeKind.Edit, targets is [{ IsOneCell: true }] ? targets : GetVisible(source, targets), _ => value) { Origin = new CellRange(cell), OriginSource = source, KeepsOrigin = true }, selected: null);
 
     /// <summary>Writes a text into the active cell without a field, for an agent or a screen reader.</summary>
-    internal bool WriteActive(string text) => EndEdit(keeps: true) && CanEditActive() && WriteValue(Source, [new CellRange(Selection.Active!.Value)], text);
+    internal bool WriteActive(string text) => EndEdit(keeps: true) && CanEditActive() && Selection.Active is { } active && WriteValue(Source, active, [new CellRange(active)], text);
 
     /// <summary>Gives a change to the source, after a look at each cell.</summary>
     /// <param name="change">The change.</param>

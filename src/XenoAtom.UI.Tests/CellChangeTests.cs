@@ -83,6 +83,41 @@ public sealed class CellChangeTests
     }
 
     [TestMethod]
+    public void AChange_SaysFromWhichCellEachValueComes()
+    {
+        var (notes, grid) = Create("1 a\n2 b");
+        using var app = Start(grid);
+        app.Run(() => notes.Rows.Hide(3, 1));
+        Set(app, grid, 0, 0, 2, 2);
+        app.Run(() => grid.Fill(new CellRange(0, 0, 6, 2)));
+        Assert.AreEqual("0,0 0,1 1,0 1,1 0,0 0,1", GetOrigins(notes.Changes[^1]), "Row 3 is hidden.");
+
+        Set(app, grid, 4, 2, 2, 1);
+        notes[4, 2] = "x";
+        app.Run(() => grid.Fill(new CellRange(1, 2, 5, 1)));
+        Assert.AreEqual("4,2 5,2", GetOrigins(notes.Changes[^1]), "Backwards, the cell beside them repeats the last one.");
+
+        app.System.Clipboard.Text = "a\tb";
+        Set(app, grid, 8, 0, 2, 4);
+        app.PressKey(Key.V, KeyModifiers.Control);
+        Assert.AreEqual("0,0 0,1 0,0 0,1 0,0 0,1 0,0 0,1", GetOrigins(notes.Changes[^1]), "The place in the clipboard.");
+
+        Set(app, grid, 8, 1, 1, 2);
+        app.Run(() => grid.MoveTo(new CellPosition(12, 5), copies: true));
+        Assert.AreEqual("8,1 8,2", GetOrigins(notes.Changes[^1]));
+
+        app.Run(() => grid.Selection.Set(new CellRange(14, 1, 2, 1), new CellPosition(15, 1)));
+        app.Type("z");
+        app.PressKey(Key.Enter, KeyModifiers.Control);
+        Assert.AreEqual("15,1 15,1", GetOrigins(notes.Changes[^1]), "Somebody writes in one, for all.");
+        app.PressKey(Key.Delete);
+        Assert.IsNull(notes.Changes[^1].GetOrigin(new CellPosition(14, 1)), "An empty cell comes from none.");
+
+        static string GetOrigins(CellChange change)
+            => string.Join(' ', change.Cells.Select(cell => change.GetOrigin(cell) is var (row, column) ? $"{row},{column}" : "-"));
+    }
+
+    [TestMethod]
     public void HiddenRows_GetNothing()
     {
         var (notes, grid) = Create("x");

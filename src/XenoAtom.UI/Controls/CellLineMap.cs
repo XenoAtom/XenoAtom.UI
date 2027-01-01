@@ -70,6 +70,20 @@ internal sealed class CellLineMap
         return -1;
     }
 
+    /// <summary>Gets the line with a number.</summary>
+    public int GetLine(int number)
+    {
+        foreach (var (first, end, begin) in _runs)
+        {
+            if (number < begin + end - first)
+            {
+                return first + number - begin;
+            }
+        }
+
+        throw new ArgumentOutOfRangeException(nameof(number));
+    }
+
     /// <summary>Gets the ranges that some rows and columns have together.</summary>
     public static List<CellRange> Cross(CellLineMap rows, CellLineMap columns)
     {

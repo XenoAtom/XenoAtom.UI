@@ -654,8 +654,6 @@ public sealed class CellEditingTests
         Assert.AreEqual(1, notes.Changes.Count);
     }
 
-    // ---- A formula takes cells
-
     [TestMethod]
     [DataRow(false, 0)]
     [DataRow(true, 4000, DisplayName = "With a bar, which takes another text each time")]
@@ -685,6 +683,8 @@ public sealed class CellEditingTests
             }
         }
     }
+
+    // ---- A formula takes cells
 
     private static (Notes Notes, CellGrid Grid) CreateFormulas()
     {

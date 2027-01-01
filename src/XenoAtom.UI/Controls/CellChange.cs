@@ -38,11 +38,17 @@ public sealed class CellChange
     /// <summary>Gets the cells that get another value, without those of hidden rows and columns. A whole column without hidden rows is one range that goes up to the end.</summary>
     public IReadOnlyList<CellRange> Targets { get; }
 
-    /// <summary>Gets where the values come from when somebody moves, copies or fills cells, and otherwise <see langword="null"/>.</summary>
+    /// <summary>
+    /// Gets where the values come from when somebody moves, copies or fills cells. For <see cref="CellChangeKind.Edit"/> it is the cell in which somebody writes, also when the value goes into all selected
+    /// ones. Otherwise it is <see langword="null"/>.
+    /// </summary>
     public CellRange? Origin { get; init; }
 
     /// <summary>Gets the sheet of the <see cref="Origin"/>. It can be another one than <see cref="Source"/> when somebody has cut cells there.</summary>
     public CellSource? OriginSource { get; init; }
+
+    /// <summary>Gets or sets what <see cref="GetOrigin"/> answers. Without it, each cell is as far from the first target as its origin is from the first cell of the <see cref="Origin"/>.</summary>
+    internal Func<CellPosition, CellPosition?>? OriginFinder { get; init; }
 
     /// <summary>Gets whether the cells of the <see cref="Origin"/> keep their values. Cells that are moved leave empty ones behind.</summary>
     public bool KeepsOrigin { get; init; }
@@ -67,7 +73,7 @@ public sealed class CellChange
             var (rows, columns, merges) = (Source.Rows, Source.Columns, Source.Merges);
             var used = (Source.UsedRange ?? CellRange.All).Clamp(rows, columns);
             var (rowEnd, columnEnd) = (used.RowEnd, used.ColumnEnd);
-            if (Origin is { } origin && OriginSource is { } other)
+            if (Kind != CellChangeKind.Edit && Origin is { } origin && OriginSource is { } other)
             {
                 // What comes from the last row in use goes there.
                 var first = Targets.Count == 0 ? default : Targets[0].Start;
@@ -104,6 +110,24 @@ public sealed class CellChange
     /// <param name="cell">One of the cells in the <see cref="Targets"/>.</param>
     /// <returns>The value: a text, or what the <see cref="CellEditor"/> of the source has given. For an empty cell it is an empty text.</returns>
     public object? GetValue(CellPosition cell) => _getValue(cell);
+
+    /// <summary>Gets from which cell the value of another one comes. A document needs it for what follows with the value: the references of a formula go as far as the value does, and its look goes with it.</summary>
+    /// <param name="cell">One of the cells in the <see cref="Targets"/>.</param>
+    /// <returns>
+    /// A cell of the <see cref="OriginSource"/>. For <see cref="CellChangeKind.Paste"/> it is the row and the column in what was in the clipboard, and its first cell is 0, 0. It is
+    /// <see langword="null"/> when the value comes from no cell.
+    /// </returns>
+    public CellPosition? GetOrigin(CellPosition cell)
+    {
+        if (OriginFinder is { } find)
+        {
+            return find(cell);
+        }
+
+        return Origin is not { } origin ? null
+            : Kind == CellChangeKind.Edit || Targets.Count == 0 ? origin.Start
+            : new CellPosition(origin.Row + cell.Row - Targets[0].Row, origin.Column + cell.Column - Targets[0].Column);
+    }
 
     /// <summary>Gets the new value of a cell as somebody would write it.</summary>
     /// <param name="cell">One of the cells in the <see cref="Targets"/>.</param>
