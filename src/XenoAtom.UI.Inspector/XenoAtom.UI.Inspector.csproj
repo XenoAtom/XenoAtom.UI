@@ -23,6 +23,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="XenoAtom.CommandLine" />
     <ProjectReference Include="..\XenoAtom.UI\XenoAtom.UI.csproj" />
     <ProjectReference Include="..\XenoAtom.UI.AccessKit\XenoAtom.UI.AccessKit.csproj" />
     <ProjectReference Include="..\XenoAtom.UI.Mcp\XenoAtom.UI.Mcp.csproj" />

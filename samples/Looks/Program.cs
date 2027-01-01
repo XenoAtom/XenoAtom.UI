@@ -3,8 +3,24 @@
 // See license.txt file in the project root for full license information.
 
 using Looks;
+using XenoAtom.CommandLine;
 using XenoAtom.UI;
 using XenoAtom.UI.Sdl;
 
-// "software" draws with the CPU.
-Application.Run(args is ["software"] ? Desktop.Software : Desktop.Default, MainWindow.Create);
+var isSoftware = false;
+
+var commandApp = new CommandApp("Looks", "Themes, skins, and custom renderers sample.")
+{
+    new CommandUsage(),
+    "",
+    "Options:",
+    { "software", "Draws with the CPU.", _ => isSoftware = true },
+    new HelpOption(),
+    (_, _) =>
+    {
+        Application.Run(isSoftware ? Desktop.Software : Desktop.Default, MainWindow.Create);
+        return ValueTask.FromResult(0);
+    }
+};
+
+return await commandApp.RunAsync(args).ConfigureAwait(false);

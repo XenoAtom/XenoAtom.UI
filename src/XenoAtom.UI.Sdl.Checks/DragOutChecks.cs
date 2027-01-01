@@ -236,7 +236,7 @@ internal static class DragOutChecks
     private static Process StartOther(CheckOptions options, List<string> heard)
     {
         var start = new ProcessStartInfo(Environment.ProcessPath!) { RedirectStandardOutput = true };
-        foreach (var argument in (string[])[Path.GetFileNameWithoutExtension(Environment.ProcessPath) == "dotnet" ? typeof(DragOutChecks).Assembly.Location : "", AppArgument, .. options.IsSoftware ? ["software"] : Array.Empty<string>()])
+        foreach (var argument in (string[])[Path.GetFileNameWithoutExtension(Environment.ProcessPath) == "dotnet" ? typeof(DragOutChecks).Assembly.Location : "", "--app", AppArgument, .. options.IsSoftware ? ["--software"] : Array.Empty<string>()])
         {
             if (argument.Length > 0)
             {

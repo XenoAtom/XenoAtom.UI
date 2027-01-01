@@ -5,6 +5,7 @@
 using SystemApp.Model;
 using SystemApp.Shell;
 using SystemApp.Sources;
+using XenoAtom.CommandLine;
 using XenoAtom.UI;
 using XenoAtom.UI.AccessKit;
 using XenoAtom.UI.Hosting;
@@ -15,34 +16,32 @@ using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Mcp;
 #endif
 
-// system-app [--practice] [--software]
 var (isPractice, isSoftware) = (false, false);
-foreach (var arg in args)
-{
-    switch (arg)
-    {
-        case "--practice":
-            isPractice = true;
-            break;
-        case "--software":
-            isSoftware = true;
-            break;
-        default:
-            Console.Error.WriteLine($"{arg} is no option.\nsystem-app [--practice] [--software]");
-            return 1;
-    }
-}
 
-var info = new ApplicationInfo { AppId = "io.xenoatom.ui.samples.system", Name = "System" };
-Application.Run((isSoftware ? Desktop.Software : Desktop.Default).WithScreenReaders(), info, () =>
+var commandApp = new CommandApp("system-app", "System monitor sample application.")
 {
-    var application = Application.Current;
+    new CommandUsage(),
+    "",
+    "Options:",
+    { "practice", "Plays a machine with sample services in memory.", _ => isPractice = true },
+    { "software", "Draws with the CPU.", _ => isSoftware = true },
+    new HelpOption(),
+    (_, _) =>
+    {
+        var info = new ApplicationInfo { AppId = "io.xenoatom.ui.samples.system", Name = "System" };
+        Application.Run((isSoftware ? Desktop.Software : Desktop.Default).WithScreenReaders(), info, () =>
+        {
+            var application = Application.Current;
 #if DEBUG
-    // An agent can see and drive the app, and F12 shows what each frame costs. A release build has nothing of both.
-    McpEndpoint.Start(application);
-    AppInspector.Get(application).OverlayKey = Key.F12;
+            // An agent can see and drive the app, and F12 shows what each frame costs. A release build has nothing of both.
+            McpEndpoint.Start(application);
+            AppInspector.Get(application).OverlayKey = Key.F12;
 #endif
-    ISystemSource source = isPractice ? new PracticeSource(application.TimeProvider) : new ComputerSource();
-    return SystemWindow.Create(source);
-});
-return 0;
+            ISystemSource source = isPractice ? new PracticeSource(application.TimeProvider) : new ComputerSource();
+            return SystemWindow.Create(source);
+        });
+        return ValueTask.FromResult(0);
+    }
+};
+
+return await commandApp.RunAsync(args).ConfigureAwait(false);

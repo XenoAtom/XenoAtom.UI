@@ -13,21 +13,19 @@ using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Mcp;
 #endif
 
-if (!GalleryOptions.TryParse(args, out var options, out var error))
+var commandApp = GalleryOptions.CreateCommandApp(options =>
 {
-    Console.Error.WriteLine(error);
-    Console.Error.WriteLine(GalleryOptions.Usage);
-    return 1;
-}
-
-var info = new ApplicationInfo { AppId = "io.xenoatom.ui.samples.gallery", Name = "Gallery" };
-Application.Run((options.IsSoftware ? Desktop.Software : Desktop.Default).WithScreenReaders(), info, () =>
-{
+    var info = new ApplicationInfo { AppId = "io.xenoatom.ui.samples.gallery", Name = "Gallery" };
+    Application.Run((options.IsSoftware ? Desktop.Software : Desktop.Default).WithScreenReaders(), info, () =>
+    {
 #if DEBUG
-    // An agent can see and drive the app, and F12 shows what each frame costs. A release build has nothing of both.
-    McpEndpoint.Start(Application.Current);
-    AppInspector.Get(Application.Current).OverlayKey = Key.F12;
+        // An agent can see and drive the app, and F12 shows what each frame costs. A release build has nothing of both.
+        McpEndpoint.Start(Application.Current);
+        AppInspector.Get(Application.Current).OverlayKey = Key.F12;
 #endif
-    return MainWindow.Create(GallerySettings.Read(args, options));
+        return MainWindow.Create(GallerySettings.Read(args, options));
+    });
+    return ValueTask.FromResult(0);
 });
-return 0;
+
+return await commandApp.RunAsync(args).ConfigureAwait(false);

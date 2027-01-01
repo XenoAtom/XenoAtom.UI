@@ -5,126 +5,195 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using XenoAtom.CommandLine;
 using XenoAtom.UI;
 using XenoAtom.UI.Benchmarks;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
+using CliCommand = XenoAtom.CommandLine.Command;
 
 // Measures what a change costs, with both threads of an app on one. "Update" is the time in which the UI thread measures, arranges and records. "Frame" is the time of the window
 // thread, which draws into a recorder here and not into a window. "All" has both, and the write of the value and the scene between them.
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-Console.WriteLine($"{RuntimeInformation.FrameworkDescription}, {RuntimeInformation.OSDescription}, {RuntimeInformation.ProcessArchitecture}");
-Console.WriteLine();
-switch (args)
+
+var heapKind = 0;
+
+var commandApp = new CommandApp("XenoAtom.UI.Benchmarks", "Runs XenoAtom.UI micro-benchmarks.")
 {
-    case ["heap", var kind]:
-        Memory.Wait(int.Parse(kind));
-        return;
-    case ["memory"]:
-        Memory.Run();
-        return;
-    case ["form"]:
-        Opening.Run();
-        return;
-    case ["log"]:
-        Log.Run();
-        return;
-    case ["lists"]:
-        Lists.Run();
-        return;
-    case ["lists", "pixels"]:
-        Lists.RunPixels();
-        return;
-    case ["texts"]:
-        Texts.Run();
-        return;
-    case ["editor"]:
-        Editors.Run();
-        return;
-    case ["trees"]:
-        Trees.Run();
-        return;
-    case ["colors"]:
-        ColorPanels.Run();
-        return;
-    case ["charts"]:
-        Charts.Run();
-        return;
-    case ["docks"]:
-        Docks.Run();
-        return;
-    case ["docks", "drag"]:
-        Docks.RunDrag();
-        return;
-    case ["pages"]:
-        Pages.Run();
-        return;
+    new CommandUsage(),
+    "",
+    "Options:",
+    new HelpOption(),
+    "",
+    "Commands:",
+    new CliCommand("heap", "Waits with a populated heap for memory inspection.")
+    {
+        { "<kind>", "Heap scenario number.", (int v) => heapKind = v },
+        (_, _) => RunHeader(() => Memory.Wait(heapKind))
+    },
+    new CliCommand("memory", "Measures memory usage.") { (_, _) => RunHeader(Memory.Run) },
+    new CliCommand("form", "Measures form opening time.") { (_, _) => RunHeader(Opening.Run) },
+    new CliCommand("log", "Measures change-log overhead.") { (_, _) => RunHeader(Log.Run) },
+    new CliCommand("lists", "Measures virtualized list scrolling.")
+    {
+        new CliCommand("pixels", "Measures list scrolling with pixel rendering.") { (_, _) => RunHeader(Lists.RunPixels) },
+        (_, _) => RunHeader(Lists.Run)
+    },
+    new CliCommand("texts", "Measures text layout and rendering.") { (_, _) => RunHeader(Texts.Run) },
+    new CliCommand("editor", "Measures document editor operations.") { (_, _) => RunHeader(Editors.Run) },
+    new CliCommand("trees", "Measures tree view operations.") { (_, _) => RunHeader(Trees.Run) },
+    new CliCommand("colors", "Measures color panel operations.") { (_, _) => RunHeader(ColorPanels.Run) },
+    new CliCommand("charts", "Measures chart operations.") { (_, _) => RunHeader(Charts.Run) },
+    new CliCommand("docks", "Measures dock layout operations.")
+    {
+        new CliCommand("drag", "Measures dock dragging.") { (_, _) => RunHeader(Docks.RunDrag) },
+        (_, _) => RunHeader(Docks.Run)
+    },
+    new CliCommand("pages", "Measures page switching.") { (_, _) => RunHeader(Pages.Run) },
+    (_, _) => RunHeader(RunDefaultSuite)
+};
+
+return await commandApp.RunAsync(args).ConfigureAwait(false);
+
+static ValueTask<int> RunHeader(Action run)
+{
+    Console.WriteLine($"{RuntimeInformation.FrameworkDescription}, {RuntimeInformation.OSDescription}, {RuntimeInformation.ProcessArchitecture}");
+    Console.WriteLine();
+    run();
+    return ValueTask.FromResult(0);
 }
 
-Memory.Run();
-Console.WriteLine();
-Opening.Run();
-Console.WriteLine();
-Console.WriteLine($"| Change | Update, median | p99 | Frame, median | All, median | p99 | Allocated | Times |");
-Console.WriteLine($"| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
-
-Benchmark.Run("One text of 10,000 visuals, same size", 5000, static () =>
+static void RunDefaultSuite()
 {
-    var value = new State<int>(100);
-    var rows = Enumerable.Range(0, 1000).Select(row => new HStack([.. Enumerable.Range(0, 9).Select(column => row == 500 && column == 4
-        ? new TextBlock(() => $"{value.Value}") { Width = 40 }
-        : new TextBlock($"{(row * column) % 900}") { Width = 40 })]));
-    return (new VStack([.. rows]), _ => value.Value = 100 + ((value.Value + 1) % 800));
-});
+    Memory.Run();
+    Console.WriteLine();
+    Opening.Run();
+    Console.WriteLine();
+    Console.WriteLine($"| Change | Update, median | p99 | Frame, median | All, median | p99 | Allocated | Times |");
+    Console.WriteLine($"| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
 
-Benchmark.Run("One text of 10,000 visuals, another height", 1000, static () =>
-{
-    var probe = new TextBlock("1");
-    var rows = Enumerable.Range(0, 1000).Select(row => new HStack([.. Enumerable.Range(0, 9).Select(column => row == 500 && column == 4
-        ? probe
-        : new TextBlock($"{(row * column) % 900}") { Width = 40 })]));
-    var i = 0;
-    return (new VStack([.. rows]), _ => probe.MinHeight = 20 + (++i % 2));
-});
-
-Benchmark.Run("Another width of the window, 10,000 visuals", 200, static () => CreateRows(static (app, i) => app.Resize(new SizeF64(700 + (i % 50), 600))));
-
-Benchmark.Run("Another theme, 10,000 visuals", 100, static () => CreateRows(static (app, i) => app.Application.Use(i % 2 == 0 ? Theme.Aubade : Theme.Nocturne)));
-
-Benchmark.Run("1,000 rows come and go", 50, static () =>
-{
-    var rows = new BindableList<int>();
-    return (new ForEach<int, int>(rows, static item => item, static item => new HStack(new TextBlock($"{item.Value}"), new Button("Stop")).Spacing(8)), app =>
-    {
-        // Two frames, so "Update" and "Frame" are for one of them.
-        rows.AddRange(Enumerable.Range(0, 1000));
-        app.Turn();
-        rows.Clear();
-    });
-});
-
-Benchmark.Run("One row of 1,000 moves", 1000, static () =>
-{
-    var rows = new BindableList<int>(Enumerable.Range(0, 1000));
-    return (new ForEach<int, int>(rows, static item => item, static item => new HStack(new TextBlock($"{item.Value}"), new Button("Stop")).Spacing(8)), _ => rows.Move(0, 999));
-});
-
-// What it costs to look: the same two changes without and with the change log.
-foreach (var listens in new[] { false, true })
-{
-    var with = listens ? ", with the change log" : "";
-    Benchmark.Run($"Another color of one text{with}", 10000, () =>
-    {
-        var text = new TextBlock("Save");
-        var i = 0;
-        return (new VStack(text, new Button("Go")), Listen(listens, _ => text.Color = ++i % 2 == 0 ? ThemeColor.Ink : ThemeColor.InkSoft));
-    });
-    Benchmark.Run($"Another number in one text{with}", 10000, () =>
+    Benchmark.Run("One text of 10,000 visuals, same size", 5000, static () =>
     {
         var value = new State<int>(100);
-        return (new VStack(new TextBlock(() => $"{value.Value}"), new Button("Go")), Listen(listens, _ => value.Value = 100 + ((value.Value + 1) % 800)));
+        var rows = Enumerable.Range(0, 1000).Select(row => new HStack([.. Enumerable.Range(0, 9).Select(column => row == 500 && column == 4
+            ? new TextBlock(() => $"{value.Value}") { Width = 40 }
+            : new TextBlock($"{(row * column) % 900}") { Width = 40 })]));
+        return (new VStack([.. rows]), _ => value.Value = 100 + ((value.Value + 1) % 800));
+    });
+
+    Benchmark.Run("One text of 10,000 visuals, another height", 1000, static () =>
+    {
+        var probe = new TextBlock("1");
+        var rows = Enumerable.Range(0, 1000).Select(row => new HStack([.. Enumerable.Range(0, 9).Select(column => row == 500 && column == 4
+            ? probe
+            : new TextBlock($"{(row * column) % 900}") { Width = 40 })]));
+        var i = 0;
+        return (new VStack([.. rows]), _ => probe.MinHeight = 20 + (++i % 2));
+    });
+
+    Benchmark.Run("Another width of the window, 10,000 visuals", 200, static () => CreateRows(static (app, i) => app.Resize(new SizeF64(700 + (i % 50), 600))));
+
+    Benchmark.Run("Another theme, 10,000 visuals", 100, static () => CreateRows(static (app, i) => app.Application.Use(i % 2 == 0 ? Theme.Aubade : Theme.Nocturne)));
+
+    Benchmark.Run("1,000 rows come and go", 50, static () =>
+    {
+        var rows = new BindableList<int>();
+        return (new ForEach<int, int>(rows, static item => item, static item => new HStack(new TextBlock($"{item.Value}"), new Button("Stop")).Spacing(8)), app =>
+        {
+            // Two frames, so "Update" and "Frame" are for one of them.
+            rows.AddRange(Enumerable.Range(0, 1000));
+            app.Turn();
+            rows.Clear();
+        });
+    });
+
+    Benchmark.Run("One row of 1,000 moves", 1000, static () =>
+    {
+        var rows = new BindableList<int>(Enumerable.Range(0, 1000));
+        return (new ForEach<int, int>(rows, static item => item, static item => new HStack(new TextBlock($"{item.Value}"), new Button("Stop")).Spacing(8)), _ => rows.Move(0, 999));
+    });
+
+    // What it costs to look: the same two changes without and with the change log.
+    foreach (var listens in new[] { false, true })
+    {
+        var with = listens ? ", with the change log" : "";
+        Benchmark.Run($"Another color of one text{with}", 10000, () =>
+        {
+            var text = new TextBlock("Save");
+            var i = 0;
+            return (new VStack(text, new Button("Go")), Listen(listens, _ => text.Color = ++i % 2 == 0 ? ThemeColor.Ink : ThemeColor.InkSoft));
+        });
+        Benchmark.Run($"Another number in one text{with}", 10000, () =>
+        {
+            var value = new State<int>(100);
+            return (new VStack(new TextBlock(() => $"{value.Value}"), new Button("Go")), Listen(listens, _ => value.Value = 100 + ((value.Value + 1) % 800)));
+        });
+    }
+
+    Benchmark.Run("200 rows change their order, 1 + 20 frames", 200, static () =>
+    {
+        // All of them are in the window. "Update" is once, and "Frame" is each of the frames.
+        var rows = new BindableList<int>(Enumerable.Range(0, 200));
+        return (new ForEach<int, int>(rows, static item => item, static item => new TextBlock($"{item.Value}") { Height = 3 }.Animate(Motion.Quarter)), app =>
+        {
+            for (var i = 0; i < 199; i++)
+            {
+                rows.Move(199, i);
+            }
+
+            app.Turn();
+            app.Tick(20);
+        });
+    });
+
+    Benchmark.Run("A value in a scope", 10000, static () =>
+    {
+        var (history, step) = (new LiveHistory(TimeSpan.FromMilliseconds(200), 60), 0);
+        history.Fill([.. Enumerable.Range(-60, 60).Select(GetLoad)]);
+        return (new VStack(CreateScope(history)), app =>
+        {
+            app.Clock.Advance(TimeSpan.FromMilliseconds(200));
+            history.Add(GetLoad(step++));
+        });
+    });
+
+    Benchmark.Run("A value in a scope, 1 + 12 frames", 10000, static () =>
+    {
+        // "Update" is once, and "Frame" is each of the frames in which the curve moves.
+        var (history, step) = (new LiveHistory(TimeSpan.FromMilliseconds(200), 60), 0);
+        history.Fill([.. Enumerable.Range(-60, 60).Select(GetLoad)]);
+        return (new VStack(CreateScope(history)), app =>
+        {
+            history.Add(GetLoad(step++));
+            app.Turn();
+            for (var i = 0; i < 12; i++)
+            {
+                app.Clock.Advance(TimeSpan.FromMilliseconds(200 / 12d));
+                app.Tick(1);
+            }
+        });
+    });
+
+    Benchmark.Run("A value in each of 50 sparklines", 1000, static () =>
+    {
+        var histories = Enumerable.Range(0, 50).Select(static _ => new LiveHistory(TimeSpan.FromSeconds(1), 40)).ToArray();
+        var step = 0;
+        for (var i = 0; i < histories.Length; i++)
+        {
+            histories[i].Fill([.. Enumerable.Range(-40, 40).Select(value => GetLoad(value + (i * 7)))]);
+        }
+
+        return (new WrapStack([.. histories.Select(static history => new Sparkline { Minimum = 0, Maximum = 100, Width = 96, History = history })]) { Spacing = 4 }, app =>
+        {
+            app.Clock.Advance(TimeSpan.FromSeconds(1));
+            step++;
+            for (var i = 0; i < histories.Length; i++)
+            {
+                histories[i].Add(GetLoad(step + (i * 7)));
+            }
+        });
     });
 }
 
@@ -137,70 +206,6 @@ static Action<BenchmarkApplication> Listen(bool listens, Action<BenchmarkApplica
         change(app);
     };
 }
-
-Benchmark.Run("200 rows change their order, 1 + 20 frames", 200, static () =>
-{
-    // All of them are in the window. "Update" is once, and "Frame" is each of the frames.
-    var rows = new BindableList<int>(Enumerable.Range(0, 200));
-    return (new ForEach<int, int>(rows, static item => item, static item => new TextBlock($"{item.Value}") { Height = 3 }.Animate(Motion.Quarter)), app =>
-    {
-        for (var i = 0; i < 199; i++)
-        {
-            rows.Move(199, i);
-        }
-
-        app.Turn();
-        app.Tick(20);
-    });
-});
-
-Benchmark.Run("A value in a scope", 10000, static () =>
-{
-    var (history, step) = (new LiveHistory(TimeSpan.FromMilliseconds(200), 60), 0);
-    history.Fill([.. Enumerable.Range(-60, 60).Select(GetLoad)]);
-    return (new VStack(CreateScope(history)), app =>
-    {
-        app.Clock.Advance(TimeSpan.FromMilliseconds(200));
-        history.Add(GetLoad(step++));
-    });
-});
-
-Benchmark.Run("A value in a scope, 1 + 12 frames", 10000, static () =>
-{
-    // "Update" is once, and "Frame" is each of the frames in which the curve moves.
-    var (history, step) = (new LiveHistory(TimeSpan.FromMilliseconds(200), 60), 0);
-    history.Fill([.. Enumerable.Range(-60, 60).Select(GetLoad)]);
-    return (new VStack(CreateScope(history)), app =>
-    {
-        history.Add(GetLoad(step++));
-        app.Turn();
-        for (var i = 0; i < 12; i++)
-        {
-            app.Clock.Advance(TimeSpan.FromMilliseconds(200 / 12d));
-            app.Tick(1);
-        }
-    });
-});
-
-Benchmark.Run("A value in each of 50 sparklines", 1000, static () =>
-{
-    var histories = Enumerable.Range(0, 50).Select(static _ => new LiveHistory(TimeSpan.FromSeconds(1), 40)).ToArray();
-    var step = 0;
-    for (var i = 0; i < histories.Length; i++)
-    {
-        histories[i].Fill([.. Enumerable.Range(-40, 40).Select(value => GetLoad(value + (i * 7)))]);
-    }
-
-    return (new WrapStack([.. histories.Select(static history => new Sparkline { Minimum = 0, Maximum = 100, Width = 96, History = history })]) { Spacing = 4 }, app =>
-    {
-        app.Clock.Advance(TimeSpan.FromSeconds(1));
-        step++;
-        for (var i = 0; i < histories.Length; i++)
-        {
-            histories[i].Add(GetLoad(step + (i * 7)));
-        }
-    });
-});
 
 static Scope CreateScope(LiveHistory history) => new() { Maximum = 100, History = history, Width = 360, Height = 96 };
 

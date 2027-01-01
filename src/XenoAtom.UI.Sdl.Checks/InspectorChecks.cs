@@ -37,7 +37,7 @@ internal static class InspectorChecks
 
     private static void LooksAtAnotherProcess(CheckOptions options, string folder)
     {
-        using var app = RemoteApplication.Start(typeof(InspectorChecks).Assembly.Location, options.IsSoftware ? [RemoteChecks.AppArgument, "software"] : [RemoteChecks.AppArgument]);
+        using var app = RemoteApplication.Start(typeof(InspectorChecks).Assembly.Location, options.IsSoftware ? ["--app", RemoteChecks.AppArgument, "--software"] : ["--app", RemoteChecks.AppArgument]);
         var info = RunningApp.Find(folder).Single();
         InspectorWindow inspector = null!;
         CheckRun.Start(options, () =>

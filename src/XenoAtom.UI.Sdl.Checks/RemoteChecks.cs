@@ -41,7 +41,7 @@ internal static class RemoteChecks
 
     private static void IsDrivenFromOutside(CheckOptions options)
     {
-        using var app = RemoteApplication.Start(typeof(RemoteChecks).Assembly.Location, options.IsSoftware ? [AppArgument, "software"] : [AppArgument]);
+        using var app = RemoteApplication.Start(typeof(RemoteChecks).Assembly.Location, options.IsSoftware ? ["--app", AppArgument, "--software"] : ["--app", AppArgument]);
         var host = app.Find(Role.TextBox, "Host");
         host.Fill("melody");
         host.Click();

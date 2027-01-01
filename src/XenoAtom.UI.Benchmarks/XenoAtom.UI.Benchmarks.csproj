@@ -10,6 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="XenoAtom.CommandLine" />
     <ProjectReference Include="..\XenoAtom.UI\XenoAtom.UI.csproj" />
   </ItemGroup>
 

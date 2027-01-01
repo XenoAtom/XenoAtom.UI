@@ -4,7 +4,7 @@ A small app with six faults of the kind that people write. Use it to try the [to
 
 ```sh
 dotnet run              # with the GPU
-dotnet run -- software  # with the CPU
+dotnet run -- --software  # with the CPU
 ```
 
 | What a person sees | Where | Why |

@@ -97,7 +97,7 @@ internal static class OpenedChecks
             Process Start(params ReadOnlySpan<string> arguments)
             {
                 var start = new ProcessStartInfo(Environment.ProcessPath!) { WorkingDirectory = folder };
-                foreach (var argument in (string[])[IsDotnet ? typeof(OpenedChecks).Assembly.Location : "", AppArgument, .. options.IsSoftware ? ["software"] : Array.Empty<string>(), .. arguments])
+                foreach (var argument in (string[])[IsDotnet ? typeof(OpenedChecks).Assembly.Location : "", "--app", AppArgument, .. options.IsSoftware ? ["--software"] : Array.Empty<string>(), .. arguments])
                 {
                     if (argument.Length > 0)
                     {
@@ -152,7 +152,7 @@ internal static class OpenedChecks
                 """);
             var variables = string.Join(' ', new[] { "VULKAN_SDK", "DYLD_LIBRARY_PATH", "VK_ICD_FILENAMES", "VK_DRIVER_FILES" }.Select(static name => (name, Environment.GetEnvironmentVariable(name)))
                 .Where(static pair => pair.Item2 is not null).Select(static pair => $"{pair.name}='{pair.Item2}'"));
-            File.WriteAllText(program, $"#!/bin/sh\nexport {OutputVariable}='{output}' {variables}\nexec '{Environment.ProcessPath}' '{typeof(OpenedChecks).Assembly.Location}' {AppArgument} {(options.IsSoftware ? "software" : "")} 2>'{output}.errors'\n");
+            File.WriteAllText(program, $"#!/bin/sh\nexport {OutputVariable}='{output}' {variables}\nexec '{Environment.ProcessPath}' '{typeof(OpenedChecks).Assembly.Location}' --app {AppArgument} {(options.IsSoftware ? "--software" : "")} 2>'{output}.errors'\n");
             File.SetUnixFileMode(program, File.GetUnixFileMode(program) | UnixFileMode.UserExecute);
             var names = new[] { "a \u00E9.xauicheck", "b.xauicheck", "last.xauicheck" };
             Array.ForEach(names, name => File.WriteAllText(Path.Combine(folder, name), ""));

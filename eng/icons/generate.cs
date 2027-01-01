@@ -5,142 +5,166 @@
 // Writes a class with one property for each icon, see readme.md in this folder.
 //   dotnet run generate.cs -- --output <file.cs> [--namespace <name>] [--class <name>] [--mirror <name,name>] [--list <file.cs> [--list-namespace <name>]] <icon.json | file.svg | folder>...
 
+#:package XenoAtom.CommandLine@2.1.0
+
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using XenoAtom.CommandLine;
 
 string? output = null, list = null;
 var (space, type, listSpace, mirror) = ("Icons", "Icons", "Icons", new HashSet<string>());
+var sources = new List<string>();
 var icons = new SortedDictionary<string, (string Path, double Width, double Grid, bool IsFilled, bool IsMirrored)>(StringComparer.Ordinal);
-try
-{
-    for (var i = 0; i < args.Length; i++)
-    {
-        switch (args[i])
-        {
-            case "--output": output = args[++i]; break;
-            case "--namespace": space = args[++i]; break;
-            case "--class": type = args[++i]; break;
-            case "--list": list = args[++i]; break;
-            case "--list-namespace": listSpace = args[++i]; break;
-            case "--mirror": mirror.UnionWith(args[++i].Split(',')); break;
-            case var folder when Directory.Exists(folder):
-                foreach (var file in Directory.EnumerateFiles(folder, "*.svg"))
-                {
-                    Add(Path.GetFileNameWithoutExtension(file), File.ReadAllText(file));
-                }
 
-                break;
-            case var file when file.EndsWith(".json", StringComparison.OrdinalIgnoreCase):
-                // A component of Timbre: the icons are masks in its style sheet.
-                using (var json = JsonDocument.Parse(File.ReadAllText(file)))
+var commandApp = new CommandApp("generate", "Generates a C# class with one property for each icon.")
+{
+    new CommandUsage(),
+    "",
+    "Options:",
+    { "output=", "The output C# {FILE}.", v => output = v },
+    { "namespace=", "The {NAMESPACE} of the generated class (default: Icons).", v => space = v! },
+    { "class=", "The {NAME} of the generated class (default: Icons).", v => type = v! },
+    { "list=", "Optional C# {FILE} containing a list of all generated icons.", v => list = v },
+    { "list-namespace=", "The {NAMESPACE} of the generated icon list (default: Icons).", v => listSpace = v! },
+    { "mirror=", "Comma-separated icon {NAMES} that should mirror in right-to-left layouts.", v => mirror.UnionWith(v!.Split(',', StringSplitOptions.RemoveEmptyEntries)) },
+    new HelpOption(),
+    "",
+    "Arguments:",
+    { "<sources>+", "Icon JSON files, SVG files, or folders containing SVG files.", sources },
+    (_, _) =>
+    {
+        if (string.IsNullOrEmpty(output))
+        {
+            Console.Error.WriteLine("Missing required option '--output'.");
+            return ValueTask.FromResult(1);
+        }
+
+        try
+        {
+            foreach (var source in sources)
+            {
+                if (Directory.Exists(source))
                 {
+                    foreach (var file in Directory.EnumerateFiles(source, "*.svg"))
+                    {
+                        Add(Path.GetFileNameWithoutExtension(file), File.ReadAllText(file));
+                    }
+                }
+                else if (source.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+                {
+                    // A component of Timbre: the icons are masks in its style sheet.
+                    using var json = JsonDocument.Parse(File.ReadAllText(source));
                     foreach (Match match in Regex.Matches(json.RootElement.GetProperty("css").GetString()!, """\.i-(?<name>[a-z0-9-]+)\{--icon:url\("data:image/svg\+xml,(?<svg>[^"]*)"\)"""))
                     {
                         Add(match.Groups["name"].Value, Uri.UnescapeDataString(match.Groups["svg"].Value));
                     }
                 }
+                else
+                {
+                    Add(Path.GetFileNameWithoutExtension(source), File.ReadAllText(source));
+                }
+            }
 
-                break;
-            case var file: Add(Path.GetFileNameWithoutExtension(file), File.ReadAllText(file)); break;
+            if (icons.Count == 0)
+            {
+                throw new FormatException("No icons were found in the specified sources.");
+            }
+
+            if (mirror.Except(icons.Keys).ToArray() is { Length: > 0 } unknown)
+            {
+                throw new FormatException($"--mirror names icons that do not exist: {string.Join(", ", unknown)}.");
+            }
         }
-    }
-
-    if (output is null || icons.Count == 0)
-    {
-        throw new FormatException("Usage: --output <file.cs> [--namespace <name>] [--class <name>] [--mirror <name,name>] [--list <file.cs> [--list-namespace <name>]] <icon.json | file.svg | folder>...");
-    }
-
-    if (mirror.Except(icons.Keys).ToArray() is { Length: > 0 } unknown)
-    {
-        throw new FormatException($"--mirror names icons that do not exist: {string.Join(", ", unknown)}.");
-    }
-}
-catch (Exception exception) when (exception is FormatException or IOException or System.Xml.XmlException or JsonException or IndexOutOfRangeException)
-{
-    Console.Error.WriteLine(exception.Message);
-    return 1;
-}
-
-var text = new StringBuilder();
-text.Append(CultureInfo.InvariantCulture, $$"""
-    // Copyright (c) Alexandre Mutel. All rights reserved.
-    // Licensed under the BSD-Clause 2 license.
-    // See license.txt file in the project root for full license information.
-
-    // <auto-generated>eng/icons/generate.cs has written this file.</auto-generated>
-    #nullable enable
-
-    namespace {{space}};
-
-    /// <summary>{{icons.Count}} icons. A program contains only those that it names.</summary>
-    public static class {{type}}
-    {
-    """);
-foreach (var (name, icon) in icons)
-{
-    var options = new List<string>();
-    if (icon.Width != 1.4)
-    {
-        options.Add($"LineWidth = {Number(icon.Width)}");
-    }
-
-    if (icon.Grid != 16)
-    {
-        options.Add($"Grid = {Number(icon.Grid)}");
-    }
-
-    if (icon.IsFilled)
-    {
-        options.Add("IsFilled = true");
-    }
-
-    if (icon.IsMirrored || mirror.Contains(name))
-    {
-        options.Add("IsDirectional = true");
-    }
-
-    text.Append(CultureInfo.InvariantCulture, $"""
-
-            /// <summary>Gets the icon <c>{name}</c>.</summary>
-            public static global::XenoAtom.UI.IconData {Pascal(name)} => field ??= new("{icon.Path}"){(options.Count == 0 ? "" : $" {{ {string.Join(", ", options)} }}")};
-
-        """);
-}
-
-text.Append("}\n");
-File.WriteAllText(output, text.ToString().ReplaceLineEndings("\n"));
-Console.WriteLine($"{icons.Count} icons in {output}");
-if (list is not null)
-{
-    var rows = string.Join("\n", icons.Keys.Select(name => $"        (\"{Pascal(name)}\", {type}.{Pascal(name)}),"));
-    File.WriteAllText(list, $$"""
-        // Copyright (c) Alexandre Mutel. All rights reserved.
-        // Licensed under the BSD-Clause 2 license.
-        // See license.txt file in the project root for full license information.
-
-        // <auto-generated>eng/icons/generate.cs has written this file.</auto-generated>
-        #nullable enable
-
-        using {{space}};
-
-        namespace {{listSpace}};
-
-        /// <summary>All icons by their names, for a program that shows them. It contains all of them.</summary>
-        internal static class IconList
+        catch (Exception exception) when (exception is FormatException or IOException or System.Xml.XmlException or JsonException)
         {
-            public static (string Name, IconData Icon)[] All { get; } =
-            [
-        {{rows}}
-            ];
+            Console.Error.WriteLine(exception.Message);
+            return ValueTask.FromResult(1);
         }
 
-        """.ReplaceLineEndings("\n"));
-}
+        var text = new StringBuilder();
+        text.Append(CultureInfo.InvariantCulture, $$"""
+            // Copyright (c) Alexandre Mutel. All rights reserved.
+            // Licensed under the BSD-Clause 2 license.
+            // See license.txt file in the project root for full license information.
 
-return 0;
+            // <auto-generated>eng/icons/generate.cs has written this file.</auto-generated>
+            #nullable enable
+
+            namespace {{space}};
+
+            /// <summary>{{icons.Count}} icons. A program contains only those that it names.</summary>
+            public static class {{type}}
+            {
+            """);
+        foreach (var (name, icon) in icons)
+        {
+            var options = new List<string>();
+            if (icon.Width != 1.4)
+            {
+                options.Add($"LineWidth = {Number(icon.Width)}");
+            }
+
+            if (icon.Grid != 16)
+            {
+                options.Add($"Grid = {Number(icon.Grid)}");
+            }
+
+            if (icon.IsFilled)
+            {
+                options.Add("IsFilled = true");
+            }
+
+            if (icon.IsMirrored || mirror.Contains(name))
+            {
+                options.Add("IsDirectional = true");
+            }
+
+            text.Append(CultureInfo.InvariantCulture, $"""
+
+                    /// <summary>Gets the icon <c>{name}</c>.</summary>
+                    public static global::XenoAtom.UI.IconData {Pascal(name)} => field ??= new("{icon.Path}"){(options.Count == 0 ? "" : $" {{ {string.Join(", ", options)} }}")};
+
+                """);
+        }
+
+        text.Append("}\n");
+        File.WriteAllText(output, text.ToString().ReplaceLineEndings("\n"));
+        Console.WriteLine($"{icons.Count} icons in {output}");
+        if (list is not null)
+        {
+            var rows = string.Join("\n", icons.Keys.Select(name => $"        (\"{Pascal(name)}\", {type}.{Pascal(name)}),"));
+            File.WriteAllText(list, $$"""
+                // Copyright (c) Alexandre Mutel. All rights reserved.
+                // Licensed under the BSD-Clause 2 license.
+                // See license.txt file in the project root for full license information.
+
+                // <auto-generated>eng/icons/generate.cs has written this file.</auto-generated>
+                #nullable enable
+
+                using {{space}};
+
+                namespace {{listSpace}};
+
+                /// <summary>All icons by their names, for a program that shows them. It contains all of them.</summary>
+                internal static class IconList
+                {
+                    public static (string Name, IconData Icon)[] All { get; } =
+                    [
+                {{rows}}
+                    ];
+                }
+
+                """.ReplaceLineEndings("\n"));
+        }
+
+        return ValueTask.FromResult(0);
+    }
+};
+
+return await commandApp.RunAsync(args).ConfigureAwait(false);
 
 void Add(string name, string svg)
 {
