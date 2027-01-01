@@ -18,6 +18,7 @@
     <EmbeddedResource Include="..\..\samples\Gallery\Samples\*.cs" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\samples\Gallery\Svg\*.svg" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\XenoAtom.UI\Text\Recursive.ttf" LogicalName="Recursive.ttf" />
+    <Compile Include="..\Renderers\RendererKind.cs" Link="%(Filename)%(Extension)" />
     <PackageReference Include="XenoAtom.CommandLine" />
     <PackageReference Include="XenoAtom.Drawing.Svg" />
   </ItemGroup>

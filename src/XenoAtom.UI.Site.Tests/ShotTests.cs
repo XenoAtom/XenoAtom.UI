@@ -35,12 +35,12 @@ public partial class ShotTests
         });
 
         var names = old.Distinct().Order().ToArray();
-        Assert.IsEmpty(names, $"{names.Length} pictures of the website are old. Look at what changed, and take them again: dotnet run --project eng/site/Shots -c Release -- {string.Join(' ', names)}");
+        Assert.IsEmpty(names, $"{names.Length} pictures of the website are old. Look at what changed, and take them again: dotnet run --project eng/site/Shots -c Release -- take {string.Join(' ', names)}");
     }
 
     [TestMethod]
     public void LinkPreview_ShowsTheLibraryAsItIs()
-        => Assert.IsTrue(ShotColors.AreSame(ShotColors.Get(Bitmap.Load(LinkPreview.GetFile(ShotFolder.Find()))), ShotColors.Get(LinkPreview.Draw())), "The picture beside a link is old. Take all pictures again: dotnet run --project eng/site/Shots -c Release");
+        => Assert.IsTrue(ShotColors.AreSame(ShotColors.Get(Bitmap.Load(LinkPreview.GetFile(ShotFolder.Find()))), ShotColors.Get(LinkPreview.Draw())), "The picture beside a link is old. Take all pictures again: dotnet run --project eng/site/Shots -c Release -- take");
 
     [TestMethod]
     public void AColorOfTheTheme_IsFound_AndARoundingIsNot()

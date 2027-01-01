@@ -6,6 +6,7 @@ using Stations;
 using XenoAtom.CommandLine;
 using XenoAtom.UI;
 using XenoAtom.UI.Sdl;
+using XenoAtom.UI.Tools;
 #if DEBUG
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
@@ -13,18 +14,18 @@ using XenoAtom.UI.Mcp;
 #endif
 
 Desktop.UseParentConsole();
-var isSoftware = false;
+var renderer = RendererKind.Default;
 
-var commandApp = new CommandApp("Stations", "Sample application with intentional faults for diagnostics.")
+var commandApp = new CommandApp("Stations", "Sample with six faults, to find them with the tools")
 {
     new CommandUsage(),
     "",
     "Options:",
-    { "software", "Draws with the CPU.", _ => isSoftware = true },
+    { "r|renderer=", $"Draw with {{RENDERER}}: {EnumWrapper<RendererKind>.Names}", (EnumWrapper<RendererKind> v) => renderer = v },
     new HelpOption(),
     (_, _) =>
     {
-        Application.Run(isSoftware ? Desktop.Software : Desktop.Default, static () =>
+        Application.Run(renderer.CreatePlatform(), static () =>
         {
 #if DEBUG
             // An agent can see and drive the app, and F12 shows what each frame costs. A release build has nothing of both.

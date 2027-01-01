@@ -13,8 +13,8 @@ internal static partial class SignalChecks
 {
     private const int SigTerm = 15;
 
-    /// <summary>The argument with which this program is the app.</summary>
-    public const string AppArgument = "signal-app";
+    /// <summary>The command with which this program is the app.</summary>
+    public const string AppCommand = "signal-app";
 
     public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("signal", ClosesTheWindow), ("signal-hang", EndsAnAppThatHangs)];
 
@@ -88,7 +88,7 @@ internal static partial class SignalChecks
         }
 
         var start = new ProcessStartInfo(Environment.ProcessPath!) { RedirectStandardOutput = true };
-        foreach (var argument in (string[])[typeof(SignalChecks).Assembly.Location, "--app", AppArgument, .. arguments, .. options.IsSoftware ? ["--software"] : Array.Empty<string>()])
+        foreach (var argument in (string[])[.. CheckOptions.OwnLibrary, AppCommand, .. arguments, .. options.RendererArguments])
         {
             start.ArgumentList.Add(argument);
         }

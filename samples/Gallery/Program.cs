@@ -7,6 +7,7 @@ using XenoAtom.UI;
 using XenoAtom.UI.AccessKit;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Sdl;
+using XenoAtom.UI.Tools;
 #if DEBUG
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
@@ -17,7 +18,7 @@ Desktop.UseParentConsole();
 var commandApp = GalleryOptions.CreateCommandApp(options =>
 {
     var info = new ApplicationInfo { AppId = "io.xenoatom.ui.samples.gallery", Name = "Gallery" };
-    Application.Run((options.IsSoftware ? Desktop.Software : Desktop.Default).WithScreenReaders(), info, () =>
+    Application.Run(options.Renderer.CreatePlatform().WithScreenReaders(), info, () =>
     {
 #if DEBUG
         // An agent can see and drive the app, and F12 shows what each frame costs. A release build has nothing of both.

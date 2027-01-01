@@ -6,12 +6,15 @@ using System.Diagnostics.CodeAnalysis;
 using XenoAtom.CommandLine;
 using XenoAtom.UI;
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Tools;
 
 namespace Gallery.Shell;
 
-/// <summary>What the command line says, such as <c>gallery --page Button --theme Aubade</c>.</summary>
+/// <summary>What the command line says, such as <c>gallery button --theme aubade</c>.</summary>
 internal sealed record GalleryOptions
 {
+    private static readonly string s_accents = string.Join(", ", GalleryLook.Accents.Select(static accent => accent.Name));
+
     /// <summary>Gets the first page, or <see langword="null"/> for the overview.</summary>
     public string? Page { get; init; }
 
@@ -42,8 +45,7 @@ internal sealed record GalleryOptions
     /// <summary>Gets who draws the title and the edges of the window: the gallery, or the system.</summary>
     public WindowFrameKind Frame { get; init; } = WindowFrameKind.Content;
 
-    /// <summary>Gets whether the CPU draws, and not the GPU.</summary>
-    public bool IsSoftware { get; init; }
+    public RendererKind Renderer { get; init; }
 
     /// <summary>Gets whether an agent can see and use the gallery. Only the package has an option for it: during development an agent always can.</summary>
     public bool HasAgent { get; init; }
@@ -78,58 +80,53 @@ internal sealed record GalleryOptions
     private static (CommandApp App, Func<GalleryOptions> GetOptions) CreateCommandAppCore(Func<GalleryOptions, ValueTask<int>>? action, string? tool)
     {
         var options = new GalleryOptions();
-        var app = new CommandApp(tool ?? "gallery", "Interactive gallery of XenoAtom.UI controls and themes.")
+        var app = new CommandApp(tool ?? "gallery", "All controls of XenoAtom.UI, to try")
         {
             new CommandUsage(),
             "",
             "Options:",
-            { "page=", "Opens the specified {PAGE} on startup.", v => options = options with { Page = PageList.Find(v)!.Name }, Validate.That<string>(v => PageList.Find(v) is not null, "Unknown page."), false },
-            { "theme=", $"Sets the theme ({EnumNames<ThemeChoice>()}).", v => options = options with { Theme = ParseEnum<ThemeChoice>(v) }, EnumValidator<ThemeChoice>(), false },
-            { "accent=", "Sets the accent {COLOR}.", v => options = options with { Accent = FindAccent(v)! }, Validate.That<string>(v => FindAccent(v) is not null, $"The accent must be one of: {string.Join(", ", GalleryLook.Accents.Select(static a => a.Name))}."), false },
-            { "density=", $"Sets the layout density ({EnumNames<Density>()}).", v => options = options with { Density = ParseEnum<Density>(v) }, EnumValidator<Density>(), false },
-            { "text=", "Sets the text size in {PERCENT} (50..300).", (int v) => options = options with { TextSize = v }, Validate.Range(50, 300) },
-            { "skin=", $"Sets the skin ({EnumNames<SkinChoice>()}).", v => options = options with { Skin = ParseEnum<SkinChoice>(v) }, EnumValidator<SkinChoice>(), false },
-            { "speed=", "Sets animation speed in {PERCENT} (5..400).", (int v) => options = options with { Speed = v }, Validate.Range(5, 400) },
-            { "still", "Disables control animations.", v => options = options with { MovesControls = v is null } },
-            { "softscroll", "Enables smooth scrolling for wheel and keyboard.", v => options = options with { HasSoftScrolling = v is not null } },
-            { "motion=", $"Sets motion preference ({EnumNames<MotionChoice>()}).", v => options = options with { Motion = ParseEnum<MotionChoice>(v) }, EnumValidator<MotionChoice>(), false },
-            { "rtl", "Uses right-to-left layout.", v => options = options with { IsRightToLeft = v is not null } },
-            { "frame=", "Sets the window frame (Content, System).", v => options = options with { Frame = ParseEnum<WindowFrameKind>(v) }, Validate.That<string>(v => TryRead<WindowFrameKind>(v, out var frame) && frame != WindowFrameKind.None, "The frame must be Content or System."), false },
-            { "software", "Draws with the CPU.", v => options = options with { IsSoftware = v is not null } },
+            { "theme=", $"Set the theme: {EnumWrapper<ThemeChoice>.Names}", (EnumWrapper<ThemeChoice> v) => options = options with { Theme = v } },
+            { "accent=", $"Set the accent {{COLOR}}: {s_accents}", v => options = options with { Accent = FindAccent(v!) } },
+            { "density=", $"Set the space between things: {EnumWrapper<Density>.Names}", (EnumWrapper<Density> v) => options = options with { Density = v } },
+            { "text-size=", "Set the size of texts in {PERCENT}, from 50 to 300", (int v) => options = options with { TextSize = v }, Validate.Range(50, 300) },
+            { "skin=", $"Set the skin: {EnumWrapper<SkinChoice>.Names}", (EnumWrapper<SkinChoice> v) => options = options with { Skin = v } },
+            { "right-to-left", "Lay out from right to left", (bool v) => options = options with { IsRightToLeft = v } },
+            { "motion=", $"Set how much moves: {EnumWrapper<MotionChoice>.Names}", (EnumWrapper<MotionChoice> v) => options = options with { Motion = v } },
+            { "speed=", "Set the speed of what moves in {PERCENT}, from 5 to 400", (int v) => options = options with { Speed = v }, Validate.Range(5, 400) },
+            { "no-control-motion", "Keep controls from gliding and fading", (bool v) => options = options with { MovesControls = !v } },
+            { "soft-scroll", "Scroll softly with the wheel and the keys", (bool v) => options = options with { HasSoftScrolling = v } },
+            { "frame=", "Set who draws the frame of the window: Content, System", (EnumWrapper<WindowFrameKind> v) => options = options with { Frame = v }, Validate.OneOf<EnumWrapper<WindowFrameKind>>(WindowFrameKind.Content, WindowFrameKind.System) },
+            { "r|renderer=", $"Draw with {{RENDERER}}: {EnumWrapper<RendererKind>.Names}", (EnumWrapper<RendererKind> v) => options = options with { Renderer = v } },
         };
         if (tool is not null)
         {
-            app.Add("agent", "Lets an agent on this computer see and use the gallery, with XenoAtom.UI.Mcp.Tool.", v => options = options with { HasAgent = v is not null });
-            app.Add("wait", "Keeps the terminal until the window closes.", v => options = options with { Waits = v is not null });
-            app.Add("starter=", "The first of the two processes of the package.", v => options = options with { Starter = v }, true);
-            app.Add(new VersionOption());
+            app.Add("agent", "Let an agent on this computer see and use the gallery, with XenoAtom.UI.Mcp.Tool", (bool v) => options = options with { HasAgent = v });
+            app.Add("wait", "Keep the terminal until the window closes", (bool v) => options = options with { Waits = v });
+            app.Add("starter=", "Word of the process that has started this one", v => options = options with { Starter = v }, true);
         }
 
         app.Add(new HelpOption());
+        if (tool is not null)
+        {
+            app.Add(new VersionOption());
+        }
+
+        app.Add("");
+        app.Add("Arguments:");
+        app.Add("<page>?", "Page to open, such as button or \"combo box\"", v => options = options with { Page = v is null ? null : FindPage(v) });
+        app.Add("");
+        app.Add("Examples:");
+        app.Add($"  {app.Name} button --theme aubade");
+        app.Add($"  {app.Name} --renderer software");
         app.Add((_, _) => action is null ? ValueTask.FromResult(0) : action(options));
         return (app, () => options);
     }
 
-    private static string? FindAccent(string value)
-        => Array.Find(GalleryLook.Accents, accent => accent.Name.Equals(value, StringComparison.OrdinalIgnoreCase)) is { Name: { } accent } ? accent : null;
+    private static string FindPage(string value)
+        => PageList.Find(value)?.Name ?? throw new CommandException($"There is no page `{value}`.");
 
-    private static string EnumNames<T>()
-        where T : struct, Enum
-        => string.Join(", ", Enum.GetNames<T>());
-
-    private static OptionValidator<string> EnumValidator<T>()
-        where T : struct, Enum
-        => Validate.That<string>(static v => TryRead<T>(v, out _), $"The value must be one of: {EnumNames<T>()}.");
-
-    private static T ParseEnum<T>(string text)
-        where T : struct, Enum
-        => Enum.Parse<T>(text, ignoreCase: true);
-
-    // Only the names. .NET also takes numbers, and several names at once.
-    private static bool TryRead<T>(string text, out T value)
-        where T : struct, Enum
-    {
-        value = default;
-        return Array.Exists(Enum.GetNames<T>(), name => name.Equals(text, StringComparison.OrdinalIgnoreCase)) && Enum.TryParse(text, ignoreCase: true, out value);
-    }
+    private static string FindAccent(string value)
+        => Array.Find(GalleryLook.Accents, accent => accent.Name.Equals(value, StringComparison.OrdinalIgnoreCase)) is { Name: { } accent }
+            ? accent
+            : throw new CommandOptionException($"The accent must be one of: {s_accents}.", "accent");
 }

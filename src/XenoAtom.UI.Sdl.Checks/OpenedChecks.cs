@@ -12,8 +12,8 @@ namespace XenoAtom.UI.Sdl.Checks;
 /// <summary>Files that a person opens with an application that already runs: a second process, and on macOS the system itself.</summary>
 internal static class OpenedChecks
 {
-    /// <summary>The argument with which this program is the app.</summary>
-    public const string AppArgument = "opened-app";
+    /// <summary>The command with which this program is the app.</summary>
+    public const string AppCommand = "opened-app";
 
     /// <summary>The last word of a start, after which the app ends.</summary>
     private const string EndArgument = "last";
@@ -21,9 +21,6 @@ internal static class OpenedChecks
     private const string OutputVariable = "CHECK_OPENED_OUTPUT";
 
     public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("opened", GivesTheStartAway), ("opened-bundle", OpensWithABundle)];
-
-    // On Windows it can run without an installed .NET.
-    private static bool IsDotnet => Path.GetFileNameWithoutExtension(Environment.ProcessPath) == "dotnet";
 
     public static void RunApp(bool isSoftware)
     {
@@ -97,12 +94,9 @@ internal static class OpenedChecks
             Process Start(params ReadOnlySpan<string> arguments)
             {
                 var start = new ProcessStartInfo(Environment.ProcessPath!) { WorkingDirectory = folder };
-                foreach (var argument in (string[])[IsDotnet ? typeof(OpenedChecks).Assembly.Location : "", "--app", AppArgument, .. options.IsSoftware ? ["--software"] : Array.Empty<string>(), .. arguments])
+                foreach (var argument in (string[])[.. CheckOptions.OwnLibrary, AppCommand, .. options.RendererArguments, .. arguments])
                 {
-                    if (argument.Length > 0)
-                    {
-                        start.ArgumentList.Add(argument);
-                    }
+                    start.ArgumentList.Add(argument);
                 }
 
                 (start.Environment[OutputVariable], start.Environment["CHECK_OPENED_ID"], start.Environment["XDG_CACHE_HOME"]) = (output, id, folder);
@@ -150,9 +144,11 @@ internal static class OpenedChecks
                 <key>CFBundleDocumentTypes</key><array><dict><key>CFBundleTypeExtensions</key><array><string>xauicheck</string></array><key>CFBundleTypeRole</key><string>Viewer</string></dict></array>
                 </dict></plist>
                 """);
+            string[] words = [Environment.ProcessPath!, .. CheckOptions.OwnLibrary, AppCommand, .. options.RendererArguments];
+            var command = string.Join(' ', words.Select(static word => $"'{word}'"));
             var variables = string.Join(' ', new[] { "VULKAN_SDK", "DYLD_LIBRARY_PATH", "VK_ICD_FILENAMES", "VK_DRIVER_FILES" }.Select(static name => (name, Environment.GetEnvironmentVariable(name)))
                 .Where(static pair => pair.Item2 is not null).Select(static pair => $"{pair.name}='{pair.Item2}'"));
-            File.WriteAllText(program, $"#!/bin/sh\nexport {OutputVariable}='{output}' {variables}\nexec '{Environment.ProcessPath}' '{typeof(OpenedChecks).Assembly.Location}' --app {AppArgument} {(options.IsSoftware ? "--software" : "")} 2>'{output}.errors'\n");
+            File.WriteAllText(program, $"#!/bin/sh\nexport {OutputVariable}='{output}' {variables}\nexec {command} 2>'{output}.errors'\n");
             File.SetUnixFileMode(program, File.GetUnixFileMode(program) | UnixFileMode.UserExecute);
             var names = new[] { "a \u00E9.xauicheck", "b.xauicheck", "last.xauicheck" };
             Array.ForEach(names, name => File.WriteAllText(Path.Combine(folder, name), ""));

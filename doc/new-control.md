@@ -233,7 +233,7 @@ new("Lever", Group, Icons.Power, "Turns something on or off, and shows it from f
 - **`GalleryLargeTextTests`** opens the page with texts of 200 %, also in a window of 420 units, and fails when a side of a control is cut off. A `WrapStack` or a `MaxWidth` helps, and a fixed `Width` is at most 280.
 
 ```sh
-dotnet run --project samples/Gallery -- --page Lever --theme Aubade
+dotnet run --project samples/Gallery -- lever --theme aubade
 ```
 
 The [gallery](https://xenoatom.github.io/ui/docs/templates/#samples) has more options. An agent starts it with [`app_start`](agents.md).

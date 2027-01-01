@@ -16,8 +16,8 @@ namespace XenoAtom.UI.Sdl.Checks;
 /// <summary>An agent uses an app with its pointer. In a real window it does the same as without one.</summary>
 internal static class AgentChecks
 {
-    /// <summary>The argument with which this program is the app, with its window on the screen.</summary>
-    public const string AppArgument = "agent-app";
+    /// <summary>The command with which this program is the app, with its window on the screen.</summary>
+    public const string AppCommand = "agent-app";
 
     // The group keeps the numbers among the parts.
     private static readonly Regex s_number = new("([0-9]+)");
@@ -60,7 +60,7 @@ internal static class AgentChecks
             {
                 JsonRpcConnection? connection = null;
                 var app = await AppProcess.StartAsync(
-                    folder, typeof(AgentChecks).Assembly.Location, options.IsSoftware ? ["--app", AppArgument, "--software"] : ["--app", AppArgument], configuration: null, new OfflineOptions(), TimeSpan.FromMinutes(1),
+                    folder, typeof(AgentChecks).Assembly.Location, [AppCommand, .. options.RendererArguments], configuration: null, new OfflineOptions(), TimeSpan.FromMinutes(1),
                     async (running, token) => (connection ??= await running.ConnectAsync(token)).GetClient<IInspectedApp>(), CancellationToken.None);
                 try
                 {
