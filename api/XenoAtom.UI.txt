@@ -871,6 +871,7 @@ class UIStrings
   virtual string GoToNextNote { get; }
   virtual string GoToPreviousNote { get; }
   virtual string Green { get; }
+  virtual string HiddenCellsInTheWay { get; }
   virtual string Hue { get; }
   virtual string HueStrip { get; }
   virtual string ImageHasFailed { get; }

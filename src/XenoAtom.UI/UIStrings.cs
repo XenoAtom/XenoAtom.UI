@@ -762,6 +762,9 @@ public class UIStrings
     /// <summary>Gets what a <see cref="CellGrid"/> says when something would go over a part of merged cells.</summary>
     public virtual string MergedCellsInTheWay => "Merged cells are in the way.";
 
+    /// <summary>Gets what is wrong when somebody moves cells over hidden ones that are not empty.</summary>
+    public virtual string HiddenCellsInTheWay => "Hidden cells with something in them are in the way.";
+
     /// <summary>Gets what a <see cref="CellGrid"/> says when what somebody pastes or moves goes beyond the last row or column.</summary>
     /// <param name="rows">How many rows it has.</param>
     /// <param name="columns">How many columns it has.</param>

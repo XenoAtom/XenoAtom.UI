@@ -168,7 +168,7 @@ public partial class CellGrid : Control, ICellTexts
     {
         VerifyAccess();
         var (rows, columns) = (_surface.Rows, _surface.Columns);
-        var offset = ScrollPart.Bind.Offset.Peek();
+        var offset = GetSeenOffset();
         if (rows.Axis is null || range.IsEmpty || GetPlace(rows, range.Row, range.RowEnd, offset.Y) is not var (top, bottom) || GetPlace(columns, range.Column, range.ColumnEnd, offset.X) is not var (start, end))
         {
             return null;
@@ -618,10 +618,17 @@ public partial class CellGrid : Control, ICellTexts
         return null;
     }
 
+    /// <summary>Gets how far the cells are scrolled as the user sees them. While they glide, this is another place than the end of the way.</summary>
+    private PointF64 GetSeenOffset()
+    {
+        var (seen, max) = (ScrollPart.Scroller?.GetOffsetOnWay() ?? ScrollPart.Bind.Offset.Peek(), ScrollPart.PeekMaxOffset());
+        return new PointF64(Math.Clamp(seen.X, 0, Math.Max(0, max.X)), Math.Clamp(seen.Y, 0, Math.Max(0, max.Y)));
+    }
+
     private CellHit HitTestSurface(PointF64 point)
     {
         var (rows, columns) = (_surface.Rows, _surface.Columns);
-        var (offset, view) = (ScrollPart.Bind.Offset.Peek(), ScrollPart.Bind.Viewport.Peek());
+        var (offset, view) = (GetSeenOffset(), ScrollPart.Bind.Viewport.Peek());
         var x = Bind.IsRightToLeft.Peek() ? view.Width - point.X : point.X;
         if (rows.Axis is null || rows.HitTest(point.Y, offset.Y) is not var (rowPart, row, down) || columns.HitTest(x, offset.X) is not var (columnPart, column, across))
         {

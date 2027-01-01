@@ -208,22 +208,22 @@ public partial class CellGrid
                 }
 
                 break;
-            case Key.X when modifiers == primary && CanEditActive():
-            case Key.Delete when modifiers == KeyModifiers.Shift && CanEditActive():
+            case Key.X when modifiers == primary && CanWriteActive():
+            case Key.Delete when modifiers == KeyModifiers.Shift && CanWriteActive():
                 if (!e.IsRepeat && CreateCut() is { } cut)
                 {
                     ClipboardWriter.Write(SystemWindow?.Application?.Clipboard, cut);
                 }
 
                 break;
-            case Key.V when modifiers == primary && CanEditActive():
-            case Key.Insert when modifiers == KeyModifiers.Shift && CanEditActive():
+            case Key.V when modifiers == primary && CanWriteActive():
+            case Key.Insert when modifiers == KeyModifiers.Shift && CanWriteActive():
                 PasteByKey();
                 break;
-            case Key.D when modifiers == primary && CanEditActive():
+            case Key.D when modifiers == primary && CanWriteActive():
                 _ = FillSelected(isDown: true);
                 break;
-            case Key.R when modifiers == primary && CanEditActive():
+            case Key.R when modifiers == primary && CanWriteActive():
                 _ = FillSelected(isDown: false);
                 break;
             case Key.Z when modifiers == primary && History is { CanUndo: true }:
@@ -236,7 +236,7 @@ public partial class CellGrid
             case Key.F2 when modifiers == KeyModifiers.None && CanEditActive():
                 _ = BeginEdit();
                 break;
-            case Key.Delete when modifiers == KeyModifiers.None && CanEditActive():
+            case Key.Delete when modifiers == KeyModifiers.None && CanWriteActive():
                 _ = Clear();
                 break;
             case Key.Backspace when modifiers == KeyModifiers.None && CanEditActive():
@@ -245,10 +245,10 @@ public partial class CellGrid
             case Key.Enter when modifiers == KeyModifiers.None && Selection.Active is { } missing && !Source.IsLoaded(missing):
                 _ = _surface.Loader.Retry(Source, missing);
                 break;
-            case Key.Enter when modifiers is KeyModifiers.None or KeyModifiers.Shift && CanEditActive():
+            case Key.Enter when modifiers is KeyModifiers.None or KeyModifiers.Shift && CanWriteActive():
                 _ = GoOn(isTab: false, extends);
                 break;
-            case Key.Tab when modifiers is KeyModifiers.None or KeyModifiers.Shift && !leaves && Bind.AcceptsTab.Peek() && CanEditActive():
+            case Key.Tab when modifiers is KeyModifiers.None or KeyModifiers.Shift && !leaves && Bind.AcceptsTab.Peek() && CanWriteActive():
                 // At the end of a row the keyboard leaves the grid, as from each control.
                 e.IsHandled = GoOn(isTab: true, extends);
                 break;
@@ -305,6 +305,11 @@ public partial class CellGrid
     /// <summary>Gets a line some lines further, without those that are hidden. At the end it is the last one.</summary>
     private static int GetNext(CellAxis axis, int line, int count)
     {
+        if (axis.VisibleCount == 0)
+        {
+            return line;
+        }
+
         // A hidden one is between two others.
         var number = axis.CountVisibleBefore(line) + count - (count > 0 && axis.IsHidden(line) ? 1 : 0);
         return axis.GetVisible(Math.Clamp(number, 0, axis.VisibleCount - 1));
@@ -462,6 +467,11 @@ public partial class CellGrid
     private void MoveToEnd(bool isEnd, bool isFar, bool extends)
     {
         var (rows, columns) = (Source.Rows, Source.Columns);
+        if (rows.VisibleCount == 0 || columns.VisibleCount == 0)
+        {
+            return;
+        }
+
         var used = (Source.UsedRange ?? CellRange.All).Clamp(rows, columns);
         var begin = Selection.Active is null ? default : extends ? Selection.End : Selection.Lane;
         var column = isEnd ? FindLast(columns, used.ColumnEnd) : columns.GetVisible(0);
@@ -712,7 +722,7 @@ public partial class CellGrid
     private PressedCells? FindPressed(PointF64 point, (CellArea Area, bool IsRowScrolled, bool IsColumnScrolled)? begin)
     {
         var (rows, columns) = (_surface.Rows, _surface.Columns);
-        var (offset, view) = (ScrollPart.Bind.Offset.Peek(), ScrollPart.Bind.Viewport.Peek());
+        var (offset, view) = (GetSeenOffset(), ScrollPart.Bind.Viewport.Peek());
         var x = Bind.IsRightToLeft.Peek() ? view.Width - point.X : point.X;
         var (y, max) = (point.Y, ScrollPart.PeekMaxOffset());
         if (begin is var (_, isRowScrolled, isColumnScrolled))

@@ -37,7 +37,7 @@ public sealed class CellEditingTests
             get
             {
                 var filled = Texts.Where(static pair => pair.Value.Length > 0).Select(static pair => pair.Key).ToList();
-                return filled.Count == 0 ? null : CellRange.FromEnds(0, 0, filled.Max(static cell => cell.Row) + 1, filled.Max(static cell => cell.Column) + 1);
+                return filled.Count == 0 ? default(CellRange) : CellRange.FromEnds(0, 0, filled.Max(static cell => cell.Row) + 1, filled.Max(static cell => cell.Column) + 1);
             }
         }
 
