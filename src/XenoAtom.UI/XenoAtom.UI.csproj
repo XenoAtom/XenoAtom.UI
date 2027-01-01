@@ -8,6 +8,14 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The samples of the gallery that come with a skill, without "Sample.cs". Each one compiles alone, and a reference of the skill names it. -->
+    <PackageSkillSample Include="Breadcrumb;CheckBox;Collapsible;ComboBox;Command;CommandPalette;DragDrop;DropZone;Field;Masked;MenuBar;Navigation;Paragraph;PropertyGrid;SearchBox;Slider;SplitButton;Splitter;StatusBar;TabView;TextArea;ToolBar" Skill="xenoatom-ui" />
+    <PackageSkillSample Include="BarChart;CellGrid;DataGrid;Gauge;LineChart;List;Log;Meter;ProgressBar;SelectionList;Tree;TreeChecks;TreeGrid" Skill="xenoatom-ui-data" />
+    <PackageSkillSample Include="Dialog;Popup;TitleBar;Toast;WindowArea;Windows" Skill="xenoatom-ui-windows" />
+    <PackageSkillSample Include="Canvas;Motion" Skill="xenoatom-ui-design" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="XenoAtom.Collections" />
     <PackageReference Include="XenoAtom.Drawing" />
     <PackageReference Include="XenoAtom.Drawing.Text" />

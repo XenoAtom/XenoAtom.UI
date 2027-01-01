@@ -68,3 +68,5 @@ new Accordion(
 State at the start of a status bar, numbers at its end. `ShowsKeys = true` adds the shortcuts of the moment.
 
 More: <https://xenoatom.github.io/ui/docs/navigation.md>
+
+Whole code, in the folder of this skill: `samples/NavigationSample.cs`, `samples/TabViewSample.cs`, `samples/BreadcrumbSample.cs`, `samples/CollapsibleSample.cs`, `samples/StatusBarSample.cs`.

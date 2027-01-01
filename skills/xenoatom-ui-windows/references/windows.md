@@ -81,3 +81,5 @@ var note = new Window("Note")
 ```
 
 There is no tray icon and no notification of the system. Show a `Toast`, or a badge in a pane. More: <https://xenoatom.github.io/ui/docs/windows.md>, <https://xenoatom.github.io/ui/docs/more-windows.md>
+
+Whole code, in the folder of this skill: `samples/WindowsSample.cs`.

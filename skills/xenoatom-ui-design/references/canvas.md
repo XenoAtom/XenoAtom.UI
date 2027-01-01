@@ -76,3 +76,5 @@ Draw the growing line in `Overlay` and finished ones in `Ground`: then only the 
 - Give a node a `Description` for what only a line shows, such as "Waits for Design".
 
 More: <https://xenoatom.github.io/ui/docs/canvas.md>
+
+Whole code, in the folder of this skill: `samples/CanvasSample.cs`.

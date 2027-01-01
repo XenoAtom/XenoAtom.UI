@@ -41,6 +41,8 @@ if (answer == DialogButton.Save)
 - **Undo instead of a question:** do it and offer Undo in a toast. Ask only for what cannot be undone.
 - **The first argument of `Dialog`, `Toast` and `FileDialog`** is a window, or any visual in it.
 
+`samples/` beside this file has views that compile, one in each file: `Create()` returns the `Visual`. The reference of a topic names its samples. Their fixed `Height` is for a page of the gallery: leave it out.
+
 ## You want to
 
 | To | Read |

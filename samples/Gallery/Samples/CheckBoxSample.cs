@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.Drawing;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
 

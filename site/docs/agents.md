@@ -56,7 +56,7 @@ With `offline`, an app runs on a server without a display or a GPU. The agent se
 
 ## Teach it the framework
 
-The packages contain skills: short texts that an agent reads when it needs them. They have the rules, the names of the controls, and small examples that compile. Run this in the folder of your app:
+The packages contain skills: short texts that an agent reads when it needs them. They have the rules, the names of the controls, and examples that compile, also more than 40 samples of the [gallery](templates.md#try-the-gallery). Run this in the folder of your app:
 
 ```sh
 dotnet restore

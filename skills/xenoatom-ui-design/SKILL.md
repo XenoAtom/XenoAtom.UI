@@ -48,6 +48,8 @@ sealed class FlatButton : TimbreButton                       // all behavior sta
 - **A state is never only a color.** Add a word or an icon.
 - **Motion explains a change,** in at most 250 ms. What the hand drags, types or scrolls never glides.
 
+`samples/` beside this file has views that compile, one in each file: `Create()` returns the `Visual`. The reference of a topic names its samples. Their fixed `Height` is for a page of the gallery: leave it out.
+
 ## You want to
 
 | To | Read |

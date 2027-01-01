@@ -39,8 +39,9 @@
   </Target>
 
   <!--
-    The skills for agents that a package brings, from the folder skills/: a project names its ones in the property PackageSkills. doc/development.md, "Skills",
-    says more. An installer looks for them at this place, and says nothing when they are missing, so a package without them is not made.
+    The skills for agents that a package brings, from the folder skills/: a project names its ones in the property PackageSkills, and the samples of the gallery
+    that go with them in PackageSkillSample. doc/development.md, "Skills", says more. An installer looks for them at this place, and says nothing when
+    they are missing, so a package without them is not made.
   -->
   <PropertyGroup>
     <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);AddSkills</TargetsForTfmSpecificContentInPackage>
@@ -50,6 +51,7 @@
       <_PackageSkill Include="$(PackageSkills)" />
       <TfmSpecificPackageFile Include="$(MSBuildThisFileDirectory)../skills/%(_PackageSkill.Identity)/*.md" PackagePath="skills/%(_PackageSkill.Identity)/" />
       <TfmSpecificPackageFile Include="$(MSBuildThisFileDirectory)../skills/%(_PackageSkill.Identity)/references/*.md" PackagePath="skills/%(_PackageSkill.Identity)/references/" />
+      <TfmSpecificPackageFile Include="$(MSBuildThisFileDirectory)../samples/Gallery/Samples/%(PackageSkillSample.Identity)Sample.cs" PackagePath="skills/%(PackageSkillSample.Skill)/samples/" Condition="'@(PackageSkillSample)' != ''" />
     </ItemGroup>
   </Target>
   <Target Name="CheckSkills" AfterTargets="Pack" DependsOnTargets="SetPackedFile" Condition="'$(PackageSkills)' != ''">
@@ -61,6 +63,7 @@
     <ItemGroup>
       <_ExpectedSkill Include="$(PackageSkills)" />
       <_ExpectedSkillFile Include="$(MSBuildThisFileDirectory)../skills/%(_ExpectedSkill.Identity)/**/*" />
+      <_ExpectedSkillFile Include="@(PackageSkillSample->'$(MSBuildThisFileDirectory)../samples/Gallery/Samples/%(Identity)Sample.cs')" />
       <_PackedSkillFile Include="$(_SkillsFolder)skills/**/*" />
     </ItemGroup>
     <Error Condition="!Exists('$(_SkillsFolder)skills/%(_ExpectedSkill.Identity)/SKILL.md')" Text="$(_PackedFile) does not have the skill %(_ExpectedSkill.Identity)." />

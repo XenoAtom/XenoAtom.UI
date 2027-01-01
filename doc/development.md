@@ -163,6 +163,7 @@ The test also follows each link to a file or a heading of the repository, and lo
 
 - **They are for a model that knows .NET** and has never seen this library: names, which type for which job, lifetimes, and what looks right and is wrong. No introduction, no history. A table or code comes before prose. The order is the one of the skills of XenoAtom.Drawing: a program, which type for what, "What goes wrong most often", "You want to".
 - **One topic, one file,** complete in itself and short: a reference has about 60 to 150 lines. A new topic is a new file and a line in the table of its `SKILL.md`.
+- **Samples** come from `samples/Gallery/Samples/`, and only the package has them in `samples/` of a skill. `PackageSkillSample` in the project names them, and a reference has the line that leads to them. One that needs another file of the gallery cannot go along: `SkillTests` compiles each alone.
 - **Descriptions do not compete.** Each says what a user would ask for, and where its job ends. They are in the context of each user, so a word must earn its place.
 - **A skill is copied alone.** Its links stay in its folder, or go to the website. It names another skill by its name.
 - **A change of an API or of a page of the guide** is also a change of its skill. `SkillTests` checks the format, the sizes, the links, and that each skill is in one package only: the [tool that installs them](https://github.com/NuGet/Client.Tools/tree/main/dotnet-package-skills) skips a skill that two packages have.

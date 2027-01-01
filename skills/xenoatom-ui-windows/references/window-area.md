@@ -24,3 +24,5 @@ desk.PlaceChanged += (_, e) => Save();
 - When the main window closes, it asks the windows in the area first, by itself. Do not call `CloseAllAsync` in its `Closing`: each would be asked twice.
 
 For documents and tools that share the space, [docking](docking.md) is better. More: <https://xenoatom.github.io/ui/docs/more-windows.md#windows-inside-a-window>
+
+Whole code, in the folder of this skill: `samples/WindowAreaSample.cs`.

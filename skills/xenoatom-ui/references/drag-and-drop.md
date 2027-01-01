@@ -58,3 +58,5 @@ sealed record DraggedNotes(IReadOnlyList<Note> Notes);
 Ctrl+C takes what `Drag` gives, and Ctrl+V gives it to `Drop`, where the focus is. A plate has no focus: offer a command or button there as well. Everything that can be dragged needs a way with the keyboard.
 
 Between two windows of the app: macOS, Windows, X11. More: <https://xenoatom.github.io/ui/docs/drag-and-drop.md>
+
+Whole code, in the folder of this skill: `samples/DragDropSample.cs`, `samples/DropZoneSample.cs`.

@@ -74,3 +74,5 @@ It has no `Text`, so that no string with it stays in memory.
 `0` a digit, `9` a digit that can be missing, `H` a hexadecimal digit, `L` a letter, `A` a letter or digit, `>` capitals from here. All others appear by themselves, and `\` before a character takes it as it is. `IsComplete` tells whether something is missing.
 
 Focus: `box.Focus()` in a handler, when the box is in the window. More: <https://xenoatom.github.io/ui/docs/text-fields.md>
+
+Whole code, in the folder of this skill: `samples/TextAreaSample.cs`, `samples/MaskedSample.cs`, `samples/SearchBoxSample.cs`.

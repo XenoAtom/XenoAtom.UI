@@ -43,3 +43,5 @@ new ProgressBar { Look = new ProgressBarLook { Height = 12, Radius = 3 } };
 | `SpinnerLooks` | `Bounce`, `Comet`, `Dots`, `Duet`, `Equalizer`, `Fold`, `Grid`, `Metronome`, `Orbit`, `Ripple`, `Segments`, `Spokes`, `Sweep`, `Swell`, `Voice`, `Wave` |
 
 Your own look: derive from `ProgressBarLook` and override `DrawRest` and `DrawFill` (draw it as if all were done, and the control shows the part that is), or from `MeterLook` with `DrawRest` and `DrawLight`. More: <https://xenoatom.github.io/ui/docs/gauges.md>
+
+Whole code, in the folder of this skill: `samples/GaugeSample.cs`, `samples/MeterSample.cs`, `samples/ProgressBarSample.cs`.

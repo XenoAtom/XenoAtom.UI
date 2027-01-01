@@ -63,3 +63,5 @@ chart.Watch(() => sums.Value, all =>
 There is no pie chart: use a stacked bar, or a `Meter` with `Parts`. Small curves in rows are a `Sparkline`, a moving one a `Scope`: [live-data](live-data.md). Other drawings: `Canvas`, skill `xenoatom-ui-design`.
 
 More: <https://xenoatom.github.io/ui/docs/charts.md>
+
+Whole code, in the folder of this skill: `samples/LineChartSample.cs`, `samples/BarChartSample.cs`.

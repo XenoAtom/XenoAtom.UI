@@ -59,3 +59,5 @@ image.Source = await Task.Run(() => Bitmap.Decode(bytes));
 - SVG: package `XenoAtom.Drawing.Svg`, `SvgPicture.Load(path)`, then `new PictureImage(file.Picture, area, size)` as `Source`. Load once and share it.
 
 More: <https://xenoatom.github.io/ui/docs/text.md>, <https://xenoatom.github.io/ui/docs/images.md>, <https://xenoatom.github.io/ui/docs/icons.md>
+
+Whole code, in the folder of this skill: `samples/ParagraphSample.cs`.

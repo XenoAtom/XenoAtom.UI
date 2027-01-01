@@ -66,3 +66,5 @@ new NumberBox<int>(memory) { Name = "Memory", Unit = "MiB", Minimum = 64, Maximu
 `.Tooltip("…")`, `.ContextMenu(menu)`, `.IsEnabled(…)`, `.IsVisible(…)`, `.Opacity(…)`, `.Name("…")`, `.Id("save")`. `IsEnabled(false)` on a panel turns off all in it.
 
 Each control has a page with its properties and keys: `https://xenoatom.github.io/ui/controls/<name>.md`, such as <https://xenoatom.github.io/ui/controls/select.md>.
+
+Whole code, in the folder of this skill: `samples/CheckBoxSample.cs`, `samples/ComboBoxSample.cs`, `samples/SliderSample.cs`, `samples/SplitButtonSample.cs`.

@@ -91,3 +91,5 @@ new ScrollViewer(new Grid()
 The column fills a narrow window, and stands in the middle of a wide one. `MaxWidth` alone does not do that: with `Center` a visual is as wide as its content, and with `Stretch` it stands at the left.
 
 More: <https://xenoatom.github.io/ui/docs/layout.md>, <https://xenoatom.github.io/ui/docs/panels.md>, <https://xenoatom.github.io/ui/docs/scrolling.md>
+
+Whole code, in the folder of this skill: `samples/SplitterSample.cs`.

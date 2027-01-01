@@ -60,6 +60,8 @@ A new app: `dotnet new xenoui -n Name --empty` (with `XenoAtom.UI.Templates`), o
 
 Most properties also have a fluent method of the same name, which takes a value, a state or a function: `.IsEnabled(false)`, `.IsEnabled(isReady)`, `.IsEnabled(() => name.Value != "")`. The initializer `{ IsEnabled = false }` takes only a value.
 
+`samples/` beside this file has views that compile, one in each file: `Create()` returns the `Visual`. The reference of a topic names its samples. Their fixed `Height` is for a page of the gallery: leave it out.
+
 ## You want to
 
 | To | Read |

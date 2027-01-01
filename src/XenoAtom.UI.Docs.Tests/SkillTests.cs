@@ -5,6 +5,7 @@
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 
 namespace XenoAtom.UI.Docs.Tests;
 
@@ -20,6 +21,14 @@ public sealed partial class SkillTests
     private const string Entry = "xenoatom-ui";
 
     private static readonly string[] s_files = [.. Repository.GetFiles("skills", "*").Where(static path => !path.EndsWith("/.DS_Store", StringComparison.Ordinal))];
+
+    // Where each sample is, and its place in the package
+    private static readonly (string Path, string Packed)[] s_samples =
+    [
+        .. from item in XDocument.Parse(Repository.Read("src/XenoAtom.UI/XenoAtom.UI.csproj")).Descendants("PackageSkillSample")
+           from name in item.Attribute("Include")!.Value.Split(';')
+           select ($"samples/Gallery/Samples/{name}Sample.cs", $"skills/{item.Attribute("Skill")!.Value}/samples/{name}Sample.cs"),
+    ];
 
     public static IEnumerable<string> Skills => s_files.Select(static path => path.Split('/')[1]).Distinct();
 
@@ -91,6 +100,21 @@ public sealed partial class SkillTests
         CodeTests.Check(Skills.Where(skill => skill != Entry && !text.Contains($"`{skill}`", StringComparison.Ordinal)).Select(static skill => $"skills/{Entry}/SKILL.md does not name {skill}"));
     }
 
+    /// <summary>A sample comes from the gallery, so the repository has it once. Without its name in a reference no agent finds it.</summary>
+    [TestMethod]
+    public void Samples_AreNamedByAReference()
+    {
+        var named = (from path in s_files from Match name in SampleName.Matches(Repository.Read(path)) select GetSample(path.Split('/')[1], name.Groups[1].Value)).ToArray();
+        CollectionAssert.AreEquivalent(s_samples.Select(static sample => sample.Packed).ToArray(), named);
+
+        static string GetSample(string skill, string name) => $"skills/{skill}/samples/{name}Sample.cs";
+    }
+
+    /// <summary>An agent takes one of them, and not what the gallery has around it.</summary>
+    [TestMethod]
+    public void Samples_CompileAlone()
+        => CodeTests.Check(s_samples.AsParallel().AsOrdered().SelectMany(static sample => PageCompiler.CompileAlone(sample.Path)));
+
     /// <summary>The installer leaves out a skill that two packages have, and looks only at packages that a project references itself.</summary>
     [TestMethod]
     public async Task Packages_HaveEachSkillOnce()
@@ -114,7 +138,7 @@ public sealed partial class SkillTests
             {
                 using var archive = ZipFile.OpenRead(Directory.EnumerateFiles(Path.Combine(folder.FullName, package), "*.nupkg").Single());
                 var files = archive.Entries.Select(static entry => entry.FullName).Where(static name => name.StartsWith("skills/", StringComparison.Ordinal)).Order(StringComparer.Ordinal);
-                CollectionAssert.AreEqual(s_files.Where(path => skills.Contains(path.Split('/')[1])).ToArray(), files.ToArray(), package);
+                CollectionAssert.AreEqual(s_files.Concat(s_samples.Select(static sample => sample.Packed)).Where(path => skills.Contains(path.Split('/')[1])).Order(StringComparer.Ordinal).ToArray(), files.ToArray(), package);
             }
         }
         finally
@@ -140,6 +164,9 @@ public sealed partial class SkillTests
 
     [GeneratedRegex(@"\A---\nname: (?<name>\S+)\ndescription: (?<description>\S[^\n]*)\n---\n")]
     private static partial Regex FrontMatter { get; }
+
+    [GeneratedRegex(@"`samples/(\w+)Sample\.cs`")]
+    private static partial Regex SampleName { get; }
 
     [GeneratedRegex(@"^references/[a-z0-9-]+\.md$")]
     private static partial Regex OwnFile { get; }

@@ -53,6 +53,8 @@ new ListView<Service, string>(services, static service => service.Name)      // 
 - **Values from other threads** go to `LiveState<T>`, `LiveHistory`, `ChartData` and `LogDocument`. All others only on the UI thread.
 - **A list has no background.** Put it on a `Plate`, where it needs one.
 
+`samples/` beside this file has views that compile, one in each file: `Create()` returns the `Visual`. The reference of a topic names its samples. Their fixed `Height` is for a page of the gallery: leave it out.
+
 ## You want to
 
 | To | Read |

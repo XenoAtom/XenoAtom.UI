@@ -58,3 +58,5 @@ window.Commands.Add(new Command("Find a command", () => palette.Open(window)) { 
 The tool bar shows icons, with the text as tooltip. Keep one palette for the window: it remembers the last ones. It also finds the commands that work at the focus.
 
 More: <https://xenoatom.github.io/ui/docs/commands.md>, <https://xenoatom.github.io/ui/docs/menus.md>
+
+Whole code, in the folder of this skill: `samples/CommandSample.cs`, `samples/CommandPaletteSample.cs`, `samples/MenuBarSample.cs`, `samples/ToolBarSample.cs`.

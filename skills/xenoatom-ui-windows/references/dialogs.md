@@ -62,3 +62,5 @@ It closes with Esc and a click elsewhere, and keeps its content. For a list of a
 `.Tooltip("Cut the selection")`, or `.Tooltip(() => $"{count.Value} files")`. A button with a command shows its description and keys by itself. Touch and keyboard users never see one: nothing important only there.
 
 More: <https://xenoatom.github.io/ui/docs/dialogs.md>
+
+Whole code, in the folder of this skill: `samples/DialogSample.cs`, `samples/ToastSample.cs`, `samples/PopupSample.cs`.

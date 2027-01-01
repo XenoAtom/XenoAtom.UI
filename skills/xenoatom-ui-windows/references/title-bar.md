@@ -40,3 +40,5 @@ new Window("Editor")
 | Room for the buttons of the system | `window.SystemButtons` has their place |
 
 More: <https://xenoatom.github.io/ui/docs/title-bar.md>
+
+Whole code, in the folder of this skill: `samples/TitleBarSample.cs`.

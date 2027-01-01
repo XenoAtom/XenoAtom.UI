@@ -34,3 +34,5 @@ status.Opacity(() => isOld.Value ? .5 : 1);
 - In a test nothing moves, unless `TestOptions.HasMotion` is set.
 
 In your own drawing: [motion-in-drawing](motion-in-drawing.md). More: <https://xenoatom.github.io/ui/docs/motion.md>
+
+Whole code, in the folder of this skill: `samples/MotionSample.cs`.

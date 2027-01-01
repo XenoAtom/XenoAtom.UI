@@ -43,3 +43,5 @@ new HStack(new Button(build), new Button("Stop").IsEnabled(() => build.IsRunning
 ```
 
 `Microsoft.Extensions.Logging`: write a provider whose logger calls `log.Add(severity, category, text)`. More: <https://xenoatom.github.io/ui/docs/logs.md>
+
+Whole code, in the folder of this skill: `samples/LogSample.cs`.

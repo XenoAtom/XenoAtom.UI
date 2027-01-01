@@ -61,3 +61,5 @@ It has groups, a search field, and a mark with a reset on each value that differ
 Effects come at once, so there is no Save: `Switch`, `Select` and sliders bound to the model, in a `Form` with a title for each group, and the model saves itself ([app-data](app-data.md)).
 
 More: <https://xenoatom.github.io/ui/docs/forms.md>, <https://xenoatom.github.io/ui/docs/pickers.md>
+
+Whole code, in the folder of this skill: `samples/FieldSample.cs`, `samples/PropertyGridSample.cs`.

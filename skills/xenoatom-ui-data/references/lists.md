@@ -86,3 +86,5 @@ new SelectionList<Person, int>(people, static person => person.Id)
 ```
 
 Move items, drag and drop: `.CanMoveItems()`, skill `xenoatom-ui`. More: <https://xenoatom.github.io/ui/docs/lists.md>
+
+Whole code, in the folder of this skill: `samples/ListSample.cs`, `samples/SelectionListSample.cs`.
