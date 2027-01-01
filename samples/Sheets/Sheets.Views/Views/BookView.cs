@@ -265,7 +265,16 @@ internal sealed partial class BookView
             return;
         }
 
-        range = range.Intersect(Sheet.UsedRange ?? default) ?? range;
+        if (range.Intersect(Sheet.UsedRange ?? default) is { } used)
+        {
+            range = used;
+        }
+        else if (range.IsWholeRows || range.IsWholeColumns)
+        {
+            Say("There is nothing to add in these cells.");
+            return;
+        }
+
         using var edit = Book.Edit("Sum");
         edit.Place = (Sheet, range);
         var isRow = range.RowCount == 1;

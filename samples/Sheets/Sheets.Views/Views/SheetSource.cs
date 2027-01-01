@@ -25,7 +25,8 @@ internal sealed class SheetSource : CellSource
 
     public override CellMerges Merges => Sheet.Merges;
 
-    public override CellRange? UsedRange => Sheet.UsedRange;
+    // An empty range says that there is nothing. Null would mean that nobody knows it.
+    public override CellRange? UsedRange => Sheet.UsedRange ?? default(CellRange);
 
     public override IReadOnlyList<string> PasteFormats => s_pasteFormats;
 

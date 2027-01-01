@@ -76,21 +76,33 @@ internal static class SheetSort
         }
 
         var compare = CultureInfo.CurrentCulture.CompareInfo;
-        var order = Enumerable.Range(range.Row, range.RowCount).Select(row => (Row: row, Value: sheet.GetValue(new CellPosition(row, column)))).ToArray();
-        var sorted = order.OrderBy(static one => one.Value.IsEmpty).ThenBy(static one => one.Value, Comparer<CellValue>.Create((a, b) => (isDescending ? -1 : 1) * Compare(a, b))).ToArray();
+        var byValue = Comparer<CellValue>.Create((a, b) => (isDescending ? -1 : 1) * Compare(a, b));
+
+        // Only cells that are there are looked at, so a sheet with little in it is sorted at once, however large it is.
+        var keys = sheet.Cells.GetCells(new CellRange(range.Row, column, range.RowCount, 1)).Where(static pair => !pair.Content.Value.IsEmpty).OrderBy(static pair => pair.Cell.Row).Select(static pair => (pair.Cell.Row, pair.Content.Value)).ToArray();
+        var hasKey = keys.Select(static key => key.Row).ToHashSet();
+        int[] order = [.. keys.OrderBy(static key => key.Value, byValue).Select(static key => key.Row), .. Enumerable.Range(range.Row, range.RowCount).Where(row => !hasKey.Contains(row))];
+        var rows = sheet.Cells.GetCells(range).GroupBy(static pair => pair.Cell.Row).ToDictionary(static row => row.Key, row => row.ToDictionary(static pair => pair.Cell.Column, pair => sheet.GetContent(pair.Cell)));
         using var edit = sheet.Book.Edit("Sort");
         edit.Place = (sheet, range);
-        var rows = sorted.Select(one => Enumerable.Range(range.Column, range.ColumnCount).Select(at => sheet.GetContent(new CellPosition(one.Row, at))).ToArray()).ToArray();
-        for (var i = 0; i < rows.Length; i++)
+        for (var i = 0; i < order.Length; i++)
         {
-            for (var j = 0; j < range.ColumnCount; j++)
+            var (from, to) = (order[i], range.Row + i);
+            var (coming, going) = (rows.GetValueOrDefault(from), rows.GetValueOrDefault(to));
+            if (from == to || (coming ?? going) is null)
             {
-                var (cell, content) = (new CellPosition(range.Row + i, range.Column + j), rows[i][j]);
+                continue;
+            }
 
-                // Lines belong to the place, all else goes along. A formula reads its own row in the new place too.
+            foreach (var at in (coming?.Keys.AsEnumerable() ?? []).Union(going?.Keys.AsEnumerable() ?? []))
+            {
+                var content = coming?.GetValueOrDefault(at) ?? default;
+                var (cell, origin) = (new CellPosition(to, at), new CellPosition(from, at));
+
+                // Lines belong to the place, all else goes along, also what the cell has from its row or its column. A formula reads its own row in the new place too.
                 var place = sheet.GetLook(cell);
-                var look = content.Look ?? (place.Edges == CellEdges.None ? null : CellLook.Default);
-                edit.Set(sheet, cell, new CellContent(content.Value, content.Formula?.Shift(cell.Row - sorted[i].Row, 0), look is null ? null : look with { Edges = place.Edges, Line = place.Line }));
+                var look = (content.Look ?? sheet.GetLook(origin, null)) with { Edges = place.Edges, Line = place.Line };
+                edit.Set(sheet, cell, new CellContent(content.Value, content.Formula?.Shift(to - from, 0), look == sheet.GetLook(cell, null) ? null : look));
             }
         }
 

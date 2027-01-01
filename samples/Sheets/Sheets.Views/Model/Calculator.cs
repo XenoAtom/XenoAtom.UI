@@ -25,7 +25,7 @@ internal sealed class Calculator(Workbook book)
             _volatile.Add(place);
         }
 
-        foreach (var reference in formula.References)
+        foreach (var reference in formula.Reads)
         {
             if (book.FindSheet(reference.Sheet, place.Sheet) is not { } sheet)
             {
@@ -57,7 +57,7 @@ internal sealed class Calculator(Workbook book)
     public void Remove(SheetPlace place, Formula formula)
     {
         _volatile.Remove(place);
-        foreach (var reference in formula.References)
+        foreach (var reference in formula.Reads)
         {
             if (book.FindSheet(reference.Sheet, place.Sheet) is not { } sheet)
             {
@@ -190,7 +190,7 @@ internal sealed class Calculator(Workbook book)
     private bool PushRead(SheetPlace place, Formula formula)
     {
         var count = _stack.Count;
-        foreach (var reference in formula.References)
+        foreach (var reference in formula.Reads)
         {
             if (book.FindSheet(reference.Sheet, place.Sheet) is not { } sheet)
             {
@@ -280,9 +280,12 @@ internal sealed class Calculator(Workbook book)
             => book.FindSheet(sheet, own) is not { } found ? CellError.NoSheet(sheet!) : cell.Row >= Sheet.RowCount || cell.Column >= Sheet.ColumnCount ? CellError.Reference : found.GetValue(cell);
 
         public IEnumerable<(CellPosition Cell, CellValue Value)> GetValues(string? sheet, CellRange range)
-            => book.FindSheet(sheet, own) is { } found
-                ? found.Cells.GetCells(range).Where(static pair => pair.Content.IsFilled).Select(static pair => (pair.Cell, pair.Content.Value))
-                : [(range.Start, CellError.NoSheet(sheet!))];
+            => book.FindSheet(sheet, own) is { } found ? found.Cells.GetCells(range).Where(static pair => pair.Content.IsFilled).Select(static pair => (pair.Cell, pair.Content.Value)) : [];
+
+        public CellError? FindError(string? sheet, CellRange range)
+            => book.FindSheet(sheet, own) is null ? CellError.NoSheet(sheet!)
+                : (range.RowCount != CellRange.ToEnd && range.RowEnd > Sheet.RowCount) || (range.ColumnCount != CellRange.ToEnd && range.ColumnEnd > Sheet.ColumnCount) ? CellError.Reference
+                : null;
     }
 
     /// <summary>The formulas that read ranges of one sheet. Ranges that are not too large are found by where they are, and only the others are asked one by one.</summary>
