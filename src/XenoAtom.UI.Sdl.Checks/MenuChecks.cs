@@ -333,10 +333,6 @@ internal static class MenuChecks
         CheckRun.IsTrue(watch.Elapsed < TimeSpan.FromSeconds(15), "The app ends while a menu is open.");
     }
 
-    /// <summary>
-    /// Waits for a number of menus, and finds the last one on the screen as the application has drawn it. Its shadow lies over the others, and is not in their
-    /// pictures.
-    /// </summary>
     /// <summary>The buttons of a row are there when the pointer is over it, and stay while its menu is open in a window of its own.</summary>
     private static void OpensTheMenuOfARow(CheckOptions options)
     {
@@ -384,7 +380,10 @@ internal static class MenuChecks
             // The other button opens the same menu, for the row below the pointer.
             run.User.Move(window, RealUser.GetCenter(tree.Rows.Find(2)!));
             run.User.Click(PointerButton.Right);
-            await IsShown(run, window, 1);
+
+            // It fits into the window, so not every system gives it one of its own.
+            await run.Until(() => window.Layers.Count == 1, "The other button opens the menu");
+            await run.Settle();
             run.User.Click(delete[1]);
             await IsClosed(run, window);
             CheckRun.AreEqual("star Two, delete Two, delete Three", string.Join(", ", log));
@@ -402,9 +401,13 @@ internal static class MenuChecks
         }
     }
 
+    /// <summary>
+    /// Waits for a number of menus, and finds the last one on the screen as the application has drawn it. Its shadow lies over the others, and is not in their
+    /// pictures.
+    /// </summary>
     internal static async Task IsShown(CheckRun run, Window window, int count)
     {
-        await run.Until(() => window.Layers.Count == count && window.Layers.All(layer => run.Platform.Get(layer) is { Frames: > 0 }), $"{count} menus are shown, and not {window.Layers.Count}");
+        await run.Until(() => window.Layers.Count == count && window.Layers.All(layer => run.Platform.Get(layer) is { Frames: > 0 }), $"{count} menus are shown, each in a window of its own");
         await run.Settle();
         var layer = window.Layers[^1];
         if (await PopupChecks.TakePopup(run, window, layer) is { } actual)
