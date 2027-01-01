@@ -56,7 +56,7 @@ public abstract partial class ItemsView : Control, IItemList
         _rows = new ItemRows(this);
         ScrollPart = new ScrollViewer(_rows) { LeavesKeys = true, TellsMinHeight = true };
         AddChild(ScrollPart);
-        EmptyPart = new If(() => ItemCount == 0 && (EmptyContent is not null || HasEmptyState), CreateEmpty);
+        EmptyPart = new If(() => HasNoItems && (EmptyContent is not null || HasEmptyState), CreateEmpty);
         AddChild(EmptyPart);
     }
 
@@ -132,6 +132,18 @@ public abstract partial class ItemsView : Control, IItemList
     /// <summary>Gets the number of items that the list shows, also of those without a visual.</summary>
     [Bindable]
     public partial int ItemCount { get; private set; }
+
+    /// <summary>Gets whether the list has looked at its items, and there are none. While it still looks, it says nothing about them.</summary>
+    [Bindable]
+    private protected partial bool HasNoItems { get; set; }
+
+    /// <summary>
+    /// Gets whether the list still shows its former items in their former order, because it sorts, filters or groups more than 10,000 of them. It does this in parts, so that the window goes on
+    /// meanwhile, and then all rows change at once. What the list says about its rows is true for those that it shows.
+    /// </summary>
+    /// <remarks>A test waits for it: <c>app.WaitUntil(() => !list.IsArranging)</c>.</remarks>
+    [Bindable]
+    public partial bool IsArranging { get; private protected set; }
 
     /// <summary>Gets the number of rows. An index of the list is one of a row: with groups each header is a row too.</summary>
     /// <remarks>After a change of the items it is another one from the next frame on, or as soon as the list is asked for a row, such as with <see cref="GoTo"/>.</remarks>
@@ -594,6 +606,7 @@ public abstract partial class ItemsView : Control, IItemList
         semantics.Role = Role.List;
         semantics.ItemCount = ItemCount;
         semantics.ActiveItem = CurrentRow;
+        semantics.States |= IsArranging ? SemanticStates.Busy : 0;
         if (ItemCount > 0)
         {
             semantics.Actions |= SemanticActions.GoToItem;

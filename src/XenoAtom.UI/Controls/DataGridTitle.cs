@@ -34,6 +34,9 @@ public sealed partial class DataGridTitle : Pressable
     /// <summary>Gets whether the items are sorted by this column, and in which direction: whether the largest one comes first, or <see langword="null"/>.</summary>
     public bool? IsDescending => _header.Columns.FindSort(Column)?.Sort.IsDescending;
 
+    /// <summary>Gets whether the items are sorted by this column, and the grid still looks for their order, because they are very many. See <see cref="ItemsView.IsArranging"/>.</summary>
+    public bool IsArranging => IsDescending is not null && _header.Grid.IsArranging;
+
     /// <summary>Gets which one it is of several columns by which the items are sorted, from 1 on, or 0 when it is the only one or none.</summary>
     public int SortNumber => _header.Columns.Sorts.Count > 1 ? _header.Columns.FindSort(Column)?.Number ?? 0 : 0;
 

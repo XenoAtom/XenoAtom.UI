@@ -99,6 +99,17 @@ public sealed class TextColumn<T> : ValueColumn<T, string>
         return Order ?? ((a, b) => compare.Compare(get(a), get(b), CompareOptions.IgnoreCase));
     }
 
+    /// <inheritdoc/>
+    internal override bool TryAddKeys(CultureInfo language, bool isDescending, List<SortKeys<T>> keys)
+    {
+        if (Order is null)
+        {
+            keys.Add(new TextKeys<T>(Get, language, isDescending));
+        }
+
+        return Order is null;
+    }
+
     private protected override Visual CreateEditor(State<string> value) => Editor is { } create ? create(value) : new TextBox().Text(value).Validate(value => Validate?.Invoke(value));
 
     private string GetShown(T item) => Shown is { } show ? show(Get(item)) : Get(item);

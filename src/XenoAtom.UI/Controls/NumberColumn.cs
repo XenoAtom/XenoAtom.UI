@@ -96,6 +96,36 @@ public sealed class NumberColumn<T, TValue> : ValueColumn<T, TValue>
     }
 
     /// <inheritdoc/>
+    internal override bool TryAddKeys(CultureInfo language, bool isDescending, List<SortKeys<T>> keys)
+    {
+        if (Order is not null)
+        {
+            return false;
+        }
+
+        // Three types have room for the numbers of all usual ones. The others are compared as they are.
+        var (get, isMissing) = (Get, GetMissing());
+        if (typeof(TValue) == typeof(int) || typeof(TValue) == typeof(long) || typeof(TValue) == typeof(uint) || typeof(TValue) == typeof(short) || typeof(TValue) == typeof(ushort) || typeof(TValue) == typeof(byte) || typeof(TValue) == typeof(sbyte))
+        {
+            keys.Add(new ValueKeys<T, long>(item => long.CreateTruncating(get(item)), isMissing, isDescending));
+        }
+        else if (typeof(TValue) == typeof(double) || typeof(TValue) == typeof(float) || typeof(TValue) == typeof(Half))
+        {
+            keys.Add(new ValueKeys<T, double>(item => double.CreateTruncating(get(item)), isMissing, isDescending));
+        }
+        else if (typeof(TValue) == typeof(decimal))
+        {
+            keys.Add(new ValueKeys<T, decimal>(item => decimal.CreateTruncating(get(item)), isMissing, isDescending));
+        }
+        else
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <inheritdoc/>
     internal override Func<T, bool>? GetMissing() => HasValue is { } has ? item => !has(item) : null;
 
     /// <inheritdoc/>

@@ -2085,6 +2085,7 @@ readonly record struct DataGridSort(DataGridColumn Column, bool IsDescending)
 
 sealed class DataGridTitle : Pressable // only the library creates one
   [Bindable] DataGridColumn Column { get; }
+  bool IsArranging { get; }
   bool? IsDescending { get; }
   [Bindable] bool IsMoving { get; }
   Visual Label { get; }
@@ -2449,6 +2450,7 @@ abstract class ItemsView : Control
   [Bindable] [DefaultValue(NaN)] double GroupHeaderHeight { get; set; }
   [Bindable] ListHeaderKind GroupHeaderKind { get; set; }
   Visual? HeaderPart { get; }
+  [Bindable] bool IsArranging { get; }
   [Bindable] int ItemCount { get; }
   [Bindable] int RowCount { get; }
   [Bindable] [DefaultValue(NaN)] double RowHeight { get; set; }

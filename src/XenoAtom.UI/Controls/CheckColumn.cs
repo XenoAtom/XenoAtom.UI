@@ -51,6 +51,17 @@ public sealed class CheckColumn<T> : ValueColumn<T, bool>
     }
 
     /// <inheritdoc/>
+    internal override bool TryAddKeys(CultureInfo language, bool isDescending, List<SortKeys<T>> keys)
+    {
+        if (Order is null)
+        {
+            keys.Add(new ValueKeys<T, bool>(Get, isMissing: null, !isDescending));
+        }
+
+        return Order is null;
+    }
+
+    /// <inheritdoc/>
     protected internal override void Toggle(T item)
     {
         var value = !Get(item);

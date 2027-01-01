@@ -108,7 +108,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
         ScrollPart.GetWidthAcross = width => BesideColumns is var around ? _columns.GetTotal(Math.Max(0, width - around)) + around : 0;
         HeaderPart = new DataGridHeader(this, _columns);
         AddChild(HeaderPart);
-        _columns.Totals = new ColumnTotals<T>(Columns, () => Query.Filter, () => (source as ListItems<T>)?.Items
+        _columns.Totals = new ColumnTotals<T>(this, Columns, () => Query.Filter, () => (source as ListItems<T>)?.Items
             ?? throw new InvalidOperationException($"{this} loads its items when somebody looks at them, so it has no total of all. Use {nameof(DataGridColumn.Footer)} for what the server says."));
         FooterPart = new DataGridFooter(this, _columns).IsVisible(() => ShowsFooter);
         AddChild(FooterPart);
@@ -223,7 +223,8 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
                 return query;
             }
 
-            return query with { Filter = Join(query.Filter, _columns.Filter), Order = (SortsItems ? _columns.Order : null) ?? query.Order };
+            var order = SortsItems ? _columns.Order : null;
+            return query with { Filter = Join(query.Filter, _columns.Filter), Order = order ?? query.Order, CreateKeys = order is null ? null : _columns.KeyMaker };
         }
     }
 

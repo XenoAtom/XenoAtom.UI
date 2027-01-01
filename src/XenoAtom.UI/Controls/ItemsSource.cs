@@ -38,6 +38,9 @@ internal abstract class ItemsSource<T>
     /// <summary>Gets the row of an item by its number among all items. An item in a closed group has that of the header.</summary>
     public virtual int GetRow(int item) => item;
 
+    /// <summary>Gets whether the rows are still those from before, because it takes a moment to sort or filter all items.</summary>
+    public virtual bool IsArranging => false;
+
     /// <summary>Gets whether items are not here before somebody needs them. Then nobody can look at all of them.</summary>
     public virtual bool IsPaged => false;
 

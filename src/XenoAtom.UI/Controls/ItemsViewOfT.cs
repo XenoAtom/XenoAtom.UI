@@ -500,6 +500,12 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
         var isSame = UseView();
         var last = _position;
         var isKnown = _items.TryGetChanges(ref _position, out var changes) && isSame;
+        IsArranging = _items.IsArranging;
+        if (_items.ItemCount > 0 || !IsArranging)
+        {
+            HasNoItems = _items.ItemCount == 0;
+        }
+
         if (isSame && last == _position)
         {
             return;
@@ -556,6 +562,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
         var last = _items;
         if (query.IsEmpty)
         {
+            _view?.Stop();
             (_items, _view) = (_source, null);
         }
         else if (_source.IsPaged)
@@ -564,7 +571,17 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
         }
         else
         {
-            _items = _view ??= new ViewedItems<T>(_source);
+            if (_view is null)
+            {
+                _items = _view = new ViewedItems<T>(_source);
+                if (ItemsVersion > 0)
+                {
+                    // What the user sees already stays until very many items have their new order.
+                    _view.ShowAll();
+                }
+            }
+
+            _view.Application = SystemWindow?.Application;
             _view.Set(query, ClosedGroups);
         }
 

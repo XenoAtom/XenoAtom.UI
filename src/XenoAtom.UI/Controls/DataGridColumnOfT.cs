@@ -54,6 +54,13 @@ public abstract class DataGridColumn<T> : DataGridColumn
     /// <param name="language">The language of the app.</param>
     internal virtual Comparison<T>? GetOrder(CultureInfo language) => _order;
 
+    /// <summary>Makes what has the values by which <see cref="GetOrder"/> compares.</summary>
+    /// <param name="language">The language of the app.</param>
+    /// <param name="isDescending">Whether the last one comes first.</param>
+    /// <param name="keys">Takes them, the most important one first.</param>
+    /// <returns><see langword="false"/> when only the code of the app can compare the items.</returns>
+    internal virtual bool TryAddKeys(CultureInfo language, bool isDescending, List<SortKeys<T>> keys) => false;
+
     /// <summary>Gets what says whether an item has nothing in this column, or <see langword="null"/> when all have something. These are last in both directions.</summary>
     internal virtual Func<T, bool>? GetMissing() => null;
 
