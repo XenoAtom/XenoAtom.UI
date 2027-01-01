@@ -10,7 +10,7 @@ namespace XenoAtom.UI.Controls;
 internal sealed partial class DataGridTitles : Visual
 {
     private readonly DataGridHeader _header;
-    private readonly bool _isFrozen;
+    private readonly ColumnPart _part;
 
     // The parts of each column, in the order of the columns.
     private readonly List<Part> _parts = [];
@@ -26,9 +26,9 @@ internal sealed partial class DataGridTitles : Visual
 
     private readonly LeavingParts _leaving;
 
-    public DataGridTitles(DataGridHeader header, bool isFrozen)
+    public DataGridTitles(DataGridHeader header, ColumnPart part)
     {
-        (_header, _isFrozen, _leaving) = (header, isFrozen, new LeavingParts(this, RemoveChild));
+        (_header, _part, _leaving) = (header, part, new LeavingParts(this, RemoveChild));
         HorizontalAlignment = HorizontalAlignment.Stretch;
         VerticalAlignment = VerticalAlignment.Stretch;
     }
@@ -43,7 +43,7 @@ internal sealed partial class DataGridTitles : Visual
 
     /// <inheritdoc/>
     internal override ScrollLink? FollowedScroll
-        => !_isFrozen && _header.Grid.ScrollPart.Scroller is { } scroller ? new ScrollLink(scroller, new SizeF64(1, 0), SeenPart) : null;
+        => _part == ColumnPart.Scrolled && _header.Grid.ScrollPart.Scroller is { } scroller ? new ScrollLink(scroller, new SizeF64(1, 0), SeenPart) : null;
 
     private GridColumns Columns => _header.Columns;
 
@@ -51,8 +51,8 @@ internal sealed partial class DataGridTitles : Visual
     public void Update()
     {
         var places = Columns.Places!;
-        var (first, end) = _isFrozen ? (0, places.Frozen) : Columns.Reach;
-        var (firstHere, endHere) = _isFrozen ? (0, places.Frozen) : (places.Frozen, places.Items.Length);
+        var (first, end) = _part == ColumnPart.Scrolled ? Columns.Reach : places.GetRange(_part);
+        var (firstHere, endHere) = places.GetRange(_part);
         _leaving.Update();
         for (var i = _parts.Count - 1; i >= 0; i--)
         {
@@ -127,7 +127,7 @@ internal sealed partial class DataGridTitles : Visual
         }
 
         // A title stays among those that are scrolled with it.
-        var (first, end, start) = _isFrozen ? (0, places.Frozen, 0) : (places.Frozen, places.Items.Length, places.FrozenWidth);
+        var ((first, end), start) = (places.GetRange(_part), places.GetLeft(_part));
         x = start + (IsRightToLeft ? Size.Width - x : x);
         var next = first;
         while (next < end && x >= (places.Items[next].Left + places.Items[next].Right) / 2)
@@ -142,7 +142,7 @@ internal sealed partial class DataGridTitles : Visual
         }
 
         var edge = next < places.Items.Length ? places.Items[next].Left : places.Total;
-        return (Columns.FindBefore(places, next, _isFrozen), edge - start);
+        return (Columns.FindBefore(places, next, _part), edge - start);
     }
 
     /// <summary>Gets the title of a column.</summary>
@@ -167,7 +167,7 @@ internal sealed partial class DataGridTitles : Visual
             }
         }
 
-        return new SizeHints(context.RoundUp(new SizeF64(places is null ? 0 : _isFrozen ? places.FrozenWidth : places.Total - places.FrozenWidth, title + filter)));
+        return new SizeHints(context.RoundUp(new SizeF64(places?.GetWidth(_part) ?? 0, title + filter)));
     }
 
     /// <inheritdoc/>
@@ -179,7 +179,7 @@ internal sealed partial class DataGridTitles : Visual
             return;
         }
 
-        var (start, height, title) = (_isFrozen ? 0 : places.FrozenWidth, context.Bounds.Height, 0d);
+        var (start, height, title) = (places.GetLeft(_part), context.Bounds.Height, 0d);
         foreach (var part in _parts)
         {
             title = Math.Max(title, context.Measure(part.Title, LayoutConstraints.Unbounded).Natural.Height);

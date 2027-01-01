@@ -48,16 +48,19 @@ public abstract partial class DataGridCells : CellStrip
     private DataGridColumn? _source;
     private double _needed;
 
-    private protected DataGridCells(DataGridRow row, GridColumns columns, bool isFrozen)
+    private protected DataGridCells(DataGridRow row, GridColumns columns, ColumnPart part)
     {
-        (Row, Columns, IsFrozen, _leaving) = (row, columns, isFrozen, new LeavingParts(this, RemoveChild));
+        (Row, Columns, Part, _leaving) = (row, columns, part, new LeavingParts(this, RemoveChild));
     }
 
     /// <summary>Gets the row.</summary>
     public DataGridRow Row { get; }
 
     /// <summary>Gets whether these are the cells that stay while the others are scrolled to the side.</summary>
-    public bool IsFrozen { get; }
+    public bool IsFrozen => Part != ColumnPart.Scrolled;
+
+    /// <summary>Gets which of the columns have their cells here.</summary>
+    internal ColumnPart Part { get; }
 
     /// <inheritdoc/>
     public override bool IsSelected => Row.IsSelected;
@@ -75,7 +78,7 @@ public abstract partial class DataGridCells : CellStrip
         {
             var places = Columns.Bind.Places.Peek()!;
             var (_, left, width) = places.Items[_index];
-            return Mirror(RectF64.FromSize(left - (IsFrozen ? 0 : places.FrozenWidth), 0, width, Bounds.Height));
+            return Mirror(RectF64.FromSize(left - places.GetLeft(Part), 0, width, Bounds.Height));
         }
     }
 
@@ -97,8 +100,8 @@ public abstract partial class DataGridCells : CellStrip
     internal override ScrollLink? FollowedScroll
         => !IsFrozen && Row.Owner.ScrollPart.Scroller is { } scroller ? new ScrollLink(scroller, new SizeF64(1, 0), SeenPart) : null;
 
-    /// <summary>Gets which of the columns have their cells here.</summary>
-    private (int First, int End) Range => Columns.Places is not { } places ? default : IsFrozen ? (0, places.Frozen) : Columns.Reach;
+    /// <summary>Gets for which of the columns there are cells now.</summary>
+    private (int First, int End) Range => Columns.Places is not { } places ? default : IsFrozen ? places.GetRange(Part) : Columns.Reach;
 
     /// <summary>Gets the column that says what is in a cell.</summary>
     private protected abstract DataGridColumn? Choose(DataGridColumn column);
@@ -119,7 +122,7 @@ public abstract partial class DataGridCells : CellStrip
             // One that somebody uses stays while it is scrolled away. The grid ends an edit itself.
             var (column, visual) = _visuals[i];
             var index = places.IndexOf(column);
-            var isHere = index >= 0 && index < places.Frozen == IsFrozen;
+            var isHere = index >= 0 && places.GetPart(index) == Part;
             if ((index < first || index >= end) && !(isHere && SystemWindow!.IsUsing(visual)) && !ReferenceEquals(column, Bind.Edited.Peek()))
             {
                 _visuals.RemoveAt(i);
@@ -184,8 +187,9 @@ public abstract partial class DataGridCells : CellStrip
     {
         if (Columns.Bind.Places.Peek() is { } places)
         {
-            x = (IsFrozen ? 0 : places.FrozenWidth) + (IsRightToLeft ? Size.Width - x : x);
-            for (var i = IsFrozen ? 0 : places.Frozen; i < (IsFrozen ? places.Frozen : places.Items.Length); i++)
+            x = places.GetLeft(Part) + (IsRightToLeft ? Size.Width - x : x);
+            var (first, end) = places.GetRange(Part);
+            for (var i = first; i < end; i++)
             {
                 if (places.Items[i] is var place && x >= place.Left && x < place.Right)
                 {
@@ -291,7 +295,7 @@ public abstract partial class DataGridCells : CellStrip
 
         _hasOtherItem = false;
 
-        return new SizeHints(context.RoundUp(new SizeF64(IsFrozen ? places.FrozenWidth : places.Total - places.FrozenWidth, height)));
+        return new SizeHints(context.RoundUp(new SizeF64(places.GetWidth(Part), height)));
     }
 
     /// <summary>Tells how wide a cell wants to be, unless it only came into view because somebody has scrolled.</summary>
@@ -319,7 +323,7 @@ public abstract partial class DataGridCells : CellStrip
             return;
         }
 
-        var start = IsFrozen ? 0 : places.FrozenWidth;
+        var start = places.GetLeft(Part);
         if (_spinner is not null)
         {
             // It is wider than the arrow.
@@ -364,7 +368,7 @@ public abstract partial class DataGridCells : CellStrip
         }
 
         var (first, end) = Range;
-        var start = IsFrozen ? 0 : places.FrozenWidth;
+        var start = places.GetLeft(Part);
         for (var i = first; i < end; i++)
         {
             var (column, left, width) = places.Items[i];
@@ -554,7 +558,7 @@ public abstract partial class DataGridCells : CellStrip
     /// <summary>Gets what is kept for a cell near the viewport.</summary>
     private ref Cell GetCell(int index)
     {
-        var (first, end) = Columns.Bind.Places.Peek() is not { } places ? (index, index + 1) : IsFrozen ? (0, places.Frozen) : Columns.Bind.Reach.Peek();
+        var (first, end) = Columns.Bind.Places.Peek() is not { } places ? (index, index + 1) : IsFrozen ? places.GetRange(Part) : Columns.Bind.Reach.Peek();
         if (_cells.Length < end - first)
         {
             // The places of all change, so nobody knows any more what was where. The texts stay.
@@ -617,7 +621,7 @@ public abstract partial class DataGridCells : CellStrip
 }
 
 /// <summary>The cells of a row with an item of a type.</summary>
-internal sealed class DataGridCells<T>(DataGridRow row, GridColumns columns, bool isFrozen, State<T> item) : DataGridCells(row, columns, isFrozen)
+internal sealed class DataGridCells<T>(DataGridRow row, GridColumns columns, ColumnPart part, State<T> item) : DataGridCells(row, columns, part)
 {
     /// <summary>Gets the item of the row.</summary>
     public T Item => item.Value;

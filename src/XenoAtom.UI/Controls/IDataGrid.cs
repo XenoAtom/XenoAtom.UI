@@ -13,6 +13,9 @@ internal interface IDataGrid
     /// <summary>Gets how many of the first columns stay.</summary>
     int FrozenColumns { get; }
 
+    /// <summary>Gets how many of the last columns stay.</summary>
+    int FrozenColumnsAtEnd { get; }
+
     /// <summary>Gets whether there are fields for the filters.</summary>
     bool ShowsFilters { get; }
 
@@ -27,6 +30,9 @@ internal interface IDataGrid
 
     /// <summary>Gets the title and the text of the cell to which the keys have gone, or <see langword="null"/>.</summary>
     string? GetCurrentCellText(DataGridRow row);
+
+    /// <summary>Gets the ground of a row, or <see langword="null"/>.</summary>
+    ThemeColor? GetRowFill(DataGridRow row);
 
     /// <summary>The keyboard has left something in these cells.</summary>
     /// <param name="cells">The cells.</param>

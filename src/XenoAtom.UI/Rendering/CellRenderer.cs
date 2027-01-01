@@ -278,14 +278,17 @@ public abstract class CellRenderer : ControlRenderer<CellStrip>
     }
 
     /// <summary>Draws the ground of a cell, and above it what belongs to its row. Both can be told.</summary>
-    private protected static void DrawFill(DrawContext context, RectF64 place, ThemeColor color, ThemeColor? ofRow)
+    private protected static void DrawFill(DrawContext context, RectF64 place, ThemeColor color, ThemeColor? ofRow) => DrawFill(context, place, radius: 0, color, ofRow);
+
+    /// <summary>Draws the ground of a cell or a row, and above it what belongs to the row. Both can be told.</summary>
+    internal static void DrawFill(DrawContext context, RectF64 place, double radius, ThemeColor color, ThemeColor? ofRow)
     {
         const float Most = .65f;
-        context.Fill(place, color);
+        context.Fill(place, radius, color);
         if (ofRow is { } above)
         {
             var shown = context.GetColor(above);
-            context.Fill(place, shown.WithAlpha(Math.Min(shown.A, Most)));
+            context.Fill(place, radius, shown.WithAlpha(Math.Min(shown.A, Most)));
         }
     }
 

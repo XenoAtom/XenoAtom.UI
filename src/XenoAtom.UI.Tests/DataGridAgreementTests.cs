@@ -128,7 +128,7 @@ public sealed partial class DataGridAgreementTests
                     _app.Run(() => column.IsVisible = !column.IsVisible);
                     break;
                 case 8:
-                    _app.Run(() => _grid.FrozenColumns = a % 4);
+                    _app.Run(() => (_grid.FrozenColumns, _grid.FrozenColumnsAtEnd) = (a % 4, b % 3));
                     break;
                 case 9:
                     _app.Run(() => _grid.ShowsFilters = !_grid.ShowsFilters);
@@ -174,7 +174,7 @@ public sealed partial class DataGridAgreementTests
             other.Columns.Clear();
             other.Columns.AddRange(_grid.Columns.Select(Copy));
             other.Sorts.AddRange(_grid.Sorts.Select(sort => new DataGridSort(other.Columns.Single(item => item.Name == sort.Column.Name), sort.IsDescending)));
-            (other.FrozenColumns, other.ShowsFilters) = (_grid.FrozenColumns, _grid.ShowsFilters);
+            (other.FrozenColumns, other.FrozenColumnsAtEnd, other.ShowsFilters) = (_grid.FrozenColumns, _grid.FrozenColumnsAtEnd, _grid.ShowsFilters);
             foreach (var key in _grid.Selection.Keys)
             {
                 other.Selection.Add(key);

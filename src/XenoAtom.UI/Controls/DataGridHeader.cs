@@ -18,12 +18,13 @@ public sealed partial class DataGridHeader : Control
     private readonly DataGridTitles _scrolled;
     private readonly LeavingParts _leaving;
     private DataGridTitles? _frozen;
+    private DataGridTitles? _frozenAtEnd;
 
     internal DataGridHeader(ItemsView grid, GridColumns columns)
     {
         (Grid, Columns, _leaving) = (grid, columns, new LeavingParts(this, RemoveChild));
         HorizontalAlignment = HorizontalAlignment.Stretch;
-        AddChild(_scrolled = new DataGridTitles(this, isFrozen: false));
+        AddChild(_scrolled = new DataGridTitles(this, ColumnPart.Scrolled));
     }
 
     internal ItemsView Grid { get; }
@@ -52,7 +53,7 @@ public sealed partial class DataGridHeader : Control
         if (hasFrozen && _frozen is null)
         {
             // Tab comes to these first.
-            InsertChild(0, _frozen = new DataGridTitles(this, isFrozen: true));
+            InsertChild(0, _frozen = new DataGridTitles(this, ColumnPart.Start));
         }
         else if (!hasFrozen && _frozen is { } part)
         {
@@ -60,8 +61,20 @@ public sealed partial class DataGridHeader : Control
             _leaving.Add(part);
         }
 
+        var hasEnd = Columns.Places.ScrolledEnd < Columns.Places.Items.Length;
+        if (hasEnd && _frozenAtEnd is null)
+        {
+            InsertChild(_frozen is null ? 1 : 2, _frozenAtEnd = new DataGridTitles(this, ColumnPart.End));
+        }
+        else if (!hasEnd && _frozenAtEnd is { } last)
+        {
+            _frozenAtEnd = null;
+            _leaving.Add(last);
+        }
+
         _frozen?.Update();
         _scrolled.Update();
+        _frozenAtEnd?.Update();
     }
 
     /// <summary>For a renderer: measures the titles and the filters.</summary>
@@ -72,6 +85,7 @@ public sealed partial class DataGridHeader : Control
         _ = Children.Length;
         var height = context.Measure(_scrolled, LayoutConstraints.Unbounded).Natural.Height;
         height = _frozen is { } part ? Math.Max(height, context.Measure(part, LayoutConstraints.Unbounded).Natural.Height) : height;
+        height = _frozenAtEnd is { } last ? Math.Max(height, context.Measure(last, LayoutConstraints.Unbounded).Natural.Height) : height;
         return new SizeHints { Natural = new SizeF64(0, height), ShrinkX = 1, GrowX = 1 };
     }
 
@@ -89,12 +103,17 @@ public sealed partial class DataGridHeader : Control
         var (bounds, frozen) = (context.Bounds, places.FrozenWidth);
         var padding = context.Round(Grid.Rows.Padding);
         var room = Math.Max(0, Grid.ScrollPart.Viewport.Width - padding.Size.Width);
-        var (start, end) = (padding.Left + frozen, padding.Left + Math.Max(room, frozen));
+        var (start, end) = (padding.Left + frozen, padding.Left + (_frozenAtEnd is null ? Math.Max(room, frozen) : places.EndLeft));
         _scrolled.SeenPart = IsRightToLeft ? new RectF64(bounds.Width - end, 0, bounds.Width - start, bounds.Height) : new RectF64(start, 0, end, bounds.Height);
-        context.Arrange(_scrolled, RectF64.FromSize(start, 0, Math.Max(places.Total, room) - frozen, bounds.Height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        context.Arrange(_scrolled, RectF64.FromSize(start, 0, _frozenAtEnd is null ? Math.Max(places.Total, room) - frozen : places.GetWidth(ColumnPart.Scrolled), bounds.Height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         if (_frozen is { } part)
         {
             context.Arrange(part, RectF64.FromSize(padding.Left, 0, frozen, bounds.Height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        }
+
+        if (_frozenAtEnd is { } last)
+        {
+            context.Arrange(last, RectF64.FromSize(end, 0, places.EndWidth, bounds.Height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         }
     }
 
@@ -108,10 +127,17 @@ public sealed partial class DataGridHeader : Control
         {
             context.Draw(part);
         }
+
+        if (_frozenAtEnd is { } last)
+        {
+            context.Draw(last);
+        }
+
+        Columns.Places?.DrawEdges(context, Round(Grid.Rows.Padding, SystemWindow!.Scale).Left, IsRightToLeft);
     }
 
     /// <summary>Gets the title of a column, when it has one now.</summary>
-    internal DataGridTitle? FindTitle(DataGridColumn column) => _frozen?.FindTitle(column) ?? _scrolled.FindTitle(column);
+    internal DataGridTitle? FindTitle(DataGridColumn column) => _frozen?.FindTitle(column) ?? _scrolled.FindTitle(column) ?? _frozenAtEnd?.FindTitle(column);
 
     /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)
@@ -179,10 +205,11 @@ public sealed partial class DataGridHeader : Control
         else if (step != 0 && modifiers == (primary | KeyModifiers.Shift))
         {
             e.IsHandled = true;
-            var (first, end) = index < places.Frozen ? (0, places.Frozen) : (places.Frozen, places.Items.Length);
+            var part = places.GetPart(index);
+            var (first, end) = places.GetRange(part);
             if (column.CanMove && index + step >= first && index + step < end)
             {
-                Columns.Move(column, Columns.FindBefore(places, step > 0 ? index + 2 : index - 1, isFrozen: index < places.Frozen));
+                Columns.Move(column, Columns.FindBefore(places, step > 0 ? index + 2 : index - 1, part));
             }
         }
         else if (e.Key is Key.Home or Key.End && modifiers == KeyModifiers.None)

@@ -20,27 +20,105 @@ internal readonly record struct ColumnPlace(DataGridColumn Column, double Left, 
     public void Deconstruct(out DataGridColumn column, out double left, out double width) => (column, left, width) = (Column, Left, Width);
 }
 
+/// <summary>The columns of a grid that go together.</summary>
+internal enum ColumnPart
+{
+    /// <summary>Those at the start that stay while others are scrolled.</summary>
+    Start,
+
+    /// <summary>Those that are scrolled to the side.</summary>
+    Scrolled,
+
+    /// <summary>Those at the end that stay.</summary>
+    End,
+}
+
 /// <summary>Where all columns of a grid are for one width. It never changes.</summary>
 /// <param name="items">The columns that have a place, in their order.</param>
-/// <param name="frozen">How many of them stay while the others are scrolled.</param>
+/// <param name="frozen">How many of the first ones stay while the others are scrolled.</param>
+/// <param name="frozenAtEnd">How many of the last ones do.</param>
 /// <param name="width">The width for which this is.</param>
 /// <param name="scale">The pixels for a unit.</param>
-internal sealed class ColumnPlaces(ColumnPlace[] items, int frozen, double width, double scale)
+internal sealed class ColumnPlaces(ColumnPlace[] items, int frozen, int frozenAtEnd, double width, double scale)
 {
     public ReadOnlySpan<ColumnPlace> Items => items;
 
-    /// <summary>Gets how many columns stay while the others are scrolled.</summary>
+    /// <summary>Gets how many of the first columns stay while the others are scrolled.</summary>
     public int Frozen => frozen;
+
+    /// <summary>Gets the number of the first column at the end that stays, which is the number of columns without one.</summary>
+    public int ScrolledEnd => items.Length - frozenAtEnd;
 
     public double Width => width;
 
     public double Scale => scale;
 
-    /// <summary>Gets the width of the columns that stay.</summary>
+    /// <summary>Gets the width of the first columns, which stay.</summary>
     public double FrozenWidth => frozen > 0 ? items[frozen - 1].Right : 0;
+
+    /// <summary>Gets the width of the last columns, which stay.</summary>
+    public double EndWidth => Total - ScrolledRight;
+
+    /// <summary>Gets where the columns end that are scrolled.</summary>
+    public double ScrolledRight => frozenAtEnd > 0 ? items[ScrolledEnd].Left : Total;
+
+    /// <summary>Gets where the last columns, which stay, begin in the room. Without others to scroll they are beside these.</summary>
+    public double EndLeft => ScrolledRight - Math.Max(0, Total - width);
 
     /// <summary>Gets the width of all columns.</summary>
     public double Total => items.Length > 0 ? items[^1].Right : 0;
+
+    /// <summary>Draws thin lines beside the columns that stay, where the others are cut off. Without others to scroll there are none.</summary>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="left">Where the first column begins.</param>
+    /// <param name="isRightToLeft">Whether the first column is at the right.</param>
+    public void DrawEdges(Rendering.DrawContext context, double left, bool isRightToLeft)
+    {
+        if (Visual.FitsInto(Total, width))
+        {
+            return;
+        }
+
+        if (frozen > 0)
+        {
+            Draw(context, left + FrozenWidth - 1);
+        }
+
+        if (frozenAtEnd > 0)
+        {
+            Draw(context, left + EndLeft);
+        }
+
+        void Draw(Rendering.DrawContext context, double x)
+            => context.Fill(RectF64.FromSize(isRightToLeft ? context.Bounds.Width - x - 1 : x, 0, 1, context.Bounds.Height), ThemeColor.Line);
+    }
+
+    /// <summary>Gets which columns are in a part.</summary>
+    public (int First, int End) GetRange(ColumnPart part) => part switch
+    {
+        ColumnPart.Start => (0, frozen),
+        ColumnPart.Scrolled => (frozen, ScrolledEnd),
+        _ => (ScrolledEnd, items.Length),
+    };
+
+    /// <summary>Gets in which part a column is.</summary>
+    public ColumnPart GetPart(int index) => index < frozen ? ColumnPart.Start : index < ScrolledEnd ? ColumnPart.Scrolled : ColumnPart.End;
+
+    /// <summary>Gets how far the first column of a part is from the start of all columns.</summary>
+    public double GetLeft(ColumnPart part) => part switch
+    {
+        ColumnPart.Start => 0,
+        ColumnPart.Scrolled => FrozenWidth,
+        _ => ScrolledRight,
+    };
+
+    /// <summary>Gets how wide the columns of a part are together.</summary>
+    public double GetWidth(ColumnPart part) => part switch
+    {
+        ColumnPart.Start => FrozenWidth,
+        ColumnPart.Scrolled => ScrolledRight - FrozenWidth,
+        _ => EndWidth,
+    };
 
     /// <summary>Finds a column, or -1 when it has no place.</summary>
     public int IndexOf(DataGridColumn? column)
@@ -70,7 +148,7 @@ internal sealed class ColumnPlaces(ColumnPlace[] items, int frozen, double width
 }
 
 /// <summary>What the columns of a grid want. It gives them their places in any width.</summary>
-internal sealed class ColumnSet(DataGridColumn[] columns, ColumnSet.Wish[] declared, int frozen)
+internal sealed class ColumnSet(DataGridColumn[] columns, ColumnSet.Wish[] declared, int frozen, int frozenAtEnd)
 {
     /// <summary>The smallest width of a column whose width depends on the room.</summary>
     public const double Smallest = 64;
@@ -171,7 +249,7 @@ internal sealed class ColumnSet(DataGridColumn[] columns, ColumnSet.Wish[] decla
         // Those with a share have the pixels that are left, so the last one ends with the room.
         FlexAllocator.RoundToPixels(scale, widths);
         var places = new ColumnPlace[count];
-        var (place, left, stay) = (0, 0d, 0);
+        var (place, left, stay, stayAtEnd) = (0, 0d, 0, 0);
         for (var i = 0; i < widths.Length; i++)
         {
             if (isThere[i])
@@ -179,12 +257,19 @@ internal sealed class ColumnSet(DataGridColumn[] columns, ColumnSet.Wish[] decla
                 places[place++] = new ColumnPlace(columns[i], left, widths[i], declared[i].Align, declared[i].IsByContent);
                 left += widths[i];
                 stay = i < frozen ? place : stay;
+                stayAtEnd += i >= widths.Length - frozenAtEnd ? 1 : 0;
             }
         }
 
         // Without room beside them nobody could see the others.
-        stay = stay > 0 && !Visual.FitsInto(left, width) && !Visual.FitsInto(places[stay - 1].Right + RoomToScroll, width) ? 0 : stay;
-        return new ColumnPlaces(places, stay, width, scale);
+        if (!Visual.FitsInto(left, width))
+        {
+            var (first, last) = (stay > 0 ? places[stay - 1].Right : 0, stayAtEnd > 0 ? left - places[count - stayAtEnd].Left : 0);
+            stayAtEnd = Visual.FitsInto(first + last + RoomToScroll, width) ? stayAtEnd : 0;
+            stay = Visual.FitsInto(first + (stayAtEnd > 0 ? last : 0) + RoomToScroll, width) ? stay : 0;
+        }
+
+        return new ColumnPlaces(places, stay, stayAtEnd, width, scale);
     }
 
     /// <summary>Gives the room that is left to the columns with a share. One that comes to its limit leaves the rest to the others.</summary>

@@ -120,6 +120,13 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
     [Bindable]
     public partial int FrozenColumns { get; set; }
 
+    /// <summary>
+    /// Gets or sets how many of the last columns stay at the end while the others are scrolled to the side, such as one with a sum. When there is no room for others beside them and the
+    /// <see cref="FrozenColumns"/>, these are scrolled first. A negative number is as 0.
+    /// </summary>
+    [Bindable]
+    public partial int FrozenColumnsAtEnd { get; set; }
+
     /// <summary>Gets or sets whether there is a field below each title in which the user filters the column.</summary>
     [Bindable]
     public partial bool ShowsFilters { get; set; }
@@ -154,6 +161,13 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
     /// <summary>Gets or sets what the <see cref="ItemsView{T, TKey}.ItemFilter"/> does in a tree. The filters of the columns are always a search. Without a tree it does nothing.</summary>
     [Bindable]
     public partial TreeFilterMode FilterMode { get; set; }
+
+    /// <summary>
+    /// Gets or sets what gets the ground of a row, such as <see cref="ThemeColor.FaultSoft"/> for an item that needs somebody, or <see langword="null"/> for all without one. For a row with the usual
+    /// ground it returns <see langword="null"/>. A cell can have another one, see <see cref="CellWriter.Fill"/>. Not everybody sees colors, so a text or an icon says it too.
+    /// </summary>
+    [Bindable]
+    public partial Func<T, ThemeColor?>? RowFill { get; set; }
 
     /// <summary>Gets whether somebody writes in a cell.</summary>
     [Bindable]
@@ -429,7 +443,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
     }
 
     /// <inheritdoc/>
-    private protected override ItemRow CreateRow(State<T> item) => new DataGridRow(this, this, (row, isFrozen) => new DataGridCells<T>(row, _columns, isFrozen, item), () => GetRowText(item.Value));
+    private protected override ItemRow CreateRow(State<T> item) => new DataGridRow(this, this, (row, part) => new DataGridCells<T>(row, _columns, part, item), () => GetRowText(item.Value));
 
     /// <inheritdoc/>
     private protected override string? GetDefaultText(T item)
@@ -479,6 +493,9 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
         => _columns.Current is DataGridColumn<T> column && _columns.Places?.IndexOf(column) >= 0 && row.ScrolledPart is DataGridCells<T> cells
             ? $"{column.ShownTitle}: {column.GetText(cells.Item, UIStrings.Of(this))}{(column.GetDetail(cells.Item) is { Length: > 0 } detail ? $", {detail}" : "")}"
             : null;
+
+    /// <inheritdoc/>
+    ThemeColor? IDataGrid.GetRowFill(DataGridRow row) => RowFill is { } get && row.ScrolledPart is DataGridCells<T> cells ? get(cells.Item) : null;
 
     /// <inheritdoc/>
     void IDataGrid.OnFocusLeft(DataGridCells cells, Visual? next)
