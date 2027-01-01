@@ -4146,17 +4146,26 @@
         "shot": "control-data-grid-3"
       },
       {
+        "title": "Select cells, copy and paste",
+        "text": "Drag over some cells, or press Shift with the arrows. Copy them, and paste them on other days or into a spreadsheet. A day has at most 12 hours, so nobody can paste 13.",
+        "shot": "control-data-grid-4"
+      },
+      {
         "title": "Controls in a column",
         "text": "Any visual can be in a cell. It costs more than a text that the grid draws.",
-        "shot": "control-data-grid-4"
+        "shot": "control-data-grid-5"
       },
       {
         "title": "Groups that close",
         "text": "The app has the names of the closed ones, and can keep them. The header says how many are in there.",
-        "shot": "control-data-grid-5"
+        "shot": "control-data-grid-6"
       }
     ],
     "properties": [
+      {
+        "name": "SelectionUnit",
+        "text": "Whether somebody selects whole rows or a range of cells."
+      },
       {
         "name": "FrozenColumns",
         "text": "How many of the first columns stay while the others are scrolled to the side."
@@ -4192,10 +4201,6 @@
       {
         "name": "TreeColumn",
         "text": "The column with the arrows of a tree, or <code>null</code> for the first one."
-      },
-      {
-        "name": "FilterMode",
-        "text": "What the <code>ItemsView.ItemFilter</code> does in a tree."
       },
       {
         "name": "SelectionMode",
@@ -4241,6 +4246,14 @@
         "text": "Copies the selected rows, for a spreadsheet"
       },
       {
+        "keys": "With cells: Shift and an arrow, or a drag",
+        "text": "Select several cells"
+      },
+      {
+        "keys": "With cells: Ctrl or ⌘ with A, C and V",
+        "text": "Select all, copy and paste"
+      },
+      {
         "keys": "In the titles: Space, or Shift with it",
         "text": "Sort by the column, or by one more"
       },
@@ -4282,6 +4295,10 @@
       }
     ],
     "properties": [
+      {
+        "name": "SelectionUnit",
+        "text": "Whether somebody selects whole rows or a range of cells."
+      },
       {
         "name": "FrozenColumns",
         "text": "How many of the first columns stay while the others are scrolled to the side."
@@ -4325,10 +4342,6 @@
       {
         "name": "RowFill",
         "text": "What gets the ground of a row, such as <code>ThemeColor.FaultSoft</code> for an item that needs somebody, or <code>null</code> for all without one."
-      },
-      {
-        "name": "Selection",
-        "text": "Which items are selected."
       }
     ],
     "hasMoreProperties": true,

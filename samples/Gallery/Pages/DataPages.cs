@@ -195,6 +195,7 @@ internal static class DataPages
                 return new Stage(
                     grid,
                     Knob.Choice("SelectionMode", grid.Bind.SelectionMode),
+                    Knob.Choice("SelectionUnit", grid.Bind.SelectionUnit),
                     Knob.Switch("ShowsFilters", grid.Bind.ShowsFilters),
                     Knob.Switch("ShowsFooter", grid.Bind.ShowsFooter),
                     Knob.Choice("FrozenColumns", grid.Bind.FrozenColumns, ("None", 0), ("One", 1), ("Two", 2)),
@@ -209,6 +210,7 @@ internal static class DataPages
                     CreatePlans("Wide", 340)) { Spacing = 20, LineSpacing = 12 }),
                 new("Totals, and a title above several columns", "The footer counts all items that the filters leave. The first and the last column stay, and a month that costs more than 2,000 has a color.", CreateMonthCosts),
                 new("Another control in each row", "A column can show each item as another column does: a number, a text, a check box, or nothing.", CreateOptions),
+                new("Select cells, copy and paste", "Drag over some cells, or press Shift with the arrows. Copy them, and paste them on other days or into a spreadsheet. A day has at most 12 hours, so nobody can paste 13.", CreateHours),
                 new("Controls in a column", "Any visual can be in a cell. It costs more than a text that the grid draws.", static () => new DataGrid<int, int>(new BindableList<int>(Enumerable.Range(1, 200)), static number => number)
                 {
                     Name = "Copies",
@@ -241,6 +243,8 @@ internal static class DataPages
                 ("At the header of a group: Left, Right, Space", "Close and open the group"),
                 ("A drag with the pointer", "Selects all rows that the rectangle touches"),
                 ("Ctrl or ⌘ with C", "Copies the selected rows, for a spreadsheet"),
+                ("With cells: Shift and an arrow, or a drag", "Select several cells"),
+                ("With cells: Ctrl or ⌘ with A, C and V", "Select all, copy and paste"),
                 ("In the titles: Space, or Shift with it", "Sort by the column, or by one more"),
                 ("In the titles: Ctrl or ⌘ with Left, Right", "Make the column narrower or wider, with Shift move it"),
             ],
@@ -462,6 +466,50 @@ internal static class DataPages
                 new TextColumn<Option>("Option", static option => option.Name) { Width = Track.Share(1) },
                 new MixedColumn<Option>("Value", option => option.Value switch { int => number, string => text, bool => check, _ => null }) { Width = Track.Fixed(150) },
             },
+        };
+    }
+
+    private sealed record WorkWeek(string Name, double Monday, double Tuesday, double Wednesday, double Thursday, double Friday)
+    {
+        public double Sum => Monday + Tuesday + Wednesday + Thursday + Friday;
+    }
+
+    /// <summary>The hours of some people, whose cells somebody copies and pastes.</summary>
+    private static DataGrid<WorkWeek, string> CreateHours()
+    {
+        var weeks = new BindableList<WorkWeek>(
+        [
+            new("Aiko", 8, 8, 7.5, 8, 6), new("Ines", 6, 6, 0, 6, 6), new("Lena", 8, 9, 8, 8.5, 5), new("Marek", 0, 8, 8, 8, 8), new("Tomás", 7, 7, 7, 7, 7),
+        ]);
+        return new DataGrid<WorkWeek, string>(weeks, static week => week.Name)
+        {
+            Name = "Hours",
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            MaxWidth = 560,
+            Height = 220,
+            SelectionUnit = DataGridSelectionUnit.Cells,
+            FrozenColumns = 1,
+            FrozenColumnsAtEnd = 1,
+            ShowsFooter = true,
+            Columns =
+            {
+                new TextColumn<WorkWeek>("Who", static week => week.Name) { Width = Track.Share(1).Min(90), Footer = static () => "Together" },
+                CreateDay("Mon", static week => week.Monday, static (week, hours) => week with { Monday = hours }),
+                CreateDay("Tue", static week => week.Tuesday, static (week, hours) => week with { Tuesday = hours }),
+                CreateDay("Wed", static week => week.Wednesday, static (week, hours) => week with { Wednesday = hours }),
+                CreateDay("Thu", static week => week.Thursday, static (week, hours) => week with { Thursday = hours }),
+                CreateDay("Fri", static week => week.Friday, static (week, hours) => week with { Friday = hours }),
+                new NumberColumn<WorkWeek, double>("Sum", static week => week.Sum) { Format = "0.0", Summary = NumberSummary.Sum },
+            },
+        };
+
+        NumberColumn<WorkWeek, double> CreateDay(string title, Func<WorkWeek, double> get, Func<WorkWeek, double, WorkWeek> set) => new(title, get)
+        {
+            Format = "0.0",
+            Width = Track.Fixed(64),
+            Summary = NumberSummary.Sum,
+            Write = (week, hours) => weeks[weeks.IndexOf(week)] = set(week, hours),
+            Validate = static hours => hours is >= 0 and <= 12 ? null : "Use 0 to 12.",
         };
     }
 
