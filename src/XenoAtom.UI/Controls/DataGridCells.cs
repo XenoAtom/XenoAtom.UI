@@ -592,7 +592,13 @@ public abstract partial class DataGridCells : CellStrip
         (_index, _isDrawn, _isCentered, _room, _needed) = (index, double.IsFinite(end), false, (start, end), 0);
         var (column, usual) = (Columns.Bind.Places.Peek()!.Items[index].Column, Columns.Bind.Places.Peek()!.Items[index].Align);
         _source = Choose(column);
-        _align = ReferenceEquals(_source, column) ? usual : column.Align ?? _source?.ShownAlign ?? usual;
+        _align = usual;
+        if (!ReferenceEquals(_source, column))
+        {
+            // The grid does not know this one, so the cell itself hears of its changes.
+            _source?.FollowLook();
+            _align = column.Align ?? _source?.ShownAlign ?? usual;
+        }
     }
 
     private Visual? Find(DataGridColumn column)

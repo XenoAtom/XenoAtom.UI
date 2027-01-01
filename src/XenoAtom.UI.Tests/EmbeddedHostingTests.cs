@@ -229,7 +229,7 @@ public sealed class EmbeddedHostingTests
         var platform = new ScriptedPlatform();
         var textBox = new TextBox();
         var info = new ApplicationInfo();
-        var windows = new WindowLoop(platform, info);
+        var windows = new WindowLoop(platform, info) { Waiting = WaitPatiently };
         using var loop = new UILoop(windows, () => new Window("Plugin") { Width = 300, Height = 200, Content = textBox });
         windows.Start();
         var thread = new Thread(loop.RunThread) { IsBackground = true };
@@ -384,7 +384,8 @@ public sealed class EmbeddedHostingTests
         using var entered = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
         var info = new ApplicationInfo();
-        var windows = new WindowLoop(platform, info);
+        Action<Func<bool>, TimeSpan> waiting = WaitPatiently;
+        var windows = new WindowLoop(platform, info) { Waiting = (isReady, patience) => waiting(isReady, patience) };
         using var loop = new UILoop(windows, () => new Window("Plugin") { Width = 300, Height = 200, Content = button });
         windows.Start();
         var thread = new Thread(loop.RunThread) { IsBackground = true };
@@ -409,15 +410,17 @@ public sealed class EmbeddedHostingTests
             Assert.IsTrue(entered.Wait(TimeSpan.FromSeconds(10)));
 
             // Timed out before UI thread picked up the event: returns false AND must NOT execute once UI thread resumes.
+            waiting = static (_, _) => { };
             Assert.IsFalse(sink.HandleInput(new InputEvent { Kind = InputEventKind.KeyDown, Key = Key.Enter }));
 
             // Immediately queue a second synchronous input while the timed-out Enter is still queued behind the stall, then unblock the UI thread:
             // Enter (canceled) must still be skipped while the follow-up Tab runs and returns true.
-            var releaseTimer = new Timer(_ => release.Set(), null, 30, Timeout.Infinite);
-            using (releaseTimer)
+            waiting = (isReady, patience) =>
             {
-                Assert.IsTrue(sink.HandleInput(new InputEvent { Kind = InputEventKind.KeyDown, Key = Key.Tab }));
-            }
+                release.Set();
+                WaitPatiently(isReady, patience);
+            };
+            Assert.IsTrue(sink.HandleInput(new InputEvent { Kind = InputEventKind.KeyDown, Key = Key.Tab }));
 
             Assert.AreEqual(0, clicked, "A timed-out HandleInput that returned false must never run later, even when another synchronous input overlaps it.");
         }
@@ -593,6 +596,9 @@ public sealed class EmbeddedHostingTests
         Assert.IsFalse(runner.HasWork, "Runner should have reached quiescence.");
         Assert.IsFalse(platform.IsWoken, "Platform should have no remaining wake after quiescence.");
     }
+
+    /// <summary>Waits for the UI thread until it has answered. On a busy computer that can take longer than a window waits for it.</summary>
+    private static void WaitPatiently(Func<bool> isReady, TimeSpan patience) => SpinWait.SpinUntil(isReady, TimeSpan.FromSeconds(10));
 
     private sealed class ShutdownOnAttachVisual : Visual
     {

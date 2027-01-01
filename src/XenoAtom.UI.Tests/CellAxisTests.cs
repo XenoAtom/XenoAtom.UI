@@ -175,6 +175,17 @@ public sealed class CellAxisTests
     }
 
     [TestMethod]
+    public void VisibleLines_AreCounted()
+    {
+        var rows = new CellAxis(100, 20);
+        rows.Hide(10, 5);
+        rows.Outlines.Group(20, 10);
+        rows.Outlines.Close(20, 1);
+        Assert.AreEqual((85, 2, 0, 0), (rows.CountVisible(0, 100), rows.CountVisible(8, 5), rows.CountVisible(22, 3), rows.CountVisible(100, 0)));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => rows.CountVisible(90, 11));
+    }
+
+    [TestMethod]
     public void MergedCells_FollowTheirLines()
     {
         var (rows, columns) = (new CellAxis(100, 20), new CellAxis(26, 80));
@@ -303,7 +314,12 @@ public sealed class CellAxisTests
                 return null;
             }
 
+            // What is in merged cells is in their first line, so that one stays the first.
             var (start, length) = (places.Min(), places.Max() - places.Min() + 1);
+            if (names.Count == old.Count && places[0] != start)
+            {
+                return null;
+            }
 
             // Between them may only be new lines, and not those that were outside.
             if (names.GetRange(start, length).Exists(name => old.IndexOf(name) is >= 0 and var at && (at < first || at >= first + count)))

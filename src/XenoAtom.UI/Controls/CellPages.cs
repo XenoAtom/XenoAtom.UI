@@ -173,7 +173,7 @@ public sealed class CellPages<T>
                     return;
                 }
             }
-            catch (OperationCanceledException) when (generation != _generation && !cancellationToken.IsCancellationRequested)
+            catch (Exception) when (generation != _generation && !cancellationToken.IsCancellationRequested)
             {
                 // All was forgotten in the meantime. The cells are still wanted.
             }

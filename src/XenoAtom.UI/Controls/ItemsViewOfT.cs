@@ -377,56 +377,124 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
         return place.Bottom < corner.Y + viewport.Top || place.Top > corner.Y + viewport.Bottom ? null : place;
     }
 
-    /// <summary>Gets the index in the list of the app of the item in a row, or -1 when there is no such list.</summary>
-    private protected int GetSourceIndex(int row) => _source is not ListItems<T> ? -1 : _view is null ? row : _view.GetNumber(row);
+    /// <summary>Gets whether a row stands for no item at all.</summary>
+    private protected bool HasNoItem(int row) => _items.HasNoItem(row);
+
+    /// <summary>Gets the list of the app with the item of a row, and its index there, or nothing when the items come from a server.</summary>
+    private protected (BindableList<T>? List, int Index) GetSourcePlace(int row) => _source switch
+    {
+        ListItems<T> { Items: var items } => (items, _view is null ? row : _view.GetNumber(row)),
+        TreeSource<T, TKey> tree => tree.GetSourcePlace(row),
+        _ => (null, -1),
+    };
 
     /// <summary>Finds an item as it is now, after the app has changed some of them.</summary>
     /// <param name="key">The key.</param>
-    /// <param name="sourceIndex">What <see cref="GetSourceIndex"/> has said before. It gets the index where the item is now.</param>
+    /// <param name="list">The list in which it was. It gets the one in which it is now.</param>
+    /// <param name="index">Where it was there. It gets where the item is now.</param>
     /// <param name="row">The row that it had before.</param>
-    /// <param name="isInPlace">Whether the item is at its place for sure, also with another key.</param>
     /// <param name="item">The item.</param>
-    private protected bool TryFindNow(TKey key, ref int sourceIndex, int row, bool isInPlace, [MaybeNullWhen(false)] out T item)
+    /// <remarks>It looks into the list of the app first, which knows each change at once. The rows would have to be sorted again, and a filter can hide the item meanwhile.</remarks>
+    private protected bool TryFindNow(TKey key, ref BindableList<T>? list, ref int index, int row, [MaybeNullWhen(false)] out T item)
     {
-        if (_source is ListItems<T> { Items: var items })
+        if (list is not null)
         {
-            // The list of the app knows it at once. The rows would have to be sorted again first.
-            if ((uint)sourceIndex >= (uint)items.Count || (!isInPlace && !IsSameKey(GetKey(items[sourceIndex]), key)))
+            if (Has(list, index))
             {
-                sourceIndex = -1;
-                for (var i = 0; i < items.Count && sourceIndex < 0; i++)
+                item = list[index];
+                return true;
+            }
+
+            for (var i = 0; i < list.Count; i++)
+            {
+                if (Has(list, i))
                 {
-                    sourceIndex = IsSameKey(GetKey(items[i]), key) ? i : -1;
+                    (index, item) = (i, list[i]);
+                    return true;
                 }
             }
 
-            item = sourceIndex >= 0 ? items[sourceIndex] : default;
-            return sourceIndex >= 0;
+            if (_source is ListItems<T>)
+            {
+                item = default;
+                return false;
+            }
         }
 
+        // It can be in another item of the tree now.
         Sync();
-        row = isInPlace || Has(row, key) ? row : IndexOf(key);
+        row = this.Has(row, key) ? row : IndexOf(key);
         var isHere = GetKeyAt(row).IsHere;
-        item = isHere ? _items[row] : default;
+        (item, (list, index)) = isHere ? (_items[row], GetSourcePlace(row)) : (default, default);
         return isHere;
+
+        bool Has(BindableList<T> items, int at) => (uint)at < (uint)items.Count && IsSameKey(GetKey(items[at]), key);
     }
 
-    /// <summary>Gets a mark for <see cref="HasOnlyReplaced"/>.</summary>
-    private protected long MarkChanges()
+    /// <summary>Gets a mark for <see cref="TryFollow"/>.</summary>
+    private protected static long MarkChanges(BindableList<T>? list)
     {
         var position = 0L;
-        _ = _source.TryGetChanges(ref position, out _);
+        _ = list?.TryGetChanges(ref position, out _);
         return position;
     }
 
-    /// <summary>Gets whether the app has done nothing since a mark but put another object in the place of one item.</summary>
+    /// <summary>Follows an item in its list through what the app has done since a mark. The item can have another key now, so nobody could look for it.</summary>
+    /// <param name="list">The list.</param>
     /// <param name="position">The mark.</param>
-    /// <param name="sourceIndex">The index of the item in the list of the app.</param>
-    private protected bool HasOnlyReplaced(long position, int sourceIndex)
-        => _source.TryGetChanges(ref position, out var changes) && (changes.IsEmpty || (changes is [{ Kind: ListChangeKind.Replace, Count: 1, Index: var index }] && index == sourceIndex));
+    /// <param name="index">Where the item was. It gets where it is now.</param>
+    /// <returns>Whether it is there for sure.</returns>
+    private protected static bool TryFollow(BindableList<T> list, long position, ref int index)
+    {
+        if (!list.TryGetChanges(ref position, out var changes))
+        {
+            return false;
+        }
+
+        var (place, isOut, isOther, hasOthers) = (index, false, false, false);
+        foreach (var (kind, at, count, old) in changes)
+        {
+            switch (kind)
+            {
+                case ListChangeKind.Insert when isOut && count == 1:
+                    // The app has taken it out, and puts the new one where it belongs.
+                    (place, isOut) = (at, false);
+                    break;
+                case ListChangeKind.Insert when !isOut:
+                    place += at <= place ? count : 0;
+                    break;
+                case ListChangeKind.Remove when !isOut && place >= at && place < at + count:
+                    isOut = true;
+                    break;
+                case ListChangeKind.Remove when !isOut:
+                    place -= at < place ? count : 0;
+                    break;
+                case ListChangeKind.Move when !isOut:
+                    if (place >= old && place < old + count)
+                    {
+                        place += at - old;
+                        break;
+                    }
+
+                    place -= old < place ? count : 0;
+                    place += at <= place ? count : 0;
+                    break;
+                case ListChangeKind.Replace when !isOut && place >= at && place < at + count:
+                    (isOther, hasOthers) = (true, hasOthers || count > 1);
+                    break;
+                case ListChangeKind.Replace:
+                    hasOthers = true;
+                    break;
+            }
+        }
+
+        // An app can also sort its list by writing each item to another place.
+        index = place;
+        return !isOut && !(isOther && hasOthers) && place < list.Count;
+    }
 
     /// <summary>Gets the items of some rows, also of those that are not here.</summary>
-    /// <returns>The items, or <see langword="null"/> when that was not possible.</returns>
+    /// <returns>The items, or <see langword="null"/> when there are other ones by now. It fails with what the function of the app throws.</returns>
     private protected Task<IReadOnlyList<T>?> LoadRowsAsync(int first, int count, CancellationToken cancellationToken) => _source.LoadRangeAsync(first, count, cancellationToken);
 
     /// <summary>Gets the key of a row, when it has an item that is here.</summary>
@@ -1128,7 +1196,16 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
 
         using var work = new CancellationTokenSource();
         _rangeWork = work;
-        var items = await _source.LoadRangeAsync(from, to - from + 1, work.Token);
+        IReadOnlyList<T>? items = null;
+        try
+        {
+            items = await _source.LoadRangeAsync(from, to - from + 1, work.Token);
+        }
+        catch (Exception)
+        {
+            // Somebody has selected something else, or the items could not be loaded. Then the list says why.
+        }
+
         if (!ReferenceEquals(_rangeWork, work))
         {
             return;
@@ -1150,6 +1227,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
     {
         base.OnDetached();
         EndLater();
+        _view?.Stop();
     }
 
     /// <summary>Forgets what waits for items to select them, because somebody has selected something else.</summary>

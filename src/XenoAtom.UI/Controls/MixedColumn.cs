@@ -72,10 +72,10 @@ public sealed class MixedColumn<T> : DataGridColumn<T>
     protected internal override void Toggle(T item) => Choose(item)?.Toggle(item);
 
     /// <inheritdoc/>
-    protected internal override Action<T>? ReadText(T item, string text, UIStrings words, out string? error)
+    protected internal override Action<T>? ReadText(T item, in PastedText text, out string? error)
     {
         error = null;
-        if (Choose(item) is not { } column || column.ReadText(item, text, words, out error) is not { } write)
+        if (Choose(item) is not { } column || column.ReadText(item, text, out error) is not { } write)
         {
             return null;
         }

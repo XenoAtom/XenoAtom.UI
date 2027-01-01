@@ -14,7 +14,7 @@ namespace XenoAtom.UI.Controls;
 /// <typeparam name="TValue">The type of the number.</typeparam>
 /// <example><code>new NumberColumn&lt;Service, double&gt;("Memory", static s => s.Memory) { Format = "0.0", Unit = "MiB" }</code></example>
 /// <remarks>Numbers are written in the culture of the app. In the filter, <c>&gt;</c>, <c>&gt;=</c>, <c>&lt;</c>, <c>&lt;=</c> and <c>=</c> before a number compare it, and digits alone look for these.</remarks>
-public sealed class NumberColumn<T, TValue> : ValueColumn<T, TValue>
+public sealed partial class NumberColumn<T, TValue> : ValueColumn<T, TValue>
     where TValue : struct, INumber<TValue>, IMinMaxValue<TValue>
 {
     // The longest number that a cell writes without a string. A longer one gets one.
@@ -29,31 +29,41 @@ public sealed class NumberColumn<T, TValue> : ValueColumn<T, TValue>
     {
     }
 
-    /// <summary>Gets a format of .NET for the numbers, such as "0.0" or "N0", or <see langword="null"/> for the shortest text.</summary>
+    /// <summary>Gets or sets a format of .NET for the numbers, such as "0.0" or "N0", or <see langword="null"/> for the shortest text.</summary>
     [StringSyntax(StringSyntaxAttribute.NumericFormat)]
-    public string? Format { get; init; }
+    [Bindable]
+    public partial string? Format { get; set; }
 
-    /// <summary>Gets the unit after each number, such as "MiB". A unit that is the same everywhere can stand in the title instead.</summary>
-    public string? Unit { get; init; }
+    /// <summary>Gets or sets the unit after each number, such as "MiB". A unit that is the same everywhere can stand in the title instead.</summary>
+    [Bindable]
+    public partial string? Unit { get; set; }
 
     /// <summary>Gets what says whether an item has a number. One without shows a dash and comes last in both orders. By default all have one.</summary>
     public Func<T, bool>? HasValue { get; init; }
 
     /// <summary>
-    /// Gets what the footer of the grid shows below the numbers: one for all items that the filters leave, in a tree also for those in closed ones. By default nothing. An average has at most two
+    /// Gets or sets what the footer of the grid shows below the numbers: one for all items that the filters leave, in a tree also for those in closed ones. By default nothing. An average has at most two
     /// digits behind the point without a <see cref="Format"/>.
     /// </summary>
     /// <remarks>
     /// An item that changes counts again when its list hears of it: write it again into the list, or write it in a cell. With <see cref="PagedItems{T}"/> the grid does not have all items, so use
     /// <see cref="DataGridColumn.Footer"/> for what the server says.
     /// </remarks>
-    public NumberSummary Summary { get; init; }
+    [Bindable]
+    public partial NumberSummary Summary { get; set; }
 
     /// <summary>Gets what makes the control in which the user changes the value, or <see langword="null"/> for the usual one. It writes into the state that it gets.</summary>
     public Func<State<TValue>, Visual>? Editor { get; init; }
 
     /// <inheritdoc/>
-    internal override bool HasTotal => Summary != NumberSummary.None;
+    internal override bool HasTotal => Bind.Summary.Peek() != NumberSummary.None;
+
+    /// <inheritdoc/>
+    internal override void FollowLook()
+    {
+        base.FollowLook();
+        (_, _, _) = (Format, Unit, Summary);
+    }
 
     private protected override TextAlign DefaultAlign => TextAlign.End;
 
@@ -68,20 +78,20 @@ public sealed class NumberColumn<T, TValue> : ValueColumn<T, TValue>
             return;
         }
 
-        var value = Get(item);
+        var (value, format, unit) = (Get(item), Bind.Format.Peek(), Bind.Unit.Peek());
         Span<char> text = stackalloc char[MaxLength];
-        if (value.TryFormat(text, out var length, Format, CultureInfo.CurrentCulture))
+        if (value.TryFormat(text, out var length, format, CultureInfo.CurrentCulture))
         {
-            cell.Number(text[..length], Unit);
+            cell.Number(text[..length], unit);
         }
         else
         {
-            cell.Number(value.ToString(Format, CultureInfo.CurrentCulture), Unit);
+            cell.Number(value.ToString(format, CultureInfo.CurrentCulture), unit);
         }
     }
 
     /// <inheritdoc/>
-    protected internal override string GetText(T item) => HasValue?.Invoke(item) == false ? "" : Get(item).ToString(Format, CultureInfo.CurrentCulture);
+    protected internal override string GetText(T item) => HasValue?.Invoke(item) == false ? "" : Get(item).ToString(Bind.Format.Peek(), CultureInfo.CurrentCulture);
 
     /// <inheritdoc/>
     internal override ColumnTotal<T> CreateTotal() => new NumberTotal<T, TValue>(this);
@@ -137,6 +147,8 @@ public sealed class NumberColumn<T, TValue> : ValueColumn<T, TValue>
         var length = text is ['>' or '<', '=', ..] ? 2 : text is ['>' or '<' or '=', ..] ? 1 : 0;
         if (length == 0)
         {
+            // The digits are those that the cells show.
+            _ = Format;
             var digits = text.ToString();
             return item => GetText(item).Contains(digits, StringComparison.OrdinalIgnoreCase);
         }
@@ -151,11 +163,11 @@ public sealed class NumberColumn<T, TValue> : ValueColumn<T, TValue>
         return item => (has is null || has(item)) && get(item) is var value && (value.Equals(limit) ? isEqual : first == '>' ? value > limit : first == '<' && value < limit);
     }
 
-    private protected override Visual CreateEditor(State<TValue> value) => Editor is { } create ? create(value) : new NumberBox<TValue>(value) { Unit = Unit }.Validate(value => Validate?.Invoke(value));
+    private protected override Visual CreateEditor(State<TValue> value) => Editor is { } create ? create(value) : new NumberBox<TValue>(value) { Unit = Bind.Unit.Peek() }.Validate(value => Validate?.Invoke(value));
 
     private protected override bool TryRead(string text, UIStrings words, out TValue value, out string? error)
     {
-        var isNumber = NumberReader.TryRead(text, Unit, CultureInfo.CurrentCulture, out value);
+        var isNumber = NumberReader.TryRead(text, Bind.Unit.Peek(), CultureInfo.CurrentCulture, out value);
         error = isNumber ? null : words.InvalidNumber;
         return isNumber;
     }

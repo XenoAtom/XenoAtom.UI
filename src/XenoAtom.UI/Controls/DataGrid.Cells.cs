@@ -222,7 +222,7 @@ public sealed partial class DataGrid<T, TKey>
 
         var found = FindRange();
         DataGridRange<TKey>? selected = null;
-        if (found is { } range && GetKeyAt(range.StartRow) is (true, { } start) && GetKeyAt(range.Row) is (true, { } end))
+        if (found is { } range && GetKeyAt(FindItem(range.StartRow, range.Row)) is (true, { } start) && GetKeyAt(FindItem(range.Row, range.StartRow)) is (true, { } end))
         {
             var places = _columns.Places!;
             selected = new DataGridRange<TKey>(start, places.Items[range.StartColumn].Column, end, places.Items[range.Column].Column);
@@ -230,6 +230,17 @@ public sealed partial class DataGrid<T, TKey>
 
         SelectedCells = selected;
         return found;
+
+        // A corner can be the header of a group. Then the nearest item of the range counts.
+        int FindItem(int row, int other)
+        {
+            while (row != other && GetKind(row) == RowKind.Header)
+            {
+                row += Math.Sign(other - row);
+            }
+
+            return row;
+        }
     }
 
     /// <summary>Shows the rows in view which of their cells are selected.</summary>
@@ -502,9 +513,9 @@ public sealed partial class DataGrid<T, TKey>
         {
             // The system does not take it, for example because another program holds the clipboard, or the application ends.
         }
-        catch (Exception) when (SystemWindow is not null)
+        catch (Exception)
         {
-            // The items could not be read.
+            // The items could not be read. It says so as long as somebody sees the grid.
             Refuse(UIStrings.Of(this).CellsNotLoaded, Bind.CurrentIndex.Peek(), PeekActiveColumn());
         }
     }
@@ -599,6 +610,11 @@ public sealed partial class DataGrid<T, TKey>
         using var untracked = Run.Untracked();
         for (; copy.Row < copy.End; copy.Row++)
         {
+            if (HasNoItem(copy.Row))
+            {
+                continue;
+            }
+
             var kind = GetKind(copy.Row);
             if (kind == RowKind.Item)
             {
@@ -610,7 +626,7 @@ public sealed partial class DataGrid<T, TKey>
             else if (kind == RowKind.Waiting && (!copy.OfSelection || Selection.HasAll))
             {
                 var end = copy.Row + 1;
-                while (end < copy.End && GetKind(end) == RowKind.Waiting)
+                while (end < copy.End && GetKind(end) == RowKind.Waiting && !HasNoItem(end))
                 {
                     end++;
                 }
@@ -636,12 +652,6 @@ public sealed partial class DataGrid<T, TKey>
 
     private void AddLine(CellsToCopy copy, T item)
     {
-        // A tree gives the item around a row that stands for none, and this one has its line already.
-        if (_tree is not null && !(copy.Keys ??= []).Add(GetKey(item)))
-        {
-            return;
-        }
-
         var text = copy.Text;
         text.Append(copy.Lines++ > 0 ? "\n" : "");
         for (var i = 0; i < copy.Columns.Length; i++)
@@ -662,6 +672,12 @@ public sealed partial class DataGrid<T, TKey>
         for (var i = range.Top; i < range.Bottom; i++)
         {
             AddRow(i);
+        }
+
+        if (rows.Count == 0)
+        {
+            // It is the header of a group.
+            return false;
         }
 
         var columns = range.End - range.First;
@@ -690,7 +706,7 @@ public sealed partial class DataGrid<T, TKey>
 
         // First each text is read, and only then something changes.
         var writes = new Action<T>[rows.Count * columns];
-        var targets = new (TKey Key, int SourceIndex, int Row)[rows.Count];
+        var targets = new (TKey Key, BindableList<T>? List, int Index, int Row)[rows.Count];
         for (var i = 0; i < rows.Count; i++)
         {
             var (row, line) = (rows[i], lines[i % height]);
@@ -700,11 +716,12 @@ public sealed partial class DataGrid<T, TKey>
             }
 
             var item = GetItem(row);
-            targets[i] = (GetKey(item), GetSourceIndex(row), row);
+            var (list, index) = GetSourcePlace(row);
+            targets[i] = (GetKey(item), list, index, row);
             for (var k = 0; k < columns; k++)
             {
                 var column = (DataGridColumn<T>)places.Items[range.First + k].Column;
-                if (column.ReadText(item, k % width is var at && at < line.Count ? line[at] : "", words, out var error) is not { } write)
+                if (column.ReadText(item, new PastedText(k % width is var at && at < line.Count ? line[at] : "", words), out var error) is not { } write)
                 {
                     return Refuse(error ?? words.CellIsLocked(column.ShownTitle), row, column);
                 }
@@ -714,31 +731,33 @@ public sealed partial class DataGrid<T, TKey>
         }
 
         var order = OrderVersion;
-        for (var i = 0; i < targets.Length; i++)
+        try
         {
-            var (key, source, row) = targets[i];
-            for (var (k, isInPlace) = (0, false); k < columns && TryFindNow(key, ref source, row, isInPlace, out var item); k++)
+            for (var i = 0; i < targets.Length; i++)
             {
-                // Without an item the app has taken it out.
-                var (position, rowsBefore) = (MarkChanges(), OrderVersion);
-                key = GetKey(item);
-                writes[(i * columns) + k](item);
-                if (source >= 0)
+                var (key, list, index, row) = targets[i];
+                for (var k = 0; k < columns && TryFindNow(key, ref list, ref index, row, out var item); k++)
                 {
-                    isInPlace = HasOnlyReplaced(position, source);
-                    continue;
+                    // Without an item the app has taken it out.
+                    var position = MarkChanges(list);
+                    writes[(i * columns) + k](item);
+
+                    // The value can be the key of the item.
+                    key = list is not null && TryFollow(list, position, ref index) ? GetKey(list[index]) : key;
                 }
 
-                Sync();
-
-                // The value can be the key of the item.
-                _tree?.KeepRenamed();
-                isInPlace = rowsBefore == OrderVersion;
+                // One after the other, because the next one can get the key that this one has had.
+                KeepRenamed();
             }
         }
+        finally
+        {
+            // After an error the cells before it have their values.
+            _columns.Totals.OnWritten();
+            Sync();
+            KeepRenamed();
+        }
 
-        _columns.Totals.OnWritten();
-        Sync();
         if (order == OrderVersion)
         {
             // What has come is selected. With another order its rows are no range any more.
@@ -753,6 +772,45 @@ public sealed partial class DataGrid<T, TKey>
             {
                 rows.Add(row);
             }
+        }
+    }
+
+    /// <summary>Writes into the item of a row. Nobody knows whether its list says so.</summary>
+    private void Write(int row, Action write)
+    {
+        var (list, index) = row >= 0 ? GetSourcePlace(row) : default;
+        var position = MarkChanges(list);
+        var isDone = false;
+        try
+        {
+            write();
+            isDone = true;
+        }
+        finally
+        {
+            if (isDone && list is not null && TryFollow(list, position, ref index))
+            {
+                _columns.Totals.OnWritten(index);
+            }
+            else
+            {
+                _columns.Totals.OnWritten();
+            }
+
+            KeepRenamed();
+        }
+    }
+
+    // The function is made only here, and not with each key.
+    private void Toggle(DataGridColumn<T> column, T item, int row) => Write(row, () => column.Toggle(item));
+
+    /// <summary>A value can be the key of its item in a tree, which is still the same then.</summary>
+    private void KeepRenamed()
+    {
+        if (_tree is not null)
+        {
+            Sync();
+            _tree.KeepRenamed();
         }
     }
 
@@ -814,7 +872,5 @@ public sealed partial class DataGrid<T, TKey>
         public StringBuilder Text { get; } = new();
 
         public int Lines { get; set; }
-
-        public HashSet<TKey>? Keys { get; set; }
     }
 }

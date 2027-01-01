@@ -9,6 +9,8 @@ namespace Sheets.Model;
 /// <summary>Goes on with what is in some cells: 1, 3 with 5, a date with the next day or the next month, and Jan with Feb.</summary>
 internal sealed class FillSeries
 {
+    private static readonly CellError s_noDate = new("#NUM!", "There is no such date. The last one is in the year 9999.");
+
     private readonly Func<int, CellValue> _get;
 
     private FillSeries(Func<int, CellValue> get) => _get = get;
@@ -57,6 +59,7 @@ internal sealed class FillSeries
 
     /// <summary>Gets a value.</summary>
     /// <param name="at">Its place, 0 for the first cell. Before it are those below zero.</param>
+    /// <returns>The value. It is an error when the calendar ends before it.</returns>
     public CellValue Get(int at) => _get(at);
 
     private static int Wrap(int value, int count) => ((value % count) + count) % count;
@@ -85,12 +88,15 @@ internal sealed class FillSeries
         }
 
         var months = dates.Length < 2 ? 0 : GetMonth(dates[1]) - GetMonth(dates[0]);
-        if (months != 0 && Enumerable.Range(1, dates.Length - 1).All(i => dates[i] == dates[0].AddMonths(months * i)))
+        if (months != 0 && Enumerable.Range(1, dates.Length - 1).All(i => AddMonths(dates[0], (long)months * i) == dates[i]))
         {
-            return new FillSeries(at => NumberLook.GetNumber(dates[0].AddMonths(months * at)));
+            return new FillSeries(at => AddMonths(dates[0], (long)months * at) is { } date ? NumberLook.GetNumber(date) : s_noDate);
         }
 
-        return FindNumbers(seeds);
+        return FindNumbers(seeds) is { } days ? new FillSeries(at => days.Get(at) is var day && NumberLook.TryGetDate(day.Number, out _) ? day : s_noDate) : null;
+
+        static DateOnly? AddMonths(DateOnly date, long months)
+            => GetMonth(date) + months is >= 12 + 1 and <= (9999 * 12) + 12 ? date.AddMonths((int)months) : null;
 
         static int GetMonth(DateOnly date) => (date.Year * 12) + date.Month;
     }

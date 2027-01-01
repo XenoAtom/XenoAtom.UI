@@ -47,10 +47,10 @@ internal interface ITreePart<TKey>
     void ExpandTo(int level);
 
     /// <inheritdoc cref="TreeView{T, TKey}.RevealAsync"/>
-    Task<bool> RevealAsync(IReadOnlyList<TKey> path);
+    Task<bool> RevealAsync(IReadOnlyList<TKey> path, CancellationToken cancellationToken);
 
     /// <inheritdoc cref="TreeView{T, TKey}.RevealAtAsync"/>
-    Task<bool> RevealAtAsync(IReadOnlyList<TreeStep<TKey>> path);
+    Task<bool> RevealAtAsync(IReadOnlyList<TreeStep<TKey>> path, CancellationToken cancellationToken);
 
     /// <summary>Selects the rows. What is in a closed item is not meant, because nobody sees it.</summary>
     /// <returns>Whether it did. When items come in pages, nobody knows the keys of all rows.</returns>
@@ -209,17 +209,18 @@ public abstract partial class ItemsView<T, TKey>
         }
 
         /// <inheritdoc/>
-        public async Task<bool> RevealAsync(IReadOnlyList<TKey> path)
+        public async Task<bool> RevealAsync(IReadOnlyList<TKey> path, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(path);
-            return await RevealAtAsync([.. path.Select(static key => new TreeStep<TKey>(key))]);
+            return await RevealAtAsync([.. path.Select(static key => new TreeStep<TKey>(key))], cancellationToken);
         }
 
         /// <inheritdoc/>
-        public async Task<bool> RevealAtAsync(IReadOnlyList<TreeStep<TKey>> path)
+        public async Task<bool> RevealAtAsync(IReadOnlyList<TreeStep<TKey>> path, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(path);
             _list.VerifyAccess();
+            cancellationToken.ThrowIfCancellationRequested();
             var (reveal, ways, selection, window) = (++_reveal, _list.Ways, _list.Bind.Selection.Peek(), _list.SystemWindow);
             var version = selection.Version;
             PageHold<T>? hold = null;
@@ -240,7 +241,7 @@ public abstract partial class ItemsView<T, TKey>
                     hold = _tree.Hold(parent, path[i].Place ?? 0);
                     if (hold is not null)
                     {
-                        await hold.Loaded;
+                        await hold.Loaded.WaitAsync(cancellationToken);
                         if (!IsStillWanted())
                         {
                             return false;
@@ -265,7 +266,7 @@ public abstract partial class ItemsView<T, TKey>
                     PeekExpanded().Add(path[i].Key);
                     if (lazy is { IsLoaded: false })
                     {
-                        await lazy.LoadAsync();
+                        await lazy.LoadAsync().WaitAsync(cancellationToken);
                         if (!IsStillWanted() || !lazy.IsLoaded)
                         {
                             return false;

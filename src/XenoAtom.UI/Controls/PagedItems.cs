@@ -211,7 +211,9 @@ public sealed class PagedItems<T>
     /// <param name="start">The number of the first one.</param>
     /// <param name="count">How many.</param>
     /// <param name="cancellationToken">Ends the request.</param>
-    /// <returns>The items, or <see langword="null"/> when the list shows other ones by now, or when they could not be loaded.</returns>
+    /// <returns>The items, or <see langword="null"/> when the list shows other ones by now.</returns>
+    /// <exception cref="OperationCanceledException">The request has ended.</exception>
+    /// <remarks>It fails with what the function of the items throws.</remarks>
     internal async Task<IReadOnlyList<T>?> LoadRangeAsync(int start, int count, CancellationToken cancellationToken)
     {
         if (_shown is not { } answer)
@@ -223,8 +225,8 @@ public sealed class PagedItems<T>
         {
             var room = new TaskCompletionSource();
             _waiting.Enqueue(room);
-            await room.Task;
-            if (cancellationToken.IsCancellationRequested || !ReferenceEquals(answer, _shown))
+            await room.Task.WaitAsync(cancellationToken);
+            if (!ReferenceEquals(answer, _shown))
             {
                 return null;
             }
@@ -234,8 +236,9 @@ public sealed class PagedItems<T>
         try
         {
             var page = await answer.Loader(new PageRequest(start, count), cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             Verify(page, start, count);
-            if (!ReferenceEquals(answer, _shown) || cancellationToken.IsCancellationRequested)
+            if (!ReferenceEquals(answer, _shown))
             {
                 return null;
             }
@@ -245,14 +248,16 @@ public sealed class PagedItems<T>
             var rest = Math.Max(0, ShownCount - start);
             return page.Items.Count <= rest ? page.Items : [.. page.Items.Take(rest)];
         }
-        catch (Exception exception)
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
-            if (ReferenceEquals(answer, _shown) && !cancellationToken.IsCancellationRequested)
+            if (!ReferenceEquals(answer, _shown))
             {
-                _rangeError = exception;
+                // Nobody wants these any more.
+                return null;
             }
 
-            return null;
+            _rangeError = exception;
+            throw;
         }
         finally
         {

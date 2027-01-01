@@ -95,7 +95,10 @@ public abstract class CellSource
     /// <returns>Whether nothing is in it. The base class asks for its text, so a source that knows it without one overrides this.</returns>
     public virtual bool IsEmpty(CellPosition cell) => GetText(cell).Length == 0;
 
-    /// <summary>Gets the cells that are in use, or <see langword="null"/> for all. Ctrl+End goes to its last cell, and who copies a whole sheet copies only these.</summary>
+    /// <summary>
+    /// Gets the cells that are in use, an empty range when nothing is in the sheet, or <see langword="null"/> when nobody knows it. Ctrl+End goes to its last cell, and who copies or empties a whole sheet does
+    /// it only with these. Without it, nobody can empty more than 20,000,000 cells at once.
+    /// </summary>
     public virtual CellRange? UsedRange => null;
 
     /// <summary>Finds the cell to which Ctrl and an arrow go: the last one before a gap, or the first one after it.</summary>

@@ -101,9 +101,9 @@ foreach (var selected in grid.Selection.Ranges)
 }
 ```
 
-`SelectionMode` allows less: one cell, one range, whole rows or nothing. `Activated` tells that the user has double-clicked a cell or pressed <kbd>Enter</kbd>.
+`SelectionMode` allows less: one cell, one range, whole rows or nothing. `Activated` tells that the user has double-clicked a cell or pressed <kbd>Enter</kbd> on it, when nobody can write in this cell. In the others, both are for writing.
 
-For a large sheet with few filled cells, override `UsedRange` and `FindEdge` of your source. Then <kbd>Ctrl</kbd> with an arrow jumps to the next filled cell without asking each one, and copying a whole column leaves out its empty end.
+For a large sheet with few filled cells, override `UsedRange` and `FindEdge` of your source. Then <kbd>Ctrl</kbd> with an arrow jumps to the next filled cell without asking each one, and copying or clearing a whole column leaves out its empty end. For a sheet with nothing in it, `UsedRange` is an empty range, and not `null`: this means that the source does not know it.
 
 To add another format to the clipboard, or to refuse, handle `Copying`:
 

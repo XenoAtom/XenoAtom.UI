@@ -35,7 +35,7 @@ public sealed class CellChange
     /// <summary>Gets what somebody does.</summary>
     public CellChangeKind Kind { get; }
 
-    /// <summary>Gets the cells that get another value, without those of hidden rows and columns. A whole column without hidden rows is one range that goes up to the end.</summary>
+    /// <summary>Gets the cells that get another value, without those of hidden rows and columns. A whole column without hidden rows is one range that goes up to the end. Only <see cref="CellChangeKind.Move"/> has hidden ones too: a range goes to its new place as a whole.</summary>
     public IReadOnlyList<CellRange> Targets { get; }
 
     /// <summary>
@@ -91,16 +91,54 @@ public sealed class CellChange
                         range.Column,
                         target.RowCount == CellRange.ToEnd ? Math.Max(range.Row, Math.Min(range.RowEnd, rowEnd)) : range.RowEnd,
                         target.ColumnCount == CellRange.ToEnd ? Math.Max(range.Column, Math.Min(range.ColumnEnd, columnEnd)) : range.ColumnEnd);
+                if (Kind == CellChangeKind.Clear)
+                {
+                    foreach (var cell in GetFilled(range))
+                    {
+                        if (merges?.Find(cell) is not { } merged || merged.Start == cell)
+                        {
+                            yield return cell;
+                        }
+                    }
+
+                    continue;
+                }
+
                 for (var row = range.Row; row < range.RowEnd; row++)
                 {
                     for (var column = range.Column; column < range.ColumnEnd; column++)
                     {
                         var cell = new CellPosition(row, column);
-                        if ((merges?.Find(cell) is not { } merged || merged.Start == cell) && (Kind != CellChangeKind.Clear || !Source.IsKnownEmpty(cell)))
+                        if (merges?.Find(cell) is not { } merged || merged.Start == cell)
                         {
                             yield return cell;
                         }
                     }
+                }
+            }
+        }
+    }
+
+    /// <summary>Goes along the longer side from one cell with something in it to the next one. A source that knows where they are finds them at once in a large sheet.</summary>
+    private IEnumerable<CellPosition> GetFilled(CellRange range)
+    {
+        var isDown = range.RowCount > range.ColumnCount;
+        var (direction, end) = isDown ? (CellDirection.Down, range.RowEnd) : (CellDirection.End, range.ColumnEnd);
+        for (var line = isDown ? range.Column : range.Row; line < (isDown ? range.ColumnEnd : range.RowEnd); line++)
+        {
+            CellPosition? next = isDown ? new CellPosition(range.Row, line) : new CellPosition(line, range.Column);
+            if (Source.IsKnownEmpty(next.Value))
+            {
+                next = Source.FindEdge(next.Value, direction, toFilled: true);
+            }
+
+            while (next is { } cell && (isDown ? cell.Row : cell.Column) < end)
+            {
+                yield return cell;
+                next = isDown ? cell with { Row = cell.Row + 1 } : cell with { Column = cell.Column + 1 };
+                if ((isDown ? cell.Row : cell.Column) + 1 < end && Source.IsKnownEmpty(next.Value))
+                {
+                    next = Source.FindEdge(next.Value, direction, toFilled: true);
                 }
             }
         }
@@ -179,8 +217,7 @@ public sealed class CellChange
                 isTarget |= ReferenceEquals(source, Source) && target.Contains(cell);
             }
 
-            // Nobody sees what is in hidden rows and columns, so it stays.
-            if (!isTarget && !source.Rows.IsHidden(cell.Row) && !source.Columns.IsHidden(cell.Column))
+            if (!isTarget)
             {
                 cells.Add(cell);
             }
