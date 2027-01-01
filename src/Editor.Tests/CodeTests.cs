@@ -116,7 +116,9 @@ public class CodeTests
         var view = bench.Open("src/Tideline/Station.cs");
         bench.App.Run(() => view.Editor.GoTo(3, 1));
         bench.App.Type("Statio");
-        bench.App.WaitUntil(() => bench.App.FindAll(Role.ListItem).Any(static item => item.Name!.StartsWith("Station", StringComparison.Ordinal)));
+
+        // One is in the outline, for the class. The other one is in the list of words.
+        bench.App.WaitUntil(() => CountStations() == 2);
         bench.App.PressKey(Key.Enter);
         Assert.StartsWith("Station", bench.Get(() => view.Text.Document.GetText(view.Text.Document.GetLine(2))));
 
@@ -124,7 +126,9 @@ public class CodeTests
         bench.App.PressKey(Key.Enter);
         bench.App.Type("Statio");
         bench.App.Advance(TimeSpan.FromSeconds(1));
-        Assert.IsFalse(bench.App.FindAll(Role.ListItem).Any(static item => item.Name!.StartsWith("Station", StringComparison.Ordinal) && item.Name!.Length > 11));
+        Assert.AreEqual(1, CountStations());
+
+        int CountStations() => bench.App.FindAll(Role.ListItem, static item => item.Name == "Station").Count;
     }
 
     [TestMethod]
