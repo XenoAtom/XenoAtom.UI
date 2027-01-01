@@ -173,7 +173,8 @@ internal static class GuideShots
         }),
         Part("trees", new Example("trees", 1), steps: static app => app.Find(Role.TreeItem, "Projects").Expand()),
         Part("trees-parts", new Example("trees", 3), 360, steps: static app => { app.Find(Role.TreeItem, "Low Tide").Expand(); app.Find(Role.TreeItem, "Draw the curve").Hover(); }),
-        Part("tree-pages", new Example("trees", 4, ("Task.FromResult(new Page", "start > 0 ? new TaskCompletionSource<Page<Box>>().Task : Task.FromResult(new Page")), 420, 260, static app =>
+        Part("trees-checks", new Example("trees", 6), steps: static app => app.Find(Role.TreeItem, "Editor").Expand()),
+        Part("tree-pages", new Example("trees", 9, ("Task.FromResult(new Page", "start > 0 ? new TaskCompletionSource<Page<Box>>().Task : Task.FromResult(new Page")), 420, 260, static app =>
         {
             app.Find(Role.TreeItem, "Archive").Expand();
             app.Advance(TimeSpan.FromSeconds(1));

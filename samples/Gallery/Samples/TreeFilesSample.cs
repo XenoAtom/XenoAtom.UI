@@ -32,12 +32,13 @@ internal static class TreeFilesSample
                 new MenuItem("Ignore", () => SourceFile.Mark(items, GitState.Ignored)),
                 new MenuItem("Delete", () => SourceFile.Mark(items, GitState.Deleted)) { IsDanger = true })) { ShownWhen = static f => f.Files is null },
             Rename = new TreeRename<SourceFile>(static f => f.Name, static (f, name) => f.Name = name) { GetSelected = static (_, name) => Path.GetFileNameWithoutExtension(name).Length },
+            FilterMode = TreeFilterMode.WithParents,
             SelectionMode = SelectionMode.Several,
             RowHeight = 26,
             Height = 330,
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
-        tree.Filter(() => search.Term is { Length: > 0 } term ? f => f.Name.Contains(term, StringComparison.OrdinalIgnoreCase) : null);
+        tree.MarkedText(() => search.Term).Filter(() => search.Term is { Length: > 0 } term ? f => f.Name.Contains(term, StringComparison.OrdinalIgnoreCase) : null);
         tree.Expanded.SetAll();
         tree.Expanded.Remove(files[2]);
         return new VStack(search, tree) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };

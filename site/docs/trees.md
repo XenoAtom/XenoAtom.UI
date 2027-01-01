@@ -45,7 +45,7 @@ The third argument returns the children of an item, and the same list each time.
 - **The row** has an arrow, an icon and a text. It can show [much more](#what-a-row-shows).
 - **Selection, filter and order** work as in a list. Filter and order apply to each level: an item that the filter hides goes with everything inside.
 
-For a search field, set `FilterMode = TreeFilterMode.WithParents`. The tree then shows what the filter finds together with its parents, and opens them. When the filter is gone, the same items are open as before. It looks only at items that are loaded.
+For a search field, set `FilterMode = TreeFilterMode.WithParents`. The tree then shows what the filter finds together with its parents, and opens them. When the filter is gone, the same items are open as before. It looks only at items that are loaded. `MarkedText` marks the letters that the user has typed in the names.
 
 If your items have several values, such as a size and a date, use a [data grid whose rows open and close](grids.md#rows-that-open-and-close).
 
@@ -144,6 +144,53 @@ sideBar.BadgeContent = static (job, row) => new HStack(
 Read the item in functions, as here, because the row shows another item after the user has scrolled. A screen reader says the `ItemDetail` and the `ItemEnd` with the name. For a visual of your own, set its `Name`.
 
 To change how all rows look, and not what is in them, [write a renderer](own-renderer.md) for `TreeRow`.
+
+## Check boxes
+
+With `Checks`, each item has a check box. Your items keep what is checked, so you decide what a check of a folder means. Mostly it counts for all that is in it:
+
+```csharp
+sealed partial class Feature(string name, params Feature[] parts)
+{
+    public string Name => name;
+    public BindableList<Feature> Parts { get; } = [.. parts];
+
+    [Bindable]
+    public partial bool IsOn { get; set; }
+
+    // null means that only some of them are on
+    public bool? IsChosen => Parts.Count == 0 ? IsOn
+        : Parts.All(static p => p.IsChosen == true) ? true
+        : Parts.All(static p => p.IsChosen == false) ? false : null;
+
+    public void Choose(bool isOn)
+    {
+        IsOn = isOn;
+        foreach (var part in Parts)
+        {
+            part.Choose(isOn);
+        }
+    }
+}
+```
+
+```csharp
+var features = new BindableList<Feature>
+{
+    new("Editor", new("Spelling") { IsOn = true }, new("Snippets")),
+    new("Terminal"),
+};
+var setup = new TreeView<Feature, string>(features, static f => f.Name, static f => f.Parts)
+{
+    Name = "Features",
+    ItemText = static f => f.Name,
+    Checks = new(static f => f.IsChosen, static (f, isOn) => f.Choose(isOn)),
+};
+```
+
+![Editor has a line in its box, because only Spelling in it is checked. Snippets and Terminal are not](../img/shots/trees-checks-light.webp)
+
+A press on the box checks the item and does not select it. <kbd>Space</kbd> checks the current item, or all selected ones, and <kbd>Ctrl+Space</kbd> selects. A box with a line becomes checked. To leave out the box of some items, set `ShownWhen` of the `TreeChecks`.
 
 ## Load children when they are needed
 
