@@ -1218,7 +1218,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
                 RequestFrame();
             }
 
-            frames?.BeginPresent(_frameId + 1, time, leftOut, IsMoving, scene.MissesRows(_clock));
+            frames?.BeginPresent(_frameId + 1, time, leftOut, IsMoving, scene.MissesMade(_clock));
             var watched = Volatile.Read(ref _watchedScene);
             var isAwaited = watched != 0 && watched != _toldScene && scene.Number >= watched && !isMoving;
             var canTellShown = (windows.Features & PlatformFeatures.FrameShown) != 0;

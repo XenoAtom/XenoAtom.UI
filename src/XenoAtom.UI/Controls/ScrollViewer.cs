@@ -158,6 +158,10 @@ public sealed partial class ScrollViewer : Control
     [Bindable]
     internal partial (double Start, double End) MadeRows { get; set; }
 
+    /// <summary>Gets or sets the same for the columns of a grid that makes only those near the viewport.</summary>
+    [Bindable]
+    internal partial (double Start, double End) MadeColumns { get; set; }
+
     /// <summary>Gets whether the user can scroll, and not only the app.</summary>
     internal bool CanWriteOffset => Bind.Offset.CanWrite;
 
@@ -359,14 +363,13 @@ public sealed partial class ScrollViewer : Control
     }
 
     /// <summary>
-    /// Moves the numbers of all offsets because something has become higher or lower above what the user sees. The user sees nothing of it, also while the content is on its way.
+    /// Moves the numbers of all offsets because something has become larger or smaller before what the user sees. The user sees nothing of it, also while the content is on its way.
     /// </summary>
-    /// <param name="by">How much higher.</param>
+    /// <param name="by">How much wider and higher.</param>
     /// <param name="offset">Where the content goes now. When it was going to its start or its end, it still does.</param>
-    internal void MoveOrigin(double by, double offset)
+    internal void MoveOrigin(SizeF64 by, PointF64 offset)
     {
-        var old = Bind.Offset.Peek();
-        var next = new PointF64(old.X, offset);
+        var (old, next) = (Bind.Offset.Peek(), offset);
         _scroller?.MoveOrigin(by, old, next);
         if (_motion.Offset == old)
         {

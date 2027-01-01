@@ -1535,7 +1535,7 @@ internal sealed partial class ItemRows : Visual
         // What goes to the start or to the end still does so.
         var (seen, target) = (scroller.GetOffsetOnWay().Y, Viewer.Bind.Offset.Peek().Y);
         var next = target <= 0 && seen > 0 ? 0 : target == _endTarget ? Math.Max(0, height - Viewer.Bind.Viewport.Peek().Height) : target + by;
-        Viewer.MoveOrigin(by, Math.Clamp(next, 0, Math.Max(0, height - Viewer.Bind.Viewport.Peek().Height)));
+        Viewer.MoveOrigin(new SizeF64(0, by), new PointF64(Viewer.Bind.Offset.Peek().X, Math.Clamp(next, 0, Math.Max(0, height - Viewer.Bind.Viewport.Peek().Height))));
         OwnOffset = Viewer.Bind.Offset.Peek().Y;
         _kept = _kept is { } last ? last with { Offset = OwnOffset } : null;
         if (_way is { Offset: not double.NaN } way)

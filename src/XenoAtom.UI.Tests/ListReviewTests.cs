@@ -524,7 +524,7 @@ public sealed class ListReviewTests
         var scene = app.Window.View!.Scenes.Front;
         places.Take(scene, default, default);
         var old = scene.Scrolls[0];
-        var moved = old with { Origin = old.Origin + 280, Target = new PointF64(0, old.Target.Y + 280), Max = new PointF64(0, old.Max.Y + 280) };
+        var moved = old with { Origin = new SizeF64(old.Origin.Width, old.Origin.Height + 280), Target = new PointF64(0, old.Target.Y + 280), Max = new PointF64(0, old.Max.Y + 280) };
         Assert.AreEqual(moved.Target, places.GetOffset(moved, default, out _));
     }
 
