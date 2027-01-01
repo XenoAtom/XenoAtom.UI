@@ -23,7 +23,7 @@ internal static class PlatformChecks
         {
             try
             {
-                if (!PlatformTests.Run(name, () => options.IsSoftware ? Desktop.Software : Desktop.Vulkan))
+                if (!PlatformTests.Run(name, () => Renderers.Create(options.IsSoftware)))
                 {
                     Console.WriteLine($"         platform: nothing to check for \"{name}\".");
                 }

@@ -6,8 +6,13 @@ using System.Diagnostics;
 using XenoAtom.UI.Sdl.Checks;
 
 // Checks the windows of SDL on the real window system, without a person. MSTest cannot do this: macOS wants windows on the main thread.
-// Arguments: "software" draws with the CPU, "--pictures folder" keeps the pictures, and all others name the checks to run.
+// Arguments: "software" draws with the CPU, "vulkan" with the GPU and Vulkan where the checks take Metal, "--pictures folder" keeps the pictures, and all others name the checks to run.
 var isSoftware = args.Contains("software");
+if (args.Contains("vulkan"))
+{
+    Renderers.UseVulkan();
+}
+
 if (args.Contains(RemoteChecks.AppArgument))
 {
     RemoteChecks.RunApp(isSoftware);
@@ -45,7 +50,7 @@ if (args.Contains(SignalChecks.AppArgument))
 }
 
 var pictures = Array.IndexOf(args, "--pictures") is var place and >= 0 && place + 1 < args.Length ? args[place + 1] : null;
-var names = args.Where((arg, i) => arg is not ("software" or "--pictures") && !(i > 0 && args[i - 1] == "--pictures")).ToArray();
+var names = args.Where((arg, i) => arg is not ("software" or "vulkan" or "--pictures") && !(i > 0 && args[i - 1] == "--pictures")).ToArray();
 (string Name, Action<CheckOptions> Run)[] all = [.. WindowChecks.All, .. PopupChecks.All, .. WakeChecks.All, .. MenuChecks.All, .. MacSizeChecks.All, .. SelectChecks.All, .. ComboChecks.All, .. PropertyChecks.All, .. PickerChecks.All, .. PipetteChecks.All, .. ListChecks.All, .. FormChecks.All, .. ControlChecks.All, .. GaugeChecks.All, .. LatencyChecks.All, .. ProgressChecks.All, .. ScopeChecks.All, .. SpinnerChecks.All, .. ChartChecks.All, .. CanvasChecks.All, .. FlowChecks.All, .. TitleChecks.All, .. KindChecks.All, .. TextChecks.All, .. RemoteChecks.All, .. SettingsAppChecks.All, .. InspectorChecks.All, .. CoveredChecks.All, .. AgentChecks.All, .. SignalChecks.All, .. DriverChecks.All, .. PixelChecks.All, .. BackgroundChecks.All, .. SettingsChecks.All, .. PlatformChecks.All, .. FileChecks.All, .. DragChecks.All, .. DragOutChecks.All, .. DockChecks.All, .. ActivationChecks.All, .. TaskChecks.All, .. TrashChecks.All, .. ClipboardChecks.All, .. OpenedChecks.All, .. ReaderChecks.All];
 if (names.Except(all.Select(static check => check.Name), StringComparer.OrdinalIgnoreCase).ToArray() is [_, ..] unknown)
 {

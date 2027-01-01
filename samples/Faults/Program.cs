@@ -11,7 +11,7 @@ using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Mcp;
 #endif
 
-Application.Run(args.Contains("software") ? Desktop.Software : Desktop.Vulkan, static () =>
+Application.Run(args.Contains("software") ? Desktop.Software : Desktop.Default, static () =>
 {
 #if DEBUG
     // An agent can see and drive the app, and F12 shows what each frame costs. A release build has nothing of both.

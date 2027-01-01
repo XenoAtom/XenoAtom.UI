@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Makes an app for macOS from the folder that `dotnet publish -r osx-arm64` has written (or osx-x64). The driver for Vulkan is inside, so nobody needs the Vulkan SDK.
+# Makes an app for macOS from the folder that `dotnet publish -r osx-arm64` has written (or osx-x64). If the app can draw with Vulkan, the driver is inside, so nobody needs the Vulkan SDK.
 #
 #   eng/ship/macos.sh <publish folder> <output folder> --program gallery --name Gallery --id com.example.gallery --version 1.2.0 --icon icon.png
 #
@@ -72,7 +72,7 @@ resources=$app/Contents/Resources
 mkdir -p "$bin" "$resources/Licenses"
 
 # What only a developer needs stays outside. The rest is where the program looks for it: beside itself.
-rsync -a --exclude '*.pdb' --exclude '*.dSYM' --exclude 'XenoAtom.*.xml' "$publish/" "$bin/"
+rsync -a --exclude '*.pdb' --exclude '*.dSYM' --exclude 'XenoAtom.*.xml' --exclude 'Pomme*.xml' "$publish/" "$bin/"
 
 if [ -n "$driver" ]; then
   # The name of the loader of Vulkan, which the app looks for beside itself first. A driver has the same functions, and an app with one driver needs no loader.

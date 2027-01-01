@@ -10,7 +10,7 @@ Paths/commands below are relative to this directory.
 
 - `src/XenoAtom.UI/`: visuals, phases, controls, renderers, themes, input, hosting
 - `src/XenoAtom.UI.Generators/`: the generator of the fluent methods and the analyzers (`site/docs/warnings.md`), in the package `XenoAtom.UI`
-- `src/XenoAtom.UI.Vulkan/`: shows frames with the GPU; `src/XenoAtom.UI.Sdl/`: windows for Windows, macOS and Linux
+- `src/XenoAtom.UI.Vulkan/`: shows frames with the GPU, and `src/XenoAtom.UI.Metal/` on a Mac with Apple silicon and macOS 26; `src/XenoAtom.UI.Gpu/`: what both have in common; `src/XenoAtom.UI.Sdl/`: windows for Windows, macOS and Linux
 - `src/XenoAtom.UI.AccessKit/`: connects windows with the screen readers of the system (`doc/screen-readers.md`)
 - `src/XenoAtom.UI.Testing/`: runs an app in a test, without a window
 - `src/XenoAtom.UI.Templates/`: what `dotnet new xenoui` creates. Its code is the first that a new user reads: keep it short, and run `eng/templates/check.sh` after a change of it

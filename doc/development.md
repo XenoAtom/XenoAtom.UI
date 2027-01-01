@@ -12,7 +12,8 @@ dotnet test -c Release
 | :--- | :--- |
 | `XenoAtom.UI` | Visuals, phases, controls, renderers, themes, input, hosting |
 | `XenoAtom.UI.Generators` | The generator of the fluent methods and the [analyzers](https://xenoatom.github.io/ui/docs/warnings/). They are in the package `XenoAtom.UI` |
-| `XenoAtom.UI.Vulkan` | Shows frames with the GPU |
+| `XenoAtom.UI.Vulkan` | Shows frames with the GPU and Vulkan |
+| `XenoAtom.UI.Metal` | Shows frames with the GPU of a Mac with Apple silicon and macOS 26. See [its size](window-systems.md#metal) |
 | `XenoAtom.UI.Sdl` | Windows with SDL |
 | `XenoAtom.UI.AccessKit` | Connects a window with the [screen readers](screen-readers.md) of the system |
 | `XenoAtom.UI.Sdl.Checks` | Checks SDL on real windows, without a person: see [below](#real-windows) |
@@ -57,7 +58,7 @@ dotnet run --project XenoAtom.UI.LongRuns -c Release -- --offline --minutes 180 
 
 - **It fails** when a window that has closed stays in memory, when the memory, the handles or the threads still grow after the first quarter, when an exception comes, and when the app hangs or never comes to rest. The exit code is 1 then, and 3 when it hangs. The last actions are in the output.
 - **The numbers** of each minute are in the file. Growth needs at least 12 of them. What only begins to grow in the last minutes, or grows by less than 16 MB outside of .NET, does not make the run fail, so look at the file too. Two caches have a limit of 64 MB and take hours to come there, so the run empties them before each measurement: the images of files, and with `--software` the pictures of letters. On Linux it also lets `malloc` give back what is free: about 100 MB after an hour, most of it left by the compiler of .NET. The code that it has compiled stays, so the memory still grows a little.
-- **`--software` and `--vulkan`** open real windows, which take the keyboard. Use them where nobody works, such as in the container of [Real windows](#real-windows).
+- **`--software`, `--vulkan` and `--metal`** open real windows, which take the keyboard. Use them where nobody works, such as in the container of [Real windows](#real-windows).
 - **`--world Files`** plays only one of the apps.
 - **`--hold`** keeps the process after a failure. In Linux, `dotnet-dump collect -p <id>` and its command `gcroot` say who holds the window.
 - **The same seed plays the same actions.** Editor, Files, Settings and the large text also work on real threads, so after a while two runs of them can differ.
@@ -329,7 +330,7 @@ Most of the work is done for each frame and not for each value, so the number of
 | KosmicKrisp | 10.8 % of a core | 7.0 % of a core |
 | MoltenVK | 10.9 % | 6.7 % |
 
-These are medians of 2026-12-30. The computer was busy with other work, so compare the columns and do not take one number alone.
+These are medians of 2026-12-30. The computer was busy with other work, so compare the columns and do not take one number alone. With Metal the GPU has 0.13 ms of work for such a frame, and with MoltenVK 0.56 ms.
 
 **The command palette** with 5,000 commands opens in 1 ms, and a letter takes 0.4 ms.
 
@@ -410,13 +411,14 @@ The native [Counter](../samples/Counter) for macOS on Arm, in bytes:
 
 | | |
 | :--- | ---: |
-| `Desktop.Software` | 5,822,248 |
-| `Desktop.Vulkan` | 7,659,032 |
-| `Desktop.Default`, with both | 8,172,776 |
+| `Desktop.Software` | 5,987,800 |
+| `Desktop.Metal` | 7,097,832 |
+| `Desktop.Vulkan` | 7,840,936 |
+| `Desktop.Default`, with all three | 9,928,536 |
 
 Beside the program are SDL with 2.4 MB, HarfBuzz with 1.9 MB, with the bridge to the screen readers AccessKit with 0.8 MB, and on macOS MoltenVK with 5.3 MB. The complete `Gallery.app` has 26.3 MB, and the archive of the gallery for Linux on Arm 11.2 MB.
 
-This is in the program with `Desktop.Vulkan`:
+This was in the program with `Desktop.Vulkan` when it had 7,659,032 bytes:
 
 | Part | KB |
 | :--- | ---: |
@@ -433,9 +435,21 @@ This is in the program with `Desktop.Vulkan`:
 
 **What the base library adds** at the first use: `Console` 55 KB, `TimeZoneInfo` 53 KB, `Trace` 11 KB.
 
-## The driver of macOS
+## Metal and the drivers of macOS
 
-macOS has no Vulkan, so the packages bring MoltenVK. The Vulkan SDK also has another driver, KosmicKrisp of Mesa. All 2,930 GPU tests of XenoAtom.Drawing 0.6.0 pass with MoltenVK 1.4.2, and it starts much faster:
+On a Mac with Apple silicon and macOS 26, `Desktop.Default` draws with Metal. These are the same native programs with `Desktop.Metal` and with `Desktop.Vulkan`, which uses MoltenVK 1.4.2:
+
+| | Metal | MoltenVK |
+| :--- | ---: | ---: |
+| `Counter`, from the start of the process to its first picture | 98 ms (best 95) | 105 ms (best 101) |
+| `Gallery`, a slider that moves: time of the GPU for a frame | 0.11 ms | 1.24 ms |
+| `Gallery`, a progress bar without a value: time of the GPU | 0.20 ms | 1.34 ms |
+| A window of texts with a slider that moves: work of the CPU for a frame | 2.8 million instructions | 3.7 million |
+| The same, when all texts change | 23.2 million | 24.1 million |
+
+These are the middle of 20 starts, and of three runs of a few seconds. The windows except `Counter` had 3,400 × 1,946 pixels. It was an Apple M4 Pro with macOS 27.3 on 2027-01-01, with nothing else running and a display that was asleep. Compare instructions and not percentages of a core: the processor changes its speed from run to run. [Window systems](window-systems.md#metal) says how a frame comes to the screen with Metal.
+
+Other Macs need a driver for Vulkan, which macOS does not have, so the packages bring MoltenVK. The Vulkan SDK also has another driver, KosmicKrisp of Mesa. All 2,930 GPU tests of XenoAtom.Drawing 0.6.0 pass with MoltenVK 1.4.2, and it starts much faster:
 
 | `Counter`, from the start of the process to its first picture | MoltenVK 1.4.2 | KosmicKrisp of SDK 1.4.370 |
 | :--- | ---: | ---: |

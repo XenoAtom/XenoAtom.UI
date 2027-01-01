@@ -7,4 +7,4 @@ using XenoAtom.UI;
 using XenoAtom.UI.Sdl;
 
 // "software" draws with the CPU.
-Application.Run(args is ["software"] ? Desktop.Software : Desktop.Vulkan, MainWindow.Create);
+Application.Run(args is ["software"] ? Desktop.Software : Desktop.Default, MainWindow.Create);

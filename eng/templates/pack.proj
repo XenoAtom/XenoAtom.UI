@@ -6,6 +6,7 @@
   <ItemGroup>
     <Packed Include="../../src/XenoAtom.UI.AccessKit/XenoAtom.UI.AccessKit.csproj" />
     <Packed Include="../../src/XenoAtom.UI.Mcp/XenoAtom.UI.Mcp.csproj" />
+    <Packed Include="../../src/XenoAtom.UI.Metal/XenoAtom.UI.Metal.csproj" />
     <Packed Include="../../src/XenoAtom.UI.Sdl/XenoAtom.UI.Sdl.csproj" />
     <Packed Include="../../src/XenoAtom.UI.Templates/XenoAtom.UI.Templates.csproj" />
     <Packed Include="../../src/XenoAtom.UI.Testing/XenoAtom.UI.Testing.csproj" />

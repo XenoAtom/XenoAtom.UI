@@ -63,6 +63,15 @@ internal sealed partial class SdlWindow : IPlatformWindow
     // The last frames, by their number in the surface: what the display shows comes later.
     private readonly (long Frame, long Id, TimeSpan Time, int Refreshes)[] _presented = new (long, long, TimeSpan, int)[8];
 
+    // An image is free after there was none. The thread that waits for it sets this.
+    private volatile bool _isImageReady;
+
+    // A window that has given no frame for so long is at rest. A caret that blinks is none.
+    private static readonly TimeSpan s_restAfter = TimeSpan.FromSeconds(2);
+
+    // When the surface gives back what only the next frame needs, if it has something.
+    private TimeSpan? _restAt;
+
     // Only for a window that is not transparent.
     private WindowBackground? _background;
     private Color? _backgroundColor;
@@ -99,6 +108,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
                 _pace.Interval = GetInterval();
                 _metrics = GetMetrics();
                 _surface = platform.Surfaces.Create(_handle, _isTransparent);
+                _surface.ImageReady = OnImageReady;
                 _background = _isTransparent ? null : WindowBackground.Create(_handle);
                 _wanted = CreateWanted();
                 OfferDrops();
@@ -158,6 +168,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
             (_normalSize, _restoresSize) = (request.Size, _state != 0);
             StartPlacement(request, placement);
             _surface = platform.Surfaces.Create(_handle, _isTransparent);
+            _surface.ImageReady = OnImageReady;
             _wanted = CreateWanted();
 
             // The last one, because it has to end before the window.
@@ -207,6 +218,9 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
     /// <summary>Gets when it is time for the next frame, or <see langword="null"/> when nobody wants one.</summary>
     public TimeSpan? FrameDueAt => _frameRequest is not { } requested ? null : IsGiven(_metrics.Pixels) ? _givenEnd : _pace.GetNext(requested);
+
+    /// <summary>Gets when this window has something to do: its next frame, or to give back what it does not need at rest.</summary>
+    public TimeSpan? WakeAt => FrameDueAt is { } frame && !(_restAt < frame) ? frame : _restAt;
 
     /// <summary>
     /// Gets the units of the layout in one step of the coordinates of SDL. Those are pixels on Windows and with X11, and points on macOS and with Wayland.
@@ -432,6 +446,17 @@ internal sealed partial class SdlWindow : IPlatformWindow
     {
         _pace.EndTurn();
         UpdateUnseen();
+        if (_restAt <= Now)
+        {
+            Rest();
+        }
+
+        if (_isImageReady)
+        {
+            _isImageReady = false;
+            _pace.OnImageReady(Now);
+        }
+
         if (FrameDueAt is not { } due || due > Now)
         {
             return;
@@ -451,6 +476,18 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
         // SDL does not tell when the display takes an image. What is drawn now is there at the next refresh.
         Sink.FrameDue(new FrameTiming(start + _pace.Interval, _pace.Interval) { IsEstimated = true });
+    }
+
+    private void Rest()
+    {
+        _restAt = null;
+        _surface.Rest();
+    }
+
+    private void OnImageReady()
+    {
+        _isImageReady = true;
+        _platform.Wake();
     }
 
     public void SetCursor(CursorShape cursor) => Input.SetCursor(cursor);
@@ -527,7 +564,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
             return _isUnseen ? PresentResult.Hidden : PresentResult.Later;
         }
 
-        var (presented, given) = (_surface.FrameCount, Now);
+        var (presented, given, waiting) = (_surface.FrameCount, Now, _surface.WaitingFrames);
         _wanted?.Begin();
         SetBackground(frame.Background);
         var wasChanging = _isChanging;
@@ -556,7 +593,8 @@ internal sealed partial class SdlWindow : IPlatformWindow
             _background?.OnPresented();
             _pictureSize = frame.Metrics.Pixels;
             var now = Now;
-            _pace.OnPresented(given, now, _surface.LastWait);
+            _pace.OnPresented(given, now, _surface.LastWait, waiting);
+            _restAt = _surface.CanRest ? now + s_restAfter : null;
             _presented[_surface.FrameCount % _presented.Length] = (_surface.FrameCount, frame.FrameId, now, _pace.Refreshes);
         }
         else if (result != PresentResult.Later)
@@ -570,7 +608,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
         }
         else if (result == PresentResult.Later)
         {
-            _pace.OnLate(Now);
+            _pace.OnLate(given, Now);
         }
 
         return result;
@@ -833,6 +871,11 @@ internal sealed partial class SdlWindow : IPlatformWindow
         if (e.type == SDL_EventType.SDL_EVENT_WINDOW_FOCUS_GAINED)
         {
             _platform.Menus?.OnOwnerChanged(Sink, true);
+        }
+
+        if ((state & (WindowState.Hidden | WindowState.Covered)) != 0)
+        {
+            Rest();
         }
 
         if ((state & WindowState.Hidden) != 0)

@@ -3,10 +3,11 @@
 // See license.txt file in the project root for full license information.
 
 using System.Diagnostics;
-using XenoAtom.Graphics;
+using System.Runtime.Versioning;
 using XenoAtom.Reactive;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Metal;
 
 namespace XenoAtom.UI.Sdl.Checks;
 
@@ -22,7 +23,7 @@ internal static class DriverChecks
 
     public static void RunApp(bool loses)
     {
-        var gpu = loses ? new FailingSurfaces(new VulkanSurfaces(acceptsCpu: true)) : null;
+        var gpu = loses ? new FailingSurfaces(Renderers.CreateGpu()) : null;
         var text = new State<string>("one");
         Application.Run(gpu is null ? Desktop.Default : new SdlPlatform(new DefaultSurfaces(gpu)), () =>
         {
@@ -59,7 +60,15 @@ internal static class DriverChecks
         }
     }
 
-    private static void RunsWithoutADriver() => EndsWithTheCpu(CreateStartWithoutADriver());
+    private static void RunsWithoutADriver()
+    {
+        if (OperatingSystem.IsMacOS())
+        {
+            throw new CheckSkippedException("Metal is a part of macOS, and MoltenVK is beside the app.");
+        }
+
+        EndsWithTheCpu(CreateStartWithoutADriver());
+    }
 
     /// <summary>A small Linux system can lack both.</summary>
     private static void RunsWithoutOpenGL()
@@ -124,7 +133,7 @@ internal static class DriverChecks
     private static void GoesOnAfterTheDriver(CheckOptions options)
     {
         SkipWithoutGpu(options);
-        var gpu = new FailingSurfaces(new VulkanSurfaces(acceptsCpu: true));
+        var gpu = new FailingSurfaces(Renderers.CreateGpu());
         var text = new State<string>("with the GPU");
         CheckRun.Start(options with { Surfaces = new DefaultSurfaces(gpu) }, () => new Window("Driver") { Width = 320, Height = 160, Content = new VStack(new TextBlock(() => text.Value), new Button("Go")).Padding(16) }, async (run, window) =>
         {
@@ -155,21 +164,48 @@ internal static class DriverChecks
     private static void GoesOnWithTheNextGpu(CheckOptions options)
     {
         SkipWithoutGpu(options);
-        var vulkan = new VulkanSurfaces(acceptsCpu: true);
-        var gpu = new FailingSurfaces(vulkan);
+        var inner = Renderers.CreateGpu();
+        var gpu = new FailingSurfaces(inner);
         var text = new State<string>("on the first device");
         CheckRun.Start(options with { Surfaces = new DefaultSurfaces(gpu) }, () => new Window("Driver") { Width = 320, Height = 160, Content = new VStack(new TextBlock(() => text.Value)).Padding(16) }, async (run, window) =>
         {
             await run.ShowsItsScene(window);
             var first = run.Platform.Graphics!;
-            var device = vulkan.Gpu!.Device;
-            vulkan.AcceptsCpu = false;
-            gpu.BeforeFrame = () => vulkan.Gpu.Restart();
+            var isReplaced = LoseDevice(inner, gpu);
             text.Value = "on the next one";
-            await run.Until(() => device.IsDisposed && run.Platform.Graphics is { } graphics && (first.IsCpu ? graphics.FallbackReason is not null : graphics == first));
+            await run.Until(() => isReplaced() && run.Platform.Graphics is { } graphics && (first.IsCpu ? graphics.FallbackReason is not null : graphics == first));
             await run.ShowsItsScene(window);
             CheckRun.AreEqual(first.IsCpu, run.Platform.Graphics!.IsCpu);
         });
+    }
+
+    /// <summary>Ends the device before the next frame.</summary>
+    /// <returns>What tells whether another one has come.</returns>
+    private static Func<bool> LoseDevice(WindowSurfaces inner, FailingSurfaces gpu)
+    {
+        if (MetalGraphics.IsSupported && inner is MetalSurfaces { Gpu: { } metal })
+        {
+            var lost = new LostMetal(metal);
+            gpu.BeforeFrame = lost.Lose;
+            return lost.IsReplaced;
+        }
+
+        var vulkan = (VulkanSurfaces)inner;
+        var device = vulkan.Gpu!.Device;
+        vulkan.AcceptsCpu = false;
+        gpu.BeforeFrame = () => vulkan.Gpu.Restart();
+        return () => device.IsDisposed;
+    }
+
+    /// <summary>The device of Metal, before it is lost.</summary>
+    [SupportedOSPlatform("macos26.0")]
+    private sealed class LostMetal(MetalGraphics metal)
+    {
+        private readonly object? _renderer = metal.CurrentRenderer;
+
+        public bool IsReplaced() => metal.CurrentRenderer is { } next && next != _renderer;
+
+        public void Lose() => metal.Restart();
     }
 
     /// <summary>The GPU, until the check says that its driver is gone. No driver can be made to fail from outside.</summary>
@@ -221,6 +257,14 @@ internal static class DriverChecks
 
             public override bool TryReadShown(out long frame, out TimeSpan age) => inner.TryReadShown(out frame, out age);
 
+            public override int? WaitingFrames => inner.WaitingFrames;
+
+            public override Action? ImageReady
+            {
+                get => inner.ImageReady;
+                set => inner.ImageReady = value;
+            }
+
             public override bool IsUrgent
             {
                 get => inner.IsUrgent;
@@ -232,11 +276,15 @@ internal static class DriverChecks
             public override PresentResult Present(in WindowFrame frame, in WindowMetrics metrics)
             {
                 Interlocked.Exchange(ref surfaces._beforeFrame, null)?.Invoke();
-                var result = surfaces.Fails ? throw new GraphicsDeviceLostException() : inner.Present(frame, metrics);
+                var result = surfaces.Fails ? throw Renderers.CreateLoss() : inner.Present(frame, metrics);
                 surfaces.TakeGraphics();
                 surfaces._frames += result == PresentResult.Shown ? 1 : 0;
                 return result;
             }
+
+            public override bool CanRest => inner.CanRest;
+
+            public override void Rest() => inner.Rest();
 
             public override void Invalidate() => inner.Invalidate();
 

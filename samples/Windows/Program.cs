@@ -12,7 +12,7 @@ using XenoAtom.UI.Sdl;
 
 // "software" draws with the CPU. With an id, windows come back to where they were.
 var info = new ApplicationInfo { AppId = "io.xenoatom.ui.samples.windows", Name = "Windows" };
-Application.Run(args is ["software"] ? Desktop.Software : Desktop.Vulkan, info, static () =>
+Application.Run(args is ["software"] ? Desktop.Software : Desktop.Default, info, static () =>
 {
 #if DEBUG
     McpEndpoint.Start(Application.Current);

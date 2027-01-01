@@ -43,6 +43,9 @@ internal abstract class WindowSurfaces : IDisposable
     /// <summary>Called when all windows have lost their pixels, inside of the frame of one of them.</summary>
     public event Action? Lost;
 
+    /// <summary>Called when the GPU could not draw a frame that a window already has, on any thread. All windows then need their last frame again.</summary>
+    public event Action? FrameFailed;
+
     /// <summary>Creates what shows the frames of a window.</summary>
     /// <param name="window">The window of SDL.</param>
     /// <param name="isTransparent">Whether it was made to show what is behind it.</param>
@@ -55,6 +58,8 @@ internal abstract class WindowSurfaces : IDisposable
     public abstract void Dispose();
 
     protected void OnLost() => Lost?.Invoke();
+
+    protected void OnFrameFailed() => FrameFailed?.Invoke();
 }
 
 /// <summary>Shows the frames of one window.</summary>
@@ -76,6 +81,20 @@ internal abstract class WindowSurface : IDisposable
 
     /// <summary>Gets or sets whether a frame waits a moment for an image when none is free. The system waits for such a frame.</summary>
     public virtual bool IsUrgent { get; set; }
+
+    /// <summary>Gets how many frames the window system has got that the display has not shown yet, or <see langword="null"/> when the driver does not tell about each frame.</summary>
+    public virtual int? WaitingFrames => null;
+
+    /// <summary>Gets or sets what is called when an image is free after <see cref="PresentResult.Later"/>. It is called on any thread. A surface that does not know it never calls it.</summary>
+    public virtual Action? ImageReady { get; set; }
+
+    /// <summary>Gets whether <see cref="Rest"/> would give something back.</summary>
+    public virtual bool CanRest => false;
+
+    /// <summary>The window needs no frame for some time, or nobody sees it. The surface gives back what only the next frame needs.</summary>
+    public virtual void Rest()
+    {
+    }
 
     /// <summary>Gets whether what is behind the window is seen, or <see langword="null"/> while nobody knows it.</summary>
     public abstract bool? IsTransparent { get; }

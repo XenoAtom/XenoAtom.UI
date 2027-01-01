@@ -66,6 +66,9 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     private Action? _closeRequests;
     private bool _areRequestsClosed;
 
+    // The GPU has told that the pixels of a frame are missing.
+    private volatile bool _hasFailedFrame;
+
     public SdlPlatform(WindowSurfaces surfaces) : this(surfaces, NativeSettings.Start)
     {
     }
@@ -75,12 +78,11 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     {
         _startSettings = startSettings;
         Surfaces = surfaces;
-        surfaces.Lost += () =>
+        surfaces.Lost += AskForFrames;
+        surfaces.FrameFailed += () =>
         {
-            foreach (var window in _windows)
-            {
-                window.Sink.Exposed();
-            }
+            _hasFailedFrame = true;
+            Wake();
         };
     }
 
@@ -351,9 +353,23 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     private void TellFrames()
     {
         _runRequests?.Invoke();
+        if (_hasFailedFrame)
+        {
+            _hasFailedFrame = false;
+            AskForFrames();
+        }
+
         foreach (var window in _windows)
         {
             window.TellFrameDue();
+        }
+    }
+
+    private void AskForFrames()
+    {
+        foreach (var window in _windows)
+        {
+            window.Sink.Exposed();
         }
     }
 
@@ -517,7 +533,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
                 var hasWork = _sink!.Turn();
                 if (_windows.Count > 0 && Volatile.Read(ref _isAskedToEnd) == 0)
                 {
-                    rest = hasWork ? TimeSpan.Zero : GetFrameDue() is { } due ? TimeSpan.FromTicks(Math.Max(0, (due - Now).Ticks)) : null;
+                    rest = hasWork ? TimeSpan.Zero : GetWakeTime() is { } due ? TimeSpan.FromTicks(Math.Max(0, (due - Now).Ticks)) : null;
                     return true;
                 }
             }
@@ -579,7 +595,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     /// <summary>Waits for an event, or until it is time for a frame of a window.</summary>
     private void WaitForEvent()
     {
-        if (GetFrameDue() is not { } time)
+        if (GetWakeTime() is not { } time)
         {
             // With X11, Vulkan reads from the connection of SDL while it waits until the display has a frame, and can take the event with it that would wake SDL. The
             // application answers soon after an event, so a second look finds such an answer. Without it, SDL looks again only after three seconds. The driver reads nothing
@@ -600,13 +616,13 @@ internal sealed partial class SdlPlatform : IWindowPlatform
         }
     }
 
-    /// <summary>Gets the time of the next frame of all windows, or <see langword="null"/> when nobody wants one.</summary>
-    private TimeSpan? GetFrameDue()
+    /// <summary>Gets when the next window has something to do, or <see langword="null"/> when none has.</summary>
+    private TimeSpan? GetWakeTime()
     {
         TimeSpan? due = null;
         foreach (var window in _windows)
         {
-            due = window.FrameDueAt is { } next && !(due < next) ? next : due;
+            due = window.WakeAt is { } next && !(due < next) ? next : due;
         }
 
         return due;

@@ -55,6 +55,7 @@
   <Project Path="XenoAtom.UI.Mcp.Tests/XenoAtom.UI.Mcp.Tests.csproj" />
   <Project Path="XenoAtom.UI.Mcp.Tool/XenoAtom.UI.Mcp.Tool.csproj" />
   <Project Path="XenoAtom.UI.Mcp/XenoAtom.UI.Mcp.csproj" />
+  <Project Path="XenoAtom.UI.Metal/XenoAtom.UI.Metal.csproj" />
   <Project Path="XenoAtom.UI.LongRuns/XenoAtom.UI.LongRuns.csproj" />
   <Project Path="XenoAtom.UI.Sdl.Checks/XenoAtom.UI.Sdl.Checks.csproj" />
   <Project Path="XenoAtom.UI.Sdl.Tests/XenoAtom.UI.Sdl.Tests.csproj" />

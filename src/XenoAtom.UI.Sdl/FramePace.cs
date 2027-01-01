@@ -139,8 +139,15 @@ internal sealed class FramePace
     /// <param name="given">When the window gave the frame, before it was drawn.</param>
     /// <param name="now">The time now.</param>
     /// <param name="wait">How long the frame has waited in the driver.</param>
-    public void OnPresented(TimeSpan given, TimeSpan now, TimeSpan wait)
+    /// <param name="waiting">How many frames before this one the display has not shown yet, or <see langword="null"/> when nobody knows it.</param>
+    public void OnPresented(TimeSpan given, TimeSpan now, TimeSpan wait, int? waiting = null)
     {
+        if (waiting is 0 or 1 && _lateSince is { } since)
+        {
+            // Metal has no image for a millisecond now and then, also when the display has shown all frames before. This is no refresh, so the rhythm stays, as with a driver that waits itself.
+            (wait, _last, _lateSince) = (wait + (given - since), _due, null);
+        }
+
         var hasWaited = wait > Interval * LongWait;
 
         // It counts from when there was room for a frame, because a drag leaves some time before that. Less than a whole refresh is a thread that woke up late.
@@ -231,16 +238,21 @@ internal sealed class FramePace
     }
 
     /// <summary>Nothing waits for an image any more: the window is hidden, or its picture is the one that it shows already.</summary>
-    public void EndLate() => _lateSince = null;
+    public void EndLate() => (_lateSince, _due) = (null, null);
 
     /// <summary>There was no image for a frame. One gets free with a refresh of the display, and nobody tells when that is.</summary>
-    public void OnLate(TimeSpan now)
+    /// <param name="given">When the window gave the frame.</param>
+    /// <param name="now">The time now.</param>
+    public void OnLate(TimeSpan given, TimeSpan now)
     {
-        _lateSince ??= now;
-        _due ??= now;
+        _lateSince ??= given;
+        _due ??= given;
         var time = now - _lateSince.Value;
         _retryAt = now + (time < Interval * 2 ? s_retry : time < s_blocked ? Interval : s_blockedRetry);
     }
+
+    /// <summary>An image is free after there was none. Not each surface tells it, and with one that does, no time is lost until the next try.</summary>
+    public void OnImageReady(TimeSpan now) => _retryAt = now;
 
     /// <summary>
     /// The display has shown a frame. Nobody has to tell this, and it can come some frames later. When the display is slower than the system says, this finds it before all images

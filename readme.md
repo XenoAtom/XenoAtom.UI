@@ -16,7 +16,7 @@ using XenoAtom.UI;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Sdl;
 
-Application.Run(Desktop.Vulkan, static () =>
+Application.Run(Desktop.Default, static () =>
 {
     var count = new State<int>(0);
     return new Window("Counter")

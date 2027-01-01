@@ -19,7 +19,7 @@ internal static class AgentChecks
 
     public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("agent", DoesTheSameAsWithoutAWindow), ("agent-offline", NeedsNoDisplay), ("agent-pointer", IsSeenAndGoes)];
 
-    public static void RunApp(bool isSoftware) => Application.Run(isSoftware ? Desktop.Software : Desktop.Vulkan, static () =>
+    public static void RunApp(bool isSoftware) => Application.Run(Renderers.Create(isSoftware), static () =>
     {
         McpEndpoint.Start(Application.Current);
         return AgentRound.CreateWindow();

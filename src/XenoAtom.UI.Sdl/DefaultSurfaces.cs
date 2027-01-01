@@ -24,6 +24,7 @@ internal sealed class DefaultSurfaces(WindowSurfaces gpu) : WindowSurfaces
     public override void Start(string? cacheFolder)
     {
         _gpu.Lost += OnLost;
+        _gpu.FrameFailed += OnFrameFailed;
         _gpu.Start(cacheFolder);
     }
 
@@ -140,6 +141,18 @@ internal sealed class DefaultSurfaces(WindowSurfaces gpu) : WindowSurfaces
             set => _inner.IsUrgent = value;
         }
 
+        public override int? WaitingFrames => _inner.WaitingFrames;
+
+        public override Action? ImageReady
+        {
+            get => _inner.ImageReady;
+            set => _inner.ImageReady = value;
+        }
+
+        public override bool CanRest => _inner.CanRest;
+
+        public override void Rest() => _inner.Rest();
+
         public override IFrameMeter Meter => this;
 
         public bool IsOn
@@ -183,11 +196,11 @@ internal sealed class DefaultSurfaces(WindowSurfaces gpu) : WindowSurfaces
 
         public void Replace()
         {
-            var isUrgent = _inner.IsUrgent;
+            var (isUrgent, imageReady) = (_inner.IsUrgent, _inner.ImageReady);
             _earlierFrames += _inner.FrameCount;
             _surfaces.Release(_inner);
             _inner = _surfaces._cpu!.Create(_window, _isTransparent);
-            _inner.IsUrgent = isUrgent;
+            (_inner.IsUrgent, _inner.ImageReady) = (isUrgent, imageReady);
             if (_isMeasuring)
             {
                 _inner.Meter.IsOn = true;
