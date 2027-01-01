@@ -28,8 +28,9 @@ public sealed class MetalPresenter : IDisposable
     internal const MTLPixelFormat OpaqueFormat = MTLPixelFormat.MTLPixelFormatBGRA8Unorm_sRGB;
     internal const MTLPixelFormat TransparentFormat = MTLPixelFormat.MTLPixelFormatBGRA8Unorm;
 
-    // One frame can fail and the next one work. Then the GPU does not come back by itself.
-    private const int MaxFailures = 2;
+    // The layer has three images. So when the window has given this many frames after one, it knows whether the GPU has drawn it.
+    private const int MaxFrames = 4;
+    private const long Never = long.MinValue / 2;
 
     private readonly MetalGraphics _graphics;
     private readonly CAMetalLayer _layer;
@@ -47,12 +48,13 @@ public sealed class MetalPresenter : IDisposable
     private MTLTextureProtocol _picture;
     private int _pictureAge;
 
-    // The commands whose end nobody has looked at, and how many in a row have failed.
-    private readonly Queue<MTLCommandBufferProtocol> _commands = new(8);
-    private int _failures;
+    // What the renderer has counted, and the frames after which this has grown for the first and for the last time. Without a failure for some frames the next one is the first again.
+    private int _failureCount;
+    private long _firstFailure = Never;
+    private long _lastFailure = Never;
 
-    // The device was lost, and this window has shown nothing on the new one yet.
-    private bool _isRetry;
+    // The frame after which the device was lost.
+    private long _lostFrame = Never;
     private bool _isDisposed;
 
     /// <summary>Initializes a new instance of the <see cref="MetalPresenter"/> class.</summary>
@@ -113,9 +115,6 @@ public sealed class MetalPresenter : IDisposable
     /// <summary>Gets or sets what is called with the image of each frame before the GPU gets it, so that a test can copy it, or play an error.</summary>
     internal Action<MTLCommandBufferProtocol, MTLTextureProtocol>? Showing { get; set; }
 
-    /// <summary>Gets how many frames the GPU has got whose end nobody has looked at yet.</summary>
-    internal int WatchedFrames => _commands.Count;
-
     /// <summary>Gets whether an image waits for the next frame.</summary>
     internal bool HasImage => _images.HasImage;
 
@@ -169,14 +168,14 @@ public sealed class MetalPresenter : IDisposable
         using var pool = new AutoreleasePool();
         try
         {
-            CheckCommands();
+            CheckFailures();
             return PresentOnDevice(frame, metrics);
         }
         catch (MetalDeviceLostException)
         {
             // When it is lost for a second time without a frame between, the GPU does not come back. Another window does not count.
-            var isRetry = _isRetry;
-            _isRetry = !isRetry;
+            var isRetry = FrameCount - _lostFrame <= MaxFrames;
+            _lostFrame = isRetry ? Never : FrameCount;
             if (!_graphics.Restart() || isRetry)
             {
                 throw;
@@ -224,9 +223,8 @@ public sealed class MetalPresenter : IDisposable
     internal void Release()
     {
         ReleasePicture();
-        ForgetCommands();
         _shown.Forget();
-        (_isConnected, _failures, _size) = (false, 0, default);
+        (_isConnected, _size) = (false, default);
         _images.Drop();
         _history.Invalidate();
     }
@@ -322,8 +320,6 @@ public sealed class MetalPresenter : IDisposable
             commands.Commit();
         }
 
-        objc_retain(commands);
-        _commands.Enqueue(commands);
     }
 
     /// <summary>Gives the layer the device, the size, and the way in which its images come to the screen.</summary>
@@ -339,7 +335,7 @@ public sealed class MetalPresenter : IDisposable
             _layer.AsCALayer.SetOpaque(!IsTransparent);
             var space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
             _layer.SetColorspace(space);
-            objc_release(new ObjCObject(space.Handle));
+            CoreFoundation.CFRelease(space);
 
             // Somebody can have used the layer before. With two images, a display of 120 Hz shows only each second frame, and without the timeout the thread for the images could wait
             // without an end.
@@ -348,6 +344,7 @@ public sealed class MetalPresenter : IDisposable
             _layer.SetDisplaySyncEnabled(true);
             _layer.SetPresentsWithTransaction(_isInTransaction);
             _isConnected = true;
+            _failureCount = renderer.FailureCount;
         }
 
         if (size != _size)
@@ -368,52 +365,31 @@ public sealed class MetalPresenter : IDisposable
         }
     }
 
-    /// <summary>Looks at the commands of the last frames. Metal tells only later that the GPU has not done them, and the window then has an old picture or a part of one.</summary>
-    private void CheckCommands()
-    {
-        while (_commands.TryPeek(out var commands))
-        {
-            switch (commands.Status())
-            {
-                case MTLCommandBufferStatus.MTLCommandBufferStatusCompleted:
-                    objc_release(_commands.Dequeue());
-                    (_isRetry, _failures) = (false, 0);
-                    break;
-                case MTLCommandBufferStatus.MTLCommandBufferStatusError:
-                    // The commands own the error.
-                    var error = commands.Error();
-                    var isLost = !error.IsNull && (MTLCommandBufferError)error.Code() is MTLCommandBufferError.MTLCommandBufferErrorAccessRevoked or MTLCommandBufferError.MTLCommandBufferErrorDeviceRemoved;
-                    var reason = error.IsNull ? "Metal does not say why." : error.LocalizedDescription().ToString();
-
-                    // The frames after it can fail for the same reason, and the next one is a complete one.
-                    ForgetCommands();
-                    OnFailed(isLost, reason);
-                    return;
-                default:
-                    return;
-            }
-        }
-    }
-
-    /// <summary>The GPU has not done the commands of a frame.</summary>
+    /// <summary>Asks whether the GPU has drawn the frames before. It tells only later that it has not, and the window then has an old picture or a part of one.</summary>
     /// <exception cref="MetalDeviceLostException">The next frame needs a new device.</exception>
-    internal void OnFailed(bool isLost, string reason)
+    private void CheckFailures()
     {
-        if (isLost || ++_failures == MaxFailures)
+        // The count is the one of all windows. One that draws everything again for nothing does no harm.
+        if (!_isConnected || _graphics.CurrentRenderer is not { } renderer || renderer.FailureCount is var count && count == _failureCount)
         {
-            throw new MetalDeviceLostException($"The GPU could not draw a frame: {reason}");
+            return;
+        }
+
+        _failureCount = count;
+        if (FrameCount - _lastFailure > MaxFrames)
+        {
+            _firstFailure = FrameCount;
+        }
+
+        // After some failures, macOS ignores all that comes from a queue. The frames that the GPU had at the first one can fail for the same reason, and count as one.
+        _lastFailure = FrameCount;
+        if (renderer.IsDeviceLost || FrameCount - _firstFailure > MaxFrames)
+        {
+            throw new MetalDeviceLostException("The GPU could not draw the last frames.");
         }
 
         ReleasePicture();
         _history.Invalidate();
-    }
-
-    private void ForgetCommands()
-    {
-        while (_commands.TryDequeue(out var commands))
-        {
-            objc_release(commands);
-        }
     }
 
     private void ReleasePicture()

@@ -251,9 +251,13 @@ public sealed partial class MetalTests
             second.Show();
             Assert.AreEqual(1 + i, second.Presenter.FrameCount);
             second.ShowsItsPicture("the other window");
-            first.WaitForGpu();
-            first.Place++;
-            first.Show();
+
+            // Only then it is not the same loss.
+            for (var frame = 0; frame < 4; frame++)
+            {
+                first.Place++;
+                first.Show();
+            }
         }
     }
 
@@ -309,32 +313,63 @@ public sealed partial class MetalTests
 
     [TestMethod]
     [Timeout(60_000)]
-    public void EachFrameOnItsWay_IsWatchedForAnError()
+    [DataRow(1)]
+    [DataRow(2)]
+    public void AFrameThatTheGpuCannotDraw_IsDrawnAgainAsAWhole(int failing)
     {
         using var graphics = CreateGraphics();
-        using var window = new LayerWindow(graphics);
-        var signal = graphics.Device.NewSharedEvent();
-        window.Presenter.Showing = (commands, _) => commands.EncodeWaitForEventValue(signal.AsMTLEventProtocol, 1);
-        try
+        using var pass = new FailingPass(graphics.Device);
+        using var window = new LayerWindow(graphics) { IsRead = true };
+        window.Show();
+        window.WaitForGpu();
+
+        // The GPU has two frames when it tells that one of them has failed.
+        for (var i = 1; i <= 2; i++)
         {
-            // The GPU still has the first one when the second one comes. Any of them can fail.
+            window.Failing = i == failing ? pass : null;
+            window.Place = i * 20;
             window.Show();
-            window.Place = 20;
-            window.Show();
-            Assert.AreEqual(2, window.Presenter.WatchedFrames);
-        }
-        finally
-        {
-            signal.SetSignaledValue(1);
         }
 
-        window.Presenter.Showing = null;
-        Assert.IsTrue(SpinWait.SpinUntil(() =>
+        window.Failing = null;
+        Assert.IsTrue(SpinWait.SpinUntil(() => graphics.CurrentRenderer!.FailureCount > 0, TimeSpan.FromSeconds(20)));
+        window.Show();
+        Assert.AreEqual(4, window.Presenter.FrameCount, "The picture is the same, but nobody knows what the window has.");
+        window.ShowsItsPicture("the frame again");
+        window.Show();
+        Assert.AreEqual(4, window.Presenter.FrameCount);
+    }
+
+    [TestMethod]
+    [Timeout(60_000)]
+    public void AGpuThatDrawsNoFrame_IsReplaced()
+    {
+        using var graphics = CreateGraphics();
+        using var pass = new FailingPass(graphics.Device);
+        using var window = new LayerWindow(graphics) { IsRead = true, Failing = pass };
+        var restarts = 0;
+        graphics.Restarted += () =>
         {
-            Assert.AreEqual(PresentResult.Shown, window.Present());
-            return window.Presenter.WatchedFrames == 0;
-        }, TimeSpan.FromSeconds(20)));
-        objc_release(signal);
+            restarts++;
+            window.Failing = null;
+        };
+        for (var i = 0; restarts == 0; i++)
+        {
+            Assert.IsLessThan(200, i);
+            window.Place = i % 100;
+            window.PresentWithImage();
+            window.WaitForGpu(mayFail: true);
+        }
+
+        for (var i = 0; i < 10; i++)
+        {
+            window.Place = i;
+            window.Show();
+            window.ShowsItsPicture($"frame {i} of the new device");
+        }
+
+        Assert.AreEqual(1, restarts);
+        Assert.AreEqual(0, graphics.CurrentRenderer!.FailureCount);
     }
 
     [TestMethod]
@@ -363,26 +398,6 @@ public sealed partial class MetalTests
             surfaces.Start(null);
             surfaces.Dispose();
         }
-    }
-
-    [TestMethod]
-    public void FrameThatTheGpuHasNotDrawn_IsDrawnAgainAsAWhole()
-    {
-        using var graphics = CreateGraphics();
-        using var window = new LayerWindow(graphics) { IsRead = true };
-        window.Show();
-        window.Place = 10;
-        window.Show();
-        window.WaitForGpu();
-        window.Presenter.OnFailed(isLost: false, "Played");
-        window.Show();
-        Assert.AreEqual(3, window.Presenter.FrameCount, "The picture is the same, but nobody knows what the window has.");
-        window.ShowsItsPicture("the frame again");
-
-        // Two in a row are no accident.
-        window.Presenter.OnFailed(isLost: false, "Played");
-        Assert.ThrowsExactly<MetalDeviceLostException>(() => window.Presenter.OnFailed(isLost: false, "Played"));
-        Assert.ThrowsExactly<MetalDeviceLostException>(() => window.Presenter.OnFailed(isLost: true, "Played"));
     }
 
     [TestMethod]
@@ -597,6 +612,9 @@ public sealed partial class MetalTests
         /// <summary>Gets or sets what happens when the next frame is given to the GPU.</summary>
         public Exception? Error { get; set; }
 
+        /// <summary>Gets or sets what the GPU cannot do in each frame.</summary>
+        public FailingPass? Failing { get; set; }
+
         /// <summary>Gets or sets whether each frame is copied, so that a test can read it.</summary>
         public bool IsRead { get; set; }
 
@@ -654,12 +672,15 @@ public sealed partial class MetalTests
             return images;
         }
 
-        public void WaitForGpu()
+        public void WaitForGpu(bool mayFail = false)
         {
             if (_commands.Handle != 0)
             {
                 _commands.WaitUntilCompleted();
-                Assert.AreEqual(MTLCommandBufferStatus.MTLCommandBufferStatusCompleted, _commands.Status());
+                if (!mayFail)
+                {
+                    Assert.AreEqual(MTLCommandBufferStatus.MTLCommandBufferStatusCompleted, _commands.Status());
+                }
             }
         }
 
@@ -704,6 +725,7 @@ public sealed partial class MetalTests
             }
 
             Keep(commands);
+            Failing?.Record(commands);
             if (IsRead)
             {
                 var (width, height) = (image.Width(), image.Height());
