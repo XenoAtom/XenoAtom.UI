@@ -9,6 +9,7 @@ using XenoAtom.UI;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Inspection;
 using XenoAtom.UI.LongRuns;
+using XenoAtom.UI.Sdl.Checks;
 using XenoAtom.UI.Testing;
 using XenoAtom.UI.Tools;
 
@@ -43,6 +44,11 @@ var commandApp = new CommandApp("XenoAtom.UI.LongRuns", "Play random actions for
         {
             using var app = new TestApplication(() => Worlds.CreateMain(text), new TestOptions { RecordFolder = null });
             return ValueTask.FromResult(run.Play(new OfflineStage(app)));
+        }
+
+        if (MacAnimations.LeaveOutWhileDisplaySleeps())
+        {
+            Console.WriteLine("The display sleeps, so the windows open and close without the animations of macOS.");
         }
 
         var result = 1;
