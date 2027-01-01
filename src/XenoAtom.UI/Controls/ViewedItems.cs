@@ -201,9 +201,10 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
         }
     }
 
-    /// <summary>Gives up what was not ready yet.</summary>
+    /// <summary>Gives up what was not ready yet. Who asks for the items later begins it again.</summary>
     public void Stop()
     {
+        _isOld |= _work is not null;
         _work?.Dispose();
         _work = null;
         _later.Clear();
@@ -299,9 +300,7 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
 
             if (isAtOnce)
             {
-                using var work = new ItemsArranging<T>(source, _wanted);
-                work.Run();
-                Take(work);
+                ArrangeNow();
                 return false;
             }
 
@@ -310,7 +309,7 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
 
         if (_work!.IsDone)
         {
-            TakeWork();
+            TakeWork(isAtOnce);
             return false;
         }
 
@@ -324,6 +323,13 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
         return TryTurnGroups() && !_hasManyChanges;
     }
 
+    private void ArrangeNow()
+    {
+        using var work = new ItemsArranging<T>(source, _wanted);
+        work.Run();
+        Take(work);
+    }
+
     private void Begin()
     {
         _later.Clear();
@@ -333,7 +339,8 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
     }
 
     /// <summary>Shows a result that has come late, with what has changed since.</summary>
-    private void TakeWork()
+    /// <param name="isAtOnce">Whether nobody has to wait any more, because most items have gone, or because no window shows them.</param>
+    private void TakeWork(bool isAtOnce)
     {
         using var work = _work!;
         _work = null;
@@ -341,7 +348,14 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
         if (_isLaterUnknown || !TryFollow(CollectionsMarshal.AsSpan(_later), isArranged: true))
         {
             KeepWhatIsThere();
-            Begin();
+            if (isAtOnce)
+            {
+                ArrangeNow();
+            }
+            else
+            {
+                Begin();
+            }
         }
 
         _later.Clear();

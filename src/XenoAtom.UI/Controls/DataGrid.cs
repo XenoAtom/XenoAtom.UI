@@ -109,7 +109,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
         ScrollPart.GetWidthAcross = width => BesideColumns is var around ? _columns.GetTotal(Math.Max(0, width - around)) + around : 0;
         HeaderPart = new DataGridHeader(this, _columns);
         AddChild(HeaderPart);
-        _columns.Totals = new ColumnTotals<T>(this, Columns, () => Query.Filter, () => (source as ListItems<T>)?.Items
+        _columns.Totals = new ColumnTotals<T>(this, Columns, () => (Query.Filter, Refreshes), () => (source as ListItems<T>)?.Items
             ?? throw new InvalidOperationException($"{this} loads its items when somebody looks at them, so it has no total of all. Use {nameof(DataGridColumn.Footer)} for what the server says."));
         FooterPart = new DataGridFooter(this, _columns).IsVisible(() => ShowsFooter);
         AddChild(FooterPart);
@@ -617,8 +617,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
         if (column.CanToggle(item))
         {
             _cellDrag?.End();
-            column.Toggle(item);
-            _columns.Totals.OnWritten();
+            Toggle(column, item, row.Bind.Index.Peek());
             return true;
         }
 
@@ -759,8 +758,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
                 e.IsHandled = true;
                 if (!e.IsRepeat)
                 {
-                    column.Toggle(item);
-                    _columns.Totals.OnWritten();
+                    Toggle(column, item, Bind.CurrentIndex.Peek());
                 }
 
                 break;
@@ -927,15 +925,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
             var item = edit.Cells.PeekItem();
             if (edit.Column.CanEdit(item))
             {
-                edit.Editor.Write(item);
-                _columns.Totals.OnWritten();
-            }
-
-            if (_tree is not null)
-            {
-                // The value can be the key of the item.
-                Sync();
-                _tree.KeepRenamed();
+                Write(edit.Cells.Row!.Bind.Index.Peek(), () => edit.Editor.Write(item));
             }
         }
     }
