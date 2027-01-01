@@ -302,6 +302,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             (_platformWindow, _recorder) = (null, null);
             windows.Holder = ReferenceEquals(windows.Holder, this) ? null : windows.Holder;
             windows.Remove(this);
+            windows.Scenes?.OnClosed(this);
             platformWindow.Dispose();
         }
 
@@ -541,6 +542,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
     /// <summary>A tool shows something else above the window. The frame of it is not one of the application.</summary>
     public void DrawAgain() => _isStale = true;
+
+    /// <summary>An engine has something new to show. Only the window thread calls it.</summary>
+    public void DrawEngine() => _isStale = _isFrameOfApp = true;
 
     /// <summary>The user has scrolled something. As a change of the app, it does not wait for the time of a frame.</summary>
     public void OnScrolled() => _isScrolled = _isStale = _isFrameOfApp = true;
@@ -1199,7 +1203,11 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             _frame.Clear();
             _frameBackground = scene.Background;
             var isMoving = MoveTo(scene, frameTime);
+            var scenes = windows.Scenes;
+            scenes?.BeginFrame(this, _clock.Time);
+            scene.Collector = scenes;
             scene.DrawTo(_frame);
+            scene.Collector = null;
             isMoving |= _look.DrawTo(_frame, _clock.Time);
             _isToolMoving = windows.Tool?.Draw(this, _frame, _clock.Time) == true;
             var isFrameOfApp = _isFrameOfApp;
@@ -1235,7 +1243,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
                 FrameId = ++_frameId,
                 WantsShown = canTellShown && (isAwaited || (frames is not null && isFrameOfApp)),
                 Parts = GetParts(scene),
+                Scenes = scenes is null ? default : scenes.Frame,
             });
+            scenes?.EndFrame(this, result);
             if (frames?.EndFrame(result) == true && result == PresentResult.Shown)
             {
                 RequestFrame();

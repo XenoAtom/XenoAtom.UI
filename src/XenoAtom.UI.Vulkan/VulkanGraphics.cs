@@ -113,6 +113,9 @@ public sealed class VulkanGraphics : IDisposable
     /// <summary>Gets what measures the frames of all windows. It is made when somebody asks for the first time.</summary>
     internal GpuMeter Meter => field ??= new GpuMeter();
 
+    /// <summary>Gets the engines that draw with the device.</summary>
+    internal GpuScenes Scenes => field ??= new GpuScenes(this);
+
     internal VulkanRenderer Renderer
     {
         get
@@ -149,7 +152,7 @@ public sealed class VulkanGraphics : IDisposable
         _pipelineCache?.Save(device);
     }
 
-    /// <summary>Frees the memory on the GPU. Dispose each <see cref="VulkanPresenter"/> before.</summary>
+    /// <summary>Releases the engines that draw with this device, and frees the memory on the GPU. Dispose each <see cref="VulkanPresenter"/> before.</summary>
     public void Dispose()
     {
         if (!_isDisposed)
@@ -160,6 +163,7 @@ public sealed class VulkanGraphics : IDisposable
                 _pipelineCache?.Save(_device);
             }
 
+            Scenes.Release();
             Release();
         }
     }
@@ -177,6 +181,7 @@ public sealed class VulkanGraphics : IDisposable
             return false;
         }
 
+        Scenes.Release();
         foreach (var presenter in _presenters)
         {
             try

@@ -45,11 +45,23 @@ internal sealed record GalleryOptions
     /// <summary>Gets whether the CPU draws, and not the GPU.</summary>
     public bool IsSoftware { get; init; }
 
-    public static CommandApp CreateCommandApp(Func<GalleryOptions, ValueTask<int>>? action = null) => CreateCommandAppCore(action).App;
+    /// <summary>Gets whether an agent can see and use the gallery. Only the package has an option for it: during development an agent always can.</summary>
+    public bool HasAgent { get; init; }
+
+    /// <summary>Gets whether the package keeps the terminal until the window closes.</summary>
+    public bool Waits { get; init; }
+
+    /// <summary>Gets the word of the process that has started the package once more, or <see langword="null"/>.</summary>
+    public string? Starter { get; init; }
+
+    /// <summary>Creates the command line.</summary>
+    /// <param name="action">What to do with the options.</param>
+    /// <param name="tool">The name of the command of the package, which has more options, or <see langword="null"/>.</param>
+    public static CommandApp CreateCommandApp(Func<GalleryOptions, ValueTask<int>>? action = null, string? tool = null) => CreateCommandAppCore(action, tool).App;
 
     public static bool TryParse(ReadOnlySpan<string> args, out GalleryOptions options, [NotNullWhen(false)] out string? error)
     {
-        var (app, getOptions) = CreateCommandAppCore(action: null);
+        var (app, getOptions) = CreateCommandAppCore(action: null, tool: "gallery");
         var result = app.Parse(args.ToArray());
         if (result.HasErrors)
         {
@@ -63,10 +75,10 @@ internal sealed record GalleryOptions
         return true;
     }
 
-    private static (CommandApp App, Func<GalleryOptions> GetOptions) CreateCommandAppCore(Func<GalleryOptions, ValueTask<int>>? action)
+    private static (CommandApp App, Func<GalleryOptions> GetOptions) CreateCommandAppCore(Func<GalleryOptions, ValueTask<int>>? action, string? tool)
     {
         var options = new GalleryOptions();
-        var app = new CommandApp("gallery", "Interactive gallery of XenoAtom.UI controls and themes.")
+        var app = new CommandApp(tool ?? "gallery", "Interactive gallery of XenoAtom.UI controls and themes.")
         {
             new CommandUsage(),
             "",
@@ -78,15 +90,23 @@ internal sealed record GalleryOptions
             { "text=", "Sets the text size in {PERCENT} (50..300).", (int v) => options = options with { TextSize = v }, Validate.Range(50, 300) },
             { "skin=", $"Sets the skin ({EnumNames<SkinChoice>()}).", v => options = options with { Skin = ParseEnum<SkinChoice>(v) }, EnumValidator<SkinChoice>(), false },
             { "speed=", "Sets animation speed in {PERCENT} (5..400).", (int v) => options = options with { Speed = v }, Validate.Range(5, 400) },
-            { "still", "Disables control animations.", _ => options = options with { MovesControls = false } },
-            { "softscroll", "Enables smooth scrolling for wheel and keyboard.", _ => options = options with { HasSoftScrolling = true } },
+            { "still", "Disables control animations.", v => options = options with { MovesControls = v is null } },
+            { "softscroll", "Enables smooth scrolling for wheel and keyboard.", v => options = options with { HasSoftScrolling = v is not null } },
             { "motion=", $"Sets motion preference ({EnumNames<MotionChoice>()}).", v => options = options with { Motion = ParseEnum<MotionChoice>(v) }, EnumValidator<MotionChoice>(), false },
-            { "rtl", "Uses right-to-left layout.", _ => options = options with { IsRightToLeft = true } },
+            { "rtl", "Uses right-to-left layout.", v => options = options with { IsRightToLeft = v is not null } },
             { "frame=", "Sets the window frame (Content, System).", v => options = options with { Frame = ParseEnum<WindowFrameKind>(v) }, Validate.That<string>(v => TryRead<WindowFrameKind>(v, out var frame) && frame != WindowFrameKind.None, "The frame must be Content or System."), false },
-            { "software", "Draws with the CPU.", _ => options = options with { IsSoftware = true } },
-            new HelpOption(),
-            (_, _) => action is null ? ValueTask.FromResult(0) : action(options),
+            { "software", "Draws with the CPU.", v => options = options with { IsSoftware = v is not null } },
         };
+        if (tool is not null)
+        {
+            app.Add("agent", "Lets an agent on this computer see and use the gallery, with XenoAtom.UI.Mcp.Tool.", v => options = options with { HasAgent = v is not null });
+            app.Add("wait", "Keeps the terminal until the window closes.", v => options = options with { Waits = v is not null });
+            app.Add("starter=", "The first of the two processes of the package.", v => options = options with { Starter = v }, true);
+            app.Add(new VersionOption());
+        }
+
+        app.Add(new HelpOption());
+        app.Add((_, _) => action is null ? ValueTask.FromResult(0) : action(options));
         return (app, () => options);
     }
 

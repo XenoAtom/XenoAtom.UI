@@ -43,7 +43,7 @@ const listed = new Set();
 let part = "Getting started";
 for (const line of read(docs, "menu.yml").split("\n")) {
   const title = line.match(/title: "([^"]+)"/)?.[1];
-  const path = line.match(/path: ([a-z-]+\.md)/)?.[1];
+  const path = line.match(/path: ([a-z0-9-]+\.md)/)?.[1];
   if (path === undefined) {
     part = title ?? part;
     continue;

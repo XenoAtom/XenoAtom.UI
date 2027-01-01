@@ -7,7 +7,7 @@ XenoAtom.UI is a reactive UI framework for desktop applications in .NET. The win
 It is made for Windows, macOS and Linux, and for [XenoAtom.Melody](https://github.com/XenoAtom/XenoAtom.Melody), an operating system written in C#.
 
 > [!NOTE]
-> This project is in development. There is no package yet.
+> This project is in development. There is no package yet. Once there is one, `dnx XenoAtom.UI.Gallery` shows you all controls.
 
 ![The sample Files: a folder with pictures](https://raw.githubusercontent.com/XenoAtom/XenoAtom.UI/main/site/img/shots/files-light-1500.webp)
 

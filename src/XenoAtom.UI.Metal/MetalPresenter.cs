@@ -239,11 +239,15 @@ public sealed class MetalPresenter : IDisposable
         var renderer = _graphics.Renderer;
         SetUp(renderer, size);
         var options = new RenderOptions { Background = frame.Background, Transform = Matrix3x2F64.CreateScale(metrics.Scale) };
-        _history.Update(frame.Picture, options);
-        if (!_history.HasChanges(size) && !frame.WantsShown)
+        var drawsScenes = _graphics.Scenes.Take(frame.Scenes);
+        if (!drawsScenes)
         {
-            _images.Drop();
-            return PresentResult.Shown;
+            _history.Update(frame.Picture, options);
+            if (!_history.HasChanges(size) && !frame.WantsShown)
+            {
+                _images.Drop();
+                return PresentResult.Shown;
+            }
         }
 
         var start = Stopwatch.GetTimestamp();
@@ -256,6 +260,13 @@ public sealed class MetalPresenter : IDisposable
         var image = new CAMetalDrawableProtocol(handle);
         try
         {
+            if (drawsScenes)
+            {
+                // The window is compared only now, with the images that are finished.
+                GpuScenes.Draw(frame.Scenes);
+                _history.Update(frame.Picture, options);
+            }
+
             _meter?.Begin(renderer);
             LastChanges = _history.GetArea(size, age: 1);
             var commands = MetalGraphics.CreateCommands(renderer);

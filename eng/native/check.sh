@@ -341,6 +341,14 @@ unused_by_counter=(
   CanvasContext
   CanvasView
   ReusableTexts
+  Controls_SceneView
+  SceneBoard
+  SceneDrawing___ctor
+  SceneNotice
+  SceneReading
+  BitmapSceneSurface
+  VulkanSceneSurface
+  MetalSceneSurface
   MaskedInput
   InputMask
   DocumentFlow
