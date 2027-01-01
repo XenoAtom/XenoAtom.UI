@@ -29,6 +29,8 @@ Ask your agent something like this:
 
 > Start the app, add three items to the list, and check with a picture that it still looks right with a light theme and large text.
 
+No app yet? Start the [gallery](templates.md#try-the-gallery) with `dnx XenoAtom.UI.Gallery -- --agent`, and ask your agent to find a control in it.
+
 You can watch: the pointer of the agent moves through your window, with its name beside it.
 
 ![A window with a small colored pointer named Claude over a button](../img/shots/agents-light.webp)
