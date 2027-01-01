@@ -6,14 +6,14 @@ using XenoAtom.UI.Controls;
 
 namespace XenoAtom.UI.Rendering;
 
-/// <summary>Draws the row of a tree that says why nobody could read what is in an item: a sign, the reason, and a button that tries it again.</summary>
-public class TimbreTreeFailureRow : ControlRenderer<TreeFailureRow>
+/// <summary>Draws a row of a tree without an item: a quiet bar while the item is on its way, and otherwise a sign, the reason, and a button that tries it again.</summary>
+public class TimbreTreeWaitingRow : ControlRenderer<TreeWaitingRow>
 {
     /// <summary>Gets the renderer.</summary>
-    public static TimbreTreeFailureRow Default { get; } = new();
+    public static TimbreTreeWaitingRow Default { get; } = new();
 
     /// <inheritdoc/>
-    public override SizeHints Measure(TreeFailureRow control, MeasureContext context)
+    public override SizeHints Measure(TreeWaitingRow control, MeasureContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
         var button = context.Measure(control.RetryPart, LayoutConstraints.Unbounded).Natural;
@@ -23,7 +23,7 @@ public class TimbreTreeFailureRow : ControlRenderer<TreeFailureRow>
     }
 
     /// <inheritdoc/>
-    public override void Arrange(TreeFailureRow control, ArrangeContext context)
+    public override void Arrange(TreeWaitingRow control, ArrangeContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
         var bounds = context.Bounds;
@@ -35,16 +35,24 @@ public class TimbreTreeFailureRow : ControlRenderer<TreeFailureRow>
     }
 
     /// <inheritdoc/>
-    public override void Render(TreeFailureRow control, DrawContext context)
+    public override void Render(TreeWaitingRow control, DrawContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
         DrawFace(control, context);
         var (bounds, size, isEnabled) = (context.Bounds, context.Theme.Sizes.SmallIcon, control.IsEffectivelyEnabled);
         var start = TreeShape.GetIconStart(TreeShape.GetStart(control.Level, control.DeepestLevel, bounds.Width, context.Theme.Sizes), context.Theme.Sizes);
-        var place = RectF64.FromSize(start, (bounds.Height - size) / 2, size, size);
-        context.Icon(Icons.Warning, TreeShape.Mirror(place, bounds.Width, control.IsRightToLeft), isEnabled ? ThemeColor.CautionInk : ThemeColor.InkOff);
-        context.Draw(control.Label, isEnabled ? ThemeColor.InkSoft : ThemeColor.InkOff);
-        context.Draw(control.RetryPart);
+        if (control.HasFailed)
+        {
+            var place = RectF64.FromSize(start, (bounds.Height - size) / 2, size, size);
+            context.Icon(Icons.Warning, TreeShape.Mirror(place, bounds.Width, control.IsRightToLeft), isEnabled ? ThemeColor.CautionInk : ThemeColor.InkOff);
+            context.Draw(control.Label, isEnabled ? ThemeColor.InkSoft : ThemeColor.InkOff);
+            context.Draw(control.RetryPart);
+        }
+        else
+        {
+            DrawBar(control, context, RowShape.GetWaitingBar(control, bounds.Size, start));
+        }
+
         if (control.ShowsCurrent)
         {
             DrawCurrent(control, context);
@@ -54,22 +62,28 @@ public class TimbreTreeFailureRow : ControlRenderer<TreeFailureRow>
     /// <summary>Draws what is behind the row.</summary>
     /// <param name="control">The row.</param>
     /// <param name="context">What it draws with.</param>
-    protected virtual void DrawFace(TreeFailureRow control, DrawContext context)
+    protected virtual void DrawFace(TreeWaitingRow control, DrawContext context)
     {
     }
+
+    /// <summary>Draws what stands in the place of an item that is on its way.</summary>
+    /// <param name="control">The row.</param>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="bounds">The place.</param>
+    protected virtual void DrawBar(TreeWaitingRow control, DrawContext context, RectF64 bounds) => context.Fill(bounds, bounds.Height / 2, ThemeColor.Rest);
 
     /// <summary>Draws a mark around the row to which the keys have gone, see <see cref="ItemRow.ShowsCurrent"/>.</summary>
     /// <param name="control">The row.</param>
     /// <param name="context">What it draws with.</param>
-    protected virtual void DrawCurrent(TreeFailureRow control, DrawContext context)
+    protected virtual void DrawCurrent(TreeWaitingRow control, DrawContext context)
         => context.Outline(context.Bounds, context.Theme.Sizes.ControlRadius, 1, ThemeColor.Accent);
 
     /// <inheritdoc/>
     /// <remarks>The tree has the keyboard, and not the row.</remarks>
-    protected override void DrawFocus(TreeFailureRow control, DrawContext context)
+    protected override void DrawFocus(TreeWaitingRow control, DrawContext context)
     {
     }
 
-    private static InsetsF64 GetPadding(TreeFailureRow control, ThemeSizes sizes, double width, double button)
+    private static InsetsF64 GetPadding(TreeWaitingRow control, ThemeSizes sizes, double width, double button)
         => new(TreeShape.GetIconStart(TreeShape.GetStart(control.Level, control.DeepestLevel, width, sizes), sizes) + sizes.SmallIcon + RowShape.Gap, 0, button + RowShape.Gap, 0);
 }

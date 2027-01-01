@@ -373,7 +373,7 @@ internal sealed class AccessTree(bool isForLinux)
             Range = node.Range is not { } range ? null : node.Role == Role.NumberBox ? range : Round(range),
             PositionInSet = isRow || isCell ? null : node.Position?.Index,
             SizeOfSet = node.Role is Role.Grid or Role.Tree ? null : node.ItemCount ?? setSize, // A tree counts all its rows, and a reader wants those beside one
-            Level = node.Role == Role.TreeItem ? node.Level ?? GetLevel(node) : null,
+            Level = node.Role == Role.TreeItem ? node.Level ?? GetLevel(node) : isRow ? node.Level : null,
             RowIndex = isRow ? node.Position?.Index : null,
             RowCount = node.Role == Role.Grid ? node.ItemCount : null,
             ColumnIndex = isCell ? node.Position?.Index : null,

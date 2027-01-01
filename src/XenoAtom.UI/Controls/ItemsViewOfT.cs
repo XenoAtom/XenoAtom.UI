@@ -51,10 +51,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     {
         ArgumentNullException.ThrowIfNull(getKey);
         (_source, _items, _getKey) = (source, source, getKey);
-        if (source.IsPaged)
-        {
-            source.Changed = OnSourceChanged;
-        }
+        source.Changed = OnSourceChanged;
     }
 
     /// <summary>Called when somebody wants to use an item: with a double click, with Enter, or with a screen reader.</summary>
@@ -403,6 +400,9 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
                 ApplyChange(change);
                 (first, end) = AddTouched(first, end, change);
             }
+
+            // The current item has gone with its row, also when its page has been forgotten.
+            _currentRow = _currentRow == old ? Bind.CurrentIndex.Peek() : _currentRow;
         }
 
         FindAgain(first, end, isReset: !isKnown, old, range, top);
@@ -565,7 +565,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
             }
 
             // It can be among those that are not here. Until it comes there is no current one.
-            _isCurrentMissing = _source.IsPaged && hasLostCurrent && found < 0;
+            _isCurrentMissing = (_source.CanMissCurrent || (_isCurrentMissing && _source.IsPaged)) && hasLostCurrent && found < 0;
             if (_isCurrentMissing)
             {
                 CurrentIndex = -1;
@@ -761,6 +761,23 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
             selection.Replace(range.Keys);
         }
     });
+
+    /// <inheritdoc/>
+    private protected sealed override int FindLoaded(int index) => _items.FindLoaded(index);
+
+    /// <summary>Gets the key of the item that a row had at the last look, when somebody knows it.</summary>
+    private protected bool TryGetLastKey(int index, [MaybeNullWhen(false)] out TKey key)
+    {
+        if (Rows.Find(index)?.Slot is Slot slot)
+        {
+            key = slot.Key;
+            return true;
+        }
+
+        var isCurrent = _isCurrentKnown && index == Bind.CurrentIndex.Peek();
+        key = isCurrent ? _currentKey : default;
+        return isCurrent;
+    }
 
     /// <inheritdoc/>
     private protected override void SelectAll()

@@ -46,6 +46,9 @@ var commandApp = new CommandApp("XenoAtom.UI.Benchmarks", "Measure what changes 
         new CliCommand("pixels", "Measure list scrolling with pixel rendering") { new CommandUsage(), new HelpOption(), (_, _) => RunHeader(Lists.RunPixels) },
         (_, _) => RunHeader(Lists.Run)
     },
+    new CliCommand("grids", "Measure a grid with a million rows and a thousand columns") { new CommandUsage(), new HelpOption(), (_, _) => RunHeader(Grids.Run) },
+    new CliCommand("arranging", "Measure a grid that sorts and filters a million rows, and changes of sorted rows") { new CommandUsage(), new HelpOption(), (_, _) => RunHeader(Grids.RunArranging) },
+    new CliCommand("open-trees", "Measure a tree with up to a million open rows") { new CommandUsage(), new HelpOption(), (_, _) => RunHeader(OpenTrees.Run) },
     new CliCommand("texts", "Measure text layout and rendering") { new CommandUsage(), new HelpOption(), (_, _) => RunHeader(Texts.Run) },
     new CliCommand("editor", "Measure document editor operations") { new CommandUsage(), new HelpOption(), (_, _) => RunHeader(Editors.Run) },
     new CliCommand("trees", "Measure tree view operations") { new CommandUsage(), new HelpOption(), (_, _) => RunHeader(Trees.Run) },

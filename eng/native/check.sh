@@ -223,7 +223,7 @@ unused_by_counter=(
   TreeView
   TreeSource
   TreeRow
-  TreeFailureRow
+  TreeWaitingRow
   LazyItems
   TreeShape
   Breadcrumb
