@@ -654,6 +654,91 @@ public sealed class HostingTests
         CollectionAssert.AreEqual(new[] { "Activate Modal" }, test.Platform.Log);
     }
 
+    /// <summary>A click on a title that the system draws makes the owner active, and no press comes. The keys would go to the owner, which does nothing with them.</summary>
+    [TestMethod]
+    public void OwnerOfAModalWindow_GivesTheKeyboardOn()
+    {
+        var first = new Window("First");
+        using var test = Start(new ScriptedPlatform(), first);
+        var modal = new Window("Modal") { Owner = first, IsModal = true };
+        var last = new Window("Last") { Owner = modal, IsModal = true };
+        Application.Current.Show(modal);
+        Application.Current.Show(last);
+        test.Turn();
+        for (var i = 0; i < 2; i++)
+        {
+            test.Platform.Log.Clear();
+            ChangeState(i, WindowState.Active);
+            CollectionAssert.AreEqual(new[] { "Activate Last" }, test.Platform.Log, "The one that waits for no other.");
+
+            // The system has refused it.
+            ChangeState(i, WindowState.Active | WindowState.Maximized);
+            test.Turn();
+            Assert.HasCount(1, test.Platform.Log);
+            ChangeState(i, WindowState.None);
+        }
+
+        test.Platform.Log.Clear();
+        ChangeState(2, WindowState.Active);
+        last.Close();
+        modal.Close();
+        test.Turn();
+        test.Platform.Log.Clear();
+        ChangeState(0, WindowState.Active);
+        Assert.IsEmpty(test.Platform.Log);
+
+        void ChangeState(int window, WindowState state)
+        {
+            test.Platform.Windows[window].Sink.StateChanged(state);
+            test.Turn();
+        }
+    }
+
+    /// <summary>The thread of the application can be late. To activate a window would take the user out of the other application.</summary>
+    [TestMethod]
+    public void OwnerOfAModalWindow_LeavesTheUserInAnotherApplication()
+    {
+        var first = new Window("First");
+        using var test = Start(new ScriptedPlatform(), first);
+        Application.Current.Show(new Window("Modal") { Owner = first, IsModal = true });
+        test.Turn();
+        test.Platform.Log.Clear();
+        test.Window.Sink.StateChanged(WindowState.Active);
+        test.Window.Sink.StateChanged(WindowState.None);
+        test.Turn();
+        Assert.IsEmpty(test.Platform.Log);
+    }
+
+    /// <summary>The user can minimize a modal window: the system makes the owner active then. A click there brings the window back, and so does the wish to close the owner.</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void OwnerOfAModalWindow_BringsItBackWhenItIsMinimized(bool closes)
+    {
+        var first = new Window("First");
+        using var test = Start(new ScriptedPlatform(), first);
+        var modal = new Window("Modal") { Owner = first, IsModal = true };
+        Application.Current.Show(modal);
+        test.Turn();
+        test.Platform.Windows[1].Sink.StateChanged(WindowState.Hidden | WindowState.Maximized);
+        test.Turn();
+        test.Platform.Log.Clear();
+        test.Window.Sink.StateChanged(WindowState.Active);
+        test.Turn();
+        Assert.IsEmpty(test.Platform.Log);
+        if (closes)
+        {
+            test.Window.Sink.CloseRequested(CloseReason.User);
+        }
+        else
+        {
+            test.Window.Sink.Input(new InputEvent { Kind = InputEventKind.PointerPressed, Position = new PointF64(10, 10), Button = PointerButton.Left });
+        }
+
+        test.Turn();
+        CollectionAssert.AreEqual(new[] { "State Maximized", "Activate Modal" }, test.Platform.Log);
+    }
+
     [TestMethod]
     public void RunThatOpensAWindow_IsNoError()
     {

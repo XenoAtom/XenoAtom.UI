@@ -183,6 +183,7 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
     {
         private int _frames;
         private int _updates;
+        private int _activations;
         private StrongBox<TextInputRequest>? _textRequest;
 
         public SdlWindow Inner { get; set; } = null!;
@@ -192,6 +193,9 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
 
         /// <summary>Gets how often the application has asked for another size, title or limit.</summary>
         public int Updates => Volatile.Read(ref _updates);
+
+        /// <summary>Gets how often the framework has asked the system to make this the active window.</summary>
+        public int Activations => Volatile.Read(ref _activations);
 
         /// <summary>Gets the size of the first frame that the window has shown.</summary>
         public SizeF64? FirstFrame { get; private set; }
@@ -226,7 +230,12 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
 
         public void SetSize(SizeF64 size) => Inner.SetSize(size);
 
-        public void Activate() => Inner.Activate();
+        public void Activate()
+        {
+            Inner.Activate();
+            Interlocked.Increment(ref _activations);
+            Count();
+        }
 
         public IPlatformWindow? FindWindow(PointF64 position, out PointF64 place)
         {

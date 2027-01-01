@@ -355,6 +355,30 @@ public partial class Window
         }
     }
 
+    /// <summary>Gives this window the keyboard, which the system has given to one that waits for it. The user can have gone to another application meanwhile, and stays there.</summary>
+    private void ActivateInsteadOf(Window other)
+    {
+        if (_place is null && other.View is { } view)
+        {
+            View?.ActivateInsteadOf(view);
+        }
+        else
+        {
+            Activate();
+        }
+    }
+
+    /// <summary>Shows the user the window that must be closed first, also when it is minimized.</summary>
+    private void BringBack()
+    {
+        if ((Bind.ShownState.Peek() & WindowState.Hidden) != 0)
+        {
+            State &= ~WindowState.Hidden;
+        }
+
+        Activate();
+    }
+
     /// <summary>The window system hands over the wish to close the window.</summary>
     internal void RequestCloseBySystem(CloseReason reason)
     {
@@ -366,7 +390,7 @@ public partial class Window
 
         if (reason == CloseReason.User && (GetModalWindow() ?? Inner?.FindModal(this)) is { } modal)
         {
-            modal.Activate();
+            modal.BringBack();
             return;
         }
 
@@ -480,6 +504,12 @@ public partial class Window
         finally
         {
             Inner?.UpdateStates();
+            if ((state & ~old & WindowState.Active) != 0 && _place is null && GetModalWindow() is { } modal && (modal.Bind.ShownState.Peek() & WindowState.Hidden) == 0)
+            {
+                // The user has clicked on the title of the system or has used a key of it, so no press comes here. This window would take the keys and do nothing with them. One that is
+                // minimized stays so: the system itself makes this window active when the user does that.
+                modal.ActivateInsteadOf(this);
+            }
         }
     }
 
