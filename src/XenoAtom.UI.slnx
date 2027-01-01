@@ -33,6 +33,7 @@
     <Project Path="../samples/Packing/Packing.csproj" />
     <Project Path="../samples/Settings/Settings.Desktop/Settings.Desktop.csproj" />
     <Project Path="../samples/Settings/Settings.Views/Settings.Views.csproj" />
+    <Project Path="../samples/Sheets/Sheets.Views/Sheets.Views.csproj" />
     <Project Path="../samples/Studio/Studio.csproj" />
     <Project Path="../samples/System/SystemApp.Desktop/SystemApp.Desktop.csproj" />
     <Project Path="../samples/System/SystemApp.Views/SystemApp.Views.csproj" />
@@ -41,6 +42,7 @@
   <Project Path="Editor.Tests/Editor.Tests.csproj" />
   <Project Path="Files.Tests/Files.Tests.csproj" />
   <Project Path="Settings.Tests/Settings.Tests.csproj" />
+  <Project Path="Sheets.Tests/Sheets.Tests.csproj" />
   <Project Path="SystemApp.Tests/SystemApp.Tests.csproj" />
   <Project Path="XenoAtom.UI.AccessKit.Tests/XenoAtom.UI.AccessKit.Tests.csproj" />
   <Project Path="XenoAtom.UI.AccessKit/XenoAtom.UI.AccessKit.csproj" />
