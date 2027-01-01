@@ -30,6 +30,27 @@ public abstract class CellRenderer : ControlRenderer<CellStrip>
         control.DrawCells(context, this);
     }
 
+    /// <summary>Draws what is behind the cells of a <see cref="CellGrid"/>, and behind those that are merged. It has to cover what is below it.</summary>
+    /// <param name="control">The cells.</param>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="place">The place.</param>
+    protected internal virtual void DrawGround(CellStrip control, DrawContext context, RectF64 place)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        context.Fill(place, control.Area == CellArea.Cells ? ThemeColor.Plate : ThemeColor.PlateLow);
+    }
+
+    /// <summary>Draws a line between the rows or the columns of a <see cref="CellGrid"/>.</summary>
+    /// <param name="control">The cells.</param>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="place">The place of the line, at the end of a row or a column.</param>
+    /// <param name="isEdge">Whether the cells on one side of it stay while those on the other side are scrolled.</param>
+    protected internal virtual void DrawGridLine(CellStrip control, DrawContext context, RectF64 place, bool isEdge)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        context.Fill(place, isEdge ? ThemeColor.LineStrong : ThemeColor.Line);
+    }
+
     /// <summary>Draws the ground of a cell. What belongs to a selected row and to the one under the pointer stays visible above it.</summary>
     /// <param name="control">The cells.</param>
     /// <param name="context">What it draws with.</param>

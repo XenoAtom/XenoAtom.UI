@@ -37,6 +37,14 @@ public sealed class CellWriterTests
         protected internal override string GetText(Bill item) => item.Line.ToString();
     }
 
+    /// <summary>A text whose style says what the column does not.</summary>
+    private sealed class StyledColumn(CellTextStyle style) : DataGridColumn<Bill>("Name")
+    {
+        protected internal override void Show(Bill item, in CellWriter cell) => cell.Text(item.Name, style);
+
+        protected internal override string GetText(Bill item) => item.Name;
+    }
+
     private static DataGrid<Bill, string> Create() => new(new BindableList<Bill>(s_bills), static bill => bill.Name)
     {
         Name = "Bills",
@@ -79,5 +87,26 @@ public sealed class CellWriterTests
         });
         var places = grid.Rows.Children.ToArray().OfType<DataGridRow>().First().Grid.Columns.Places!;
         Assert.AreEqual(places.Items[0].Width, places.Items[1].Width);
+    }
+
+    [TestMethod]
+    public void AStyledText_HasItsWeightAndItsSide()
+    {
+        var usual = Capture(new StyledColumn(default) { Width = Track.Fixed(150) });
+        var atTheEnd = Capture(new StyledColumn(default) { Width = Track.Fixed(150), Align = TextAlign.End });
+
+        // The style goes before the column.
+        Assert.IsTrue(atTheEnd.SequenceEqual(Capture(new StyledColumn(new CellTextStyle { Align = TextAlign.End }) { Width = Track.Fixed(150) })));
+        Assert.IsFalse(atTheEnd.SequenceEqual(usual));
+        Assert.IsFalse(usual.SequenceEqual(Capture(new StyledColumn(new CellTextStyle { Weight = 700 }) { Width = Track.Fixed(150) })));
+
+        static byte[] Capture(DataGridColumn<Bill> column)
+        {
+            using var app = new TestApplication(() => new Window("Test")
+            {
+                Content = new DataGrid<Bill, string>(new BindableList<Bill>(s_bills), static bill => bill.Name) { Columns = { column } },
+            });
+            return app.Capture(app.FindAll(Role.Row)[1].Bounds).Pixels.ToArray();
+        }
     }
 }

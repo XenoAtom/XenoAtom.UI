@@ -154,6 +154,13 @@ public sealed partial class ScrollViewer : Control
     /// </summary>
     internal Func<double, double>? GetWidthAcross { get; set; }
 
+    /// <summary>
+    /// Gets or sets the size of all that can be scrolled when nobody has to measure the content for it, or <see langword="null"/>. Then the content is as large as the viewport and does not move: its
+    /// parts follow the scroll.
+    /// </summary>
+    [Bindable(Kind = PropertyKind.Content)]
+    internal partial SizeF64? FixedExtent { get; set; }
+
     /// <summary>Gets or sets from which offset to which one the content has something to show, for the same list. It is empty for all others.</summary>
     [Bindable]
     internal partial (double Start, double End) MadeRows { get; set; }
@@ -215,6 +222,12 @@ public sealed partial class ScrollViewer : Control
 
         var (isHorizontal, isVertical) = ((Directions & ScrollDirections.Horizontal) != 0, (Directions & ScrollDirections.Vertical) != 0);
         var room = new SizeF64(context.Constraints.MaxWidth, context.Constraints.MaxHeight);
+        if (FixedExtent is { } all)
+        {
+            var beside = FindBars(room, all, isHorizontal, isVertical, context.Round(barSize));
+            return new SizeHints { Natural = new SizeF64(all.Width + beside.Width, all.Height + beside.Height), ShrinkX = 1, ShrinkY = 1 };
+        }
+
         var hints = context.Measure(_content, GetConstraints(new SizeF64(GetFirstWidth(room, isHorizontal, context.Round(barSize)), room.Height), isHorizontal, isVertical));
         var bars = FindBars(room, GetSize(hints.Natural, GetWidthBeside(room, hints.Natural, isVertical, context.Round(barSize))), isHorizontal, isVertical, context.Round(barSize));
         if (bars != default && NeedsRoom(isHorizontal, isVertical))
@@ -250,19 +263,17 @@ public sealed partial class ScrollViewer : Control
         if (Children.Length > 0 && _content is not null)
         {
             var (isHorizontal, isVertical) = ((Directions & ScrollDirections.Horizontal) != 0, (Directions & ScrollDirections.Vertical) != 0);
-            var natural = context.Measure(_content, GetConstraints(new SizeF64(GetFirstWidth(room, isHorizontal, context.Round(barSize)), room.Height), isHorizontal, isVertical)).Natural;
-            bars = FindBars(room, GetSize(natural, GetWidthBeside(room, natural, isVertical, context.Round(barSize))), isHorizontal, isVertical, context.Round(barSize));
-            viewport = new SizeF64(room.Width - bars.Width, room.Height - bars.Height);
-            if (bars != default && NeedsRoom(isHorizontal, isVertical))
+            if (FixedExtent is { } all)
             {
-                natural = context.Measure(_content, GetConstraints(viewport, isHorizontal, isVertical)).Natural;
+                bars = FindBars(room, all, isHorizontal, isVertical, context.Round(barSize));
+                viewport = new SizeF64(room.Width - bars.Width, room.Height - bars.Height);
+                extent = new SizeF64(Math.Max(all.Width, viewport.Width), Math.Max(all.Height, viewport.Height));
+                context.Arrange(_content, RectF64.FromSize(0, 0, viewport.Width, viewport.Height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
             }
-
-            natural = GetSize(natural, viewport.Width);
-            extent = new SizeF64(
-                isHorizontal ? Math.Max(natural.Width, viewport.Width) : viewport.Width,
-                isVertical ? Math.Max(natural.Height, viewport.Height) : viewport.Height);
-            context.Arrange(_content, RectF64.FromSize(0, 0, GetWidthAcross is null ? extent.Width : viewport.Width, extent.Height), HorizontalAlignment.Stretch, VerticalAlignment.Top);
+            else
+            {
+                (viewport, extent, bars) = ArrangeMeasured(context, barSize, isHorizontal, isVertical);
+            }
         }
 
         // As in each layout, the bar stands where a line ends.
@@ -431,6 +442,26 @@ public sealed partial class ScrollViewer : Control
 
     /// <summary>Gets whether nothing is below what a place shows. The largest offset is a difference, so its last bits can be others than those of the place.</summary>
     internal bool IsAtBottom(double offset) => FitsInto(PeekMaxOffset().Y, offset);
+
+    /// <summary>Gives a content its place that says itself how large it is.</summary>
+    private (SizeF64 Viewport, SizeF64 Extent, SizeF64 Bars) ArrangeMeasured(ArrangeContext context, double barSize, bool isHorizontal, bool isVertical)
+    {
+        var room = context.Bounds.Size;
+        var natural = context.Measure(_content!, GetConstraints(new SizeF64(GetFirstWidth(room, isHorizontal, context.Round(barSize)), room.Height), isHorizontal, isVertical)).Natural;
+        var bars = FindBars(room, GetSize(natural, GetWidthBeside(room, natural, isVertical, context.Round(barSize))), isHorizontal, isVertical, context.Round(barSize));
+        var viewport = new SizeF64(room.Width - bars.Width, room.Height - bars.Height);
+        if (bars != default && NeedsRoom(isHorizontal, isVertical))
+        {
+            natural = context.Measure(_content!, GetConstraints(viewport, isHorizontal, isVertical)).Natural;
+        }
+
+        natural = GetSize(natural, viewport.Width);
+        var extent = new SizeF64(
+            isHorizontal ? Math.Max(natural.Width, viewport.Width) : viewport.Width,
+            isVertical ? Math.Max(natural.Height, viewport.Height) : viewport.Height);
+        context.Arrange(_content!, RectF64.FromSize(0, 0, GetWidthAcross is null ? extent.Width : viewport.Width, extent.Height), HorizontalAlignment.Stretch, VerticalAlignment.Top);
+        return (viewport, extent, bars);
+    }
 
     private LayoutConstraints GetConstraints(SizeF64 room, bool isHorizontal, bool isVertical)
         => new(isHorizontal && GetWidthAcross is null ? double.PositiveInfinity : Math.Max(0, room.Width), isVertical ? double.PositiveInfinity : Math.Max(0, room.Height));

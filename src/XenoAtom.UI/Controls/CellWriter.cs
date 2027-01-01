@@ -19,6 +19,7 @@ public readonly ref struct CellWriter
     private readonly CellStrip _cells;
     private readonly CellRenderer? _renderer;
     private readonly DrawContext _context;
+    private readonly bool _isTextOnly;
 
     /// <summary>For the size of the cell.</summary>
     internal CellWriter(CellStrip cells) => _cells = cells;
@@ -31,12 +32,25 @@ public readonly ref struct CellWriter
         _context = context;
     }
 
+    /// <summary>For a text that goes over other cells. All else of its cell is there already.</summary>
+    internal CellWriter(CellStrip cells, CellRenderer renderer, DrawContext context, bool isTextOnly) : this(cells, renderer, context) => _isTextOnly = isTextOnly;
+
+    /// <summary>Gets what draws the parts of the cell, or <see langword="null"/> when they are not drawn.</summary>
+    private CellRenderer? Renderer => _isTextOnly ? null : _renderer;
+
     /// <summary>Gets the sizes of the theme, such as <see cref="ThemeSizes.Icon"/> for a <see cref="Drawing"/> that grows with the texts.</summary>
     public ThemeSizes Sizes => _cells.Sizes;
 
     /// <summary>Gives the cell a ground. Begin with it: it covers what is in the cell already. The mark of a selected row stays visible above it.</summary>
     /// <param name="color">The color, such as <see cref="ThemeColor.CautionSoft"/>. A text has to be readable on it in a light and in a dark theme.</param>
-    public void Fill(ThemeColor color) => _renderer?.DrawFill(_cells, _context, _cells.CellPlace, color);
+    public void Fill(ThemeColor color)
+    {
+        if (Renderer is { } renderer)
+        {
+            _cells.OnFilled();
+            renderer.DrawFill(_cells, _context, _cells.CellPlace, color);
+        }
+    }
 
     /// <summary>Draws thin lines at edges of the cell.</summary>
     /// <param name="edges">The edges.</param>
@@ -47,7 +61,7 @@ public readonly ref struct CellWriter
     /// <param name="edges">The edges.</param>
     /// <param name="color">The color.</param>
     /// <param name="line">What the lines look like.</param>
-    public void Border(CellEdges edges, ThemeColor color, CellLine line) => _renderer?.DrawBorder(_cells, _context, _cells.CellPlace, edges, color, line);
+    public void Border(CellEdges edges, ThemeColor color, CellLine line) => Renderer?.DrawBorder(_cells, _context, _cells.CellPlace, edges, color, line);
 
     /// <summary>Writes a text in the usual color. It is one line, and what has no room is an ellipsis.</summary>
     /// <param name="text">The text.</param>
@@ -71,6 +85,21 @@ public readonly ref struct CellWriter
         else
         {
             _cells.DrawText(_context, text, kind, unit: null, color);
+        }
+    }
+
+    /// <summary>Writes a text with a style of its own.</summary>
+    /// <param name="text">The text.</param>
+    /// <param name="style">How it looks, and what it does when it has no room.</param>
+    public void Text(ReadOnlySpan<char> text, in CellTextStyle style)
+    {
+        if (_renderer is null)
+        {
+            _cells.AddText(text, style);
+        }
+        else
+        {
+            _cells.DrawText(_context, text, style);
         }
     }
 
@@ -101,7 +130,7 @@ public readonly ref struct CellWriter
     {
         ArgumentNullException.ThrowIfNull(draw);
         var place = _cells.Take(size.Width, size.Height, Gap);
-        if (_renderer is not null)
+        if (Renderer is not null)
         {
             draw(_context, place, state);
         }
@@ -128,7 +157,7 @@ public readonly ref struct CellWriter
     {
         var size = _cells.Sizes.Lamp;
         var place = _cells.Take(size, size, Gap);
-        _renderer?.DrawLamp(_cells, _context, place, state);
+        Renderer?.DrawLamp(_cells, _context, place, state);
     }
 
     /// <summary>Shows an icon.</summary>
@@ -140,7 +169,7 @@ public readonly ref struct CellWriter
         ArgumentNullException.ThrowIfNull(icon);
         var size = _cells.Sizes.Icon;
         var place = _cells.Take(size, size, Gap);
-        if (_renderer is not null)
+        if (Renderer is not null)
         {
             _context.Icon(icon, place, _cells.IsEffectivelyEnabled ? color : ThemeColor.InkOff);
         }
@@ -153,7 +182,7 @@ public readonly ref struct CellWriter
     {
         var size = _cells.Sizes.Icon;
         var place = _cells.Take(size, size, Gap);
-        _renderer?.DrawCheck(_cells, _context, place, isOn, canChange);
+        Renderer?.DrawCheck(_cells, _context, place, isOn, canChange);
     }
 }
 

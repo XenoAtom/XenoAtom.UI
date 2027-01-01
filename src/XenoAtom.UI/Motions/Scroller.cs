@@ -53,8 +53,8 @@ internal sealed class Scroller : Run
     /// <summary>Gets the place in the scroll viewer in which the content is seen.</summary>
     public RectF64 Viewport => _viewer.Viewport;
 
-    /// <summary>Gets in which directions the content goes. One of a grid lets only its cells go to the side.</summary>
-    public SizeF64 ContentFactor => new(_viewer.GetWidthAcross is null ? 1 : 0, 1);
+    /// <summary>Gets in which directions the content goes. One of a grid lets only its cells go to the side, or in both directions.</summary>
+    public SizeF64 ContentFactor => _viewer.FixedExtent is not null ? default : new(_viewer.GetWidthAcross is null ? 1 : 0, 1);
 
     /// <summary>Gets the scroll viewer for a scene.</summary>
     public ref readonly SceneScroll Scroll => ref _scroll;

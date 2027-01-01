@@ -111,6 +111,11 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual CellRenderer GetCells(CellStrip cells) => TimbreCells.Default;
 
+    /// <summary>Gets the renderer of a <see cref="CellGrid"/>. Its cells have one of their own, see <see cref="GetCells"/>.</summary>
+    /// <param name="grid">The control.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<CellGrid> GetCellGrid(CellGrid grid) => TimbreCellGrid.Default;
+
     /// <summary>Gets what draws the header of a grid, below its titles.</summary>
     /// <param name="header">The header.</param>
     /// <returns>The renderer.</returns>

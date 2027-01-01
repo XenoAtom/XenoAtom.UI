@@ -47,6 +47,7 @@ var commandApp = new CommandApp("XenoAtom.UI.Benchmarks", "Measure what changes 
         (_, _) => RunHeader(Lists.Run)
     },
     new CliCommand("grids", "Measure a grid with a million rows and a thousand columns") { new CommandUsage(), new HelpOption(), (_, _) => RunHeader(Grids.Run) },
+    new CliCommand("cell-grid", "Measure a sheet with a million rows and a thousand columns") { new CommandUsage(), new HelpOption(), (_, _) => RunHeader(Grids.RunCellGrid) },
     new CliCommand("cell-axes", "Measure the rows of a sheet: finding, inserting, and merged cells") { new CommandUsage(), new HelpOption(), (_, _) => RunHeader(CellAxes.Run) },
     new CliCommand("arranging", "Measure a grid that sorts and filters a million rows, and changes of sorted rows") { new CommandUsage(), new HelpOption(), (_, _) => RunHeader(Grids.RunArranging) },
     new CliCommand("open-trees", "Measure a tree with up to a million open rows") { new CommandUsage(), new HelpOption(), (_, _) => RunHeader(OpenTrees.Run) },

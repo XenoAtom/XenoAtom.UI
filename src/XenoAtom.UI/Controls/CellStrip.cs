@@ -16,6 +16,9 @@ public abstract class CellStrip : Control
         VerticalAlignment = VerticalAlignment.Stretch;
     }
 
+    /// <summary>Gets which part of a <see cref="CellGrid"/> the cells are. Titles look different from the cells of a sheet.</summary>
+    public virtual CellArea Area => CellArea.Cells;
+
     /// <summary>Gets whether the cells are selected together, as those of a selected row are.</summary>
     public virtual bool IsSelected => false;
 
@@ -54,6 +57,17 @@ public abstract class CellStrip : Control
 
     /// <summary>Gets the place of the cell that is drawn now.</summary>
     internal abstract RectF64 CellPlace { get; }
+
+    /// <summary>Hears that the cell that is drawn now has a ground.</summary>
+    internal virtual void OnFilled()
+    {
+    }
+
+    /// <summary>Adds the size of a text with a style to the one of the cell.</summary>
+    internal abstract void AddText(ReadOnlySpan<char> text, in CellTextStyle style);
+
+    /// <summary>Draws a text with a style in the room of the cell that is left.</summary>
+    internal abstract void DrawText(DrawContext context, ReadOnlySpan<char> text, in CellTextStyle style);
 
     /// <summary>Adds the width of a text to the one of the cell.</summary>
     internal abstract void AddText(ReadOnlySpan<char> text, TextKind kind, string? unit);

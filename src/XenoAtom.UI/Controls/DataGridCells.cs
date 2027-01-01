@@ -428,6 +428,9 @@ public abstract partial class DataGridCells : CellStrip
 
     /// <inheritdoc/>
     internal override void DrawText(DrawContext context, ReadOnlySpan<char> text, TextKind kind, string? unit, ThemeColor color)
+        => DrawText(context, text, new CellTextStyle { Kind = kind, Color = color }, unit);
+
+    private void DrawText(DrawContext context, ReadOnlySpan<char> text, in CellTextStyle style, string? unit)
     {
         var after = unit is null ? null : GetUnit(unit);
         var unitWidth = after is null ? 0 : UnitGap + after.Width;
@@ -437,9 +440,9 @@ public abstract partial class DataGridCells : CellStrip
             return;
         }
 
-        var lines = GetLines(text, kind, room);
+        var lines = GetLines(text, style.Kind, room, style.Weight);
         var free = Math.Max(0, room - lines.Width);
-        var left = _room.Start + Columns.Bind.Places.Peek()!.Items[_index].Align switch
+        var left = _room.Start + (style.Align ?? Columns.Bind.Places.Peek()!.Items[_index].Align) switch
         {
             TextAlign.End => free,
             TextAlign.Center => free / 2,
@@ -447,7 +450,7 @@ public abstract partial class DataGridCells : CellStrip
         };
         var isOff = !IsEffectivelyEnabled;
         var top = (Bounds.Height - lines.Height) / 2;
-        DrawLines(context, lines, left, top, isOff ? ThemeColor.InkOff : color);
+        DrawLines(context, lines, left, top, isOff ? ThemeColor.InkOff : style.Color);
         if (after is not null)
         {
             // Both stand on the same line, also with styles of different sizes.
@@ -497,6 +500,16 @@ public abstract partial class DataGridCells : CellStrip
         }));
     }
 
+    /// <inheritdoc/>
+    internal override void AddText(ReadOnlySpan<char> text, in CellTextStyle style)
+    {
+        _needed += _needed > 0 ? CellWriter.Gap : 0;
+        _needed += GetLines(text, style.Kind, double.PositiveInfinity, style.Weight).Width;
+    }
+
+    /// <inheritdoc/>
+    internal override void DrawText(DrawContext context, ReadOnlySpan<char> text, in CellTextStyle style) => DrawText(context, text, style, unit: null);
+
     private void DrawLines(DrawContext context, TextLines lines, double left, double top, ThemeColor color)
     {
         // One line alone always starts at 0, also from right to left.
@@ -522,7 +535,7 @@ public abstract partial class DataGridCells : CellStrip
     }
 
     /// <summary>Gets the lines of the text of this cell. They are made anew only for another text or when there is too little room.</summary>
-    private TextLines GetLines(ReadOnlySpan<char> text, TextKind kind, double maxWidth) => Fill(ref GetCell(_index).Lines, text, kind, maxWidth);
+    private TextLines GetLines(ReadOnlySpan<char> text, TextKind kind, double maxWidth, int weight = 0) => Fill(ref GetCell(_index).Lines, text, kind, maxWidth, weight);
 
     private TextLines GetDetail(ReadOnlySpan<char> text, double maxWidth) => Fill(ref GetCell(_index).Detail, text, TextKind.Caption, maxWidth);
 
@@ -558,9 +571,10 @@ public abstract partial class DataGridCells : CellStrip
         return column.UnitLines;
     }
 
-    private TextLines Fill(ref TextLines? lines, ReadOnlySpan<char> text, TextKind kind, double maxWidth)
+    private TextLines Fill(ref TextLines? lines, ReadOnlySpan<char> text, TextKind kind, double maxWidth, int weight = 0)
     {
-        var style = Sizes.GetText(kind);
+        var style = Sizes.GetText(kind == TextKind.Inherited ? TextKind.Body : kind);
+        style = weight > 0 ? style with { Weight = weight } : style;
         style = style.IsCapitals ? style with { Language = UIStrings.Of(this).Language } : style;
         var look = new TextLook(style) { Rules = new TextRules { Wrapping = TextWrapping.NoWrap, MaxLines = 1, Trimming = TextTrimming.End } };
         maxWidth += RoundingTolerance / SystemWindow!.Scale;
