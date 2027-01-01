@@ -27,6 +27,17 @@ new ComputedVisual(() => new VStack(
 
 A function in a text is the cheapest way to show a value. It does not even create a string.
 
+## Where the speed comes from
+
+XenoAtom.UI is powered by [XenoAtom.Drawing](https://xenoatom.github.io/drawing/), a 2D engine for .NET. The two share the work:
+
+| | What it saves |
+| :--- | :--- |
+| **XenoAtom.UI** | Runs only the functions whose values have changed, and records only those controls again |
+| **XenoAtom.Drawing** | [Draws only the area that has changed](https://xenoatom.github.io/drawing/docs/redraw/), and keeps shapes, letters and images on the GPU |
+
+Both allocate nothing in the steady state: after the first frames, when the caches are warm. The [benchmarks](https://xenoatom.github.io/drawing/docs/benchmarks/) of XenoAtom.Drawing compare it with Skia in 23 scenes, also those where it is slower.
+
 ## Compute something once
 
 Several places need the same result? Put it into a `Computed<T>`:
@@ -58,6 +69,8 @@ It only runs again when `songs` or `query` has changed, no matter how many place
 - **LINQ and lambdas that capture something.** Use a loop, or a `static` lambda.
 - **Strings.** Let a `TextBlock` show the text, or write it with `UIText`.
 - **Paths and other large objects.** Create them once, and keep them in a field.
+
+What a shape, a layer or a blur costs is in [Speed and memory](https://xenoatom.github.io/drawing/docs/performance/) of XenoAtom.Drawing.
 
 ## Check it in a test
 

@@ -100,6 +100,22 @@ public sealed partial class SkillTests
         CodeTests.Check(Skills.Where(skill => skill != Entry && !text.Contains($"`{skill}`", StringComparison.Ordinal)).Select(static skill => $"skills/{Entry}/SKILL.md does not name {skill}"));
     }
 
+    /// <summary>An agent with the MCP server learns from it which skills there are, and installs them as the guide says.</summary>
+    [TestMethod]
+    public void TheServer_NamesAllSkills()
+    {
+        var text = Repository.Read("src/XenoAtom.UI.Mcp.Tool/Program.cs");
+        CodeTests.Check(Skills.Where(skill => skill != Entry && !text.Contains($"- {skill}: ", StringComparison.Ordinal)).Select(static skill => $"ToolServer.Instructions does not name {skill}"));
+        CodeTests.Check(SkillName.Matches(text).Select(static name => name.Groups[1].Value).Except(Skills).Select(static skill => $"ToolServer.Instructions names {skill}, which is no skill"));
+
+        var guide = Repository.Read("site/docs/agents.md");
+        foreach (var part in new[] { "dnx --yes --prerelease dotnet-package-skills install", "--destination .claude/skills", "https://xenoatom.github.io/ui/llms.txt" })
+        {
+            Assert.Contains(part, guide);
+            Assert.Contains(part, text);
+        }
+    }
+
     /// <summary>A sample comes from the gallery, so the repository has it once. Without its name in a reference no agent finds it.</summary>
     [TestMethod]
     public void Samples_AreNamedByAReference()
@@ -161,6 +177,9 @@ public sealed partial class SkillTests
         await process.WaitForExitAsync();
         Assert.AreEqual(0, process.ExitCode, output);
     }
+
+    [GeneratedRegex("^ +- (xenoatom-ui[a-z-]*): ", RegexOptions.Multiline)]
+    private static partial Regex SkillName { get; }
 
     [GeneratedRegex(@"\A---\nname: (?<name>\S+)\ndescription: (?<description>\S[^\n]*)\n---\n")]
     private static partial Regex FrontMatter { get; }

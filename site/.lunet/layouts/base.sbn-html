@@ -71,6 +71,7 @@ layout: _default
     <div>
       <p class="wordmark">XenoAtom<b>.UI</b></p>
       <p>A part of <a href="https://xenoatom.github.io">XenoAtom</a>, under the <a href="https://github.com/XenoAtom/XenoAtom.UI/blob/main/license.txt">BSD-2-Clause license</a>.</p>
+      <p>Powered by <a href="https://xenoatom.github.io/drawing/">XenoAtom.Drawing</a>.</p>
     </div>
     <p class="site-footer-legal">{{site.footer_ownership_html}} {{site.footer_content_license_html}} {{site.footer_site_generator_html}}</p>
   </footer>

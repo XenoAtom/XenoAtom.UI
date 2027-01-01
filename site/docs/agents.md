@@ -63,7 +63,7 @@ dotnet restore
 dnx --yes --prerelease dotnet-package-skills install
 ```
 
-This copies them to `.agents/skills/`, where many agents look. Claude Code has another folder, so add `--destination .claude/skills`. Run it again after an update of the packages, and the skills fit the new version.
+This copies them to `.agents/skills/`, where many agents look. Claude Code has another folder, so add `--destination .claude/skills`. Run it again after an update of the packages, and the skills fit the new version. An agent with the MCP server above learns about the skills from it, and how to install them.
 
 | Package | Skill | For |
 | :--- | :--- | :--- |

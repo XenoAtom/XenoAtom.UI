@@ -31,6 +31,10 @@ public class ProcessTests
             var client = await McpClient.CreateAsync(CreateTransport(folder), cancellationToken: TestContext.CancellationToken);
             await using (client)
             {
+                var instructions = client.ServerInstructions ?? "";
+                Assert.Contains("Start with xenoatom-ui,", instructions);
+                Assert.IsLessThanOrEqualTo(2048, instructions.Length, "Some programs cut the rest");
+
                 var tools = await client.ListToolsAsync(cancellationToken: TestContext.CancellationToken);
                 Assert.AreEqual("app_list, app_start, app_stop, ui_tree, ui_find, ui_get, ui_cells, ui_screenshot, ui_act, ui_set, ui_input, ui_look, ui_wait, ui_explain, ui_messages, ui_record, ui_test", string.Join(", ", tools.Select(static tool => tool.Name)));
 
