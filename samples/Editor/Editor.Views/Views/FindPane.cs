@@ -270,7 +270,9 @@ internal sealed class FindPane : IDisposable
         var tree = Tree = new TreeView<FoundItem, string>(search.Files, static item => item.Key, static item => item is FoundFile file ? file.Lines : null)
         {
             ItemContent = (item, _) => CreateRow(item),
-            EndContent = static (item, _) => new TextBlock(() => item.Value is FoundFile file ? $"{file.Count}" : "") { Kind = TextKind.Numeric, Color = ThemeColor.InkFaint },
+
+            // A screen reader has the count already, in the text of the item.
+            EndContent = static (item, _) => new TextBlock(() => item.Value is FoundFile file ? $"{file.Count}" : "") { Name = "", Kind = TextKind.Numeric, Color = ThemeColor.InkFaint },
             Name = "What was found",
             ItemText = static item => item is FoundFile file ? VisibleText.Of($"{file.Name}, {(file.Folder.Length > 0 ? $"{file.Folder}, " : "")}{EditorContext.GetCount(file.Count, "match", "matches")}") : VisibleText.OfLines($"{((FoundLine)item).Index + 1}: {((FoundLine)item).Text}"),
             ItemActions =

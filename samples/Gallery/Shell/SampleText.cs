@@ -13,6 +13,6 @@ internal static class SampleText
         using var stream = typeof(SampleText).Assembly.GetManifestResourceStream(file) ?? throw new ArgumentException($"There is no sample {file}.", nameof(file));
         using var reader = new StreamReader(stream);
         var text = reader.ReadToEnd().ReplaceLineEndings("\n");
-        return text[text.IndexOf("internal static class", StringComparison.Ordinal)..].TrimEnd();
+        return text[text.IndexOf("internal static ", StringComparison.Ordinal)..].TrimEnd();
     }
 }
