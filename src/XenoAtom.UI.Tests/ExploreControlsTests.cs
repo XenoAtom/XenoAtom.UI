@@ -140,6 +140,11 @@ public sealed class ExploreControlsTests
         }.CanMoveItems(static (branch, _) => branch.Key % 4 != 1).SelectionMode(() => (SelectionMode)(count.Value % 3)).ShowsLines(() => count.Value % 2 == 1).MarkedText(() => count.Value % 3 == 0 ? "an" : null);
         branchTree.ActivatesOnClick(() => count.Value % 5 == 0);
 
+        // What the cells of one column are.
+        var mixedText = new TextColumn<int>("Text", static row => $"Mixed {row}") { Write = (_, text) => log.Text = text };
+        var mixedNumber = new NumberColumn<int, int>("Number", row => row + count.Value) { Write = (_, value) => count.Value = Math.Abs(value % 100) };
+        var mixedCheck = new CheckColumn<int>("Check", _ => isOn.Value) { Write = (_, value) => isOn.Value = value };
+
         // The same items with columns, where a filter keeps the parents in some of the states.
         var twigGrid = new DataGrid<Twig, int>(twigs, static twig => twig.Key, static twig => twig.Children)
         {
@@ -149,10 +154,10 @@ public sealed class ExploreControlsTests
             Columns =
             {
                 new TextColumn<Twig>("Name", static twig => $"Twig {twig.Key}") { Icon = static twig => twig.Key % 3 == 0 ? null : Icons.Folder, Width = Track.Share(1), Write = (_, text) => log.Text = text },
-                new NumberColumn<Twig, int>("Size", twig => (twig.Key * 7 % 10) + count.Value),
+                new NumberColumn<Twig, int>("Size", static twig => twig.Key * 7 % 10) { Summary = NumberSummary.Average },
                 new CheckColumn<Twig>("Open", static twig => twig.Key % 2 == 0),
             },
-        }.ShowsFilters(() => count.Value % 2 == 0).FrozenColumns(() => count.Value % 2).FilterMode(() => (TreeFilterMode)(count.Value / 2 % 2));
+        }.ShowsFooter(() => count.Value % 3 != 1).ShowsFilters(() => count.Value % 2 == 0).FrozenColumns(() => count.Value % 2).FilterMode(() => (TreeFilterMode)(count.Value / 2 % 2));
         twigGrid.SelectionMode(() => (SelectionMode)(count.Value % 3)).OnActivated(_ => count.Value++);
         twigGrid.Bind.ItemFilter.BindTo(new Computed<Func<Twig, bool>?>(() => count.Value % 4 == 1 ? static twig => twig.Key % 4 == 2 : null));
         twigGrid.Bind.TreeColumn.BindTo(new Computed<DataGridColumn?>(() => count.Value % 5 == 3 ? twigGrid.Columns[count.Value % 3] : null));
@@ -395,15 +400,19 @@ public sealed class ExploreControlsTests
                     Name = "Grid",
                     Width = 300,
                     Height = 140,
+                    RowFill = static row => row % 3 == 0 ? ThemeColor.CautionSoft : null,
                     Columns =
                     {
-                        new TextColumn<int>("Text", static row => $"Text {row}") { Width = Track.Share(1), Write = (_, text) => log.Text = text, Validate = static text => text.Length > 9 ? "Too long" : null },
-                        new LampColumn<int>("Lamp", static row => (LampState)(row % 5), static row => $"Lamp {row}"),
-                        new NumberColumn<int, int>("Number", row => row + count.Value) { Unit = "s", Write = (_, value) => count.Value = Math.Abs(value % 100), HasValue = static row => row % 4 != 3 },
+                        new TextColumn<int>("Text", static row => $"Text {row}") { Width = Track.Share(1), Footer = () => $"{count.Value} times", Write = (_, text) => log.Text = text, Validate = static text => text.Length > 9 ? "Too long" : null },
+                        new LampColumn<int>("Lamp", static row => (LampState)(row % 5), static row => $"Lamp {row}") { Group = "Two of them" },
+                        new NumberColumn<int, int>("Number", row => row + count.Value) { Group = "Two of them", Unit = "s", Write = (_, value) => count.Value = Math.Abs(value % 100), HasValue = static row => row % 4 != 3 },
+                        new MixedColumn<int>("Mixed", row => (row % 4) switch { 0 => mixedText, 1 => mixedNumber, 2 => mixedCheck, _ => null }),
+                        new NumberColumn<int, int>("Twice", static row => row * 2) { Summary = NumberSummary.Sum, HasValue = static row => row % 3 != 0 },
                         new CheckColumn<int>("Check", row => row % 2 == 0 ? isOn.Value : isOpen.Value) { Write = (row, value) => (row % 2 == 0 ? isOn : isOpen).Value = value },
                         new VisualColumn<int>("Act", row => new Button("Add").Name(() => $"Add {row.Value}").Click(() => count.Value++), static _ => "") { Priority = 1 },
                     },
-                }.ShowsFilters(() => count.Value % 2 == 1).FrozenColumns(() => count.Value % 3).SelectionMode(() => (SelectionMode)(count.Value % 3)),
+                }.ShowsFilters(() => count.Value % 2 == 1).FrozenColumns(() => count.Value % 3).FrozenColumnsAtEnd(() => count.Value / 3 % 3).ShowsFooter(() => count.Value % 4 > 1)
+                    .SelectionMode(() => (SelectionMode)(count.Value % 3)),
                 new WrapStack(
                     tree,
                     branchTree,
