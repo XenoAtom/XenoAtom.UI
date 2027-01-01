@@ -23,28 +23,21 @@ internal static class GalleryToolChecks
             throw new CheckSkippedException("Build src/XenoAtom.UI.Gallery in Release first.");
         }
 
-        var (exitCode, error) = Run(new ProcessStartInfo("dotnet", [library, "--page", "Nope"]));
+        var (exitCode, error) = Run(new ProcessStartInfo("dotnet", [library, "nope"]));
         CheckRun.AreEqual(1, exitCode);
-        CheckRun.IsTrue(error.Contains("Unknown page", StringComparison.Ordinal));
-
-        // Who writes this wants no agent.
-        foreach (var option in new[] { "--agent=false", "--agent:false", "-agent=0", "/agent:no" })
-        {
-            (exitCode, error) = Run(new ProcessStartInfo("dotnet", [library, option]));
-            CheckRun.AreEqual(1, exitCode);
-            CheckRun.IsTrue(error.Contains("has no value", StringComparison.Ordinal));
-        }
+        CheckRun.IsTrue(error.Contains("There is no page", StringComparison.Ordinal));
 
         // A folder of its own: other apps with an endpoint run on this computer.
         var folder = Directory.CreateTempSubdirectory("xaui-gallery-").FullName;
         try
         {
-            string[] arguments = options.IsSoftware ? ["--software"] : [];
+            var arguments = options.RendererArguments;
 
             // dnx runs it with dotnet, and "dotnet tool install" makes a program of it.
             StartsApart(new ProcessStartInfo("dotnet", [library, "--agent", .. arguments]), folder);
             StartsApart(new ProcessStartInfo(Path.ChangeExtension(library, OperatingSystem.IsWindows() ? ".exe" : null), ["--agent", .. arguments]), folder);
-            NobodyListensByDefault(new ProcessStartInfo("dotnet", [library, $"--starter={Word}", .. arguments]), folder);
+            NobodyListens(new ProcessStartInfo("dotnet", [library, $"--starter={Word}", .. arguments]), folder);
+            NobodyListens(new ProcessStartInfo("dotnet", [library, $"--starter={Word}", "--agent=false", .. arguments]), folder);
             EndsWithTheFirstProcess(new ProcessStartInfo("dotnet", [library, $"--starter={Word}", .. arguments]));
         }
         finally
@@ -81,7 +74,7 @@ internal static class GalleryToolChecks
     }
 
     /// <summary>Plays the first of the two processes.</summary>
-    private static void NobodyListensByDefault(ProcessStartInfo start, string folder)
+    private static void NobodyListens(ProcessStartInfo start, string folder)
     {
         start.Environment[RunningApp.FolderVariable] = folder;
         start.RedirectStandardInput = true;

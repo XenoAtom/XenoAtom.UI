@@ -14,10 +14,10 @@ namespace XenoAtom.UI.Sdl.Checks;
 /// <summary>An app with <see cref="Desktop.Default"/> shows its windows without a driver for Vulkan, and after one that has failed.</summary>
 internal static class DriverChecks
 {
-    /// <summary>The argument with which this program is the app. With <see cref="LosesArgument"/> its driver works at first.</summary>
-    public const string AppArgument = "driver-app";
+    /// <summary>The command with which this program is the app. With <see cref="LosesArgument"/> its driver works at first.</summary>
+    public const string AppCommand = "driver-app";
 
-    public const string LosesArgument = "--loses";
+    public const string LosesArgument = "--loses-driver";
 
     public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("no-driver", static _ => RunsWithoutADriver()), ("no-opengl", static _ => RunsWithoutOpenGL()), ("driver-lost-app", RunsAfterItsDriver), ("driver-lost", GoesOnAfterTheDriver), ("gpu-replaced", GoesOnWithTheNextGpu)];
 
@@ -100,7 +100,7 @@ internal static class DriverChecks
         EndsWithTheCpu(start);
     }
 
-    private static ProcessStartInfo CreateStart() => new(Environment.ProcessPath!) { RedirectStandardOutput = true, ArgumentList = { typeof(DriverChecks).Assembly.Location, "--app", AppArgument } };
+    private static ProcessStartInfo CreateStart() => new(Environment.ProcessPath!, [.. CheckOptions.OwnLibrary, AppCommand]) { RedirectStandardOutput = true };
 
     private static void SkipWithoutGpu(CheckOptions options)
     {

@@ -11,6 +11,7 @@ using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Testing;
+using XenoAtom.UI.Tools;
 
 namespace XenoAtom.UI.Tests;
 
@@ -106,9 +107,9 @@ public sealed class GalleryTests
 
     [TestMethod]
     [DataRow("Dark", "")]
-    [DataRow("Light", "--page Button --theme Aubade --accent Violet --density Compact")]
-    [DataRow("Contrast", "--page Looks --theme Marcato --rtl")]
-    [DataRow("Large", "--page TextBox --text 150 --skin Draft")]
+    [DataRow("Light", "Button --theme Aubade --accent Violet --density Compact")]
+    [DataRow("Contrast", "Looks --theme Marcato --right-to-left")]
+    [DataRow("Large", "TextBox --text-size 150 --skin Draft")]
     public void Window_LooksRight(string name, string args)
     {
         Assert.IsTrue(GalleryOptions.TryParse(args.Split(' ', StringSplitOptions.RemoveEmptyEntries), out var options, out var error), error);
@@ -456,14 +457,13 @@ public sealed class GalleryTests
     }
 
     [TestMethod]
-    [DataRow("--page", "--page")]
-    [DataRow("Button", "Button")]
-    [DataRow("--page Nothing", "--page")]
-    [DataRow("--theme 1", "--theme")]
-    [DataRow("--theme +1", "--theme")]
-    [DataRow("--skin -0", "--skin")]
-    [DataRow("--theme System,Nocturne", "--theme")]
-    [DataRow("--text 5000", "--text")]
+    [DataRow("--theme", "--theme")]
+    [DataRow("Nothing", "page")]
+    [DataRow("Button Slider", "Slider")]
+    [DataRow("--accent Pink", "accent")]
+    [DataRow("--theme Pink", "--theme")]
+    [DataRow("--frame None", "--frame")]
+    [DataRow("--text-size 5000", "--text-size")]
     [DataRow("--color red", "--color")]
     public void WrongOptions_AreSaid(string args, string expectedFragment)
     {
@@ -474,8 +474,8 @@ public sealed class GalleryTests
     [TestMethod]
     public void Options_AreRead()
     {
-        Assert.IsTrue(GalleryOptions.TryParse(["--page", "textbox", "--theme", "aubade", "--accent", "green", "--speed", "50", "--motion", "less", "--still", "--softscroll", "--software", "--rtl"], out var options, out _));
-        Assert.AreEqual(new GalleryOptions { Page = "Text box", Theme = ThemeChoice.Aubade, Accent = "Green", Speed = 50, Motion = MotionChoice.Less, MovesControls = false, HasSoftScrolling = true, IsSoftware = true, IsRightToLeft = true }, options);
+        Assert.IsTrue(GalleryOptions.TryParse(["textbox", "--theme", "aubade", "--accent", "green", "--speed", "50", "--motion", "less", "--no-control-motion", "--soft-scroll", "--renderer", "software", "--right-to-left"], out var options, out _));
+        Assert.AreEqual(new GalleryOptions { Page = "Text box", Theme = ThemeChoice.Aubade, Accent = "Green", Speed = 50, Motion = MotionChoice.Less, MovesControls = false, HasSoftScrolling = true, Renderer = RendererKind.Software, IsRightToLeft = true }, options);
     }
 
     [TestMethod]

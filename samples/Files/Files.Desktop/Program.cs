@@ -10,6 +10,7 @@ using XenoAtom.UI;
 using XenoAtom.UI.AccessKit;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Sdl;
+using XenoAtom.UI.Tools;
 #if DEBUG
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
@@ -17,23 +18,23 @@ using XenoAtom.UI.Mcp;
 #endif
 
 Desktop.UseParentConsole();
-var (isPractice, isSoftware, folder) = (false, false, (string?)null);
+var (isPractice, renderer, folder) = (false, RendererKind.Default, (string?)null);
 
-var commandApp = new CommandApp("files", "File manager sample application.")
+var commandApp = new CommandApp("files", "Sample file manager")
 {
     new CommandUsage(),
     "",
     "Options:",
-    { "practice", "Opens a sample disk in memory.", _ => isPractice = true },
-    { "software", "Draws with the CPU.", _ => isSoftware = true },
+    { "practice", "Play a disk in memory, so your files are safe", (bool v) => isPractice = v },
+    { "r|renderer=", $"Draw with {{RENDERER}}: {EnumWrapper<RendererKind>.Names}", (EnumWrapper<RendererKind> v) => renderer = v },
     new HelpOption(),
     "",
     "Arguments:",
-    { "<folder>?", "The folder to open.", v => folder = v, Validate.DirectoryExists(), false },
+    { "<folder>?", "Folder to open", v => folder = v, Validate.DirectoryExists() },
     (_, _) =>
     {
         var info = new ApplicationInfo { AppId = "io.xenoatom.ui.samples.files", Name = "Files" };
-        Application.Run((isSoftware ? Desktop.Software : Desktop.Default).WithScreenReaders(), info, () =>
+        Application.Run(renderer.CreatePlatform().WithScreenReaders(), info, () =>
         {
             var application = Application.Current;
 #if DEBUG

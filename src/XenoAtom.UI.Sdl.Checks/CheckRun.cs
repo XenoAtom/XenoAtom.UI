@@ -6,11 +6,21 @@ using System.Diagnostics;
 using XenoAtom.UI.AccessKit;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Inspection;
+using XenoAtom.UI.Tools;
 
 namespace XenoAtom.UI.Sdl.Checks;
 
-internal sealed record CheckOptions(string Name, bool IsSoftware, string? Pictures)
+internal sealed record CheckOptions(string Name, RendererKind Renderer, string? Pictures)
 {
+    /// <summary>Gets whether the CPU draws.</summary>
+    public bool IsSoftware => Renderer == RendererKind.Software;
+
+    /// <summary>Gets the options with which an app in another process draws as this check does.</summary>
+    public string[] RendererArguments => [$"--renderer={Renderer}"];
+
+    /// <summary>Gets what comes before the arguments when <see cref="Environment.ProcessPath"/> starts once more: the library when it is dotnet, and nothing for a program of its own.</summary>
+    public static string[] OwnLibrary => Path.GetFileNameWithoutExtension(Environment.ProcessPath) == "dotnet" ? [typeof(CheckOptions).Assembly.Location] : [];
+
     /// <summary>Gets what draws the frames, for a check that wants something else than all the others.</summary>
     public WindowSurfaces? Surfaces { get; init; }
 

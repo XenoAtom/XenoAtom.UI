@@ -9,44 +9,44 @@ using XenoAtom.UI;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Inspection;
 using XenoAtom.UI.LongRuns;
-using XenoAtom.UI.Sdl;
 using XenoAtom.UI.Testing;
+using XenoAtom.UI.Tools;
 
 // Plays random actions for hours, and looks each minute whether something grows or stays that should be gone.
-var (minutes, seed, host, file, only, stepFile, holds) = (10.0, 1, "offline", (string?)null, (string?)null, (string?)null, false);
+var (minutes, seed, renderer, file, only, stepFile, holds) = (10.0, 1, (RendererKind?)null, (string?)null, (string?)null, (string?)null, false);
 
-var commandApp = new CommandApp("XenoAtom.UI.LongRuns", "Plays random actions for hours and looks for growth or leaks.")
+var commandApp = new CommandApp("XenoAtom.UI.LongRuns", "Play random actions for hours, and look for what grows")
 {
     new CommandUsage(),
     "",
     "Options:",
-    { "offline", "Runs without a window (default).", _ => host = "offline" },
-    { "software", "Runs in real windows drawn with the CPU.", _ => host = "software" },
-    { "vulkan", "Runs in real windows drawn with Vulkan.", _ => host = "vulkan" },
-    { "metal", "Runs in real windows drawn with Metal.", _ => host = "metal" },
-    new MutuallyExclusiveConstraint("offline", "software", "vulkan", "metal"),
-    { "minutes=", "Duration in {MINUTES} (default: 10).", (double v) => minutes = v, Validate.Positive<double>() },
-    { "seed=", "Random {SEED} (default: 1).", (int v) => seed = v },
-    { "world=", "Runs only the named {WORLD}.", v => only = v },
-    { "file=", "Writes minute-by-minute CSV metrics to {FILE}.", v => file = v },
-    { "steps=", "Writes played steps to {FILE}.", v => stepFile = v },
-    { "hold", "Keeps the process alive after a failure for dump inspection.", _ => holds = true },
+    { "r|renderer=", $"Play in real windows and draw with {{RENDERER}}: {EnumWrapper<RendererKind>.Names}. Without it there is no window", (EnumWrapper<RendererKind> v) => renderer = v },
+    { "minutes=", "Play for {MINUTES} (default: 10)", (double v) => minutes = v, Validate.Range(0.01, 100_000) },
+    { "seed=", "Choose the actions with the random {SEED} (default: 1)", (int v) => seed = v },
+    { "world=", "Play only this {WORLD}, such as Files", v => only = v, Validate.OneOf([.. Worlds.All.Select(static world => world.Name)]) },
+    { "numbers=", "Write the numbers of each minute to the CSV {FILE}", v => file = v },
+    { "steps=", "Write what was played to {FILE}", v => stepFile = v },
+    { "hold", "Keep the process after a failure, for a dump", (bool v) => holds = v },
     new HelpOption(),
+    "",
+    "Examples:",
+    "  XenoAtom.UI.LongRuns --minutes 180 --numbers numbers.csv",
+    "  XenoAtom.UI.LongRuns --renderer software --world Files",
     (_, _) =>
     {
         using var writer = file is null ? null : new StreamWriter(file);
         using var steps = stepFile is null ? null : new StreamWriter(stepFile);
-        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{host}, seed {seed}, {minutes} minutes"));
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{renderer?.ToString() ?? "No window"}, seed {seed}, {minutes} minutes"));
         var run = new LongRun(TimeSpan.FromMinutes(minutes), seed, only, writer ?? Console.Out, steps, holds);
         var text = new State<string>("Random actions are played in the other windows.");
-        if (host == "offline")
+        if (renderer is not { } kind)
         {
             using var app = new TestApplication(() => Worlds.CreateMain(text), new TestOptions { RecordFolder = null });
             return ValueTask.FromResult(run.Play(new OfflineStage(app)));
         }
 
         var result = 1;
-        var platform = new PostingPlatform(host switch { "metal" => Desktop.Metal, "vulkan" => Desktop.Vulkan, _ => Desktop.Software });
+        var platform = new PostingPlatform(kind.CreatePlatform());
         Application.Run(platform, () =>
         {
             var application = Application.Current;

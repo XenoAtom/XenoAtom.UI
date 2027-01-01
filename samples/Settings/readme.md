@@ -3,10 +3,10 @@
 An app for settings: a list of pages at the side with a search over everything, and a page for each group of settings. It adds no control to XenoAtom.UI.
 
 ```sh
-dotnet run --project samples/Settings/Settings.Desktop -- --page practice.network
+dotnet run --project samples/Settings/Settings.Desktop -- practice.network
 ```
 
-`--folder <folder>` keeps the files somewhere else than in the folder of the user, and `--software` draws with the CPU.
+`--settings-folder <folder>` keeps the files somewhere else than in the folder of the user, and `--renderer software` draws with the CPU.
 
 - **Look** and **Gallery** are real: they change this app, and the look with which the [gallery](../Gallery) opens the next time.
 - The **practice machine** is only in the memory. It answers slowly, its network asks whether the new address works, and the old one comes back when nobody says so.

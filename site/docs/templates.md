@@ -21,7 +21,7 @@ The gallery shows every control. Change its properties, try it with another them
 The terminal is free again when the window is open. Options go after `--`:
 
 ```sh
-dnx XenoAtom.UI.Gallery -- --page Button --theme Aubade
+dnx XenoAtom.UI.Gallery -- button --theme aubade
 dnx XenoAtom.UI.Gallery -- --help
 ```
 
