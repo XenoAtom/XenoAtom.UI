@@ -172,6 +172,7 @@ internal static class GuideShots
             app.PointerUp();
         }),
         Part("trees", new Example("trees", 1), steps: static app => app.Find(Role.TreeItem, "Projects").Expand()),
+        Part("trees-parts", new Example("trees", 3), 360, steps: static app => { app.Find(Role.TreeItem, "Low Tide").Expand(); app.Find(Role.TreeItem, "Draw the curve").Hover(); }),
         Part("tree-pages", new Example("trees", 4, ("Task.FromResult(new Page", "start > 0 ? new TaskCompletionSource<Page<Box>>().Task : Task.FromResult(new Page")), 420, 260, static app =>
         {
             app.Find(Role.TreeItem, "Archive").Expand();
@@ -324,9 +325,9 @@ internal static class GuideShots
 
     /// <summary>Creates something for the window behind a menu or a dialog.</summary>
     private static ListView<(string Name, int Memory), string> Services()
-        => new(new BindableList<(string Name, int Memory)>([("audio.engine", 212), ("audio.mixer", 96), ("network", 48), ("storage", 130)]), static service => service.Name, static service => new HStack(
-            new TextBlock(() => service.Value.Name).Grow(1), new TextBlock(() => $"{service.Value.Memory} MiB")))
-        { Name = "Services", Margin = new InsetsF64(12) };
+        => new(new BindableList<(string Name, int Memory)>([("audio.engine", 212), ("audio.mixer", 96), ("network", 48), ("storage", 130)]), static service => service.Name)
+        { ItemContent = static (service, _) => new HStack(
+            new TextBlock(() => service.Value.Name).Grow(1), new TextBlock(() => $"{service.Value.Memory} MiB")), Name = "Services", Margin = new InsetsF64(12) };
 
     private static Window Notes() => new("notes.txt")
     {
