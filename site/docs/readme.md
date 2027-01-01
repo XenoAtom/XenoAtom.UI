@@ -4,7 +4,7 @@ title: What is XenoAtom.UI?
 
 # What is XenoAtom.UI?
 
-XenoAtom.UI is a .NET framework for desktop apps. You write the interface in code, and the app runs on Windows, macOS and Linux.
+XenoAtom.UI is a high-performance reactive UI framework for desktop apps in .NET. You write the interface in code, and the app runs on Windows, macOS and Linux.
 
 ```csharp
 using XenoAtom.UI;
