@@ -18,8 +18,8 @@ internal abstract partial class GridColumns(ItemsView grid)
 
     private Computed<ColumnSet>? _set;
 
-    // Where the rows are scrolled to since items have come, gone or moved.
-    private (double Target, double Seen) _still;
+    // How often the user had scrolled when items have come, gone or moved.
+    private int _userScrolls;
 
     /// <summary>Gets the grid.</summary>
     public ItemsView Grid => grid;
@@ -69,7 +69,7 @@ internal abstract partial class GridColumns(ItemsView grid)
     /// <summary>Gets the width of all columns together in a room.</summary>
     public double GetTotal(double width) => Set.GetPlaces(width, grid.SystemWindow?.Scale ?? 1).Total;
 
-    /// <summary>Gets whether the cells of an item that is new in its row say how wide their columns are. They do not when it only came into view because somebody has scrolled.</summary>
+    /// <summary>Gets whether the cells of an item that is new in its row say how wide their columns are. They do not when it only came into view because the user has scrolled.</summary>
     public bool FollowsNewItems { get; private set; } = true;
 
     /// <summary>Finds the places again. The rows are made after this.</summary>
@@ -79,14 +79,11 @@ internal abstract partial class GridColumns(ItemsView grid)
     /// <param name="isOther">Whether items have come, gone or moved since the last time.</param>
     public void Update(double room, PointF64 offset, PointF64 seen, bool isOther)
     {
-        var still = (offset.Y, seen.Y);
-        if (isOther)
+        // When the app shows an item far away, its cells get the room that they need. Under the eyes of who scrolls no column moves.
+        var userScrolls = grid.ScrollPart.Scroller?.UserScrolls ?? 0;
+        if (isOther || userScrolls != _userScrolls)
         {
-            (FollowsNewItems, _still) = (true, still);
-        }
-        else if (still != _still)
-        {
-            FollowsNewItems = false;
+            (FollowsNewItems, _userScrolls) = (isOther, userScrolls);
         }
 
         using (Run.Untracked())
@@ -122,6 +119,9 @@ internal abstract partial class GridColumns(ItemsView grid)
             ? default
             : (first == places.Frozen ? 0 : places.Items[first].Left - places.FrozenWidth, end == places.Items.Length ? double.PositiveInfinity : places.Items[end - 1].Right + around);
     }
+
+    /// <summary>The user goes through the rows with the keys, so columns do not get wider because of items that come into view.</summary>
+    public void OnKey() => FollowsNewItems = false;
 
     /// <summary>Gets how much wider the columns before the first one that the user sees have become.</summary>
     private static double FindShift(ColumnPlaces? old, ColumnPlaces places, double seen)

@@ -5,6 +5,8 @@
 using System.Globalization;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Input;
 using XenoAtom.UI.Scenes;
 using XenoAtom.UI.Testing;
 
@@ -17,7 +19,7 @@ public sealed class DataGridWidthTests
     private const string Long = "A text that is much longer than all others";
 
     [TestMethod]
-    public void AScroll_ChangesNoWidth()
+    public void TheAppShowsAnItemFarAway_AndItsCellsHaveRoom()
     {
         var items = Items(1_000);
         items[500] = items[500] with { Text = Long };
@@ -27,6 +29,39 @@ public sealed class DataGridWidthTests
         grid.ScrollTo(500, Motion.None);
         app.Turn();
         app.Turn();
+        Assert.IsGreaterThan(before, Width(app, "Text"));
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void AScrollOfTheUser_ChangesNoWidth(bool withKeys)
+    {
+        var items = Items(1_000);
+        items[30] = items[30] with { Text = Long };
+        var grid = Create(items);
+        using var app = Show(grid);
+        var before = Width(app, "Text");
+        if (withKeys)
+        {
+            app.Run(() => grid.Focus());
+            for (var i = 0; i < 32; i++)
+            {
+                app.PressKey(Key.Down, KeyModifiers.None);
+            }
+        }
+        else
+        {
+            for (var i = 0; i < 400 && !IsLongInView(app); i++)
+            {
+                app.Send(new InputEvent { Kind = InputEventKind.PointerScrolled, Position = new PointF64(100, 150), Scroll = new ScrollDelta(0, 1) });
+                app.FinishMotion();
+            }
+        }
+
+        app.Turn();
+        app.Turn();
+        Assert.IsTrue(IsLongInView(app));
         Assert.IsTrue(app.FindAll(Role.Row).Count > 3);
         Assert.AreEqual(before, Width(app, "Text"), "The columns would jump under the eyes of who scrolls.");
 
@@ -175,7 +210,7 @@ public sealed class DataGridWidthTests
         var name = title.Name;
         title.Click();
         Assert.AreEqual(name, grid.Sorts.Single().Column!.Name);
-        app.PressKey(Input.Key.Home, Input.KeyModifiers.None);
+        app.PressKey(Key.Home, KeyModifiers.None);
 
         // The order of the children is the one of the columns, for Tab and for a screen reader.
         var names = app.FindAll(Role.ColumnHeader).Select(static title => int.Parse(title.Name![1..], CultureInfo.InvariantCulture)).ToArray();
@@ -184,6 +219,8 @@ public sealed class DataGridWidthTests
         // Nothing is left of what is scrolled away.
         Assert.IsLessThanOrEqualTo(30, names.Length);
     }
+
+    private static bool IsLongInView(TestApplication app) => app.FindAll(Role.Row).Any(static row => row.Name?.Contains(Long, StringComparison.Ordinal) == true);
 
     private static double Width(TestApplication app, string name) => app.Find(Role.ColumnHeader, name).Bounds.Width;
 

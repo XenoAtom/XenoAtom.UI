@@ -595,6 +595,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
         }
         else if (IsFocused)
         {
+            _columns.OnKey();
             OnCellKey(ref e);
         }
 
