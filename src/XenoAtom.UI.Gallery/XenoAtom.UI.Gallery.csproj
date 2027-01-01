@@ -33,6 +33,9 @@
   <ItemGroup>
     <PackageReference Include="XenoAtom.CommandLine" />
     <PackageReference Include="XenoAtom.Drawing.Svg" />
+    <ProjectReference Include="..\XenoAtom.UI.Tint\XenoAtom.UI.Tint.csproj" />
+    <PackageReference Include="Tint.Grammars" />
+    <PackageReference Include="Tint.Themes" />
     <ProjectReference Include="..\..\samples\Studio\Studio.csproj" />
     <ProjectReference Include="..\XenoAtom.UI\XenoAtom.UI.csproj" />
     <ProjectReference Include="..\XenoAtom.UI.AccessKit\XenoAtom.UI.AccessKit.csproj" />

@@ -27,12 +27,13 @@
     </ItemGroup>
   </Target>
 
-  <!-- The packages with a native library name the work of others in it. The tools ship the library without its package, so they ship this file too. -->
-  <Target Name="AddNativeNotices" AfterTargets="RemoveUnusedNativeFiles">
+  <!-- Native packages, Tint (including its grammars and themes) and GregsEx ship their own notices. The tools redistribute these libraries without their packages. -->
+  <Target Name="AddLibraryNotices" AfterTargets="RemoveUnusedNativeFiles">
     <ItemGroup>
-      <NativeLibrary Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.AssetType)' == 'native' and $([System.String]::new('%(ResolvedFileToPublish.NuGetPackageId)').StartsWith('XenoAtom.Interop.'))" />
-      <NativeNotices Condition="'%(NativeLibrary.PathInPackage)' != ''" Include="$([System.String]::new('%(NativeLibrary.FullPath)').Replace('\', '/').Replace('%(NativeLibrary.PathInPackage)', 'licenses/THIRD-PARTY-NOTICES.txt'))" RelativePath="licenses/%(NativeLibrary.NuGetPackageId).txt" />
-      <ResolvedFileToPublish Include="@(NativeNotices->Distinct())" CopyToPublishDirectory="PreserveNewest" />
+      <LibraryWithNotices Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.AssetType)' == 'native' and $([System.String]::new('%(ResolvedFileToPublish.NuGetPackageId)').StartsWith('XenoAtom.Interop.'))" />
+      <LibraryWithNotices Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.NuGetPackageId)' == 'Tint' or '%(ResolvedFileToPublish.NuGetPackageId)' == 'GregsEx'" />
+      <LibraryNotices Condition="'%(LibraryWithNotices.PathInPackage)' != ''" Include="$([System.String]::new('%(LibraryWithNotices.FullPath)').Replace('\', '/').Replace('%(LibraryWithNotices.PathInPackage)', 'licenses/THIRD-PARTY-NOTICES.txt'))" RelativePath="licenses/%(LibraryWithNotices.NuGetPackageId).txt" />
+      <ResolvedFileToPublish Include="@(LibraryNotices->Distinct())" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
   </Target>
 
@@ -42,7 +43,7 @@
   </ItemGroup>
 
   <!-- Each package of others has to be in this file: those that are not from XenoAtom, and those of XenoAtom with a native library. Pomme is from the same author, its native library too. -->
-  <Target Name="CheckNotices" AfterTargets="AddNativeNotices">
+  <Target Name="CheckNotices" AfterTargets="AddLibraryNotices">
     <PropertyGroup>
       <Notices>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../third-party-notices.txt'))</Notices>
       <!-- The words of the lines that say where something is, each between two bars. A part of a name does not count, nor one in an address. -->

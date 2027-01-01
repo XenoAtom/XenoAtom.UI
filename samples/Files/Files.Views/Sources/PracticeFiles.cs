@@ -302,7 +302,12 @@ public sealed partial class PracticeFiles : IFileSource
 
     private static string GetFull(string path) => Path.IsPathRooted(path) ? path : Path.Join(Root, path);
 
-    private static string GetFolder(string path) => Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(GetFull(path)))!;
+    // The practice root has no parent, whether it is a drive root or a folder on a Unix system.
+    private static string? GetFolder(string path)
+    {
+        var full = Path.TrimEndingDirectorySeparator(GetFull(path));
+        return full == Root ? null : Path.GetDirectoryName(full);
+    }
 
     private DateTime GetNow() => _time.GetUtcNow().UtcDateTime;
 
@@ -349,7 +354,7 @@ public sealed partial class PracticeFiles : IFileSource
 
     private void Tell(string path)
     {
-        if (LosesHints)
+        if (LosesHints || GetFolder(path) is not { } folder)
         {
             return;
         }
@@ -357,7 +362,7 @@ public sealed partial class PracticeFiles : IFileSource
         Watcher[] all;
         lock (_lock)
         {
-            all = _watchers.TryGetValue(GetFolder(path), out var list) ? [.. list] : [];
+            all = _watchers.TryGetValue(folder, out var list) ? [.. list] : [];
         }
 
         foreach (var watcher in all)
@@ -386,7 +391,7 @@ public sealed partial class PracticeFiles : IFileSource
         }
     }
 
-    private Node FindParent(string path) => Find(GetFolder(path)) is { Children: not null } parent ? parent : throw new DirectoryNotFoundException(path);
+    private Node FindParent(string path) => FindParentOrLink(path) is { Children: not null } parent ? parent : throw new DirectoryNotFoundException(path);
 
     private Node? Find(string path)
     {

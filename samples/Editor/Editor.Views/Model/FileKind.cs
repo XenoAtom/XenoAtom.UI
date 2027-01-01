@@ -3,8 +3,10 @@
 // See license.txt file in the project root for full license information.
 
 using Gallery.Code;
+using Tint.Grammars;
 using XenoAtom.UI;
 using XenoAtom.UI.Text;
+using XenoAtom.UI.Tint;
 
 namespace Editor.Model;
 
@@ -71,7 +73,7 @@ public sealed class FileKind
     /// <summary>Settings of tools.</summary>
     public static FileKind Settings { get; } = new("Settings", ThemeColor.Chart3, FileSigns.Sliders, ".yml", ".yaml", ".toml", ".ini", ".cfg", ".conf", ".editorconfig", ".gitignore", ".gitattributes", ".gitmodules", ".env", ".properties", ".sln") { LineComment = "#", TabSize = 2, CompletesWords = true };
 
-    /// <summary>Code in another language. It has no colors yet.</summary>
+    /// <summary>Code in another language.</summary>
     public static FileKind Code { get; } = new("Code", ThemeColor.Chart6, FileSigns.Angles, ".c", ".h", ".cc", ".cpp", ".hpp", ".m", ".mm", ".rs", ".go", ".java", ".kt", ".swift", ".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".css", ".scss", ".glsl", ".hlsl", ".vert", ".frag", ".comp", ".metal", ".slang", ".fs", ".php", ".dart", ".zig", ".proto")
     {
         LineComment = "//", IsCode = true, CompletesWords = true,
@@ -99,8 +101,36 @@ public sealed class FileKind
     /// <summary>Gets the sign.</summary>
     public IconData Sign { get; }
 
-    /// <summary>Gets what finds the colors, or <see langword="null"/>.</summary>
+    /// <summary>Gets the scanner shared by all files of this kind, or null when the name determines the grammar.</summary>
     public ITextColorizer? Colorizer { get; private init; }
+
+    /// <summary>Uses the small scanners for C#, JSON and XML, and the TextMate grammar of the file for other languages.</summary>
+    internal ITextColorizer? GetColorizer(string name) => Colorizer ?? Languages.All.Find(name);
+
+    // Keep this separate from guessing the file kind: listing a folder should never need any grammars.
+    private static class Languages
+    {
+        public static TintLanguages All { get; } = new TintLanguages()
+            .Add(TintGrammars.Python).Add(TintGrammars.PythonRegexp)
+            .Add(TintGrammars.Rust).Add(TintGrammars.Go).Add(TintGrammars.Java).Add(TintGrammars.Swift)
+            // Embedded grammars can advertise the same extensions as the main one. Register the main grammar last.
+            .Add(TintGrammars.C).Add(TintGrammars.CPlatform).Add(TintGrammars.CppMacro).Add(TintGrammars.Cpp)
+            .Add(TintGrammars.ShellScript).Add(TintGrammars.PowerShell).Add(TintGrammars.Batch)
+            .Add(TintGrammars.Lua).Add(TintGrammars.Perl).Add(TintGrammars.Ruby).Add(TintGrammars.Dart)
+            .Add(TintGrammars.Makefile, "Makefile").Add(TintGrammars.Dockerfile, "Dockerfile", "Containerfile")
+            .Add(TintGrammars.Ini).Add(TintGrammars.Dotenv).Add(TintGrammars.Ignore)
+            .Add(TintGrammars.Yaml).Add(TintGrammars.Yaml10).Add(TintGrammars.Yaml11)
+            .Add(TintGrammars.Yaml12).Add(TintGrammars.Yaml13).Add(TintGrammars.YamlEmbedded)
+            .Add(TintGrammars.Html).Add(TintGrammars.HtmlBasic).Add(TintGrammars.Css).Add(TintGrammars.Scss)
+            .Add(TintGrammars.Less).Add(TintGrammars.Sassdoc).Add(TintGrammars.Razor)
+            .Add(TintGrammars.JavaScript).Add(TintGrammars.JavaScriptReact).Add(TintGrammars.JavaScriptRegexp)
+            .Add(TintGrammars.TypeScript).Add(TintGrammars.TypeScriptReact)
+            .Add(TintGrammars.JsDocJavaScriptInjection).Add(TintGrammars.JsDocTypeScriptInjection)
+            .Add(TintGrammars.Sql).Add(TintGrammars.PhpSource).Add(TintGrammars.Php)
+            .Add(TintGrammars.FSharp).Add(TintGrammars.Hlsl).Add(TintGrammars.Diff)
+            .Add(TintGrammars.Markdown).Add(TintGrammars.CSharp).Add(TintGrammars.Xml)
+            .Add(TintGrammars.Json).Add(TintGrammars.Jsonc).Add(TintGrammars.JsonLines);
+    }
 
     /// <summary>Gets what begins a comment to the end of the line, or <see langword="null"/>.</summary>
     public string? LineComment { get; private init; }

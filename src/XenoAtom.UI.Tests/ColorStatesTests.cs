@@ -13,6 +13,43 @@ public sealed class ColorStatesTests
     private static readonly BracketColorizer s_colorizer = new();
 
     [TestMethod]
+    public void Checkpoints_CompareTheContentsOfAnImmutableStack()
+    {
+        var document = new TextDocument("stop\n" + string.Concat(Enumerable.Repeat("text\n", 500)));
+        var (states, scan, colorizer) = (new ColorStates(), new ColorScan(), new DelimiterColorizer());
+        Scan();
+        Assert.AreEqual("stop", states.Find(200).State.Context);
+        var version = document.Version;
+        document.Replace(0, 4, "done");
+        Assert.IsTrue(document.TryGetChanges(version, out var changes));
+        states.Apply(changes);
+        Scan();
+        Assert.IsFalse(scan.HasMet);
+        Assert.AreEqual("done", states.Find(200).State.Context);
+
+        version = document.Version;
+        document.Insert(8, "!");
+        Assert.IsTrue(document.TryGetChanges(version, out changes));
+        states.Apply(changes);
+        Scan();
+        Assert.IsTrue(scan.HasMet, "A new string with the same contents is the same state.");
+
+        void Scan()
+        {
+            Assert.IsTrue(states.TryBegin(scan));
+            scan.Run(document.Root, colorizer, int.MaxValue, mustFind: true, default);
+            states.End(scan);
+            Assert.IsTrue(states.AreRight);
+        }
+    }
+
+    private sealed class DelimiterColorizer : ITextColorizer
+    {
+        public TextColorState ColorLine(ReadOnlySpan<char> line, TextColorState state, TextColorSpans colors)
+            => state.Context is null ? new TextColorState { Context = line.ToString() } : state;
+    }
+
+    [TestMethod]
     public void StatesOfALargeText_AreFoundInSteps()
     {
         var document = new TextDocument(string.Join('\n', Enumerable.Repeat("a line", 10_000)));
@@ -121,7 +158,7 @@ public sealed class ColorStatesTests
 
     private static void AssertAreRight(TextDocument document, ColorStates states)
     {
-        var (state, last) = (0, 0);
+        var (state, last) = (default(TextColorState), 0);
         using var reader = document.ReadLines(0);
         while (reader.MoveNext())
         {
@@ -141,6 +178,6 @@ public sealed class ColorStatesTests
     /// <summary>The state is the number of open brackets.</summary>
     private sealed class BracketColorizer : ITextColorizer
     {
-        public int ColorLine(ReadOnlySpan<char> line, int state, TextColorSpans colors) => Math.Max(0, state + line.Count('{') - line.Count('}'));
+        public TextColorState ColorLine(ReadOnlySpan<char> line, TextColorState state, TextColorSpans colors) => new(Math.Max(0, state.Value + line.Count('{') - line.Count('}')));
     }
 }

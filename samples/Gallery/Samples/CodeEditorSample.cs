@@ -3,16 +3,19 @@
 // See license.txt file in the project root for full license information.
 
 using Gallery.Code;
+using Tint.Grammars;
+using Tint.Themes;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Text;
+using XenoAtom.UI.Tint;
 
 namespace Gallery.Samples;
 
 /// <summary>A script that somebody changes, with what a compiler would say about it. Write a letter for the list of names, and press at the side for a bookmark.</summary>
 internal static class CodeEditorSample
 {
-    private const string Code = """
+    private static string Code { get; } = """
         // Copies the samples of last night, and says how many there were.
         var folder = new DirectoryInfo("samples/2026-12-30");
         var count = 0;
@@ -28,7 +31,16 @@ internal static class CodeEditorSample
         }
 
         Console.WriteLine($"{count} samples");
-        """;
+        """.ReplaceLineEndings("\n");
+
+    // The Gallery lets you change the colorizer without replacing the editor or losing your edits.
+    public static (string Name, ITextColorizer? Colorizer)[] Colorizers { get; } =
+    [
+        ("Fast", CSharpColorizer.Default),
+        ("Tint", new TintColorizer(TintGrammars.CSharp)),
+        ("Dark+", new TintColorizer(TintGrammars.CSharp, TintThemes.DarkPlus)),
+        ("Light+", new TintColorizer(TintGrammars.CSharp, TintThemes.LightPlus)),
+    ];
 
     public static Visual Create()
     {
@@ -37,7 +49,7 @@ internal static class CodeEditorSample
         {
             Name = "Script",
             Height = 300,
-            Colorizer = CSharpColorizer.Default,
+            Colorizer = Colorizers[0].Colorizer,
             LineComment = "//",
             FoldFinder = IndentFoldFinder.Default,
             Completer = new ScriptCompleter(),

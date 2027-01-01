@@ -2,12 +2,23 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.Drawing.Text;
+
 namespace XenoAtom.UI.Text;
+
+/// <summary>The state that a colorizer passes from one line to the next. The first line starts with the default state.</summary>
+/// <param name="Value">A number for simple states, such as 1 inside a comment.</param>
+/// <remarks>Equal states must give the same result on any following lines. The editor keeps some states and compares them after edits.</remarks>
+public readonly record struct TextColorState(int Value)
+{
+    /// <summary>Gets an optional immutable state, such as a stack of grammar rules. Equality uses its <see cref="object.Equals(object?)"/>.</summary>
+    public object? Context { get; init; }
+}
 
 /// <summary>Finds the words, texts and numbers in the lines of a language, so that an editor can color them.</summary>
 /// <remarks>
 /// <para>
-/// It looks at one line at a time. What a line begins for the next one, such as a comment of several lines, is the state: a number whose meaning only the colorizer knows. After a change the
+/// It looks at one line at a time. What a line begins for the next one, such as a comment of several lines, is the state: a value whose meaning only the colorizer knows. After a change the
 /// editor goes on with the next line only while the state at its start is another one than before.
 /// </para>
 /// <para>
@@ -21,7 +32,7 @@ namespace XenoAtom.UI.Text;
 /// {
 ///     public bool IsQuick =&gt; true;
 ///
-///     public int ColorLine(ReadOnlySpan&lt;char&gt; line, int state, TextColorSpans colors)
+///     public TextColorState ColorLine(ReadOnlySpan&lt;char&gt; line, TextColorState state, TextColorSpans colors)
 ///     {
 ///         var start = line.IndexOf('#');
 ///         if (start &gt;= 0)
@@ -46,10 +57,10 @@ public interface ITextColorizer
 
     /// <summary>Finds what is in a line.</summary>
     /// <param name="line">The line, without its line break.</param>
-    /// <param name="state">What the line before has returned. For the first line it is 0.</param>
+    /// <param name="state">What the line before has returned. For the first line it is <see langword="default"/>.</param>
     /// <param name="colors">Gets the parts of the line that are something, in their order.</param>
     /// <returns>The state for the next line.</returns>
-    int ColorLine(ReadOnlySpan<char> line, int state, TextColorSpans colors);
+    TextColorState ColorLine(ReadOnlySpan<char> line, TextColorState state, TextColorSpans colors);
 }
 
 /// <summary>What a part of a line of code is. The renderer of the editor says which color it has, so that it can be read in each theme.</summary>
@@ -98,6 +109,9 @@ public readonly struct TextColorSpans
     /// <param name="spans">Gets the parts of a line. It is <see langword="null"/> when only the state for the next line is wanted.</param>
     public TextColorSpans(List<TextColorSpan>? spans) => _spans = spans;
 
+    /// <summary>Gets whether the caller wants the parts. Otherwise it only wants the next state.</summary>
+    public bool IsRequested => _spans is not null;
+
     /// <summary>Adds a part. What is between two parts is <see cref="TextColorKind.Plain"/>.</summary>
     /// <param name="start">Where it begins in the line.</param>
     /// <param name="length">Its length. A part that is empty is left out.</param>
@@ -112,12 +126,15 @@ public readonly struct TextColorSpans
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is negative, or the part begins before the end of the last one.</exception>
     public void Add(int start, int length, ThemeColor color) => Add(new TextColorSpan(start, length, TextColorKind.Plain) { Color = color });
 
-    private void Add(TextColorSpan span)
+    /// <summary>Adds a part, optionally with its own ink and style. Adjacent parts with the same kind and style are joined.</summary>
+    /// <param name="span">The part.</param>
+    /// <exception cref="ArgumentOutOfRangeException">A negative start or length, or a part that overlaps the previous one.</exception>
+    public void Add(TextColorSpan span)
     {
-        var (start, length) = (span.Start, span.Length);
+        var (start, length, kind) = span;
         ArgumentOutOfRangeException.ThrowIfNegative(start);
         ArgumentOutOfRangeException.ThrowIfNegative(length);
-        if (_spans is not { } spans || length == 0 || (span.Kind == TextColorKind.Plain && span.Color.IsInherited))
+        if (_spans is not { } spans || length == 0 || (kind == TextColorKind.Plain && span.Color.IsInherited && span.Weight == 0 && span.Decorations == 0))
         {
             return;
         }
@@ -125,7 +142,7 @@ public readonly struct TextColorSpans
         if (spans is [.., var last])
         {
             ArgumentOutOfRangeException.ThrowIfLessThan(start, last.End);
-            if (last.Kind == span.Kind && last.Color == span.Color && last.End == start)
+            if (last.End == start && last.Kind == kind && last.Color == span.Color && last.Weight == span.Weight && last.Decorations == span.Decorations)
             {
                 spans[^1] = last with { Length = last.Length + length };
                 return;
@@ -144,9 +161,16 @@ public readonly struct TextColorSpans
 /// <param name="Kind">What it is.</param>
 public readonly record struct TextColorSpan(int Start, int Length, TextColorKind Kind)
 {
+    /// <summary>Gets the ink, or <see cref="ThemeColor.Inherited"/> to let the renderer choose it from <see cref="Kind"/>.</summary>
+    /// <remarks>A color without a role becomes lighter or darker where it could not be read, and in high contrast the one of <see cref="Kind"/> is there.</remarks>
+    public ThemeColor Color { get; init; }
+
+    /// <summary>Gets the weight of the letters, from 300 to 800, or 0 for the weight of the surrounding text.</summary>
+    public int Weight { get; init; }
+
+    /// <summary>Gets the lines below or through the letters.</summary>
+    public TextDecorations Decorations { get; init; }
+
     /// <summary>Gets where it ends.</summary>
     public int End => Start + Length;
-
-    /// <summary>Gets a color of its own, or <see cref="ThemeColor.Inherited"/> for the one of its <see cref="Kind"/>.</summary>
-    public ThemeColor Color { get; init; }
 }

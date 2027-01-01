@@ -251,7 +251,9 @@ internal static class GuideShots
         // Testing and debugging
         App("errors", new Example("errors", 0, ("Task WriteAsync() => Task.CompletedTask;", "Task WriteAsync() => Task.FromException(new IOException(\"The disk is full.\"));"),
             (".IsVisible(() => problem.Value != \"\");", ".IsVisible(() => problem.Value != \"\");\nvar editor = new Window(\"Letter\") { Content = new VStack(save, message) { Padding = new InsetsF64(16), Spacing = 12 } };")), 420, 180, static app => app.Find(Role.Button, "Save").Click()),
-        App("errors-component", new Example("errors", 0) { Code = "new Window(\"Files\") { Background = ThemeColor.Chassis, Content = new VStack(new TextBlock(\"notes.txt\") { Kind = TextKind.Title }, new Preview(new State<string>(\"/home/ada/notes.txt\"))) { Spacing = 12, Padding = new InsetsF64(16) } }" }, 480, 260, showsFailedParts: true),
+        // Use the example's path and message, not a local file or the system's translated exception.
+        App("errors-component", new Example("errors", 0,
+            ("File.ReadAllText(path.Value)", "throw new DirectoryNotFoundException($\"Could not find a part of the path '{path.Value}'.\")")) { Code = "new Window(\"Files\") { Background = ThemeColor.Chassis, Content = new VStack(new TextBlock(\"notes.txt\") { Kind = TextKind.Title }, new Preview(new State<string>(\"/home/ada/notes.txt\"))) { Spacing = 12, Padding = new InsetsF64(16) } }" }, 480, 260, showsFailedParts: true),
         After("diagnostics", static () => new Window("Services") { Content = Services() }, new Example("diagnostics", 0), 640, 420, static app =>
         {
             app.PressKey(Key.F12);

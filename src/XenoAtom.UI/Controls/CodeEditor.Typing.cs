@@ -399,7 +399,11 @@ public sealed partial class CodeEditor
             }
 
             // Brackets in texts and comments belong to nobody.
-            var colors = Colors.GetSpans(index);
+            if (!Colors.TryGetSpans(index, out var colors))
+            {
+                return null;
+            }
+
             var (from, to) = isForward ? (Math.Max(0, position - line.Start), line.Length) : (0, Math.Min(line.Length, position - line.Start));
             for (var i = isForward ? from : to - 1; isForward ? i < to : i >= from; i += isForward ? 1 : -1)
             {
@@ -447,7 +451,7 @@ public sealed partial class CodeEditor
             }
 
             var line = GetLineOf(place);
-            if (IsQuiet(Colors.GetSpans(line.Index), place - line.Start))
+            if (!Colors.TryGetSpans(line.Index, out var colors) || IsQuiet(colors, place - line.Start))
             {
                 continue;
             }

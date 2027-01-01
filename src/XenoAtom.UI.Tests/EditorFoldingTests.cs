@@ -20,7 +20,8 @@ public sealed class EditorFoldingTests
     private const KeyModifiers Shift = KeyModifiers.Shift;
 
     // The numbers of the lines are from 1.
-    private const string Code = """
+    // The edit offsets and random seeds must describe the same document with either checkout convention.
+    private static string Code { get; } = """
         class A
         {
             void One()
@@ -36,7 +37,7 @@ public sealed class EditorFoldingTests
         }
 
         // The end
-        """;
+        """.ReplaceLineEndings("\n");
 
     [TestMethod]
     [DataRow("a\n  b\n  c\nd", "0-2")]

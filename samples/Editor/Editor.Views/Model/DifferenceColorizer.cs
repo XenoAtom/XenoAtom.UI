@@ -14,12 +14,12 @@ internal sealed class DifferenceColorizer(ITextColorizer? colorizer) : ITextColo
     public bool IsQuick => colorizer?.IsQuick ?? true;
 
     /// <inheritdoc/>
-    public int ColorLine(ReadOnlySpan<char> line, int state, TextColorSpans colors)
+    public TextColorState ColorLine(ReadOnlySpan<char> line, TextColorState state, TextColorSpans colors)
     {
         if (line is [Difference.HeadSign, ..])
         {
             colors.Add(0, line.Length, TextColorKind.Comment);
-            return 0;
+            return default;
         }
 
         return colorizer?.ColorLine(line, state, colors) ?? state;

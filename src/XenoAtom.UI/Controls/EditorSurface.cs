@@ -76,6 +76,9 @@ internal sealed partial class EditorSurface : Visual
     public void Invalidate() => _run?.Invalidate();
 
     /// <inheritdoc/>
+    internal override void OnScopeChanged() => Invalidate();
+
+    /// <inheritdoc/>
     internal override void OnChildShown(Visual child) => _owner.OnLineVisualShown(child);
 
     /// <inheritdoc/>

@@ -21,10 +21,10 @@ public sealed class CSharpColorizer : ITextColorizer
     public bool IsQuick => true;
 
     /// <inheritdoc/>
-    public int ColorLine(ReadOnlySpan<char> line, int state, TextColorSpans colors)
+    public TextColorState ColorLine(ReadOnlySpan<char> line, TextColorState state, TextColorSpans colors)
     {
         var reader = new Reader(line, colors);
-        return reader.ReadLine(State.From(state)).Value;
+        return new TextColorState(reader.ReadLine(State.From(state.Value)).Value);
     }
 
     /// <summary>In what a line begins: code, a comment, or a text of several lines.</summary>

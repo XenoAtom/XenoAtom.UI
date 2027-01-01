@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Diagnostics;
+using System.Text;
 
 namespace Editor.Tests;
 
@@ -24,7 +25,15 @@ internal sealed class TempFolder : IDisposable
     /// <summary>Runs git in a folder and gives back what it says.</summary>
     public static string RunGit(string folder, params ReadOnlySpan<string> arguments)
     {
-        var start = new ProcessStartInfo("git", [.. arguments]) { WorkingDirectory = folder, RedirectStandardOutput = true, RedirectStandardError = true };
+        // With -z, git writes the names as UTF-8, regardless of the console's code page.
+        var start = new ProcessStartInfo("git", [.. arguments])
+        {
+            WorkingDirectory = folder,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
+        };
         using var git = Process.Start(start)!;
         var error = git.StandardError.ReadToEndAsync();
         var text = git.StandardOutput.ReadToEnd();
@@ -33,5 +42,23 @@ internal sealed class TempFolder : IDisposable
         return text;
     }
 
-    public void Dispose() => Directory.Delete(Path, recursive: true);
+    public void Dispose()
+    {
+        var folder = new DirectoryInfo(Path);
+        var isLink = (folder.Attributes & FileAttributes.ReparsePoint) != 0;
+        if (OperatingSystem.IsWindows() && !isLink)
+        {
+            // Git makes its objects read-only. Look in hidden folders like .git, but never behind a link.
+            var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = false };
+            foreach (var file in folder.EnumerateFiles("*", options))
+            {
+                if (file.IsReadOnly)
+                {
+                    file.IsReadOnly = false;
+                }
+            }
+        }
+
+        folder.Delete(recursive: !isLink);
+    }
 }

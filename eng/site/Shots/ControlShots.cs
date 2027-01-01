@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using Gallery.Pages;
 using XenoAtom.UI;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
@@ -57,7 +58,8 @@ internal static class ControlShots
         for (var i = 0; page.HasExamples && i < page.Gallery.Examples.Length; i++)
         {
             var example = page.Gallery.Examples[i];
-            yield return new Shot<bool>(GetExampleName(page, i), () => (CreateWindow(example.Create, isCard: false), true), (app, _) => page.ExampleSteps?.Invoke(app))
+            Func<Visual> create = example.Create == DiskFolders.Create ? static () => DiskFolders.Create("/home/ada", drives: null) : example.Create;
+            yield return new Shot<bool>(GetExampleName(page, i), () => (CreateWindow(create, isCard: false), true), (app, _) => page.ExampleSteps?.Invoke(app))
             {
                 Size = GetSize(page), Scale = 2, Quality = 80, Looks = s_modes, Part = static app => Inflate(FindContent(app), 24),
             };
