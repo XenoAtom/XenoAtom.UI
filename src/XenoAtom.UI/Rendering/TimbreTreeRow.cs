@@ -275,8 +275,8 @@ public class TimbreTreeRow : ControlRenderer<TreeRow>
     {
         var (center, baseline) = (GetCenter(content, context.GetBaseline(0)), content.Baseline ?? context.GetBaseline(content.Natural.Height));
         var line = (0d, content.Natural.Height);
-        line = control.BadgePart is { } badge ? Extend(line, context.Measure(badge, LayoutConstraints.Unbounded), center, baseline, context.Scale) : line;
-        return control.EndPart is { } end ? Extend(line, context.Measure(end, LayoutConstraints.Unbounded), center, baseline, context.Scale) : line;
+        line = control.BadgePart is { } badge ? Extend(line, context.Measure(badge, LayoutConstraints.Unbounded, TextKind.Caption), center, baseline, context.Scale) : line;
+        return control.EndPart is { } end ? Extend(line, context.Measure(end, LayoutConstraints.Unbounded, TextKind.Caption), center, baseline, context.Scale) : line;
     }
 
     /// <inheritdoc cref="GetLine(TreeRow, in SizeHints, MeasureContext)"/>

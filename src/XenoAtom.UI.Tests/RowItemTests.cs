@@ -253,6 +253,19 @@ public sealed class RowItemTests
     }
 
     [TestMethod]
+    public void TheEndAndTheBadge_HaveTheSmallText()
+    {
+        var tree = CreateTree();
+        tree.ItemEnd = static _ => "12 min";
+        tree.BadgeContent = static (_, _) => new TextBlock("12 min");
+        var caption = new TextBlock("12 min") { Kind = TextKind.Caption };
+        using var app = Show(new VStack(tree, new HStack(caption)));
+        var row = app.FindAll<TreeRow>()[0].Visual;
+        Assert.AreEqual(caption.Bounds.Width, row.EndPart!.Bounds.Width, 0.01);
+        Assert.AreEqual(caption.Bounds.Width, row.BadgePart!.Bounds.Width, 0.01);
+    }
+
+    [TestMethod]
     public void LargerText_LeavesAsManyLetters()
     {
         Assert.AreEqual(2 * TreeShape.GetLetters(Theme.Nocturne.Sizes), TreeShape.GetLetters((Theme.Nocturne with { TextScale = 2 }).Sizes), 1);
