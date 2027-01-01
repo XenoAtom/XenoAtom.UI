@@ -22,6 +22,13 @@ internal static partial class MacFrame
         Send(window, sel_registerName("setTitleVisibility:"), 1);
     }
 
+    /// <summary>Gets the size of a window with its frame, in points.</summary>
+    public static (int Width, int Height) GetSize(nint window)
+    {
+        var frame = GetRect(window, sel_registerName("frame"));
+        return ((int)Math.Round(frame.Width), (int)Math.Round(frame.Height));
+    }
+
     /// <summary>Offers a window for files and texts that the user drags from another application, or not. SDL offers each new one.</summary>
     public static void SetDrops(nint window, bool isEnabled)
     {
@@ -40,12 +47,33 @@ internal static partial class MacFrame
         objc_autoreleasePoolPop(pool);
     }
 
-    /// <summary>Gets which press of several fast ones the event is that the system handles now: 2 for the second one of a double click, and 0 when it is no press.</summary>
-    public static int GetClicks()
+    /// <summary>
+    /// Gives the keyboard to the window in front when no window of the active application has it. AppKit leaves it nowhere when SDL closes the window that had it, and SDL
+    /// gives it only to the owner of this window.
+    /// </summary>
+    public static void PassKeyboard()
     {
-        const nuint LeftMouseDown = 1;
-        var e = SendPointer(SendPointer(objc_getClass("NSApplication"), sel_registerName("sharedApplication"), 0), sel_registerName("currentEvent"), 0);
-        return e != 0 && Get(e, sel_registerName("type")) == LeftMouseDown ? (int)Get(e, sel_registerName("clickCount")) : 0;
+        var application = SendPointer(objc_getClass("NSApplication"), sel_registerName("sharedApplication"), 0);
+        if (!Is(application, "isActive") || SendPointer(application, sel_registerName("keyWindow"), 0) != 0)
+        {
+            return;
+        }
+
+        var pool = objc_autoreleasePoolPush();
+        var windows = SendPointer(application, sel_registerName("orderedWindows"), 0);
+        for (nuint i = 0, count = Get(windows, sel_registerName("count")); i < count; i++)
+        {
+            var window = SendPointer(windows, sel_registerName("objectAtIndex:"), i);
+            if (Is(window, "isVisible") && Is(window, "canBecomeMainWindow"))
+            {
+                Send(window, sel_registerName("makeKeyAndOrderFront:"), 0);
+                break;
+            }
+        }
+
+        objc_autoreleasePoolPop(pool);
+
+        static bool Is(nint target, string name) => (Get(target, sel_registerName(name)) & 0xFF) != 0;
     }
 
     /// <summary>Does what the user has chosen in the settings of the system for a double click on a title: to make the window large, to put it into the Dock, or nothing.</summary>

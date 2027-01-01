@@ -18,7 +18,7 @@ internal sealed partial class SdlWindow
     private const double EdgeWidth = 5;
     private const double CornerWidth = 12;
 
-    // What Data1 of an event has. SDL has 0 for a press. Asked has the parts from 1 on, and says whether the button was still down then.
+    // What Data1 of an event has. SDL has 0 for a press. Asked has the parts from 1 on, and says whether the button was still down then. On macOS it is the count of the clicks.
     private const int ButtonUp = -1;
     private const int IsStillDown = 0x100;
 
@@ -33,7 +33,6 @@ internal sealed partial class SdlWindow
     // Where SDL has asked last, and the presses on the title.
     private (WindowPart Part, SDL_Point Point) _asked;
     private TitleClicks _titleClicks;
-    private (int Clicks, SDL_Point Point) _macPress;
     private bool _isMenuPressed;
 
     /// <summary>Gets the flags for a new window. On macOS the system keeps the frame, with its round corners and its three buttons.</summary>
@@ -90,7 +89,20 @@ internal sealed partial class SdlWindow
     /// <summary>Gets whether the user cannot change the size.</summary>
     private static bool IsFixed(in WindowRequest request) => request.SizeToContent || request.HasFixedSize;
 
-    private unsafe bool SetHitTest() => SDL_SetWindowHitTest(_handle, new(&HitTest), (void*)GCHandle<SdlWindow>.ToIntPtr(_self));
+    private unsafe bool SetHitTest()
+    {
+        if (!SDL_SetWindowHitTest(_handle, new(&HitTest), (void*)GCHandle<SdlWindow>.ToIntPtr(_self)))
+        {
+            return false;
+        }
+
+        if (_platform.IsCocoa)
+        {
+            MacPresses.Add(FindPointer(_handle, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER), this);
+        }
+
+        return true;
+    }
 
     /// <summary>Gets the smallest size of a window. As a system does with its own title, one with a title of the application leaves room for the buttons in it.</summary>
     internal static SizeF64 GetLeastSize(in WindowRequest request)
@@ -105,10 +117,20 @@ internal sealed partial class SdlWindow
         static double Choose(double min, double least, double size, double max) => min > 0 ? min : Math.Min(Math.Min(least, size), max > 0 ? max : least);
     }
 
-    private void ApplyMacFrame()
+    /// <summary>Gives the window its frame, which the system draws around the content.</summary>
+    /// <param name="keepsOuterSize">
+    /// Whether the window has its size, and the content another one. So it is after full screen: the system gives the window its old frame back, and SDL has taken the title out of the content.
+    /// </param>
+    private void ApplyMacFrame(bool keepsOuterSize = false)
     {
         SDL_GetWindowSize(_handle, out var width, out var height);
-        MacFrame.Apply(FindPointer(_handle, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER));
+        var window = FindPointer(_handle, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER);
+        if (keepsOuterSize)
+        {
+            (width, height) = MacFrame.GetSize(window);
+        }
+
+        MacFrame.Apply(window);
 
         // The title of the system was above the content, and is in it now.
         SDL_SetWindowSize(_handle, width, height);
@@ -164,20 +186,30 @@ internal sealed partial class SdlWindow
             part = WindowPart.Content;
         }
 
-        if (OperatingSystem.IsMacOS())
-        {
-            // SDL asks inside of the event, and tells the press later.
-            if (part == WindowPart.Title && MacFrame.GetClicks() is > 0 and var clicks)
-            {
-                _macPress = (clicks, point);
-            }
-        }
-        else if (!OperatingSystem.IsWindows())
+        if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsWindows())
         {
             Asked(part, point);
         }
 
         return GetResult(part);
+    }
+
+    /// <summary>Keeps as an event that the left button goes down on a Mac, when this is on the title. SDL can still have moves before it that it has not told.</summary>
+    /// <param name="x">The place in points.</param>
+    /// <param name="bottom">The same from below, as AppKit counts.</param>
+    /// <param name="clicks">Which press of several fast ones it is.</param>
+    public void TellMacPress(double x, double bottom, int clicks)
+    {
+        SDL_GetWindowSize(_handle, out _, out var height);
+        var point = new SDL_Point { x = (int)x, y = (int)(height - bottom) };
+        if (!_self.IsAllocated || HitTest(point) != SDL_HitTestResult.SDL_HITTEST_DRAGGABLE)
+        {
+            return;
+        }
+
+        var e = default(SDL_Event);
+        e.window = new SDL_WindowEvent { type = SDL_EventType.SDL_EVENT_WINDOW_HIT_TEST, windowID = Id, data1 = clicks, data2 = (point.x & 0xFFFF) | (point.y << 16) };
+        SDL_PushEvent(ref e);
     }
 
     /// <summary>Keeps where SDL has asked last. After a press this comes as an event, because the one of the press can still wait in the queue.</summary>
@@ -220,17 +252,16 @@ internal sealed partial class SdlWindow
     /// The user has pressed where the system moves or resizes the window. The application hears of a press on the title. The second click of two there makes the window
     /// large, or not any more. SDL does not tell the count of the clicks.
     /// </summary>
-    /// <param name="e">The event of SDL, or the one of <see cref="Asked"/> or <see cref="TellPress"/>.</param>
+    /// <param name="e">The event of SDL, or the one of <see cref="Asked"/>, <see cref="TellPress"/> or <see cref="TellMacPress"/>.</param>
     private void OnFramePressed(in SDL_WindowEvent e)
     {
         if (OperatingSystem.IsMacOS())
         {
-            // SDL tells each move over the title too.
-            var (clicks, point) = _macPress;
-            _macPress = default;
+            // SDL tells each move over the title too, and has no count.
+            var clicks = e.data1;
             if (clicks > 0)
             {
-                PressTitle(_platform.GetTime(e.timestamp), point.x, point.y);
+                PressTitle(_platform.GetTime(e.timestamp), (short)e.data2, (short)(e.data2 >> 16));
             }
 
             // It acts at the press. SDL does not tell when the button goes up.
