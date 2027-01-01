@@ -232,7 +232,7 @@ When the driver loses the GPU, all windows get their last frame again on a new d
 
 ## Metal
 
-`XenoAtom.UI.Metal` has what a window system needs to show frames with Metal, on a Mac with Apple silicon and macOS 26: `MetalGraphics` for all windows, and `MetalPresenter` for the `CAMetalLayer` of one window. It says with `ImageReady` when an image is free after the answer `Later`, and with `Rest` it gives back what only the next frame needs. An app that is not native has its assemblies and those of Pomme on each system, which is about 14 MB, and only a Mac loads them. A native program has them only where it can use them.
+`XenoAtom.UI.Metal` has what a window system needs to show frames with Metal, on a Mac with Apple silicon and macOS 26: `MetalGraphics` for all windows, and `MetalPresenter` for the `CAMetalLayer` of one window. It says with `ImageReady` when an image is free after the answer `Later`, and with `Rest` it gives back what only the next frame needs. An app that is neither native nor trimmed has its assemblies and those of Pomme on each system, which is about 14 MB, and only a Mac loads them. A native or trimmed app for Windows or Linux has none of them, and one for a Mac keeps only what it uses.
 
 ## Your own
 
