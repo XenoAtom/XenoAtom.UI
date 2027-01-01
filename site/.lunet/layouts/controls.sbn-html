@@ -2,7 +2,7 @@
 layout: home
 ---
 {{~
-  # The overview of all controls: first their names, then a picture of each. The data and the names of the groups come from eng/site/Shots
+  # The overview of all controls: first their names and icons, then a picture of each. The data and the names of the groups come from eng/site/Shots
   groups = [
     ["Buttons and commands", "Make something happen"],
     ["Selection and sliders", "Pick one, on or off, more or less"],
@@ -14,30 +14,33 @@ layout: home
   ]
 ~}}
 <div class="overview">
+<div class="overview-top">
+<div>
 <h1>Controls</h1>
-<p>{{ site.data.controls.size }} controls and parts, each with pictures, its code and what a screen reader says.</p>
+<p>{{ site.data.controls.size }} controls and parts, with pictures, code and what a screen reader says.</p>
+</div>
 <p class="find" hidden><i class="bi bi-search" aria-hidden="true"></i><input id="find-control" type="search" class="form-control" placeholder="Find a control" aria-label="Find a control" autocomplete="off"><span class="found" role="status"></span></p>
+</div>
 <nav class="index" id="index" aria-label="All controls">
 {{~ for group in groups ~}}
-<div class="index-group">
+{{~ controls = site.data.controls | array.filter @(do; ret $0.group == group[0]; end) ~}}
+<div class="index-group color-{{ for.index + 1 }}" style="--count: {{ controls.size }}">
 <a class="index-name" href="#{{ group[0] | string.handleize }}">{{ group[0] }}</a>
 <ul>
-{{~ for control in site.data.controls ~}}
-{{~ if control.group == group[0] ~}}
-<li><a href="{{ site.basepath }}/controls/{{ control.slug }}/">{{ control.name }}</a></li>
-{{~ end ~}}
+{{~ for control in controls ~}}
+<li><a href="{{ site.basepath }}/controls/{{ control.slug }}/">{{ include "icon.sbn-html" control.icon }}{{ control.name }}</a></li>
 {{~ end ~}}
 </ul>
 </div>
 {{~ end ~}}
 </nav>
 {{~ for group in groups ~}}
-<section class="group" aria-labelledby="{{ group[0] | string.handleize }}">
+<section class="group color-{{ for.index + 1 }}" aria-labelledby="{{ group[0] | string.handleize }}">
 <h2 id="{{ group[0] | string.handleize }}">{{ group[0] }} <small>{{ group[1] }}</small><a class="to-index" href="#index">All controls</a></h2>
 <div class="cards">
 {{~ for control in site.data.controls ~}}
 {{~ if control.group == group[0] ~}}
-<a class="card-link" href="{{ site.basepath }}/controls/{{ control.slug }}/" data-find="{{ control.name + " " + control.summary | html.escape }}{{ for class in control.classes }} {{ class.name | html.escape }}{{ end }}">{{ include "shot.sbn-html" ("control-" + control.slug + "-card") "" "(max-width: 700px) 92vw, 390px" }}<span>{{ control.name }}</span></a>
+<a class="card-link" href="{{ site.basepath }}/controls/{{ control.slug }}/" data-find="{{ control.name + " " + control.summary | html.escape }}{{ for class in control.classes }} {{ class.name | html.escape }}{{ end }}">{{ include "shot.sbn-html" ("control-" + control.slug + "-card") "" "(max-width: 700px) 92vw, 390px" }}<span>{{ include "icon.sbn-html" control.icon }}{{ control.name }}</span></a>
 {{~ end ~}}
 {{~ end ~}}
 </div>

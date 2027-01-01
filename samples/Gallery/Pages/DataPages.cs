@@ -132,7 +132,7 @@ internal static class DataPages
             ],
             Guide = s_guide,
         },
-        new("Tree", Group, Icons.Folder, "Items with others in them, such as projects, files or layers. Each row can have a second line, signs, a time, and buttons that appear when you point at it.")
+        new("Tree", Group, Icons.Tree, "Items with others in them, such as projects, files or layers. Each row can have a second line, signs, a time, and buttons that appear when you point at it.")
         {
             Stage = Recording.CreateStage,
             Examples =
@@ -169,7 +169,7 @@ internal static class DataPages
             ],
             Guide = Guide.Trees,
         },
-        new("Selection list", Group, Icons.Check, "A list with a check box for each item, and one for all of them.")
+        new("Selection list", Group, PageIcons.SelectedRow, "A list with a check box for each item, and one for all of them.")
         {
             Stage = static () =>
             {
@@ -185,7 +185,7 @@ internal static class DataPages
             Keys = [("Up, Down", "Goes to another item"), ("Space", "Turns its check on or off"), ("Tab", "Goes from the line for all to the items"), ("A letter", "Goes to the next item that begins with it")],
             Guide = Guide.Lists,
         },
-        new("Data grid", Group, Icons.Grid, "Items in rows, with a column for each value. People can sort and filter them, change the columns, and edit the cells.")
+        new("Data grid", Group, PageIcons.DataGrid, "Items in rows, with a column for each value. People can sort and filter them, change the columns, and edit the cells.")
         {
             Stage = static () =>
             {
@@ -233,7 +233,7 @@ internal static class DataPages
             ],
             Guide = Guide.Grids,
         },
-        new("Tree grid", Group, Icons.Tree, "A data grid whose rows open and close: for items with several values and others inside, such as folders with their sizes, or a budget.")
+        new("Tree grid", Group, PageIcons.TreeGrid, "A data grid whose rows open and close: for items with several values and others inside, such as folders with their sizes, or a budget.")
         {
             Stage = static () =>
             {
@@ -270,7 +270,7 @@ internal static class DataPages
             ],
             Guide = Guide.Grids,
         },
-        new("Cell grid", Group, Icons.Table, "Cells with the number of a row and a column, as in a spreadsheet. For rows that are items, such as files or people, use a data grid.")
+        new("Cell grid", Group, PageIcons.CellGrid, "Cells with the number of a row and a column, as in a spreadsheet. For rows that are items, such as files or people, use a data grid.")
         {
             Stage = static () =>
             {
@@ -325,7 +325,7 @@ internal static class DataPages
             ],
             Guide = Guide.CellGrids,
         },
-        new("Log", Group, Icons.File, "The output of a running program. It follows the newest line until someone scrolls away, and takes 100,000 lines a second from any thread.")
+        new("Log", Group, PageIcons.Log, "The output of a running program. It follows the newest line until someone scrolls away, and takes 100,000 lines a second from any thread.")
         {
             Stage = static () =>
             {

@@ -29,6 +29,7 @@ document.getElementById("search-input")?.addEventListener("keydown", e => {
             count += card.hidden ? 0 : 1;
         }
         for (const group of document.querySelectorAll(".overview .group")) group.hidden = !group.querySelector("[data-find]:not([hidden])");
+        document.querySelector(".index").classList.toggle("is-found", words.length > 0);
         for (const group of document.querySelectorAll(".index-group")) group.hidden = !group.querySelector("li:not([hidden])");
         found.textContent = words.length === 0 ? "" : count === 0 ? "None. Try another word" : `${count} of ${cards.length}`;
     };

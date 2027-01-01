@@ -74,7 +74,7 @@ Keep to ten or so, and begin with a light one: the first two or three load with 
 
 | What | From |
 | :--- | :--- |
-| Summary, code, forms and keys | Its page in `samples/Gallery` |
+| Summary, icon, code, forms and keys | Its page in `samples/Gallery` |
 | Properties | The first sentence of their XML docs |
 | Pictures of the states | `One` in the list |
 | Picture at the top | The sample, or `Main` in the list when the sample opens in a moment that shows little |
