@@ -109,7 +109,16 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         var outer = SynchronizationContext.Current;
         Window? window = null;
         var info = new ApplicationInfo { TimeProvider = _clock, ShowsFailedParts = options.ShowsFailedParts, KeyboardStyle = options.KeyboardStyle, Culture = options.Culture, IsStill = !options.HasMotion };
-        Func<Window> createWindow = () => window = create();
+        Func<Window> createWindow = () =>
+        {
+            if (options.WaitsForImages)
+            {
+                // The pictures of two runs are then the same
+                Application.Current.Images = new Controls.ImageCache(isInOrder: true);
+            }
+
+            return window = create();
+        };
         _threads = options.Threads;
         _runner = _threads == TestThreads.Two ? new TwoThreadRunner(_platform, info, createWindow) : new OneThreadRunner(_platform, info, createWindow);
         _clock.TimerSet = due =>
