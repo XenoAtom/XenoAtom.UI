@@ -104,6 +104,17 @@ When two branches have changed a file, merge the code first and then write the f
 
 **After the first release**, a new package is also compared with the one before it. Write its version into `PackageValidationBaselineVersion` of [Library.props](../src/Library.props), after each release. From then on `dotnet pack` takes this version from nuget.org, and fails with `CP0002` and the name of the member when a program that was compiled with it would not run any more. It is empty now, because there is no version yet. To allow a change that breaks, pack once with `-p:ApiCompatGenerateSuppressionFile=true` and commit the file `CompatibilitySuppressions.xml` beside the project.
 
+## The docs in the packages
+
+The compiler writes the comment of each member into the XML docs, also of an internal one. An IDE does not show it, but an agent that searches in the file finds it and writes code that does not compile. So a pack takes out what others cannot use, for all libraries in [Library.props](../src/Library.props). The file in `bin/` stays as the compiler writes it.
+
+`src/XenoAtom.UI.PackageDocs` does it, with the same rule as the files in `api/`. It stops the pack, and `PackageDocsTests` fails before that, when a comment of a public member needs a hidden one:
+
+- **`<see cref="…"/>`** of something internal: write what it does in words. In a class with an internal property of the same name, `cref="Accordion"` is this property: write `cref="Controls.Accordion"`.
+- **`<inheritdoc/>`** of a member that implements an internal interface: give it a text of its own.
+
+After the pack it looks at the file in the package again.
+
 ## Code in the docs
 
 `XenoAtom.UI.Docs.Tests` compiles each block of C# in `readme.md`, `SECURITY.md`, `doc/`, `site/` and `skills/`, and each `<code>` in the XML docs of the packages, with the generators and the analyzers that an app gets. It takes some seconds:
