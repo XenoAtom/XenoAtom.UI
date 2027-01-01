@@ -1098,8 +1098,9 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
         }
         else if (isThere && _items.IsHeader(index))
         {
-            (CurrentItem, _currentKey, _currentGroup) = (default, default, _items.FindGroup(index)!.Value.Group.Name);
+            (CurrentItem, _currentGroup) = (default, _items.FindGroup(index)!.Value.Group.Name);
             (_isCurrentKnown, _isCurrentMissing) = (false, false);
+            FieldHelper.Clear(ref _currentKey);
             return;
         }
         else if (!isThere || !_isCurrentKnown || index != _currentRow)
@@ -1108,7 +1109,10 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
             CurrentItem = default;
             _isCurrentKnown = false;
             _isCurrentMissing &= !isThere;
-            _currentKey = _isCurrentMissing ? _currentKey : default;
+            if (!_isCurrentMissing)
+            {
+                FieldHelper.Clear(ref _currentKey);
+            }
         }
 
         _currentGroup = null;

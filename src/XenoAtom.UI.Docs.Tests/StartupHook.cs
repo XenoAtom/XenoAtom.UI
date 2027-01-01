@@ -58,12 +58,16 @@ internal static class StartupHook
                 continue;
             }
 
-            // One class and one struct stand for all.
-            foreach (var argument in new[] { typeof(string), typeof(int) })
+            // These stand for all. Whether a field of type T needs an address of its own depends on its size. A few methods want an interface of ours, and stay out.
+            foreach (var argument in new[] { typeof(string), typeof(DayOfWeek), typeof(Guid), typeof(Large) })
             {
                 try
                 {
-                    RuntimeTypeHandle[] arguments = [.. type.GetGenericArguments().Concat(method.IsGenericMethod ? method.GetGenericArguments() : []).Select(_ => argument.TypeHandle)];
+                    RuntimeTypeHandle[] arguments =
+                    [
+                        .. type.GetGenericArguments().Concat(method.IsGenericMethod ? method.GetGenericArguments() : [])
+                            .Select(parameter => (parameter.BaseType is { ContainsGenericParameters: false } known && known != typeof(object) && known != typeof(ValueType) ? known : argument).TypeHandle),
+                    ];
                     RuntimeHelpers.PrepareMethod(method.MethodHandle, arguments);
                 }
                 catch (Exception exception) when (exception is ArgumentException or TypeLoadException or System.Security.VerificationException or InvalidProgramException)
@@ -72,5 +76,11 @@ internal static class StartupHook
                 }
             }
         }
+    }
+
+    [InlineArray(40)]
+    private struct Large
+    {
+        private int _first;
     }
 }

@@ -4,6 +4,7 @@
 
 using System.Diagnostics;
 using System.Globalization;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 
 namespace XenoAtom.UI.Docs.Tests;
@@ -45,6 +46,14 @@ public sealed class MachineCodeTests
                         stp     q16, q16, [x1, #0x20]
                         stp     q16, q16, [x1, #0x40]
                         stp     q16, q16, [x1, #0x60]
+                        add     x3, x2, #1,  LSL #12
+                        stp     xzr, xzr, [x3]
+                        add     x3, x2, #260
+                        str     xzr, [x3]
+                        strh    wzr, [x3, #0x08]
+                        add     x3, x2, #264
+                        str     xzr, [x3]
+                        stur    xzr, [x3, #0x07]
             ; Assembly listing for method A:RightOnes():this (FullOpts)
                         add     x3, x19, #244
                         stp     xzr, xzr, [x3]
@@ -56,8 +65,15 @@ public sealed class MachineCodeTests
                         stp     xzr, xzr, [x3]
                         add     x0, x19, #888
                         bl      CORINFO_HELP_MEMZERO
+                        add     x3, x2, #264
+                        str     xzr, [x3]
+                        str     wzr, [x3, #0x08]
             """;
-        string[] expected = ["A:B():this: 64 bytes at 888", "A:B():this: 16 bytes at 40008", "A:B():this: 16 bytes at 252", "A:B():this: 128 bytes at 400"];
+        string[] expected =
+        [
+            "A:B():this: 64 bytes at 888", "A:B():this: 16 bytes at 40008", "A:B():this: 16 bytes at 252", "A:B():this: 128 bytes at 400", "A:B():this: 16 bytes at 4096",
+            "A:B():this: 10 bytes at 260", "A:B():this: 15 bytes at 264",
+        ];
         Assert.AreSequenceEqual(expected, FindHiddenAddresses(new StringReader(listing)));
     }
 
@@ -65,6 +81,12 @@ public sealed class MachineCodeTests
     {
         var self = typeof(MachineCodeTests).Assembly.Location;
         var start = new ProcessStartInfo("dotnet", [self]) { RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var other in start.Environment.Keys.Where(static name => name.StartsWith("DOTNET_Jit", StringComparison.OrdinalIgnoreCase)).ToArray())
+        {
+            // Somebody looks at the machine code of something else, perhaps in another form.
+            start.Environment.Remove(other);
+        }
+
         start.Environment["DOTNET_STARTUP_HOOKS"] = self;
         start.Environment[StartupHook.PartVariable] = string.Create(CultureInfo.InvariantCulture, $"{part}/{ProcessCount}");
         start.Environment["DOTNET_JitDisasm"] = "XenoAtom.UI.*:*";
@@ -80,10 +102,11 @@ public sealed class MachineCodeTests
         return places;
     }
 
-    // The JIT writes the code in one of these ways. Other addresses come from a reference that the collector knows, and are not followed by these stores.
+    // The JIT writes the code in one of these ways.
     //   add x1, x20, #796 | stp xzr, xzr, [x1]
     //   add x3, x19, #888 | movi v16.16b, #0 | stp q16, q16, [x3] | stp q16, q16, [x3, #0x20]
     //   mov x3, #0x9C48 | add x3, x19, x3 | stp xzr, xzr, [x3]
+    //   add x3, x19, #1, LSL #12 | str xzr, [x3] | strh wzr, [x3, #0x08]
     private static List<string> FindHiddenAddresses(TextReader listing)
     {
         var places = new List<string>();
@@ -104,14 +127,13 @@ public sealed class MachineCodeTests
                     continue;
                 }
 
-                if (name is "stp" or "str" or "stur" && GetEndOfZeros(rest, address, zero) is > 0 and var last)
+                if (name is "stp" or "str" or "stur" or "strh" or "sturh" or "strb" or "sturb" && GetEndOfZeros(name, rest, address, zero) is > 0 and var last)
                 {
                     size = Math.Max(size, last);
                     continue;
                 }
 
-                // The JIT makes the address when stores of 8 bytes do not reach all zeros from the start of the object.
-                if (size > 8 && (offset + size - 16 > 504 || (offset % 8 != 0 && offset + size - 8 > 255)))
+                if (size > 0 && NeedsAddress(offset, size))
                 {
                     places.Add(string.Create(CultureInfo.InvariantCulture, $"{method}: {size} bytes at {offset}"));
                 }
@@ -128,12 +150,12 @@ public sealed class MachineCodeTests
             {
                 number = TryReadNumber(rest[(comma + 3)..], out var value) ? (rest[..comma].ToString(), value) : default;
             }
-            else if (name is "add" && rest.ToString().Split(", ") is [['x', ..] target, ['x', ..], var by])
+            else if (name is "add" && rest.ToString().Split(',', StringSplitOptions.TrimEntries) is [['x', ..] target, ['x', ..], var by, .. var shift])
             {
-                if (by.StartsWith('#') ? TryReadNumber(by.AsSpan(1), out offset) : by == target && by == number.Register)
+                if (by.StartsWith('#') ? TryReadNumber(by.AsSpan(1), out offset) && shift is [] or ["LSL #12"] : by == target && by == number.Register && shift is [])
                 {
                     (address, size, zero) = (target, 0, "xzr");
-                    offset = by == target ? number.Value : offset;
+                    offset = by == target ? number.Value : shift is [] ? offset : offset << 12;
                 }
             }
         }
@@ -141,8 +163,53 @@ public sealed class MachineCodeTests
         return places;
     }
 
+    /// <summary>Gets whether the JIT makes an address of its own to clear a field, because one of the stores cannot reach its place from the start of the object.</summary>
+    /// <remarks>It plans them as <c>InitBlockUnrollHelper</c> of its <c>codegenarmarch.cpp</c> does, with registers of 8 bytes. Other addresses are references that the collector knows.</remarks>
+    private static bool NeedsAddress(int offset, int size)
+    {
+        var (place, end, aligned) = (offset, offset + size, (offset + 7) & ~7);
+        var isBehind = end - aligned >= 16;
+        if (isBehind)
+        {
+            // Pairs of registers, and before them what is not aligned
+            place = aligned + ((end - aligned) & ~15);
+            if (place - 16 > 504 || (offset != aligned && !Reaches(offset, GetWidth(aligned - offset))))
+            {
+                return true;
+            }
+        }
+
+        for (; end - place >= 8; place += 8)
+        {
+            if (!Reaches(place, 8))
+            {
+                return true;
+            }
+
+            isBehind = true;
+        }
+
+        if (!isBehind)
+        {
+            var width = GetWidth(size) is var wide && wide > size ? wide / 2 : wide;
+            if (!Reaches(place, width))
+            {
+                return true;
+            }
+
+            place += width;
+        }
+
+        // The last one can write zeros again that are there already.
+        return place < end && !Reaches(end - GetWidth(end - place), GetWidth(end - place));
+
+        static int GetWidth(int count) => (int)BitOperations.RoundUpToPowerOf2((uint)count);
+
+        static bool Reaches(int place, int width) => place <= 255 || (place % width == 0 && place / width <= 4095);
+    }
+
     /// <summary>Gets how far zeros go that are written from an address, or 0 when it writes something else.</summary>
-    private static int GetEndOfZeros(ReadOnlySpan<char> operands, string address, string zero)
+    private static int GetEndOfZeros(ReadOnlySpan<char> name, ReadOnlySpan<char> operands, string address, string zero)
     {
         var parts = operands.ToString().Split(", ");
         var place = Array.FindIndex(parts, part => part.StartsWith('['));
@@ -164,7 +231,7 @@ public sealed class MachineCodeTests
                 return 0;
             }
 
-            end += value[0] switch { 'q' => 16, 'x' => 8, _ => 4 };
+            end += name[^1] switch { 'b' => 1, 'h' => 2, _ => value[0] switch { 'q' => 16, 'x' => 8, _ => 4 } };
         }
 
         return end;
