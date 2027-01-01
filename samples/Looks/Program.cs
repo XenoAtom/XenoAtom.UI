@@ -7,6 +7,7 @@ using XenoAtom.CommandLine;
 using XenoAtom.UI;
 using XenoAtom.UI.Sdl;
 
+Desktop.UseParentConsole();
 var isSoftware = false;
 
 var commandApp = new CommandApp("Looks", "Themes, skins, and custom renderers sample.")

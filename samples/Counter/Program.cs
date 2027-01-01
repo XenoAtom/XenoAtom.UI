@@ -11,6 +11,9 @@ using XenoAtom.UI.Mcp;
 #endif
 using XenoAtom.UI.Sdl;
 
+#if DEBUG
+Desktop.UseParentConsole();
+#endif
 Application.Run(Desktop.Vulkan, static () =>
 {
 #if DEBUG
