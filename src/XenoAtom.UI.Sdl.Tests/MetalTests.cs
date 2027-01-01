@@ -480,6 +480,7 @@ public sealed partial class MetalTests
     [TestMethod]
     public void FramesInARow_TellWhenTheGpuIsBroken()
     {
+        RequireMetal();
         var failures = 0;
         using var frames = new GpuFrames(_ => failures++);
         for (var i = 0; i < 3; i++)
@@ -702,13 +703,17 @@ public sealed partial class MetalTests
         Assert.ThrowsExactly<ObjectDisposedException>(() => _ = graphics.Device);
     }
 
-    private static MetalGraphics CreateGraphics()
+    private static void RequireMetal()
     {
         if (!MetalGraphics.IsSupported)
         {
             Assert.Inconclusive("Only a Mac with Apple silicon and macOS 26 has what XenoAtom.UI.Metal needs.");
         }
+    }
 
+    private static MetalGraphics CreateGraphics()
+    {
+        RequireMetal();
         try
         {
             return new MetalGraphics();
