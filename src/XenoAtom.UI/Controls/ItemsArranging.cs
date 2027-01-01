@@ -150,6 +150,7 @@ internal sealed class ItemsArranging<T> : IDisposable
                 if (_isSorting && _keys.Length > 0)
                 {
                     _isOnOtherThread = true;
+                    _application!.Loop.OtherWork++;
                     _ = Task.Run(SortOnOtherThread);
                     return;
                 }
@@ -192,6 +193,7 @@ internal sealed class ItemsArranging<T> : IDisposable
     private void ComeBack()
     {
         _isOnOtherThread = false;
+        _application!.Loop.OtherWork--;
         if (_isGivenUp.Value)
         {
             Dispose();

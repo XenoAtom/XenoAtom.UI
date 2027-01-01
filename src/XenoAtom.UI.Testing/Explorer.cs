@@ -141,10 +141,11 @@ internal sealed class Explorer(TestApplication app, UpdateCheck updates, bool lo
     private static Failure? Play(Func<Window> create, bool looksAtFocus, TestOptions options, List<RandomAction> actions, int stepsPerCheck)
     {
         var steps = new List<string>();
-        using var app = new TestApplication(create, options with { RecordFolder = null });
+        using var app = new TestApplication(create, options with { RecordFolder = null }) { WaitsForOtherWork = true };
         try
         {
             var updates = new UpdateCheck(app.Inspector);
+            app.Turn();
             var explorer = new Explorer(app, updates, looksAtFocus);
             explorer.VerifyRest();
             explorer.VerifyLayout();
