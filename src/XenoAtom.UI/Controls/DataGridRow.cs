@@ -33,6 +33,9 @@ public sealed class DataGridRow : ItemRow, ITreeItemRow
     /// <summary>Gets whether the cell of the current column shows where the keys go. Then the row does not.</summary>
     public bool ShowsCurrentCell => Owner.HasKeyboard && IsCurrent && SystemWindow is { IsFocusVisible: true } && Grid.Columns.Places?.IndexOf(Grid.Columns.Current) >= 0 && !Owner.SelectsCells;
 
+    /// <inheritdoc/>
+    private protected override bool ShowsActiveCell => Owner.SelectsCells;
+
     /// <summary>Gets the ground that <see cref="DataGrid{T, TKey}.RowFill"/> gives the row, or <see langword="null"/>.</summary>
     public ThemeColor? Fill => Grid.GetRowFill(this);
 

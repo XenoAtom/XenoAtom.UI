@@ -400,7 +400,9 @@ public sealed class ExploreControlsTests
                 {
                     Name = "Grid",
                     Width = 300,
-                    Height = 140,
+
+                    // Two lines of titles, the filters and the footer leave room for a row.
+                    Height = 200,
                     RowFill = static row => row % 3 == 0 ? ThemeColor.CautionSoft : null,
                     Columns =
                     {
