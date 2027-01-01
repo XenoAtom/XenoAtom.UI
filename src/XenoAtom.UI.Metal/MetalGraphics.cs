@@ -49,6 +49,10 @@ public sealed class MetalGraphics : IDisposable
     }
 
     /// <summary>Gets whether this computer can use the classes of this package: a Mac with Apple silicon and macOS 26 or later.</summary>
+    /// <remarks>
+    /// A native program for Windows or Linux has nothing of what is used only after this. One for a Mac of Intel leaves it out only when the caller asks for
+    /// <see cref="RuntimeInformation.ProcessArchitecture"/> first.
+    /// </remarks>
     [SupportedOSPlatformGuard("macos26.0")]
     public static bool IsSupported => OperatingSystem.IsMacOSVersionAtLeast(26) && RuntimeInformation.ProcessArchitecture == Architecture.Arm64;
 

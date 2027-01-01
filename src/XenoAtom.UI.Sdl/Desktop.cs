@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Runtime.InteropServices;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Metal;
 
@@ -33,7 +34,9 @@ public static class Desktop
     /// <see cref="Application.Graphics"/> tells which of them draws, and why. A driver that draws with the CPU itself does not count as a GPU. The program contains each renderer that its
     /// system can use.
     /// </remarks>
-    public static IWindowPlatform Default => new SdlPlatform(new DefaultSurfaces(MetalGraphics.IsSupported ? new MetalSurfaces() : new VulkanSurfaces(acceptsCpu: false)));
+    public static IWindowPlatform Default
+        // IsSupported asks for the processor too. But the compiler of native programs leaves all of Metal out for a Mac of Intel only when this is asked here.
+        => new SdlPlatform(new DefaultSurfaces(RuntimeInformation.ProcessArchitecture == Architecture.Arm64 && MetalGraphics.IsSupported ? new MetalSurfaces() : new VulkanSurfaces(acceptsCpu: false)));
 
     /// <summary>
     /// Creates a window system whose frames are drawn by the CPU, for a computer without a GPU. Each use of the property creates another one.

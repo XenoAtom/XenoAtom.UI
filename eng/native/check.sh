@@ -6,7 +6,7 @@ failed=0
 
 publish() { # project folder, options
   dotnet publish "$1" -c Release -p:IlcGenerateMapFile=true --nologo -v:q "${@:2}"
-  map=$(find "$1/obj/Release" -name '*.map.xml' | head -1)
+  map=$(find "$1/obj/Release" -name '*.map.xml' | sort | head -1)
   [ -n "$map" ] || { echo "error: $1 has no map file"; exit 1; }
 }
 
@@ -376,7 +376,7 @@ unused_by_counter=(
 lacks Counter "${unused_by_counter[@]}"
 
 # What draws with Metal is only in a program for a Mac with Apple silicon, and only when the app can use it.
-# The other systems keep the getter that says so, MetalGraphics.IsSupported, so the list does not name its namespace.
+# On Arm the other systems keep the getter that says so, MetalGraphics.IsSupported, so the list does not name its namespace.
 metal=(MetalSurfaces MetalPresenter XenoAtom_Drawing_Metal Pomme)
 vulkan=(VulkanSurfaces XenoAtom_UI_Vulkan XenoAtom_Drawing_Vulkan XenoAtom_Graphics XenoAtom_Interop_vulkan)
 lacks Counter "${metal[@]}"
@@ -394,6 +394,11 @@ has Frames SoftwareSurfaces
 has Frames CellRenderer
 if [ "$(uname -sm)" = "Darwin arm64" ]; then
   for name in "${metal[@]}"; do has Frames "$name"; done
+  # A Mac of Intel is the one system where only the processor says that there is no Metal for us.
+  publish eng/native/Frames -r osx-x64
+  map=$(find eng/native/Frames/obj/Release -path '*/osx-x64/*' -name '*.map.xml')
+  has Intel VulkanSurfaces
+  lacks Intel "${metal[@]}"
   publish eng/native/Frames -p:Metal=true
   has Metal MetalSurfaces
   lacks Metal DefaultSurfaces SoftwareSurfaces "${vulkan[@]}"
