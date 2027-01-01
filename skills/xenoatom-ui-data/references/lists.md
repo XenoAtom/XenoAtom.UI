@@ -55,7 +55,7 @@ new TextBlock(() => $"{selected.Keys.Count} selected");
 
 - `Set(key)`, `Add`, `Remove`, `SetAll()`, `HasAll`. Functions follow all of them.
 - `list.GoTo(index)` makes an item current, `list.IndexOf(key)` finds it, `list.TryGetCurrent(out var item)`.
-- An item that a filter hides can still be selected.
+- An item that a filter hides can still be selected, and so is the key of one that has left the list: a reload keeps the selection. `IsEmpty` is then `false` without a selected row. Where items can go without your command, use `CanExecute = () => people.Any(p => selected.Contains(p.Id))`.
 - The selected item of a `One` list: `people.FirstOrDefault(p => selected.Contains(p.Id))` in a `Computed<T>`, see [example-master-detail](example-master-detail.md).
 
 ## Buttons and a menu of a row

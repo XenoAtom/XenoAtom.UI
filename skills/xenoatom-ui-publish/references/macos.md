@@ -21,9 +21,16 @@ xcrun notarytool submit Letters.zip --keychain-profile <profile> --wait
 xcrun stapler staple out/Letters.app
 ```
 
+- **Languages:** without a list of them the app is in English for everybody, also with a `Texts.de.resx`. Add this line to your copy of `macos.sh`, before `plutil -lint`:
+
+```sh
+plutil -insert CFBundleLocalizations -json '["en","de"]' "$plist"
+```
+
+- **Warnings of `dsymutil`** in the publish, about a "duplicate name" and `.pcm` files, come from the libraries of .NET. They change nothing in the app.
 - **Intel:** publish again with `osx-x64`. It is not tested by the library.
 - **Graphics:** `Desktop.Default` draws with Metal on macOS 26 with Apple silicon, and otherwise with Vulkan through MoltenVK, which is in the package. Only `Desktop.Metal` or `Desktop.Software`? Leave it out with `<XenoAtomGraphicsMoltenVK>false</XenoAtomGraphicsMoltenVK>`.
-- **Menus** "About" and "Quit" are there. A `MenuBar` of the window moves to the top of the screen.
+- **Menus** "About", "Hide" and "Quit" are there, in English only. A `MenuBar` of the window moves to the top of the screen.
 - **`Application.Run` on the main thread,** never after an `await`: macOS allows windows only there.
 
 More: <https://xenoatom.github.io/ui/docs/macos.md>

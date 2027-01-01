@@ -61,7 +61,7 @@ var info = new ApplicationInfo
 
 Pass it to `Application.Run`. The culture stays the same while the app runs.
 
-This is for numbers and dates. .NET chooses the language of `Texts.resx` by the language of the system. For another one, set `CultureInfo.DefaultThreadCurrentUICulture` before `Application.Run`.
+This is for numbers and dates. .NET chooses the language of `Texts.resx` by the language of the system. On macOS, it only does so for the languages that the `Info.plist` of the app lists in `CFBundleLocalizations`. For another one, set `CultureInfo.DefaultThreadCurrentUICulture` before `Application.Run`.
 
 > [!WARNING]
 > With `InvariantGlobalization` in the project file, the program is smaller, but it knows no cultures. Then every user sees `1,234.5`.

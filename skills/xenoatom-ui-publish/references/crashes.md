@@ -25,7 +25,7 @@ catch (Exception error)                                // no window is there any
 - **Expected errors** are caught where they happen, and shown there until it works: `IOException`, `UnauthorizedAccessException`, `HttpRequestException`.
 - **A `Component` keeps an exception to itself:** it shows the error in its place, and the rest goes on. Put a preview or a plug-in into one. `OnError(exception)` returns another visual for it.
 - **A task that nobody awaits** loses its exception. Await it, or use `BackgroundTask` or `AsyncState<T>`.
-- **Write a log file** in the folder of the app, skill `xenoatom-ui`, app data. A `WinExe` has no console.
+- **Write a log file** into a folder `logs` in `Application.Current.Identity!.SettingsFolder`. Read the path at the start: a handler for a crash has no `Application.Current` any more. A `WinExe` has no console.
 - **Save work at each change** or every few seconds to a second file, and offer it at the next start. Then a crash costs nothing.
 - **Warnings of the framework,** such as two values that change each other forever, go to the debugger.
 - **Ask the user before you send** anything. A message of an exception can have names of their files.

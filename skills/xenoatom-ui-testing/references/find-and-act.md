@@ -34,7 +34,7 @@ A node looks again each time you use it, so keep it and ask it after a click. Pr
 | A screen reader | `Press`, `Fill`, `Toggle`, `Select`, `Increase`, `Decrease`, `Expand`, `Collapse`, `ShowMenu`, `GoToItem(index)` |
 
 - `Click` scrolls the node into view, and fails when a person could not click there: covered, cut off, behind a dialog.
-- Commands have no node of their own: press their keys, or click their button or menu item.
+- Commands have no node of their own: press their keys, or click their button or menu item. `KeyGesture.Primary(Key.S)` is `app.PressKey(Key.S, KeyModifiers.Control)` in a test on each system, also on a Mac. For ⌘ use `new TestOptions { KeyboardStyle = KeyboardStyle.Mac }` and `KeyModifiers.System`.
 - `FindAll(Role.Row)` also has rows outside of the view, and some have no name yet: ask `IsVisible`.
 - Read: `Name`, `Value`, `Error`, `Help`, `IsEnabled`, `IsChecked`, `IsSelected`, `IsFocused`, `Bounds` (`Left`, `Top`, `Width`, `Height`, `Center`). The type is `TestNode`.
 

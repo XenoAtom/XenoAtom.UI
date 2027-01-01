@@ -12,7 +12,8 @@ if (await Dialog.AskAsync(window, "Delete 3 files?", "They do not go to the tras
 
 - You always get one of the buttons back, never `null`: the safe one when the dialog is closed.
 - Ready ones: `DialogButton.Ok`, `Cancel`, `Save`, `Discard`, `Yes`, `No`, `Close`.
-- `IsMain` is Enter, `IsSafe` is Esc (`Cancel` and `Close` have it), `IsDangerous` is red.
+- `IsMain` stands out, `IsSafe` is Esc (`Cancel`, `No` and `Close` have it), `IsDangerous` is red.
+- Enter is `IsMain` while the focus is in a field. A question without one starts on the safe button, and Enter presses that.
 - Name the action on the button, "Delete", not "OK".
 
 ## A form in a dialog

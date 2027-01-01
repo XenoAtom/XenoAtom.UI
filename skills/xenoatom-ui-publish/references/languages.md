@@ -23,7 +23,7 @@ sealed class GermanStrings : UIStrings
 | What | Follows | Change it |
 | :--- | :--- | :--- |
 | Numbers, dates | The system of the user | `ApplicationInfo.Culture`, fixed while the app runs |
-| `Texts.resx` | The language of the system | `CultureInfo.DefaultThreadCurrentUICulture` before `Application.Run` |
+| `Texts.resx` | The language of the system. An `.app` on macOS must name its languages, see [macos](macos.md) | `CultureInfo.DefaultThreadCurrentUICulture` before `Application.Run` |
 | Words of controls | English | `Use(new …Strings())` |
 | Right to left | Nothing | `window.FlowDirection(FlowDirection.RightToLeft)` |
 

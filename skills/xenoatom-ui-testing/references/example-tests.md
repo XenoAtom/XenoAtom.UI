@@ -76,3 +76,23 @@ public static class TasksWindow
 ```
 
 The function that creates the window takes the model. So the test sees both sides.
+
+## Its project
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MSTest" Version="4.*" />
+    <PackageReference Include="XenoAtom.UI.Testing" Version="*" />
+    <ProjectReference Include="../Tasks/Tasks.csproj" />
+  </ItemGroup>
+</Project>
+```
+
+`dotnet test` runs it. With `EnableMSTestRunner` it refuses, until a `global.json` has `{ "test": { "runner": "Microsoft.Testing.Platform" } }`.
