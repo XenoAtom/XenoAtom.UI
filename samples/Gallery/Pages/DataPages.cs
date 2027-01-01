@@ -233,7 +233,7 @@ internal static class DataPages
             ],
             Guide = Guide.Grids,
         },
-        new("Tree grid", Group, Icons.Tree, "A data grid whose rows open and close, for items with values and others inside: folders with sizes, budgets, processes. For cells like those of a spreadsheet, take the grid of cells.")
+        new("Tree grid", Group, Icons.Tree, "A data grid whose rows open and close: for items with several values and others inside, such as folders with their sizes, or a budget.")
         {
             Stage = static () =>
             {

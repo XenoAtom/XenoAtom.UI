@@ -3586,6 +3586,11 @@
         "title": "Very deep",
         "text": "The levels are nearer to each other, so that there is room for the names.",
         "shot": "control-tree-2"
+      },
+      {
+        "title": "Millions of rows from a server",
+        "text": "Ten weather stations with a measurement for each hour of 40 years. The tree asks for a page when somebody looks at it, and forgets it later.",
+        "shot": "control-tree-3"
       }
     ],
     "properties": [
@@ -3600,6 +3605,10 @@
       {
         "name": "Rename",
         "text": "What lets the user write another name for an item with F2, or <code>null</code>."
+      },
+      {
+        "name": "FilterMode",
+        "text": "What the <code>ItemsView.ItemFilter</code> does in the tree."
       },
       {
         "name": "Selection",
@@ -3632,10 +3641,6 @@
       {
         "name": "SelectionMode",
         "text": "How many items can be selected."
-      },
-      {
-        "name": "RowHeight",
-        "text": "The height of all rows, or <code>Double.NaN</code>, the default, when each row is as high as its content."
       }
     ],
     "hasMoreProperties": true,
@@ -3795,24 +3800,24 @@
         "text": "The column to which the keys have gone, or <code>null</code>."
       },
       {
+        "name": "Expanded",
+        "text": "Which items of a tree are open, by their keys."
+      },
+      {
+        "name": "TreeColumn",
+        "text": "The column with the arrows of a tree, or <code>null</code> for the first one."
+      },
+      {
+        "name": "FilterMode",
+        "text": "What the <code>ItemsView.ItemFilter</code> does in a tree."
+      },
+      {
         "name": "Selection",
         "text": "Which items are selected."
       },
       {
         "name": "ItemText",
         "text": "What gets the text by which somebody finds an item with the first letters of it."
-      },
-      {
-        "name": "ItemFilter",
-        "text": "What says whether the list shows an item, or <code>null</code> for all."
-      },
-      {
-        "name": "ItemOrder",
-        "text": "What compares two items for the order of the rows, or <code>null</code> for the order of the items."
-      },
-      {
-        "name": "ItemGroup",
-        "text": "What gets the name of the group of an item, or <code>null</code> without groups."
       },
       {
         "name": "SelectionMode",
@@ -3863,6 +3868,106 @@
       }
     ],
     "tree": "Grid \"Services\", 5000 items\n  ScrollArea\n    Row \"melody.display, Failed, 0, No\", 1 of 5000\n    Row \"melody.audio, Running, 8.1, 1, Yes\", 2 of 5000\n    Row \"melody.network, Running, 15.2, 2, Yes\", 3 of 5000\n    Row \"melody.packages, Stopped, 3, No\", 4 of 5000\n    Row \"melody.bluetooth, Running, 29.4, 4, Yes\", 5 of 5000\n    Row \"melody.printing, Running, 36.5, 5, Yes\", 6 of 5000\n    Row \"melody.session, Stopped, 6, No\", 7 of 5000\n    Row \"display.7, Running, 50.7, 7, Yes\", 8 of 5000\n    Row \"audio.8, Running, 57.8, 8, Yes\", 9 of 5000\n    Row \"network.9, Running, 64.9, 9, No\", 10 of 5000\n    Row \"packages.10, Running, 72.0, 0, Yes\", 11 of 5000\n    Row \"bluetooth.11, Failed, 1, Yes\", 12 of 5000\n    ScrollBar = 0 in 0..139789\n  Row\n    ColumnHeader \"Name\", 1 of 5\n    TextBox \"Filter Name\" = \"\"\n    ColumnHeader \"State\", 2 of 5\n    ColumnHeader \"Memory\", 3 of 5\n    ColumnHeader \"Priority\", 4 of 5\n    ColumnHeader \"Auto\", 5 of 5\n    TextBox \"Filter State\" = \"\"\n    TextBox \"Filter Memory\" = \"\"\n    TextBox \"Filter Priority\" = \"\""
+  },
+  {
+    "name": "Tree grid",
+    "slug": "tree-grid",
+    "group": "Data",
+    "summary": "A data grid whose rows open and close: for items with several values and others inside, such as folders with their sizes, or a budget.",
+    "classes": [
+      {
+        "name": "DataGrid<T, TKey>",
+        "address": "XenoAtom.UI.Controls.DataGrid-2"
+      }
+    ],
+    "code": "internal static class TreeGridSample\n{\n    private sealed class Cost(int id, string name, decimal planned, decimal spent,\n        params Cost[] parts)\n    {\n        private readonly State<decimal> _planned = new(planned);\n\n        public int Id => id;\n\n        public string Name => name;\n\n        public BindableList<Cost>? Parts { get; } = parts.Length == 0 ? null : [.. parts];\n\n        // The cells hear of a change, also when it is far below.\n        public decimal Planned\n        {\n            get => Parts?.Sum(static part => part.Planned) ?? _planned.Value;\n            set => _planned.Value = value;\n        }\n\n        public decimal Spent => Parts?.Sum(static part => part.Spent) ?? spent;\n    }\n\n    public static Visual Create()\n    {\n        var budget = new BindableList<Cost>(\n        [\n            new(1, \"Stage\", 0, 0,\n                new(2, \"Sound\", 0, 0, new(3, \"Speakers\", 18_400, 17_950),\n                    new(4, \"Mixing desk\", 6_200, 6_200),\n                    new(5, \"Microphones\", 3_100, 3_480)),\n                new(6, \"Light\", 0, 0, new(7, \"Moving heads\", 9_800, 9_100),\n                    new(8, \"Fog and haze\", 850, 1_240)),\n                new(9, \"Roof and floor\", 22_000, 22_000)),\n            new(10, \"Artists\", 0, 0,\n                new(11, \"Fees\", 64_000, 64_000), new(12, \"Travel\", 11_500, 9_870),\n                    new(13, \"Hotels\", 8_200, 8_930)),\n            new(14, \"Site\", 0, 0,\n                new(15, \"Fences\", 7_400, 7_400), new(16, \"Power\", 12_600, 14_150),\n                    new(17, \"Water\", 2_300, 1_980)),\n            new(18, \"Insurance\", 5_900, 5_900),\n        ]);\n\n        var grid = new DataGrid<Cost, int>(budget, static cost => cost.Id,\n            static cost => cost.Parts)\n        {\n            Name = \"Budget\",\n            ShowsFilters = true,\n            Columns =\n            {\n                new TextColumn<Cost>(\"Part\",\n                    static cost => cost.Name) { Width = Track.Share(1).Min(160) },\n                new NumberColumn<Cost, decimal>(\"Planned\",\n                    static cost => cost.Planned) { Format = \"N0\", Unit = \"€\",\n                    Write = static (cost, value) => cost.Planned = value,\n                    Validate = static value => value >= 0 ? null : \"Use 0 or more.\" },\n                new NumberColumn<Cost, decimal>(\"Spent\",\n                    static cost => cost.Spent) { Format = \"N0\", Unit = \"€\" },\n                new LampColumn<Cost>(\"State\",\n                    static cost => cost.Spent > cost.Planned ? LampState.Fault\n                    : LampState.Ok, static cost => cost.Spent > cost.Planned ? \"Over\"\n                    : \"Fine\"),\n            },\n            Height = 300,\n        };\n        grid.Expanded.Add([1, 2]);\n\n        return new Plate(grid) { Padding = new InsetsF64(4),\n            HorizontalAlignment = HorizontalAlignment.Stretch };\n    }\n}",
+    "states": [],
+    "examples": [
+      {
+        "title": "A search keeps the parents",
+        "text": "The filter of a column opens what is around a find. Without it, the same rows are open as before.",
+        "shot": "control-tree-grid-1"
+      },
+      {
+        "title": "The folders of this computer",
+        "text": "Each one is read when somebody opens it. A click on a title sorts each folder by itself.",
+        "shot": "control-tree-grid-2"
+      }
+    ],
+    "properties": [
+      {
+        "name": "FrozenColumns",
+        "text": "How many of the first columns stay while the others are scrolled to the side."
+      },
+      {
+        "name": "ShowsFilters",
+        "text": "Whether there is a field below each title in which the user filters the column."
+      },
+      {
+        "name": "SortsItems",
+        "text": "Whether the grid puts its items into the order of <code>Sorts</code>."
+      },
+      {
+        "name": "EditsWithEnter",
+        "text": "Whether Enter and a double click on a cell let somebody write in it."
+      },
+      {
+        "name": "CurrentColumn",
+        "text": "The column to which the keys have gone, or <code>null</code>."
+      },
+      {
+        "name": "Expanded",
+        "text": "Which items of a tree are open, by their keys."
+      },
+      {
+        "name": "TreeColumn",
+        "text": "The column with the arrows of a tree, or <code>null</code> for the first one."
+      },
+      {
+        "name": "FilterMode",
+        "text": "What the <code>ItemsView.ItemFilter</code> does in a tree."
+      },
+      {
+        "name": "Selection",
+        "text": "Which items are selected."
+      },
+      {
+        "name": "ItemText",
+        "text": "What gets the text by which somebody finds an item with the first letters of it."
+      },
+      {
+        "name": "ItemFilter",
+        "text": "What says whether the list shows an item, or <code>null</code> for all."
+      },
+      {
+        "name": "ItemOrder",
+        "text": "What compares two items for the order of the rows, or <code>null</code> for the order of the items."
+      }
+    ],
+    "hasMoreProperties": true,
+    "keys": [
+      {
+        "keys": "Right",
+        "text": "In the column with the arrows: opens the item, or goes to the next cell"
+      },
+      {
+        "keys": "Left",
+        "text": "In the column with the arrows: closes the item, or goes to the one around it"
+      },
+      {
+        "keys": "Alt with Right or Left",
+        "text": "Opens or closes all in it, too"
+      },
+      {
+        "keys": "Up, Down, Page Up, Page Down, Home, End",
+        "text": "Go to a row"
+      },
+      {
+        "keys": "Enter, F2",
+        "text": "Write in the cell"
+      }
+    ],
+    "tree": "Grid \"Budget\", 10 items\n  ScrollArea\n    Row \"Stage, 60,350, 59,970, Fine\", 1 of 10, level 1 (Expanded)\n    Row \"Sound, 27,700, 27,630, Fine\", 2 of 10, level 2 (Expanded)\n    Row \"Speakers, 18,400, 17,950, Fine\", 3 of 10, level 3\n    Row \"Mixing desk, 6,200, 6,200, Fine\", 4 of 10, level 3\n    Row \"Microphones, 3,100, 3,480, Over\", 5 of 10, level 3\n    Row \"Light, 10,650, 10,340, Fine\", 6 of 10, level 2 (Collapsed)\n    Row \"Roof and floor, 22,000, 22,000, Fine\", 7 of 10, level 2\n    Row \"Artists, 83,700, 82,800, Fine\", 8 of 10, level 1 (Collapsed)\n    Row \"Site, 22,300, 23,530, Over\", 9 of 10, level 1 (Collapsed)\n    Row \"Insurance, 5,900, 5,900, Fine\", 10 of 10, level 1\n    ScrollBar = 0 in 0..49\n  Row\n    ColumnHeader \"Part\", 1 of 4\n    ColumnHeader \"Planned\", 2 of 4\n    ColumnHeader \"Spent\", 3 of 4\n    ColumnHeader \"State\", 4 of 4\n    TextBox \"Filter Part\" = \"\"\n    TextBox \"Filter Planned\" = \"\"\n    TextBox \"Filter Spent\" = \"\"\n    TextBox \"Filter State\" = \"\""
   },
   {
     "name": "Log",

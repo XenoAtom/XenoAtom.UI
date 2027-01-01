@@ -43,7 +43,11 @@ The third argument returns the children of an item, and the same list each time.
 
 - **The key** must be different in the whole tree, not only among the children of one item. A path is a good key.
 - **The row** has an arrow, an icon and a text. For something else, pass a function that creates the visual, as in a list.
-- **Selection, filter and order** work as in a list. Filter and order apply to each level.
+- **Selection, filter and order** work as in a list. Filter and order apply to each level: an item that the filter hides goes with everything inside.
+
+For a search field, set `FilterMode = TreeFilterMode.WithParents`. The tree then shows what the filter finds together with its parents, and opens them. When the filter is gone, the same items are open as before. It looks only at items that are loaded.
+
+If your items have several values, such as a size and a date, use a [data grid whose rows open and close](grids.md#rows-that-open-and-close).
 
 An open item costs memory only for its children, and nothing for their rows. So an item can have a million of them, and still opens at once.
 
