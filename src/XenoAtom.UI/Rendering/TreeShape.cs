@@ -12,6 +12,9 @@ internal static class TreeShape
     private const double ArrowGap = 5;
     private const double IconGap = 8;
 
+    // How much of a gap a name can take, so that it stays whole.
+    private const double Lack = 1;
+
     /// <summary>The space between the name and the badge.</summary>
     public const double PartGap = 8;
 
@@ -60,7 +63,7 @@ internal static class TreeShape
         badge = badge > 0 && least + PartGap + badge <= room ? badge : 0;
         room -= badge > 0 ? badge + PartGap : 0;
         room = Math.Max(0, room);
-        return (badge > 0 ? Math.Min(name, room) : room, badge, end);
+        return (badge > 0 ? Fit(name, room) : end > 0 ? Math.Max(room, Fit(name, room)) : room, badge, end);
     }
 
     /// <summary>
@@ -77,9 +80,16 @@ internal static class TreeShape
     {
         actions = Math.Min(actions, Math.Max(0, room - Math.Min(name, letters) - EndGap));
         room = Math.Max(0, room - (actions > 0 ? actions + EndGap : 0));
-        name = Math.Min(Math.Min(name, parts.Name), room);
-        return (name, parts.Badge > 0 && name + PartGap + parts.Badge <= room ? parts.Badge : 0, actions);
+        name = Math.Min(name, parts.Name);
+        name = actions > 0 ? Fit(name, room) : Math.Min(name, room);
+        return (name, parts.Badge > 0 && name + PartGap + parts.Badge <= room + Lack ? parts.Badge : 0, actions);
     }
+
+    /// <summary>
+    /// Gets how wide a name is that has a gap behind it. The widths are rounded to pixels, so a name that fits on one display can lack a part of a unit on another one, and would lose a letter for it.
+    /// The gap gives this part.
+    /// </summary>
+    private static double Fit(double name, double room) => name <= room + Lack ? name : room;
 
     /// <summary>Gets how wide about ten letters of a name are, so that somebody knows which item it is. A badge that leaves less room goes.</summary>
     public static double GetLetters(ThemeSizes sizes) => 5 * sizes.Icon;
