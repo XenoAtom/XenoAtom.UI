@@ -135,6 +135,14 @@ internal sealed class CellCopy
             }
         }
 
+        foreach (var map in columns)
+        {
+            foreach (var (first, last, _) in map.Runs)
+            {
+                Source.FindMissingContent(CellRange.FromEnds(row, first, end, last), ref missing);
+            }
+        }
+
         return missing;
     }
 
@@ -151,23 +159,14 @@ internal sealed class CellCopy
                     _text.Append(isFirst ? "" : "\t");
                     isFirst = false;
                     var cell = new CellPosition(row, column);
-                    var start = cell;
-                    if (Source.Merges?.Find(cell) is { } merged)
+
+                    // The content of merged cells is there as long as a part of them can be seen.
+                    if ((Source.Merges is { } merges ? merges.FindContent(cell) : cell) is { } content)
                     {
-                        if (cell != new CellPosition(GetFirstVisible(Source.Rows, merged.Row), GetFirstVisible(Source.Columns, merged.Column)))
-                        {
-                            continue;
-                        }
-
-                        // Their content is there as long as a part of them can be seen.
-                        start = merged.Start;
+                        TabText.Append(_text, Source.IsLoaded(content) ? Source.GetText(content) ?? "" : "");
                     }
-
-                    TabText.Append(_text, Source.IsLoaded(start) ? Source.GetText(start) ?? "" : "");
                 }
             }
         }
     }
-
-    private static int GetFirstVisible(CellAxis axis, int first) => axis.GetVisible(axis.CountVisibleBefore(first));
 }

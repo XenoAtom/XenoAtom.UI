@@ -340,6 +340,200 @@ public sealed class CellSafetyTests
         Assert.AreEqual(hit, grid.Selection.Active);
     }
 
+    [TestMethod]
+    public void AWholeRow_DoesNotGoToASheetWithoutRoomForIt()
+    {
+        var (wide, narrow) = (new Notes(5, 4) { [0, 0] = "one", [0, 3] = "four" }, new Notes(5, 2) { [1, 1] = "keep" });
+        var (grid, refused) = Create(wide);
+        using var app = Start(grid);
+        app.Run(() => grid.Selection.Set(CellRange.Rows(0, 1)));
+        app.PressKey(Key.X, KeyModifiers.Control);
+        app.Run(() =>
+        {
+            grid.Source = narrow;
+            grid.Selection.Set(new CellPosition(1, 0));
+        });
+        app.PressKey(Key.V, KeyModifiers.Control);
+        Assert.AreEqual("one . . four", wide.Read(0, 0, 1, 4));
+        Assert.AreEqual(". keep", narrow.Read(1, 0, 1, 2));
+        Assert.HasCount(1, refused);
+
+        // Without the last one it fits.
+        wide[0, 3] = "";
+        app.Run(() =>
+        {
+            grid.Source = wide;
+            grid.Selection.Set(CellRange.Rows(0, 1));
+        });
+        app.PressKey(Key.X, KeyModifiers.Control);
+        app.Run(() =>
+        {
+            grid.Source = narrow;
+            grid.Selection.Set(new CellPosition(1, 0));
+        });
+        app.PressKey(Key.V, KeyModifiers.Control);
+        Assert.AreEqual(". . . .", wide.Read(0, 0, 1, 4));
+        Assert.AreEqual("one .", narrow.Read(1, 0, 1, 2));
+    }
+
+    [TestMethod]
+    public void ACopy_EndsACut_AlsoWithTheSameText()
+    {
+        var notes = new Notes(5, 3) { [0, 0] = "same", [1, 0] = "same" };
+        var (grid, _) = Create(notes);
+        using var app = Start(grid);
+        app.PressKey(Key.X, KeyModifiers.Control);
+        Assert.IsNotNull(grid.CutMark);
+        app.PressKey(Key.Down);
+        app.PressKey(Key.C, KeyModifiers.Control);
+        app.Turn();
+        Assert.IsNull(grid.CutMark);
+        app.PressKey(Key.Down);
+        app.PressKey(Key.V, KeyModifiers.Control);
+        Assert.AreEqual("same\nsame\nsame", notes.Read(0, 0, 3, 1));
+    }
+
+    [TestMethod]
+    [DataRow("move")]
+    [DataRow("fill")]
+    [DataRow("clear")]
+    [DataRow("paste")]
+    public void AnAction_IsNotForTheSheetThatComesBackWithTheEndOfAnEdit(string action)
+    {
+        var (first, other) = (new Notes(5, 3) { [2, 0] = "unrelated", [3, 0] = "also" }, new Notes(5, 3) { [2, 0] = "move" });
+        var (grid, _) = Create(first);
+        using var app = Start(grid);
+        app.System.Clipboard.Text = "paste";
+        app.Type("edit");
+        grid.EditEnded += (_, _) =>
+        {
+            grid.Source = first;
+            grid.Selection.Set(new CellPosition(2, 0));
+        };
+        app.Run(() =>
+        {
+            grid.Source = other;
+            grid.Selection.Set(new CellPosition(2, 0));
+            Assert.IsTrue(grid.IsEditing);
+            Assert.IsFalse(action switch
+            {
+                "move" => grid.MoveTo(new CellPosition(3, 0), copies: false),
+                "fill" => grid.Fill(new CellRange(2, 0, 2, 1)),
+                "clear" => grid.Clear(),
+                _ => grid.PasteAsync() is { IsCompleted: true, Result: true },
+            });
+        });
+        Assert.AreEqual("edit\n.\nunrelated\nalso", first.Read(0, 0, 4, 1));
+        Assert.AreEqual("move\n.", other.Read(2, 0, 2, 1));
+    }
+
+    [TestMethod]
+    public void ABlock_IsNotPastedBesideAHiddenRange()
+    {
+        var notes = new Notes(5, 3) { [2, 0] = "keep", [2, 1] = "keep" };
+        var (grid, refused) = Create(notes);
+        using var app = Start(grid);
+        app.Run(() =>
+        {
+            grid.Selection.Add(new CellRange(1, 0, 1, 1));
+            notes.Rows.Hide(1, 1);
+        });
+        app.System.Clipboard.Text = "x\ty";
+        app.PressKey(Key.V, KeyModifiers.Control);
+        Assert.AreEqual("keep keep", notes.Read(2, 0, 1, 2));
+        Assert.HasCount(1, refused);
+    }
+
+    [TestMethod]
+    public void APartOfMergedCells_IsNotMoved()
+    {
+        var notes = new Notes(8, 3) { [0, 0] = "merged", [5, 0] = "keep" };
+        notes.Merges.Add(new CellRange(0, 0, 3, 1));
+        var (grid, refused) = Create(notes);
+        using var app = Start(grid);
+        app.Run(() =>
+        {
+            grid.Selection.Set(new CellRange(0, 0, 3, 2));
+            grid.Selection.Remove(new CellRange(1, 1, 1, 1));
+            Assert.IsFalse(grid.MoveTo(new CellPosition(3, 0), copies: false));
+            Assert.IsFalse(grid.MoveTo(new CellPosition(3, 0), copies: true));
+        });
+        Assert.AreEqual("merged\n.\n.\n.\n.\nkeep", notes.Read(0, 0, 6, 1));
+        CollectionAssert.AreEqual(new[] { "Merged cells are in the way.", "Merged cells are in the way." }, refused);
+    }
+
+    [TestMethod]
+    public void ADraft_StaysOpen_WhenItsCellWasMergedWithOthers()
+    {
+        var notes = new Notes(4, 4) { [0, 0] = "stay" };
+        var (grid, refused) = Create(notes);
+        using var app = Start(grid, 0, 1);
+        app.Type("draft");
+        app.Run(() =>
+        {
+            notes.Merges.Add(new CellRange(0, 0, 1, 2));
+            Assert.IsFalse(grid.EndEdit(keeps: true));
+        });
+        Assert.AreEqual("draft", grid.Editor?.Value);
+        CollectionAssert.AreEqual(new[] { "Merged cells are in the way." }, refused);
+        app.Run(() =>
+        {
+            notes.Merges.Remove(new CellRange(0, 0, 1, 2));
+            Assert.IsTrue(grid.EndEdit(keeps: true));
+        });
+        Assert.AreEqual("stay draft", notes.Read(0, 0, 1, 2));
+    }
+
+    [TestMethod]
+    public void Undo_WaitsUntilACellIsNoLongerCovered()
+    {
+        var notes = new Notes(7, 3) { [0, 1] = "value" };
+        var (grid, refused) = Create(notes);
+        grid.History = new CellHistory();
+        using var app = Start(grid, 0, 1);
+        app.PressKey(Key.Delete);
+        app.Run(() => notes.Merges.Add(new CellRange(0, 0, 1, 2)));
+        app.PressKey(Key.Z, KeyModifiers.Control);
+        Assert.IsTrue(grid.History.CanUndo);
+        Assert.IsFalse(grid.History.CanRedo);
+        CollectionAssert.AreEqual(new[] { "Merged cells are in the way." }, refused);
+        app.Run(() => notes.Merges.Remove(new CellRange(0, 0, 1, 2)));
+        app.PressKey(Key.Z, KeyModifiers.Control);
+        Assert.AreEqual("value", notes[0, 1]);
+    }
+
+    [TestMethod]
+    public void ACopyThatFailsAfterTheGridHasGone_IsNoErrorOfTheApp()
+    {
+        var never = new Never();
+        var (grid, _) = Create(never);
+        using var app = Start(grid);
+        app.Run(() => grid.Selection.Set(new CellRange(4999, 0, 1, 1)));
+        app.PressKey(Key.C, KeyModifiers.Control);
+        app.Run(() => app.Window.Content = null);
+        app.Run(() => never.Request.SetException(new IOException("The line is broken.")));
+        app.Turn();
+    }
+
+    [TestMethod]
+    public void Clearing_LooksOnlyAtTheSelectedCells()
+    {
+        var count = 0;
+        var grid = new CellGrid(CellSource.Create(20_000, 2, _ =>
+        {
+            count++;
+            return "";
+        }, static (_, _) => null));
+        using var app = Start(grid);
+        app.Run(() =>
+        {
+            grid.Selection.Set(new CellRange(0, 0, 2, 1));
+            count = 0;
+            Assert.IsTrue(grid.Clear());
+        });
+        Assert.IsLessThan(20, count);
+    }
+
     private static (CellGrid Grid, List<string> Refused) Create(CellSource source)
     {
         var (grid, refused) = (new CellGrid(source), new List<string>());
@@ -349,6 +543,20 @@ public sealed class CellSafetyTests
             e.IsHandled = true;
         };
         return (grid, refused);
+    }
+
+    /// <summary>Its last row does not come.</summary>
+    private sealed class Never() : CellSource(new CellAxis(5000, 24), new CellAxis(1, 90))
+    {
+        public TaskCompletionSource Request { get; } = new();
+
+        public override bool IsLoaded(CellPosition cell) => cell.Row != 4999;
+
+        public override ValueTask LoadAsync(CellRange range, CancellationToken cancellationToken) => new(Request.Task);
+
+        public override string GetText(CellPosition cell) => "test";
+
+        public override void Show(CellPosition cell, in CellWriter writer) => writer.Text("test");
     }
 
     private sealed class AreaEditor(string text) : CellEditor(new TextArea { Text = text })

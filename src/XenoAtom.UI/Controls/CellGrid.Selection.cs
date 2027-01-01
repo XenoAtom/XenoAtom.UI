@@ -97,7 +97,14 @@ public partial class CellGrid
             return false;
         }
 
-        await clipboard.SetAsync(copy.Data, cancellationToken).ConfigureAwait(false);
+        var cut = CutMark;
+        await clipboard.SetAsync(copy.Data, cancellationToken).ConfigureAwait(true);
+        if (ReferenceEquals(cut, CutMark))
+        {
+            // The clipboard has something else now, also when it is the same text.
+            _ = EndCut();
+        }
+
         return true;
     }
 
@@ -826,10 +833,13 @@ public partial class CellGrid
         {
             // The system does not take it, for example because another program holds the clipboard, or the application ends.
         }
-        catch (Exception) when (SystemWindow is not null)
+        catch (Exception)
         {
-            // The source has not got the cells.
-            Refuse(new CellAddress(source, Selection.Active ?? default), UIStrings.Of(this).CellsNotLoaded);
+            // The source has not got the cells. When the grid has gone in the meantime, nobody waits for them.
+            if (SystemWindow is not null)
+            {
+                Refuse(new CellAddress(source, Selection.Active ?? default), UIStrings.Of(this).CellsNotLoaded);
+            }
         }
     }
 

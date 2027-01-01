@@ -270,7 +270,7 @@ public partial class CellGrid : IEditBarOwner
         CloseRefusal();
         Reveal(cell);
         var inBar = _editBar?.IsFocused == true;
-        var edit = new CellEdit(new CellPlace(source, new CellRange(cell)), Selection.Ranges is [{ IsOneCell: true }] ? [] : [.. Selection.Ranges.Select(range => new CellPlace(source, range))], editor, start.Text is null ? editor.Value : source.GetEditText(cell) ?? "", window)
+        var edit = new CellEdit(new CellPlace(source, new CellRange(cell)), Selection.Ranges is [{ IsOneCell: true }] ? null : new CellPlaces(source, Selection.Ranges), editor, start.Text is null ? editor.Value : source.GetEditText(cell) ?? "", window)
         {
             Mode = editor is CellTextEditor ? start.Mode : CellEditMode.Edit,
         };
@@ -327,7 +327,15 @@ public partial class CellGrid : IEditBarOwner
                 }
 
                 var value = edit.Editor.Value;
-                if ((toAll || !Equals(value, edit.Before)) && !WriteValue(edit.Place.Source, range.Start, toAll ? edit.GetSelected() : [new CellRange(range.Start)], value))
+                var isChanged = toAll || !Equals(value, edit.Before);
+                if (isChanged && CellHistory.IsCovered(edit.Place.Source, range.Start))
+                {
+                    // It was merged with others in the meantime, and nobody would see the value there.
+                    Refuse(new CellAddress(edit.Place.Source, range.Start), UIStrings.Of(this).MergedCellsInTheWay);
+                    return false;
+                }
+
+                if (isChanged && !WriteValue(edit.Place.Source, range.Start, toAll ? edit.GetSelected() : [new CellRange(range.Start)], value))
                 {
                     return false;
                 }
@@ -644,13 +652,13 @@ public partial class CellGrid : IEditBarOwner
     private void CloseRefusal() => _hint?.Close();
 
     /// <summary>A cell in which somebody writes.</summary>
-    private sealed class CellEdit(CellPlace place, CellPlace[] selected, CellEditor editor, object? before, Window window)
+    private sealed class CellEdit(CellPlace place, CellPlaces? selected, CellEditor editor, object? before, Window window)
     {
         public CellPlace Place => place;
 
         /// <summary>Gets what was selected when it began. The user can be in another sheet now, to point to its cells.</summary>
         public CellRange[] GetSelected()
-            => selected.Select(static one => one.Range).Where(static range => !range.IsEmpty).ToArray() is { Length: > 0 } ranges ? ranges : [new CellRange(place.Range.Start)];
+            => selected?.Ranges is { Count: > 0 } ranges ? [.. ranges] : [new CellRange(place.Range.Start)];
 
         public CellEditor Editor => editor;
 
