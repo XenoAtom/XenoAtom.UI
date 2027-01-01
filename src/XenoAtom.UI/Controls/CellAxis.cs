@@ -259,6 +259,17 @@ public sealed partial class CellAxis
         }
     }
 
+    /// <summary>Gets how many of some lines are visible, for example to count on in a series that leaves out hidden rows.</summary>
+    /// <param name="first">The first one.</param>
+    /// <param name="count">How many.</param>
+    /// <returns>How many of them are neither hidden nor in a closed group.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">Not all of these lines exist.</exception>
+    public int CountVisible(int first, int count)
+    {
+        Verify(first, count);
+        return CountVisibleBefore(first + count) - CountVisibleBefore(first);
+    }
+
     /// <summary>Gets how many lines before one are visible.</summary>
     /// <param name="index">The line, or <see cref="Count"/>.</param>
     internal int CountVisibleBefore(int index)

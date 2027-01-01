@@ -175,6 +175,17 @@ public sealed class CellAxisTests
     }
 
     [TestMethod]
+    public void VisibleLines_AreCounted()
+    {
+        var rows = new CellAxis(100, 20);
+        rows.Hide(10, 5);
+        rows.Outlines.Group(20, 10);
+        rows.Outlines.Close(20, 1);
+        Assert.AreEqual((85, 2, 0, 0), (rows.CountVisible(0, 100), rows.CountVisible(8, 5), rows.CountVisible(22, 3), rows.CountVisible(100, 0)));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => rows.CountVisible(90, 11));
+    }
+
+    [TestMethod]
     public void MergedCells_FollowTheirLines()
     {
         var (rows, columns) = (new CellAxis(100, 20), new CellAxis(26, 80));

@@ -1477,6 +1477,7 @@ sealed class CellAxis
   int Count { get; }
   double DefaultSize { get; set; }
   CellOutlines Outlines { get; }
+  int CountVisible(int first, int count)
   int Find(double position)
   double GetSize(int index)
   double GetStart(int index)
