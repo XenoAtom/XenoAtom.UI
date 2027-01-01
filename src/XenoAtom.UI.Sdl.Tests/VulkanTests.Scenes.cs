@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using XenoAtom.Graphics;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
@@ -355,6 +356,7 @@ public sealed partial class VulkanTests
     private sealed class Screen : IDisposable
     {
         private readonly List<Presenter> _presenters = [];
+        private long _presentTicks;
 
         public Screen() : this(CreateGraphics())
         {
@@ -380,12 +382,17 @@ public sealed partial class VulkanTests
 
         public FakeSwapchain Swapchain => _presenters[0].Swapchain;
 
+        public bool IsRead { get; init; } = true;
+
         public int FrameCount => (int)_presenters[0].Inner.FrameCount;
 
         public PixelArea LastChanges => _presenters[0].Inner.LastChanges;
 
         /// <summary>Gets what the presenters have allocated.</summary>
         public long Allocated { get; private set; }
+
+        /// <summary>Gets the meter of the window that was opened last.</summary>
+        public IFrameMeter Meter => _presenters[^1].Inner.Meter;
 
         public unsafe (int Red, int Green, int Blue) Read(int x, int y)
         {
@@ -396,6 +403,9 @@ public sealed partial class VulkanTests
             Graphics.Device.Unmap(copy, 0);
             return color;
         }
+
+        /// <summary>Gets how long the window thread has presented since the last call.</summary>
+        public TimeSpan TakePresentTime() => Stopwatch.GetElapsedTime(0, Interlocked.Exchange(ref _presentTicks, 0));
 
         public void Dispose() => Graphics.Dispose();
 
@@ -408,7 +418,7 @@ public sealed partial class VulkanTests
                 _screen = screen;
                 Inner = new VulkanPresenter(screen.Graphics, (device, size) =>
                 {
-                    Swapchain = new FakeSwapchain(device) { HasCopy = true };
+                    Swapchain = new FakeSwapchain(device) { HasCopy = screen.IsRead };
                     Swapchain.Resize((uint)size.Width, (uint)size.Height);
                     return Swapchain;
                 })
@@ -425,7 +435,9 @@ public sealed partial class VulkanTests
             public PresentResult Present(in WindowFrame frame, in WindowMetrics metrics)
             {
                 var before = GC.GetAllocatedBytesForCurrentThread();
+                var start = Stopwatch.GetTimestamp();
                 var result = Inner.Present(frame, metrics);
+                _screen._presentTicks += Stopwatch.GetTimestamp() - start;
                 _screen.Allocated += GC.GetAllocatedBytesForCurrentThread() - before;
                 return result;
             }

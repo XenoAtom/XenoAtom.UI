@@ -236,6 +236,20 @@ The text library remembers each text that it sees for the first time. So a new l
 
 A layout never changes, so each of these makes a new one: 8 to 41 KB with 8 panes, and 59 to 87 KB with 340 in one window. The pointer moves without one, until the place for the pane is another one.
 
+**A scene of another engine** of 900 x 700 in a window of 1500 x 900, with an engine that draws nearly nothing. *Present* is the window thread until the GPU has the commands, and the best tenth of the frames, because other programs were busy:
+
+| What changes | Metal: present | Metal: GPU, window | Vulkan: present | Vulkan: GPU, window | Pixels |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| A number, in a window without a scene | 0.27 ms | 34 µs | 0.44 ms | 39 µs | 375 |
+| The same number, beside a scene that stands still | 0.26 ms | 34 µs | 0.52 ms | 31 µs | 375 |
+| The state of the scene | 0.26 ms | 126 µs | 0.68 ms | 236 µs | 634,608 |
+
+A GPU measures it without a window, in `SceneCosts` (2027-01-01):
+
+```sh
+XAUI_COSTS=1 dotnet test XenoAtom.UI.Sdl.Tests -c Release --filter SceneCosts --logger "console;verbosity=detailed"
+```
+
 **A form opens** when its visuals are made, come into the window, and are laid out and drawn. As a native program, with 200 fields of 10 kinds, this takes 4 to 10 ms the first time and 3.5 ms later. With 1,000 fields it takes 29 ms and 19 ms. In a real window with Vulkan on macOS, 200 fields took 6 to 9 ms until the GPU got the frame. The same form is in `LargeFormTests`.
 
 ```sh
