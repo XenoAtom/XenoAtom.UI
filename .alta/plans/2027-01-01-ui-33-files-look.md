@@ -1,6 +1,6 @@
 ---
 title: "UI 33: a professional look for the Files app"
-status: in-progress
+status: done
 created: 2027-01-01
 summary: Files gets a calm surface. Color comes from the photos, from the type of a file and from what the user has chosen, and no longer from each place, tab, head and filter at once.
 ---
@@ -38,6 +38,19 @@ Two reviewers looked at the first version, one at the pictures and one at the co
 - **Taken:** the filters leave a low pane, where they took all the room of the files; a folder that becomes a link gets its sign; a search shows the colors that folders have; the open folder is found without an allocation; `.env` has no ending; a calmer film in light themes; the sheet has its outline around the band; the trash is red and apart; "No color of its own" among the colors of the options; the meter of a disk is nearer to its name; lines between a head and the files, and below a preview without a photo.
 - **Not taken:** folders in one blue in all themes. They follow the accent, because one line of code then changes the whole app, and the sign in the filter now has the same color as the folders. Filters that leave all files stay, because the head would change its height while somebody types a search. The filters keep their round corners with the skin `DraftSkin`: they are a control of the app, which does not know that skin.
 
+## Scrolling before and after
+
+5,500 files and folders of eight types in a window of 1500 x 900, each step 137 units, 1,500 steps, three runs in turns on the same busy Mac. The middle one of the medians:
+
+| | Before | Now |
+| :--- | ---: | ---: |
+| List, one frame without the pixels | 128 µs | 128 µs |
+| Tiles, one frame without the pixels | 152 µs | 149 µs |
+| List, the picture by the CPU | 6.4 ms | 5.9 ms |
+| Tiles, the picture by the CPU | 8.2 ms | 6.9 ms |
+
+The differences of the pictures are as large as those between two runs, so nothing got slower, and no gain is claimed. A scroll allocates nothing, as before (`AScroll_AllocatesNothing`).
+
 ## Steps
 
 - [x] Pictures of two directions, and the decision
@@ -45,4 +58,6 @@ Two reviewers looked at the first version, one at the pictures and one at the co
 - [x] A test of the contrast of the pages in five themes, and a picture of files without a photo
 - [x] The pictures of the website that show Files: `files`, `hero-files`, `look` and the link preview
 - [x] The visual review and the code review
-- [ ] Scrolling measured before and after
+- [x] Scrolling measured before and after
+- [x] Files in a real window on Linux, with Vulkan and with the CPU by software: open a place, scroll, select a file. The checks of `XenoAtom.UI.Sdl.Checks` with X11, with the CPU and with Wayland
+- [ ] For a person: the look on a real screen, on Windows and on a Mac. Nobody has looked at it there yet

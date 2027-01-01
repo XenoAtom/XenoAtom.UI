@@ -1048,7 +1048,9 @@ kbd {
     }
 
     span {
-        display: block;
+        display: flex;
+        align-items: center;
+        gap: .65rem;
         padding: .8rem 1.2rem;
         border-top: 1px solid var(--line);
     }
@@ -1065,7 +1067,7 @@ kbd {
 .overview {
     max-width: 1296px;
     margin: 0 auto;
-    padding: 3.5rem clamp(20px, 4vw, 48px) 5rem;
+    padding: 2.2rem clamp(20px, 4vw, 48px) 5rem;
 
     @media (max-width: 700px) {
         padding-top: 1.6rem;
@@ -1080,8 +1082,8 @@ kbd {
     }
 
     h1 + p {
-        max-width: 40rem;
-        margin: .8rem 0 0;
+        max-width: 47rem;
+        margin: .6rem 0 0;
         font-size: 1.15rem;
     }
 
@@ -1097,6 +1099,12 @@ kbd {
             font-size: 1rem;
             font-weight: 400;
             color: var(--faint);
+
+            @media (max-width: 700px) {
+                display: block;
+                margin: .3rem 0 0;
+                letter-spacing: 0;
+            }
         }
     }
 
@@ -1110,8 +1118,8 @@ kbd {
         display: flex;
         align-items: center;
         gap: 1rem;
-        max-width: 34rem;
-        margin: 2rem 0 0;
+        flex: 0 1 24rem;
+        margin: 0;
 
         .bi {
             position: absolute;
@@ -1124,19 +1132,170 @@ kbd {
             padding-left: 2.7rem;
         }
 
+        // Over the end of the field, so that the field keeps its width
         .found {
-            min-width: 5rem;
+            position: absolute;
+            right: 2.6rem;
+            color: var(--faint);
+            pointer-events: none;
+        }
+
+    }
+}
+
+.overview-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 1.2rem 3rem;
+}
+
+/* An icon of the gallery. A group of controls has a color for its icons */
+.icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: var(--icon, currentColor);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.icon-filled {
+    fill: var(--icon, currentColor);
+    stroke: none;
+}
+
+.color-1, .color-6 { --icon: var(--chart-1); }
+.color-2 { --icon: var(--chart-5); }
+.color-3 { --icon: var(--chart-3); }
+.color-4 { --icon: var(--chart-2); }
+.color-5 { --icon: var(--chart-6); }
+.color-7 { --icon: var(--chart-4); }
+
+/* All controls at the top of the overview: a card for each group. A control has two lines of the grid, and the rest of a card five */
+.index {
+    display: grid;
+    gap: 0 1.1rem;
+    margin: 1.8rem 0 0;
+    scroll-margin-top: calc(var(--header-height) + 1.5rem);
+
+    @media (min-width: 700px) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-auto-rows: .95rem;
+        grid-auto-flow: dense;
+
+        .index-group { grid-row-end: span calc(2 * var(--count) + 5); }
+        .color-1, .color-2, .color-6, .color-7 { grid-column: 1; }
+        .color-3, .color-4, .color-5 { grid-column: 2; }
+    }
+
+    @media (min-width: 1100px) {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+
+        .color-1, .color-5, .color-7 { grid-column: 1; }
+        .color-2, .color-3 { grid-column: 2; }
+        .color-4 { grid-column: 3; }
+        .color-6 { grid-column: 4; }
+    }
+
+    // What the field has found is short, so the cards stand side by side
+    &.is-found {
+        grid-auto-rows: auto;
+        align-items: start;
+
+        .index-group {
+            grid-row-end: auto;
+            grid-column: auto;
+        }
+    }
+}
+
+.index-group {
+    margin-bottom: 1.1rem;
+    padding: .95rem .8rem .6rem;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--card);
+
+    a {
+        color: var(--text);
+
+        &:hover {
+            color: var(--accent-ink);
+        }
+    }
+
+    .index-name {
+        display: block;
+        margin-bottom: .45rem;
+        padding: 0 .5rem;
+        border-radius: 6px;
+        font-family: var(--title);
+        font-size: 1.12rem;
+        font-weight: 600;
+        line-height: 1.5rem;
+        letter-spacing: -.01em;
+        color: var(--ink);
+
+        &::after { // It goes to the pictures of the group
+            content: "\2193" / "";
+            float: right;
+            font-family: var(--sans);
+            font-size: .95rem;
+            font-weight: 400;
             color: var(--faint);
         }
+    }
 
-        @media (max-width: 700px) {
-            flex-wrap: wrap;
-            gap: .4rem;
-            margin-top: 1.4rem;
+    ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
 
-            input { flex: 1 0 100%; }
-            .found { min-width: 0; }
+        @media (max-width: 699.98px) {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(8.6rem, 1fr));
         }
+    }
+
+    li a {
+        display: flex;
+        align-items: center;
+        gap: .65rem;
+        min-height: 1.9rem;
+        padding: .1rem .5rem;
+        border-radius: 7px;
+        line-height: 1.25;
+
+        &:hover {
+            background: var(--tint);
+        }
+
+        @media (max-width: 699.98px) {
+            gap: .5rem;
+            padding-right: 0;
+            font-size: .92rem;
+        }
+    }
+}
+
+/* The way back to the names, at the end of the heading of a group */
+.to-index {
+    float: right;
+    font-family: var(--sans);
+    font-size: 1rem;
+    font-weight: 400;
+    letter-spacing: 0;
+    line-height: 2rem;
+
+    &::after {
+        content: " \2191" / "";
+    }
+
+    @media (max-width: 700px) {
+        display: none;
     }
 }
 

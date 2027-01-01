@@ -22,7 +22,7 @@ internal static class ChoosePages
 
     public static GalleryPage[] All { get; } =
     [
-        new("Check box", Group, Icons.Checklist, "An option in a form that is on or off. It takes effect when the form is applied.")
+        new("Check box", Group, PageIcons.CheckBox, "An option in a form that is on or off. It takes effect when the form is applied.")
         {
             Stage = static () =>
             {
@@ -41,7 +41,7 @@ internal static class ChoosePages
             Keys = [("Space", "Turns it on or off")],
             Guide = s_guide,
         },
-        new("Switch", Group, Icons.Power, "A setting that is on or off. It takes effect at once, without another button to press.")
+        new("Switch", Group, PageIcons.Switch, "A setting that is on or off. It takes effect at once, without another button to press.")
         {
             Stage = static () =>
             {
@@ -59,7 +59,7 @@ internal static class ChoosePages
             Keys = [("Space", "Turns it on or off")],
             Guide = s_guide,
         },
-        new("Toggle button", Group, Icons.Underline, "A button that stays pressed. It shows a state of the view, often in a tool bar.")
+        new("Toggle button", Group, PageIcons.ToggleButton, "A button that stays pressed. It shows a state of the view, often in a tool bar.")
         {
             Stage = static () =>
             {
@@ -88,7 +88,7 @@ internal static class ChoosePages
             Keys = [("Arrows", "Choose the next one"), ("Tab", "Goes to the one that is chosen"), ("Space", "Chooses, when none is chosen yet")],
             Guide = s_guide,
         },
-        new("Segmented control", Group, Icons.Columns, "One choice out of two to five words or icons, such as how a list is shown. It takes effect at once.")
+        new("Segmented control", Group, PageIcons.Segments, "One choice out of two to five words or icons, such as how a list is shown. It takes effect at once.")
         {
             Stage = static () =>
             {
@@ -122,7 +122,7 @@ internal static class ChoosePages
             Keys = [("Enter, Space, Up, Down", "Open the list"), ("Arrows, Page Up, Page Down, Home, End", "Go to a row"), ("Letters", "Go to the next row that begins with them"), ("Enter, Space", "Choose"), ("Esc", "Closes the list")],
             Guide = s_guide,
         },
-        new("Combo box", Group, Icons.Search, "One choice out of very many, found by typing part of it. It can also take any text and offer common ones.")
+        new("Combo box", Group, PageIcons.ComboBox, "One choice out of very many, found by typing part of it. It can also take any text and offer common ones.")
         {
             Stage = static () =>
             {
@@ -169,7 +169,7 @@ internal static class ChoosePages
             Keys = [("Arrows", "One step"), ("Shift with an arrow", "A tenth of one, where there is no step"), ("Page Up, Page Down", "Ten steps"), ("Home, End", "To the ends"), ("Esc", "Goes back while the hand holds it"), ("Double click", "Goes to the usual value")],
             Guide = s_guide,
         },
-        new("Dial", Group, Icons.Target, "A number set by turning a knob, up or to the right for more. It takes less room than a slider, so a panel can hold many.")
+        new("Dial", Group, PageIcons.Dial, "A number set by turning a knob, up or to the right for more. It takes less room than a slider, so a panel can hold many.")
         {
             Stage = static () =>
             {

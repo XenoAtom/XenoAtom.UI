@@ -39,13 +39,13 @@ internal static class AbovePages
             Keys = [("Esc", "Closes it, and the keyboard goes back")],
             Guide = Guide.Dialogs,
         },
-        new("Command palette", Group, Icons.Search, "Finds any command of the app by part of its name. Recently used ones come first.")
+        new("Command palette", Group, PageIcons.CommandPalette, "Finds any command of the app by part of its name. Recently used ones come first.")
         {
             Sample = ("CommandPaletteSample.cs", CommandPaletteSample.Create),
             Keys = [("Up, Down", "Goes to the command above or below"), ("Page Up, Page Down", "Goes as far as the list is high"), ("Enter", "Runs the chosen command"), ("Esc", "Closes it, and the keyboard goes back")],
             Guide = Guide.Menus,
         },
-        new("Dialog", Group, Icons.Message, "A question that needs an answer before the work goes on. Its buttons are verbs, never Yes and No.")
+        new("Dialog", Group, PageIcons.Dialog, "A question that needs an answer before the work goes on. Its buttons are verbs, never Yes and No.")
         {
             Examples =
             [

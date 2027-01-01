@@ -5,6 +5,7 @@
 using Gallery.Samples;
 using Gallery.Shell;
 using XenoAtom.Drawing;
+using XenoAtom.Reactive;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
 
@@ -15,9 +16,11 @@ internal static class EditPages
 {
     private const string Group = "Edit";
 
+    private static readonly string[] s_cities = ["Aachen", "Bergen", "Bern", "Cork", "Genève", "Kyoto", "Lisboa", "New Delhi", "New York", "Oslo", "Porto", "Riga", "Seoul", "Turin", "Wien", "York", "Zürich"];
+
     public static GalleryPage[] All { get; } =
     [
-        new("Text box", Group, Icons.Edit, "One line of text to type. With a check, it says right away what is wrong and what would work.")
+        new("Text box", Group, PageIcons.TextBox, "One line of text to type. With a check, it says right away what is wrong and what would work.")
         {
             Stage = static () =>
             {
@@ -43,7 +46,7 @@ internal static class EditPages
             Keys = [("Enter", "Takes the text"), ("Esc", "Brings the last one back"), ("Shift + arrows", "Selects"), ("Double click", "Selects a word"), ("Right button, Menu key", "Undo, copy, paste and the rest")],
             Guide = Guide.TextFields,
         },
-        new("Text area", Group, Icons.Message, "Several lines of text, such as a description or a message. It grows with the text up to a limit, then scrolls.")
+        new("Text area", Group, PageIcons.TextArea, "Several lines of text, such as a description or a message. It grows with the text up to a limit, then scrolls.")
         {
             Stage = static () =>
             {
@@ -70,18 +73,37 @@ internal static class EditPages
             Keys = [("Enter", "Begins a new line"), ("Tab", "Goes to the next control"), ("Ctrl+Enter", "Takes the text"), ("Shift + arrows", "Selects"), ("Triple click", "Selects a line"), ("Right button, Menu key", "Undo, copy, paste and the rest")],
             Guide = Guide.TextFields,
         },
-        new("Search box", Group, Icons.Search, "A field to search in. It waits a moment after the last key, and shows how many results there are.")
+        new("Search box", Group, Icons.Search, "A field to search in. The results are in a list of the app. The field waits a moment after the last key, and shows how many there are.")
         {
             Stage = static () =>
             {
-                var box = new SearchBox { Name = "Search", ResultCount = 2, TotalCount = 48, Width = 260 };
+                var box = new SearchBox { Name = "Search", Placeholder = "Find a city", Width = 260 };
+                var cities = new BindableList<string>(s_cities);
+                var list = new ListView<string, string>(cities, static city => city)
+                {
+                    ItemContent = static (city, _) => new TextBlock(() => city.Value),
+                    Name = "Cities",
+                    Height = 150,
+                    EmptyContent = static () => new TextBlock("No city has this in its name").Color(ThemeColor.InkSoft),
+                }.Filter(() =>
+                {
+                    var term = box.Term;
+                    return city => city.Contains(term, StringComparison.CurrentCultureIgnoreCase);
+                });
+
+                box.ResultCount(() => list.ItemCount).TotalCount(() => cities.Count).Results = list;
                 return new Stage(
                     box,
                     Knob.Value("Term", () => box.Term),
                     Knob.Text("Text", box.Bind.Text),
+                    Knob.Value("ResultCount", () => $"{box.ResultCount}"),
                     Knob.Switch("IsEnabled", box.Bind.IsEnabled),
-                    Knob.Number("Width", box.Bind.Width, 40, 600));
+                    Knob.Number("Width", box.Bind.Width, 40, 600)) { Below = list };
             },
+            Examples =
+            [
+                new("With a drop-down", "To take one of the results as the value, use a combo box. It opens its list under the field.", static () => new ComboBox<string>("", s_cities) { Name = "City", Placeholder = "Choose a city", Width = 260 }),
+            ],
             Sample = ("SearchBoxSample.cs", SearchBoxSample.Create),
             Keys = [("Esc", "Empties the field, and then goes to the results"), ("Down", "Goes to the results"), ("Enter", "Searches at once")],
             Guide = Guide.FilterAndGroup,
@@ -195,7 +217,7 @@ internal static class EditPages
             Keys = [("Enter, Space, Down", "Opens the panel"), ("Ctrl+V, Ctrl+C", "Pastes a color such as #4BB6FF, and copies it"), ("Tab", "Goes from the text to the area, the faders and the numbers"), ("Arrows", "Move the handle or the fader a little"), ("Page Up, Page Down", "Move it ten times as far"), ("Esc", "Takes a drag back, else closes the panel")],
             Guide = Guide.Pickers,
         },
-        new("Field", Group, Icons.List, "A label, a control, and a line below for help or an error. In a form, all labels have the same width.")
+        new("Field", Group, PageIcons.Field, "A label, a control, and a line below for help or an error. In a form, all labels have the same width.")
         {
             Stage = static () =>
             {
@@ -248,7 +270,7 @@ internal static class EditPages
             Keys = [("Tab", "Goes to the next value, and to the dot of a changed one"), ("Enter, Space", "Open and close a group. On a dot, they bring the default back"), ("Left, Right", "On the line between names and values, move it")],
             Guide = Guide.Forms,
         },
-        new("Masked input", Group, Icons.Tag, "Text in a fixed format, such as a serial number. The separators are filled in, and pasting keeps what fits.")
+        new("Masked input", Group, PageIcons.MaskedInput, "Text in a fixed format, such as a serial number. The separators are filled in, and pasting keeps what fits.")
         {
             Stage = static () =>
             {

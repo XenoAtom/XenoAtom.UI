@@ -53,7 +53,7 @@ internal static class ActPages
             Keys = [("Enter, Space", "Presses the button"), ("Tab", "Goes to the next one")],
             Guide = Guide.Buttons,
         },
-        new("Split button", Group, Icons.ChevronDown, "A button with an arrow beside it that offers more actions of the same kind.")
+        new("Split button", Group, PageIcons.SplitButton, "A button with an arrow beside it that offers more actions of the same kind.")
         {
             Stage = static () =>
             {

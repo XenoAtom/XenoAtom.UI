@@ -1,0 +1,5 @@
+{{~
+  # An icon of the gallery in the color of its place: include "icon.sbn-html" <icon of controls.json>
+~}}
+<svg class="icon{{ if !$1.line }} icon-filled{{ end }}" viewBox="0 0 {{ $1.grid }} {{ $1.grid }}"{{ if $1.line }} stroke-width="{{ $1.line }}"{{ end }} aria-hidden="true"><path d="{{ $1.path }}"/></svg>
+{{~ "" ~}}
