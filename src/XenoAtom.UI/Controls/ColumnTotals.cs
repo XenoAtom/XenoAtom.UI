@@ -39,6 +39,8 @@ internal abstract class ColumnTotal<T>
         var culture = CultureInfo.CurrentCulture;
         if (_version != version || !ReferenceEquals(_culture, culture))
         {
+            // Another version comes with each change of the column.
+            using var untracked = Run.Untracked();
             (_text, _version, _culture) = (CreateText(blocks, culture), version, culture);
         }
 
@@ -328,6 +330,7 @@ internal sealed class ColumnTotals<T>
         var isOther = false;
         foreach (var column in _columns)
         {
+            column.FollowLook();
             if (!column.HasTotal)
             {
                 continue;

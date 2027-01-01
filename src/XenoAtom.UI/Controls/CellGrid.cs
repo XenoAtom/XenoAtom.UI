@@ -29,7 +29,7 @@ namespace XenoAtom.UI.Controls;
 /// };
 /// </code>
 /// </example>
-public partial class CellGrid : Control, ICellTexts
+public sealed partial class CellGrid : Control, ICellTexts
 {
     // How near to the end of a title the hand takes it.
     private const double SeamReach = 4;

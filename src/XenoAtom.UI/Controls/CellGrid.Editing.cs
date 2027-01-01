@@ -40,7 +40,8 @@ public partial class CellGrid : IEditBarOwner
     public partial event EventHandler<CellEditEndedEventArgs>? EditEnded;
 
     /// <summary>Gets whether somebody writes in a cell.</summary>
-    public bool IsEditing => Edit is not null;
+    [Bindable]
+    public partial bool IsEditing { get; private set; }
 
     /// <summary>Gets the cell in which somebody writes, or <see langword="null"/>. It can be one of another sheet than the one that is shown: a formula can point to cells there.</summary>
     public CellAddress? EditedCell => Edit is { } edit && edit.Place.Range is { IsEmpty: false } range ? new CellAddress(edit.Place.Source, range.Start) : null;
@@ -276,7 +277,7 @@ public partial class CellGrid : IEditBarOwner
         _host ??= _surface.AddHost();
         _host.SetEditor(editor.Visual);
         editor.Visual.AddHandler(CellEditing.FinishedEvent, _onEditorFinished ??= OnEditorFinished);
-        Edit = edit;
+        (Edit, IsEditing) = (edit, true);
         FieldHelper.Clear(ref _point);
         _host.Update();
         if (editor is CellTextEditor { Field: var field } text && _editBar is { } bar)
@@ -347,7 +348,7 @@ public partial class CellGrid : IEditBarOwner
     {
         edit.Window.KeyboardMoved -= OnKeyboardMoved;
         edit.Editor.Visual.RemoveHandler(CellEditing.FinishedEvent, _onEditorFinished!);
-        Edit = null;
+        (Edit, IsEditing) = (null, false);
         FieldHelper.Clear(ref _point);
         CloseRefusal();
         if (takesKeyboard && SystemWindow is not null)

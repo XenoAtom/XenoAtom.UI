@@ -300,7 +300,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
     /// <exception cref="ArgumentNullException"><paramref name="column"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">The column is not one of this grid.</exception>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread, or the width is bound to a value that cannot be written.</exception>
-    public void Fit(DataGridColumn<T> column)
+    public void Fit(DataGridColumn column)
     {
         VerifyAccess();
         ArgumentNullException.ThrowIfNull(column);
@@ -320,17 +320,21 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
 
     /// <summary>Opens one item of a tree after the other and goes to the last one, which is selected then. It waits for what has to be read on the way.</summary>
     /// <param name="path">The keys of the items: first one that is in no other one, and each next one in the one before.</param>
+    /// <param name="cancellationToken">Ends the waiting. What is open then stays open.</param>
     /// <returns>Whether the last one was found. See <see cref="TreeView{T, TKey}.RevealAsync"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="path"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread, or the grid is no tree.</exception>
-    public Task<bool> RevealAsync(IReadOnlyList<TKey> path) => GetTree().RevealAsync(path);
+    /// <exception cref="OperationCanceledException">Somebody has ended it with the <paramref name="cancellationToken"/>.</exception>
+    public Task<bool> RevealAsync(IReadOnlyList<TKey> path, CancellationToken cancellationToken = default) => GetTree().RevealAsync(path, cancellationToken);
 
     /// <summary>Does the same as <see cref="RevealAsync"/>, for items whose places are known. So it finds them also in <see cref="PagedItems{T}"/>, and loads only their pages.</summary>
     /// <param name="path">The items: first one that is in no other one, and each next one in the one before.</param>
+    /// <param name="cancellationToken">Ends the waiting. What is open then stays open.</param>
     /// <returns>Whether the last one was found. See <see cref="TreeView{T, TKey}.RevealAtAsync"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="path"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread, or the grid is no tree.</exception>
-    public Task<bool> RevealAtAsync(IReadOnlyList<TreeStep<TKey>> path) => GetTree().RevealAtAsync(path);
+    /// <exception cref="OperationCanceledException">Somebody has ended it with the <paramref name="cancellationToken"/>.</exception>
+    public Task<bool> RevealAtAsync(IReadOnlyList<TreeStep<TKey>> path, CancellationToken cancellationToken = default) => GetTree().RevealAtAsync(path, cancellationToken);
 
     private ITreePart<TKey> GetTree() => _tree ?? throw new InvalidOperationException($"{this} is no tree. Its constructor did not get what is in an item.");
 

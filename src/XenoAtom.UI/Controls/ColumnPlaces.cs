@@ -189,6 +189,7 @@ internal sealed class ColumnSet(DataGridColumn[] columns, ColumnSet.Wish[] decla
     /// <summary>Reads what a column wants.</summary>
     public static Wish Read(DataGridColumn column)
     {
+        column.FollowLook();
         var track = column.Width;
         var least = track.Kind switch
         {

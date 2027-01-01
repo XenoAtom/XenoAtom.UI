@@ -41,7 +41,7 @@ var tree = new TreeView<Folder, string>(folders, static f => f.Name, static f =>
 
 The third argument returns the children of an item, and the same list each time. If it returns `null`, the item cannot be opened. A function without children at all returns `TreeItems<T>.None`.
 
-- **The key** must be different in the whole tree, not only among the children of one item. A path is a good key.
+- **The key** must be different in the whole tree, not only among the children of one item. An ID is a good key. A path works while nobody renames or moves an item: a new name for a folder changes the path of everything inside.
 - **The row** has an arrow, an icon and a text. It can show [much more](#what-a-row-shows).
 - **Selection, filter and order** work as in a list. Filter and order apply to each level: an item that the filter hides goes with everything inside.
 
@@ -306,6 +306,8 @@ await archive.RevealAtAsync(
     new TreeStep<int>(Key: 812_345, Place: 812_344),
 ]);
 ```
+
+Both take a `CancellationToken`, for a user who no longer wants to wait.
 
 ## Rename
 

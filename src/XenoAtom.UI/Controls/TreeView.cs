@@ -241,21 +241,25 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
 
     /// <summary>Opens one item after the other and goes to the last one, which is selected then. It waits for what has to be read on the way.</summary>
     /// <param name="path">The keys of the items: first one that is in no other one, and each next one in the one before.</param>
+    /// <param name="cancellationToken">Ends the waiting. What is open then stays open.</param>
     /// <returns>Whether the last one was found. It is not when one of them is not there or could not be read, or when somebody wants to go somewhere else meanwhile.</returns>
     /// <remarks>Of <see cref="PagedItems{T}"/> only the first page and those that are here are looked through. For another one, say where the item is, with <see cref="RevealAtAsync"/>.</remarks>
     /// <exception cref="ArgumentNullException"><paramref name="path"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
-    public Task<bool> RevealAsync(IReadOnlyList<TKey> path) => _tree.RevealAsync(path);
+    /// <exception cref="OperationCanceledException">Somebody has ended it with the <paramref name="cancellationToken"/>.</exception>
+    public Task<bool> RevealAsync(IReadOnlyList<TKey> path, CancellationToken cancellationToken = default) => _tree.RevealAsync(path, cancellationToken);
 
     /// <summary>Does the same as <see cref="RevealAsync"/>, for items whose places are known. So it finds them also in <see cref="PagedItems{T}"/>, and loads only their pages.</summary>
     /// <param name="path">The items: first one that is in no other one, and each next one in the one before.</param>
+    /// <param name="cancellationToken">Ends the waiting. What is open then stays open.</param>
     /// <returns>
     /// Whether the last one was found. It is not when one of them is not there or could not be read, or when somebody wants to go somewhere else meanwhile. When another item is at the place of a step, the
     /// item is still found on the same page, and never the other one taken for it.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="path"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
-    public Task<bool> RevealAtAsync(IReadOnlyList<TreeStep<TKey>> path) => _tree.RevealAtAsync(path);
+    /// <exception cref="OperationCanceledException">Somebody has ended it with the <paramref name="cancellationToken"/>.</exception>
+    public Task<bool> RevealAtAsync(IReadOnlyList<TreeStep<TKey>> path, CancellationToken cancellationToken = default) => _tree.RevealAtAsync(path, cancellationToken);
 
     /// <summary>Lets the user drag rows: all selected ones when the pressed row is one of them, and otherwise this one.</summary>
     /// <param name="create">Gets the items in their order when a drag begins, and returns what is dragged, or <see langword="null"/> for nothing.</param>

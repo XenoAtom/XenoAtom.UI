@@ -721,7 +721,7 @@ public sealed partial class DataGrid<T, TKey>
             for (var k = 0; k < columns; k++)
             {
                 var column = (DataGridColumn<T>)places.Items[range.First + k].Column;
-                if (column.ReadText(item, k % width is var at && at < line.Count ? line[at] : "", words, out var error) is not { } write)
+                if (column.ReadText(item, new PastedText(k % width is var at && at < line.Count ? line[at] : "", words), out var error) is not { } write)
                 {
                     return Refuse(error ?? words.CellIsLocked(column.ShownTitle), row, column);
                 }

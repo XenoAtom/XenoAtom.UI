@@ -147,7 +147,7 @@ static NumberColumn<Month, decimal> CreateMoney(
 
 ![Costs of three months, with the title Costs above Rent and Food, and a total below each column](../img/shots/grids-totals-light.webp)
 
-- **`Summary`** counts what the filters leave: the sum, the average, the smallest or the largest number. In a tree, it counts the items that match, and not the parents that are only there to show them.
+- **`Summary`** counts what the filters leave: the sum, the average, the smallest or the largest number. In a tree, it counts the items that match, and not the parents that are only there to show them. You can change `Summary`, `Format`, `Unit` and `Footer` while the grid is shown, for example when the user wants the average or another currency.
 - **`Footer`** is for a text of your own.
 - **`Group`** is a title above the columns beside each other that have the same one.
 - **`RowFill`** gives a row a color. Say the reason in a cell too, for people who do not see it.

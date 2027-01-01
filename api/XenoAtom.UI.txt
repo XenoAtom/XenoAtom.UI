@@ -1545,7 +1545,7 @@ abstract class CellEditor
   Visual Visual { get; }
   virtual void PointAt(CellSource source, CellRange range, bool isNew)
 
-class CellGrid : Control
+sealed class CellGrid : Control
   CellGrid(CellSource source)
   [Bindable] [DefaultValue(true)] bool AcceptsTab { get; set; }
   [Bindable] CellSource? ColumnTitles { get; set; }
@@ -1556,7 +1556,7 @@ class CellGrid : Control
   CellEditor? Editor { get; }
   [Bindable] CellPanes Frozen { get; set; }
   [Bindable] CellHistory? History { get; set; }
-  bool IsEditing { get; }
+  [Bindable] bool IsEditing { get; }
   [Bindable] bool IsLoading { get; }
   [Bindable] Exception? LoadError { get; }
   BindableList<CellMark> Marks { get; }
@@ -2041,14 +2041,14 @@ sealed class DataGrid<T, TKey> : ItemsView<T, TKey> where TKey : notnull
   void ExpandTo(int level)
   DataGrid<T, TKey> Filter(Func<Func<T, bool>?> filter)
   DataGrid<T, TKey> Filter(Func<T, bool> filter)
-  void Fit(DataGridColumn<T> column)
+  void Fit(DataGridColumn column)
   DataGrid<T, TKey> GroupBy(Func<Func<T, string>?> group)
   DataGrid<T, TKey> GroupBy(Func<T, string> group)
   DataGrid<T, TKey> Order(Comparison<T> order)
   DataGrid<T, TKey> Order(Func<Comparison<T>?> order)
   Task<bool> PasteAsync(CancellationToken cancellationToken = default)
-  Task<bool> RevealAsync(IReadOnlyList<TKey> path)
-  Task<bool> RevealAtAsync(IReadOnlyList<TreeStep<TKey>> path)
+  Task<bool> RevealAsync(IReadOnlyList<TKey> path, CancellationToken cancellationToken = default)
+  Task<bool> RevealAtAsync(IReadOnlyList<TreeStep<TKey>> path, CancellationToken cancellationToken = default)
   bool SelectCells(DataGridRange<TKey> range)
 
 abstract class DataGridCellEditor<T>
@@ -2068,7 +2068,7 @@ abstract class DataGridColumn
   [Bindable] [DefaultValue(true)] bool CanResize { get; set; }
   [Bindable] [DefaultValue(true)] bool CanSort { get; set; }
   [Bindable] [DefaultValue("")] string Filter { get; set; }
-  Func<string>? Footer { get; init; }
+  [Bindable] Func<string>? Footer { get; set; }
   [Bindable] string? Group { get; set; }
   [Bindable] [DefaultValue(true)] bool IsVisible { get; set; }
   string Name { get; }
@@ -2083,7 +2083,7 @@ abstract class DataGridColumn<T> : DataGridColumn
   protected virtual bool CanToggle(T item)
   protected virtual DataGridCellEditor<T> CreateEditor(T item)
   protected abstract string GetText(T item)
-  protected virtual Action<T>? ReadText(T item, string text, UIStrings words, out string? error)
+  protected virtual Action<T>? ReadText(T item, in PastedText text, out string? error)
   protected abstract void Show(T item, in CellWriter cell)
   protected virtual void Toggle(T item)
 
@@ -2810,10 +2810,10 @@ sealed class NumberBox<T> : ValueField<T> where T : struct, INumber<T>, IMinMaxV
 sealed class NumberColumn<T, TValue> : ValueColumn<T, TValue> where TValue : struct, INumber<TValue>, IMinMaxValue<TValue>
   NumberColumn(string name, Func<T, TValue> get)
   Func<State<TValue>, Visual>? Editor { get; init; }
-  [StringSyntax("NumericFormat")] string? Format { get; init; }
+  [Bindable] [StringSyntax("NumericFormat")] string? Format { get; set; }
   Func<T, bool>? HasValue { get; init; }
-  NumberSummary Summary { get; init; }
-  string? Unit { get; init; }
+  [Bindable] NumberSummary Summary { get; set; }
+  [Bindable] string? Unit { get; set; }
 
 sealed class NumberProperty<T> : Property<T> where T : struct, INumber<T>, IMinMaxValue<T>
   NumberProperty(string name, Source<T> value)
@@ -2875,6 +2875,11 @@ sealed class PasswordBox : TextField
   void Use(Action<ReadOnlySpan<char>> action)
   TResult Use<TResult>(Func<ReadOnlySpan<char>, TResult> function)
   PasswordBox Validate(Func<ReadOnlySpan<char>, string?> check)
+
+readonly ref struct PastedText
+  PastedText(string text, UIStrings words)
+  string Text { get; }
+  UIStrings Words { get; }
 
 abstract class PickerField<T> : ValueField<T?> where T : struct, IComparable<T>
   [Bindable] bool IsOpen { get; }
@@ -3515,8 +3520,8 @@ sealed class TreeView<T, TKey> : ItemsView<T, TKey> where TKey : notnull
   TreeView<T, TKey> Filter(Func<T, bool> filter)
   TreeView<T, TKey> Order(Comparison<T> order)
   TreeView<T, TKey> Order(Func<Comparison<T>?> order)
-  Task<bool> RevealAsync(IReadOnlyList<TKey> path)
-  Task<bool> RevealAtAsync(IReadOnlyList<TreeStep<TKey>> path)
+  Task<bool> RevealAsync(IReadOnlyList<TKey> path, CancellationToken cancellationToken = default)
+  Task<bool> RevealAtAsync(IReadOnlyList<TreeStep<TKey>> path, CancellationToken cancellationToken = default)
 
 sealed class TreeWaitingRow : ItemRow // only the library creates one
   int DeepestLevel { get; }
