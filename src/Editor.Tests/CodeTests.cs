@@ -127,6 +127,7 @@ public class CodeTests
         bench.App.Type("Statio");
         bench.App.Advance(TimeSpan.FromSeconds(1));
         Assert.AreEqual(1, CountStations());
+        Assert.IsEmpty(Complete(bench, view.Text, bench.Get(() => view.Editor.MainCaret.Position), isWanted: false), "A list that comes late would be missed above.");
 
         int CountStations() => bench.App.FindAll(Role.ListItem, static item => item.Name == "Station").Count;
     }
