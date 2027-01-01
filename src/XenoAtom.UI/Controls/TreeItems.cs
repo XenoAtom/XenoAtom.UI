@@ -19,7 +19,7 @@ namespace XenoAtom.UI.Controls;
 /// </remarks>
 /// <example>
 /// <code>
-/// new TreeView&lt;Folder, string&gt;(disk.Folders, static f => f.Path, static f => f.Children);
+/// var tree = new TreeView&lt;Folder, string&gt;(disk.Folders, static f => f.Path, static f => f.Children);
 /// </code>
 /// </example>
 public readonly struct TreeItems<T> : IEquatable<TreeItems<T>>
