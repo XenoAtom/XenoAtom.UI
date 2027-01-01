@@ -6,9 +6,10 @@ layout: sample
 
 - Write `=` into a cell and click on the cells that the formula should read, also in another sheet.
 - Drag the corner of the selection. Numbers, days and months go on.
-- Select some rows: their sum and their chart are at the side.
+- Select some rows: their sum and their chart are at the side. Click on the pin of the chart, and it lies on the sheet.
+- Click on cells with the right button to insert or delete rows and columns, and drag whole rows by their titles.
+- Open a CSV file with Ctrl+O. It becomes a new sheet that you can sort.
 - Cut cells and paste them somewhere else. The formulas that read them follow.
-- Drag the letter of a selected column to another place, and undo it.
 - Write `Loan!B7` into the field before the formula to go there.
 
 ## The grid asks for the cells in view
