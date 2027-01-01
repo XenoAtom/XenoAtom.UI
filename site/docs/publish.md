@@ -49,19 +49,23 @@ Application.Run(Desktop.Default, info, static () => new Window("Letters"));
 
 ## How large is it?
 
-This is the sample `Counter` on a Mac with Apple silicon:
+This is the sample `Counter` as a native app with `Desktop.Default`:
 
-| File | Size |
-| :--- | ---: |
-| The program, with `Desktop.Default` | 8.2 MB |
-| SDL, for windows and input | 2.4 MB |
-| HarfBuzz, for text | 1.9 MB |
-| MoltenVK, for the graphics card, only on macOS | 5.3 MB |
-| AccessKit, only if you use [screen readers](screen-readers.md) | 0.8 MB |
+| File | Mac with Apple silicon | Linux on Arm64 |
+| :--- | ---: | ---: |
+| The program | 9.9 MB | 8.8 MB |
+| SDL, for windows and input | 2.4 MB | 3.0 MB |
+| HarfBuzz, for text | 1.9 MB | 3.8 MB |
+| MoltenVK, for the graphics card of other Macs | 5.3 MB | |
+| **All files** | **19.5 MB** | **15.6 MB** |
+
+On a Mac, HarfBuzz has this size after the [script for macOS](macos.md) has removed the code for the other processor. AccessKit adds 0.8 MB there, only if you use [screen readers](screen-readers.md).
+
+With `Desktop.Metal` all files have only 11.4 MB, because the program is smaller (7.1 MB) and [MoltenVK can stay out](macos.md#the-graphics-card), but your users then need macOS 26 and Apple silicon.
 
 A control that you do not use is not in the program. You do not have to do anything for that.
 
-If your app does not need the number and date formats of other countries, `InvariantGlobalization` saves another 0.3 MB. Read [Languages](languages.md) first.
+The sample does not need the number and date formats of other countries, so it sets `InvariantGlobalization`. Without this setting, the program has 0.3 MB more. Read [Languages](languages.md) before you use it.
 
 ## Code that does not work in a native program
 

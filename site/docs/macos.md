@@ -34,9 +34,9 @@ Copy [`macos.sh`](https://github.com/XenoAtom/XenoAtom.UI/blob/main/eng/ship/mac
 
 ## The graphics card
 
-macOS has no Vulkan. So the package brings a library, MoltenVK, that translates it for the system. Neither you nor your users have to install anything, and the script puts its license into the app.
+With macOS 26 and Apple silicon, `Desktop.Default` draws with Metal. On other Macs it uses Vulkan, which macOS does not have. So the package brings a library, MoltenVK, that translates it for the system. Neither you nor your users have to install anything, and the script puts its license into the app.
 
-If your app only uses `Desktop.Software`, which draws with the CPU, you can leave the library out. Write this in your project file:
+If your app only uses `Desktop.Metal`, or `Desktop.Software`, which draws with the CPU, you can leave the library out. Write this in your project file:
 
 ```xml
 <XenoAtomGraphicsMoltenVK>false</XenoAtomGraphicsMoltenVK>
