@@ -388,47 +388,73 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
         _ => (null, -1),
     };
 
-    /// <summary>Finds an item as it is now, after the app has changed some of them.</summary>
-    /// <param name="key">The key.</param>
-    /// <param name="list">The list in which it was. It gets the one in which it is now.</param>
-    /// <param name="index">Where it was there. It gets where the item is now.</param>
-    /// <param name="row">The row that it had before.</param>
-    /// <param name="item">The item.</param>
-    /// <remarks>It looks into the list of the app first, which knows each change at once. The rows would have to be sorted again, and a filter can hide the item meanwhile.</remarks>
-    private protected bool TryFindNow(TKey key, ref BindableList<T>? list, ref int index, int row, [MaybeNullWhen(false)] out T item)
+    /// <summary>Items into which something is written one after the other. Each is found again as it is then, whatever the app has done for those before it.</summary>
+    private protected sealed class WrittenItems(ItemsView<T, TKey> owner)
     {
-        if (list is not null)
-        {
-            if (Has(list, index))
-            {
-                item = list[index];
-                return true;
-            }
+        private readonly Dictionary<BindableList<T>, FollowedItems<T, TKey>> _lists = new(ReferenceEqualityComparer.Instance as IEqualityComparer<BindableList<T>>);
+        private readonly List<(TKey Key, FollowedItems<T, TKey>? List, int Number, int Row)> _items = [];
 
-            for (var i = 0; i < list.Count; i++)
+        /// <summary>Adds the item of a row. All are added before the first one is written.</summary>
+        public void Add(int row) => _items.Add(Create(owner.GetKey(row), row));
+
+        /// <summary>Gets an item.</summary>
+        /// <returns>Whether it is still there.</returns>
+        public bool TryGet(int index, [MaybeNullWhen(false)] out T item)
+        {
+            var (key, list, number, row) = _items[index];
+            if (owner._source is not ListItems<T>)
             {
-                if (Has(list, i))
+                // The item around it can have another list by now, and it can be in another one.
+                owner.Sync();
+                if (list is null || list.Find(number) < 0 || (owner._source is TreeSource<T, TKey> tree && !tree.HasList(list.List, row)))
                 {
-                    (index, item) = (i, list[i]);
-                    return true;
+                    row = owner.Has(row, key) ? row : owner.IndexOf(key);
+                    if (owner.GetKeyAt(row).IsHere)
+                    {
+                        _items[index] = Create(key, row);
+                        item = owner._items[row];
+                        return true;
+                    }
                 }
             }
 
-            if (_source is ListItems<T>)
-            {
-                item = default;
-                return false;
-            }
+            // A filter can hide it meanwhile, and its list still has it.
+            var at = list?.Find(number) ?? -1;
+            item = at >= 0 ? list!.List[at] : default;
+            return at >= 0;
         }
 
-        // It can be in another item of the tree now.
-        Sync();
-        row = this.Has(row, key) ? row : IndexOf(key);
-        var isHere = GetKeyAt(row).IsHere;
-        (item, (list, index)) = isHere ? (_items[row], GetSourcePlace(row)) : (default, default);
-        return isHere;
+        /// <summary>Takes over what the app has done with a value for an item.</summary>
+        /// <param name="index">The number of the item.</param>
+        /// <param name="item">What <see cref="TryGet"/> has given.</param>
+        /// <param name="hasValue">Gets whether an item has the value.</param>
+        /// <returns>Whether it is known which item it is now, or that it has gone.</returns>
+        public bool OnWritten(int index, T item, Func<T, bool> hasValue)
+        {
+            var (key, list, number, row) = _items[index];
+            var isKnown = list?.Follow(number, hasValue) ?? true;
 
-        bool Has(BindableList<T> items, int at) => (uint)at < (uint)items.Count && IsSameKey(GetKey(items[at]), key);
+            // An object can have got another key itself. For one in whose place another one has come it is the old key.
+            key = list?.Find(number) is >= 0 and var at ? owner.GetKey(list.List[at]) : owner.GetKey(item);
+            _items[index] = (key, list, number, row);
+            return isKnown;
+        }
+
+        private (TKey Key, FollowedItems<T, TKey>? List, int Number, int Row) Create(TKey key, int row)
+        {
+            var (list, index) = owner.GetSourcePlace(row);
+            if (list is null)
+            {
+                return (key, null, -1, row);
+            }
+
+            if (!_lists.TryGetValue(list, out var followed))
+            {
+                _lists.Add(list, followed = new FollowedItems<T, TKey>(list, owner.GetKey, owner.Bind.Selection.Peek().Comparer));
+            }
+
+            return (key, followed, followed.GetNumber(index), row);
+        }
     }
 
     /// <summary>Gets a mark for <see cref="TryFollow"/>.</summary>
@@ -1228,6 +1254,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
         base.OnDetached();
         EndLater();
         _view?.Stop();
+        IsArranging = _items.IsArranging;
     }
 
     /// <summary>Forgets what waits for items to select them, because somebody has selected something else.</summary>

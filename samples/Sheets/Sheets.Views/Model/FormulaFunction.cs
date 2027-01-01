@@ -74,7 +74,8 @@ public sealed class FormulaFunction
     {
         foreach (var argument in arguments)
         {
-            if (!IsChoice && argument is ReferenceNode { Reference: var reference } && cells.FindError(reference.Sheet, reference.Range) is { } error)
+            // Cells that were deleted are an error everywhere, also where a function only counts.
+            if (!IsChoice && (argument is LostNode ? CellError.Reference : argument is ReferenceNode { Reference: var reference } ? cells.FindError(reference.Sheet, reference.Range) : null) is { } error)
             {
                 return error;
             }
@@ -83,9 +84,9 @@ public sealed class FormulaFunction
         return _run(cells, arguments);
     }
 
-    /// <summary>Gets what a function reads besides the references in its text, or <see langword="null"/>. SUMIF(A1:A9, 1, B1) adds the cells of B1:B9.</summary>
-    internal FormulaReference? FindRead(IReadOnlyList<FormulaNode> arguments)
-        => Name == "SUMIF" && arguments is [ReferenceNode { Reference: var tested }, _, ReferenceNode { Reference: var added }] && GetAdded(tested, added) is var range && range != added.Range ? FormulaReference.Of(added.Sheet, range) : null;
+    /// <summary>Gets a reference in the text whose cells are not those that the function reads, and what it reads there, or <see langword="null"/>. SUMIF(A1:A9, 1, B1) adds the cells of B1:B9.</summary>
+    internal (FormulaReference Written, FormulaReference Read)? FindRead(IReadOnlyList<FormulaNode> arguments)
+        => Name == "SUMIF" && arguments is [ReferenceNode { Reference: var tested }, _, ReferenceNode { Reference: var added }] && GetAdded(tested, added) is var range && range != added.Range ? (added, FormulaReference.Of(added.Sheet, range)) : null;
 
     /// <summary>Gets the cells that SUMIF adds: as many as it tests, from the first one on that is written.</summary>
     private static CellRange GetAdded(FormulaReference tested, FormulaReference added)

@@ -31,7 +31,7 @@ public partial class CellGrid
     {
         VerifyAccess();
         using var untracked = Run.Untracked();
-        return !Selection.IsEmpty && EndEdit(keeps: true) && FindTargets(Source, Selection.Span) is { } targets && Write(new CellChange(Source, CellChangeKind.Clear, targets, static _ => ""), selected: null);
+        return !Selection.IsEmpty && EndEditHere() && FindTargets(Source, Selection.Span) is { } targets && Write(new CellChange(Source, CellChangeKind.Clear, targets, static _ => ""), selected: null);
     }
 
     /// <summary>Goes on with the range that was selected last over a larger one, as the handle at its corner does: numbers with the same step count on, and all else is repeated.</summary>
@@ -57,7 +57,22 @@ public partial class CellGrid
         ArgumentOutOfRangeException.ThrowIfNegative(target.Column, nameof(target));
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(target.Row, Source.Rows.Count, nameof(target));
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(target.Column, Source.Columns.Count, nameof(target));
-        return Selection.Last is { IsEmpty: false } origin && EndEdit(keeps: true) && Move(Source, origin, target, copies);
+        if (Selection.Last is not { IsEmpty: false } origin)
+        {
+            return false;
+        }
+
+        // Who hears of the end of an edit can show another sheet, or insert a row.
+        var place = new CellPlace(Source, origin);
+        return EndEditHere() && place.IsUntouched && Move(Source, origin, target, copies);
+    }
+
+    /// <summary>Ends an edit before something happens to the cells that are shown.</summary>
+    /// <returns>Whether it can go on. An edit in another sheet can bring that one back at its end, and what was selected here is not meant for it.</returns>
+    private bool EndEditHere()
+    {
+        var source = Source;
+        return EndEdit(keeps: true) && ReferenceEquals(source, Source);
     }
 
     /// <summary>
@@ -91,7 +106,7 @@ public partial class CellGrid
     public async Task<bool> PasteAsync(CancellationToken cancellationToken = default)
     {
         VerifyAccess();
-        if (SystemWindow?.Application?.Clipboard is not { } clipboard || Selection.Last.IsEmpty || !EndEdit(keeps: true))
+        if (SystemWindow?.Application?.Clipboard is not { } clipboard || Selection.Last.IsEmpty || !EndEditHere())
         {
             return false;
         }
@@ -147,6 +162,13 @@ public partial class CellGrid
         var (isOpenDown, isOpenAcross) = (selected.RowCount == CellRange.ToEnd, selected.ColumnCount == CellRange.ToEnd);
         selected = selected.Clamp(rows, columns);
         var (selectedRows, selectedColumns) = (new CellLineMap(rows, selected.Row, selected.RowEnd).Count, new CellLineMap(columns, selected.Column, selected.ColumnEnd).Count);
+        if (selectedRows == 0 || selectedColumns == 0)
+        {
+            // The block goes to the range that was selected last, and that one is hidden now.
+            Refuse(new CellAddress(source, selected.Start), UIStrings.Of(this).NoRoomForCells(height, width));
+            return false;
+        }
+
         var isRepeated = ranges.Length == 1 && !isOpenDown && !isOpenAcross && selectedRows % height == 0 && selectedColumns % width == 0;
         var (rowCount, columnCount) = isRepeated ? (selectedRows, selectedColumns) : (height, width);
         if (Take(rows, selected.Row, rowCount) is not { } downMap || Take(columns, selected.Column, columnCount) is not { } acrossMap)
@@ -227,6 +249,13 @@ public partial class CellGrid
             return false;
         }
 
+        if (from.Merges?.IsCutBy(origin) == true)
+        {
+            // A part of merged cells cannot go without the others, and with them it is larger than the place for it.
+            Refuse(new CellAddress(to, target), UIStrings.Of(this).MergedCellsInTheWay);
+            return false;
+        }
+
         // Only what is not empty is kept. The rest becomes empty.
         var (texts, count) = (new Dictionary<CellPosition, string>(), 0L);
         foreach (var cell in GetFilled(from, origin))
@@ -242,7 +271,15 @@ public partial class CellGrid
                 return false;
             }
 
-            texts[new CellPosition(cell.Row - origin.Row + target.Row, cell.Column - origin.Column + target.Column)] = from.GetEditText(cell) ?? "";
+            var place = new CellPosition(cell.Row - origin.Row + target.Row, cell.Column - origin.Column + target.Column);
+            if (place.Row >= to.Rows.Count || place.Column >= to.Columns.Count)
+            {
+                // A whole row or column goes to a smaller sheet, and something in it has no place there.
+                Refuse(new CellAddress(to, target), UIStrings.Of(this).NoRoomForCells(there.RowCount, there.ColumnCount));
+                return false;
+            }
+
+            texts[place] = from.GetEditText(cell) ?? "";
         }
 
         // Nobody writes over what nobody sees.
@@ -267,7 +304,7 @@ public partial class CellGrid
     private static bool IsSeen(CellSource source, CellPosition cell)
         => CellSelection.CountVisible(source.Merges?.Find(cell) ?? new CellRange(cell), source.Rows, source.Columns) > 0;
 
-    /// <summary>Refuses a change that would bring a value into merged cells and not into the first one of them. It would be lost.</summary>
+    /// <summary>Refuses a change that would bring a value into merged cells and not into the one of them that shows their content. It would be lost.</summary>
     private bool IsIntoMerged(CellChange change)
     {
         if (change.Source.Merges is not { Count: > 0 } merges)
@@ -282,17 +319,12 @@ public partial class CellGrid
             merges.FindIn(target, found);
             foreach (var merged in found)
             {
-                if (!target.Contains(merged))
+                var part = target.Intersect(merged) ?? default;
+                for (var row = part.Row; row < part.RowEnd; row++)
                 {
-                    // Write refuses a change that cuts merged cells.
-                    continue;
-                }
-
-                for (var row = merged.Row; row < merged.RowEnd; row++)
-                {
-                    for (var column = merged.Column; column < merged.ColumnEnd; column++)
+                    for (var column = part.Column; column < part.ColumnEnd; column++)
                     {
-                        if (new CellPosition(row, column) is var cell && cell != merged.Start && change.GetText(cell).Length > 0)
+                        if (new CellPosition(row, column) is var cell && change.GetContent(cell) is null && change.GetText(cell).Length > 0)
                         {
                             Refuse(new CellAddress(change.Source, merged.Start), UIStrings.Of(this).MergedCellsInTheWay);
                             return true;
@@ -324,7 +356,8 @@ public partial class CellGrid
             throw new ArgumentException($"{target} does not go on from {seed} in one direction.", nameof(target));
         }
 
-        return EndEdit(keeps: true) && Fill(seed, target, turnsSeries);
+        var place = new CellPlace(source, seed);
+        return EndEditHere() && place.IsUntouched && Fill(seed, target, turnsSeries);
     }
 
     private bool Fill(CellRange seed, CellRange target, bool turnsSeries)
@@ -346,7 +379,9 @@ public partial class CellGrid
 
         foreach (var range in GetVisible(source, [seed]))
         {
-            if (source.FindMissing(range) is { } missing)
+            List<CellRange>? hidden = null;
+            source.FindMissingContent(range, ref hidden);
+            if ((source.FindMissing(range) ?? hidden?[0].Start) is { } missing)
             {
                 return RefuseMissing(source, missing);
             }
@@ -393,16 +428,10 @@ public partial class CellGrid
     {
         var source = change.Source;
         var words = UIStrings.Of(this);
-        if (source.Merges is { } merges)
+        if (change.Kind is CellChangeKind.Paste or CellChangeKind.Fill or CellChangeKind.Move && FindCut(change) is { } cut)
         {
-            foreach (var target in change.Targets)
-            {
-                if (change.Kind is CellChangeKind.Paste or CellChangeKind.Fill or CellChangeKind.Move && merges.IsCutBy(target))
-                {
-                    Refuse(new CellAddress(source, target.Start), words.MergedCellsInTheWay);
-                    return false;
-                }
-            }
+            Refuse(new CellAddress(source, cut), words.MergedCellsInTheWay);
+            return false;
         }
 
         if (change.Kind == CellChangeKind.Clear && source.UsedRange is null && change.Targets.Sum(target => CellSelection.CountVisible(target, source.Rows, source.Columns)) > MostLookedAt)
@@ -468,6 +497,47 @@ public partial class CellGrid
         return true;
     }
 
+    /// <summary>Finds a place where a change would write into some of merged cells and not into all of them. Those that are hidden do not count when the change leaves out hidden ones.</summary>
+    private static CellPosition? FindCut(CellChange change)
+    {
+        var source = change.Source;
+        if (source.Merges is not { Count: > 0 } merges)
+        {
+            return null;
+        }
+
+        var (found, counts) = (new List<CellRange>(), new Dictionary<CellRange, long>());
+        foreach (var target in change.Targets)
+        {
+            if (change.Kind == CellChangeKind.Move)
+            {
+                if (merges.IsCutBy(target))
+                {
+                    return target.Start;
+                }
+
+                continue;
+            }
+
+            found.Clear();
+            merges.FindIn(target, found);
+            foreach (var merged in found)
+            {
+                counts[merged] = counts.GetValueOrDefault(merged) + CellSelection.CountVisible(target.Intersect(merged) ?? default, source.Rows, source.Columns);
+            }
+        }
+
+        foreach (var (merged, count) in counts)
+        {
+            if (count < CellSelection.CountVisible(merged, source.Rows, source.Columns))
+            {
+                return merged.Start;
+            }
+        }
+
+        return null;
+    }
+
     private bool RefuseLocked(CellSource source, CellPosition cell)
     {
         Refuse(new CellAddress(source, cell), UIStrings.Of(this).CellIsLocked(ReferenceEquals(source, Source) ? GetCellName(cell) : $"{cell.Row + 1}, {cell.Column + 1}"));
@@ -497,7 +567,14 @@ public partial class CellGrid
                 ScrollTo(new CellRange(cell));
             }
 
-            _ = source.IsLoaded(cell) ? RefuseLocked(source, cell) : RefuseMissing(source, cell);
+            if (CellHistory.IsCovered(source, cell))
+            {
+                Refuse(new CellAddress(source, cell), UIStrings.Of(this).MergedCellsInTheWay);
+            }
+            else
+            {
+                _ = source.IsLoaded(cell) ? RefuseLocked(source, cell) : RefuseMissing(source, cell);
+            }
         }
         else if (change is not null && ReferenceEquals(change.Source, Source) && change.Targets is [var range, ..])
         {

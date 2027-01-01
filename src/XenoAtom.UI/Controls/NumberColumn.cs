@@ -163,7 +163,7 @@ public sealed partial class NumberColumn<T, TValue> : ValueColumn<T, TValue>
         return item => (has is null || has(item)) && get(item) is var value && (value.Equals(limit) ? isEqual : first == '>' ? value > limit : first == '<' && value < limit);
     }
 
-    private protected override Visual CreateEditor(State<TValue> value) => Editor is { } create ? create(value) : new NumberBox<TValue>(value) { Unit = Bind.Unit.Peek() }.Validate(value => Validate?.Invoke(value));
+    private protected override Visual CreateEditor(State<TValue> value) => Editor is { } create ? create(value) : new NumberBox<TValue>(value).Unit(() => Unit).Validate(value => Validate?.Invoke(value));
 
     private protected override bool TryRead(string text, UIStrings words, out TValue value, out string? error)
     {

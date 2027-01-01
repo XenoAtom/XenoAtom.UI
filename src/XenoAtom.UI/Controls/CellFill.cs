@@ -17,6 +17,7 @@ internal sealed class CellFill
     private readonly bool _isVertical;
     private readonly bool _isBack;
     private readonly CultureInfo _culture;
+    private readonly CellMerges? _merges;
 
     /// <param name="source">The cells.</param>
     /// <param name="seed">What goes on.</param>
@@ -26,7 +27,7 @@ internal sealed class CellFill
     /// <param name="culture">How numbers are written.</param>
     public CellFill(CellSource source, CellRange seed, CellRange target, CellDirection direction, bool turnsSeries, CultureInfo culture)
     {
-        _culture = culture;
+        (_culture, _merges) = (culture, source.Merges);
         _isVertical = direction is CellDirection.Up or CellDirection.Down;
         _isBack = direction is CellDirection.Up or CellDirection.Start;
         var (along, across) = _isVertical ? (source.Rows, source.Columns) : (source.Columns, source.Rows);
@@ -45,7 +46,7 @@ internal sealed class CellFill
                 {
                     for (var i = from; i < to; i++)
                     {
-                        _texts[at, count + i - from] = source.GetEditText(_isVertical ? new CellPosition(i, line) : new CellPosition(line, i)) ?? "";
+                        _texts[at, count + i - from] = GetContent(_isVertical ? new CellPosition(i, line) : new CellPosition(line, i)) is { } cell ? source.GetEditText(cell) ?? "" : "";
                     }
                 }
 
@@ -93,8 +94,11 @@ internal sealed class CellFill
 
         number = _isBack ? count - 1 - ((_targetLines.Count - 1 - number) % count) : number % count;
         var origin = _seedLines.GetLine(number);
-        return _isVertical ? cell with { Row = origin } : cell with { Column = origin };
+        return GetContent(_isVertical ? cell with { Row = origin } : cell with { Column = origin });
     }
+
+    /// <summary>Gets the cell whose content another one shows. Merged cells show it in the first one of them that can be seen.</summary>
+    private CellPosition? GetContent(CellPosition cell) => _merges is null ? cell : _merges.FindContent(cell);
 
     private (decimal First, decimal Last, decimal Step)? FindSeries(int at, bool turnsSeries)
     {

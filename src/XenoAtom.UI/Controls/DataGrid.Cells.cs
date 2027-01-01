@@ -93,8 +93,8 @@ public sealed partial class DataGrid<T, TKey>
     /// </summary>
     /// <param name="cancellationToken">Ends the wait.</param>
     /// <returns>
-    /// Whether they are in the clipboard. They are not when there is nothing to copy, when it is more than 5,000,000 cells, when there is no clipboard, or when the items get another order while it waits for
-    /// some that are not here.
+    /// Whether they are in the clipboard. They are not when there is nothing to copy, when it is more than 5,000,000 cells, when there is no clipboard, or when the items get another order or become fewer while it
+    /// waits for some that are not here.
     /// </returns>
     /// <remarks>
     /// Items that are not here are loaded for it when they are in a range of cells, or after <see cref="ItemSelection{TKey}.SetAll"/>. Of single selected rows, those are left out. The task fails with what
@@ -102,7 +102,9 @@ public sealed partial class DataGrid<T, TKey>
     /// </remarks>
     /// <exception cref="InvalidOperationException">The task fails with it when the system refuses, for example because another program holds the clipboard.</exception>
     /// <exception cref="OperationCanceledException">The task ends with it when the wait has ended, or the application.</exception>
-    public async Task<bool> CopyAsync(CancellationToken cancellationToken = default)
+    public Task<bool> CopyAsync(CancellationToken cancellationToken = default) => CopyAsync(isByKey: false, cancellationToken);
+
+    private async Task<bool> CopyAsync(bool isByKey, CancellationToken cancellationToken)
     {
         VerifyAccess();
         if (SystemWindow?.Application?.Clipboard is not { } clipboard || PlanCopy() is not { } copy)
@@ -112,9 +114,26 @@ public sealed partial class DataGrid<T, TKey>
 
         while (AddLines(copy) is > 0 and var missing)
         {
-            var items = await LoadRowsAsync(copy.Row, missing, cancellationToken).ConfigureAwait(true);
-            if (items is null || SystemWindow is null || copy.Order != OrderVersion)
+            IReadOnlyList<T>? items;
+            try
             {
+                items = await LoadRowsAsync(copy.Row, missing, cancellationToken).ConfigureAwait(true);
+            }
+            catch (Exception exception) when (isByKey && exception is not OperationCanceledException)
+            {
+                // It says so as long as somebody sees the grid.
+                return Refuse(UIStrings.Of(this).CellsNotLoaded, Bind.CurrentIndex.Peek(), PeekActiveColumn());
+            }
+
+            if (items is null || SystemWindow is null)
+            {
+                return false;
+            }
+
+            Sync();
+            if (copy.Order != OrderVersion || copy.End > RowCount || items.Count < missing)
+            {
+                // What was copied before is no longer what is there. The server can tell it with fewer items before the grid has heard of it.
                 return false;
             }
 
@@ -127,7 +146,9 @@ public sealed partial class DataGrid<T, TKey>
             return false;
         }
 
-        await clipboard.SetAsync(new ClipboardData { Text = copy.Text.ToString() }, cancellationToken).ConfigureAwait(false);
+        // A line break at the end ends the last row. When nothing is in this row, it needs one of its own.
+        var text = copy.Text.Length > 0 && copy.Text[^1] == '\n' ? copy.Text.Append('\n') : copy.Text;
+        await clipboard.SetAsync(new ClipboardData { Text = text.ToString() }, cancellationToken).ConfigureAwait(false);
         return true;
     }
 
@@ -138,7 +159,8 @@ public sealed partial class DataGrid<T, TKey>
     /// <param name="cancellationToken">Ends the wait.</param>
     /// <returns>
     /// Whether it is done. It is not while the grid selects rows, when the clipboard has no text, when there is no room, or when a cell cannot take its value. Then the grid says why beside this cell, and
-    /// nothing is written.
+    /// nothing is written. It is not done completely either when a value is the key of an item, and the app puts the item and others into the list with it so that nobody can tell which one it is: then the
+    /// values after the key are left out.
     /// </returns>
     /// <remarks>
     /// Each column reads its texts first, see <see cref="DataGridColumn{T}.ReadText"/>. When all can be read, each value goes to the app as if somebody had written it in the cell. The value is for the item
@@ -507,16 +529,11 @@ public sealed partial class DataGrid<T, TKey>
     {
         try
         {
-            _ = await CopyAsync();
+            _ = await CopyAsync(isByKey: true, CancellationToken.None);
         }
         catch (Exception exception) when (exception is InvalidOperationException or OperationCanceledException)
         {
             // The system does not take it, for example because another program holds the clipboard, or the application ends.
-        }
-        catch (Exception)
-        {
-            // The items could not be read. It says so as long as somebody sees the grid.
-            Refuse(UIStrings.Of(this).CellsNotLoaded, Bind.CurrentIndex.Peek(), PeekActiveColumn());
         }
     }
 
@@ -706,7 +723,7 @@ public sealed partial class DataGrid<T, TKey>
 
         // First each text is read, and only then something changes.
         var writes = new Action<T>[rows.Count * columns];
-        var targets = new (TKey Key, BindableList<T>? List, int Index, int Row)[rows.Count];
+        var targets = new WrittenItems(this);
         for (var i = 0; i < rows.Count; i++)
         {
             var (row, line) = (rows[i], lines[i % height]);
@@ -716,8 +733,7 @@ public sealed partial class DataGrid<T, TKey>
             }
 
             var item = GetItem(row);
-            var (list, index) = GetSourcePlace(row);
-            targets[i] = (GetKey(item), list, index, row);
+            targets.Add(row);
             for (var k = 0; k < columns; k++)
             {
                 var column = (DataGridColumn<T>)places.Items[range.First + k].Column;
@@ -730,20 +746,20 @@ public sealed partial class DataGrid<T, TKey>
             }
         }
 
-        var order = OrderVersion;
+        var (order, isDone) = (OrderVersion, true);
         try
         {
-            for (var i = 0; i < targets.Length; i++)
+            for (var i = 0; i < rows.Count; i++)
             {
-                var (key, list, index, row) = targets[i];
-                for (var k = 0; k < columns && TryFindNow(key, ref list, ref index, row, out var item); k++)
+                // Without an item the app has taken it out.
+                for (var k = 0; k < columns && targets.TryGet(i, out var item); k++)
                 {
-                    // Without an item the app has taken it out.
-                    var position = MarkChanges(list);
                     writes[(i * columns) + k](item);
 
                     // The value can be the key of the item.
-                    key = list is not null && TryFollow(list, position, ref index) ? GetKey(list[index]) : key;
+                    var column = (DataGridColumn<T>)places.Items[range.First + k].Column;
+                    var (line, at) = (lines[i % height], k % width);
+                    isDone &= targets.OnWritten(i, item, other => at < line.Count && string.Equals(column.GetText(other)?.Trim(), line[at].Trim(), StringComparison.OrdinalIgnoreCase));
                 }
 
                 // One after the other, because the next one can get the key that this one has had.
@@ -764,7 +780,7 @@ public sealed partial class DataGrid<T, TKey>
             SetCells(rows[^1], places.Items[range.First + columns - 1].Column, rows[0], places.Items[range.First].Column, motion: null);
         }
 
-        return true;
+        return isDone;
 
         void AddRow(int row)
         {

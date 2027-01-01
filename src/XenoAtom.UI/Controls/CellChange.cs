@@ -35,7 +35,10 @@ public sealed class CellChange
     /// <summary>Gets what somebody does.</summary>
     public CellChangeKind Kind { get; }
 
-    /// <summary>Gets the cells that get another value, without those of hidden rows and columns. A whole column without hidden rows is one range that goes up to the end. Only <see cref="CellChangeKind.Move"/> has hidden ones too: a range goes to its new place as a whole.</summary>
+    /// <summary>
+    /// Gets the cells that get another value, without those of hidden rows and columns. A whole column without hidden rows is one range that goes up to the end. Only <see cref="CellChangeKind.Move"/> has
+    /// hidden ones too: a range goes to its new place as a whole. To write the values, use <see cref="Cells"/>: of merged cells whose first one is hidden, the targets have only those that can be seen.
+    /// </summary>
     public IReadOnlyList<CellRange> Targets { get; }
 
     /// <summary>
@@ -63,8 +66,8 @@ public sealed class CellChange
     public bool IsSeries { get; init; }
 
     /// <summary>
-    /// Gets the cells that get another value, one after the other. For merged cells it is the first one. Where the targets go up to the end, it ends with the last cell in use, and
-    /// for <see cref="CellChangeKind.Clear"/> it leaves out empty cells.
+    /// Gets the cells that get another value, one after the other. For merged cells it is the first one, which has their content, also when it is hidden and others of them are not. Where the targets go up to
+    /// the end, it ends with the last cell in use, and for <see cref="CellChangeKind.Clear"/> it leaves out empty cells.
     /// </summary>
     public IEnumerable<CellPosition> Cells
     {
@@ -84,6 +87,20 @@ public sealed class CellChange
             foreach (var target in Targets)
             {
                 var range = target.Clamp(rows, columns);
+                if (Kind == CellChangeKind.Clear && merges is not null && (rows.VisibleCount < rows.Count || columns.VisibleCount < columns.Count))
+                {
+                    // Below, only cells with something in them are found, and that is in the hidden ones here.
+                    var found = new List<CellRange>();
+                    merges.FindIn(range, found);
+                    foreach (var merged in found)
+                    {
+                        if (!range.Contains(merged.Start) && range.Contains(merges.FindShown(merged)) && !IsTarget(merged.Start) && !Source.IsKnownEmpty(merged.Start))
+                        {
+                            yield return merged.Start;
+                        }
+                    }
+                }
+
                 range = Kind == CellChangeKind.Clear
                     ? range.Intersect(used) ?? default
                     : CellRange.FromEnds(
@@ -108,8 +125,7 @@ public sealed class CellChange
                 {
                     for (var column = range.Column; column < range.ColumnEnd; column++)
                     {
-                        var cell = new CellPosition(row, column);
-                        if (merges?.Find(cell) is not { } merged || merged.Start == cell)
+                        if (GetContent(new CellPosition(row, column)) is { } cell)
                         {
                             yield return cell;
                         }
@@ -129,7 +145,7 @@ public sealed class CellChange
             CellPosition? next = isDown ? new CellPosition(range.Row, line) : new CellPosition(line, range.Column);
             if (Source.IsKnownEmpty(next.Value))
             {
-                next = Source.FindEdge(next.Value, direction, toFilled: true);
+                next = Source.FindFilled(next.Value, direction, end);
             }
 
             while (next is { } cell && (isDown ? cell.Row : cell.Column) < end)
@@ -138,25 +154,67 @@ public sealed class CellChange
                 next = isDown ? cell with { Row = cell.Row + 1 } : cell with { Column = cell.Column + 1 };
                 if ((isDown ? cell.Row : cell.Column) + 1 < end && Source.IsKnownEmpty(next.Value))
                 {
-                    next = Source.FindEdge(next.Value, direction, toFilled: true);
+                    next = Source.FindFilled(next.Value, direction, end);
                 }
             }
         }
     }
 
+    private bool IsTarget(CellPosition cell)
+    {
+        foreach (var target in Targets)
+        {
+            if (target.Contains(cell))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Gets the cell that gets the value of a target: the first one of merged cells, for the one of them that shows their content. The others get none.</summary>
+    internal CellPosition? GetContent(CellPosition target)
+        => Source.Merges is not { } merges || merges.Find(target) is not { } merged || merged.Start == target ? target
+            : merges.FindShown(merged) == target && !IsTarget(merged.Start) ? merged.Start
+            : null;
+
+    /// <summary>Gets the target whose value a cell gets. It is another one for merged cells whose first one is hidden.</summary>
+    private CellPosition GetTarget(CellPosition cell)
+    {
+        if (Source.Merges?.Find(cell) is not { } merged || merged.Start != cell)
+        {
+            return cell;
+        }
+
+        CellPosition? shown = null;
+        foreach (var target in Targets)
+        {
+            if (target.Contains(cell))
+            {
+                return cell;
+            }
+
+            shown ??= target.Intersect(merged)?.Start;
+        }
+
+        return shown ?? cell;
+    }
+
     /// <summary>Gets the new value of a cell.</summary>
-    /// <param name="cell">One of the cells in the <see cref="Targets"/>.</param>
+    /// <param name="cell">One of the <see cref="Cells"/>.</param>
     /// <returns>The value: a text, or what the <see cref="CellEditor"/> of the source has given. For an empty cell it is an empty text.</returns>
-    public object? GetValue(CellPosition cell) => _getValue(cell);
+    public object? GetValue(CellPosition cell) => _getValue(GetTarget(cell));
 
     /// <summary>Gets from which cell the value of another one comes. A document needs it for what follows with the value: the references of a formula go as far as the value does, and its look goes with it.</summary>
-    /// <param name="cell">One of the cells in the <see cref="Targets"/>.</param>
+    /// <param name="cell">One of the <see cref="Cells"/>.</param>
     /// <returns>
     /// A cell of the <see cref="OriginSource"/>. For <see cref="CellChangeKind.Paste"/> it is the row and the column in what was in the clipboard, and its first cell is 0, 0. It is
     /// <see langword="null"/> when the value comes from no cell.
     /// </returns>
     public CellPosition? GetOrigin(CellPosition cell)
     {
+        cell = GetTarget(cell);
         if (OriginFinder is { } find)
         {
             return find(cell);
@@ -168,9 +226,9 @@ public sealed class CellChange
     }
 
     /// <summary>Gets the new value of a cell as somebody would write it.</summary>
-    /// <param name="cell">One of the cells in the <see cref="Targets"/>.</param>
+    /// <param name="cell">One of the <see cref="Cells"/>.</param>
     /// <returns>The text.</returns>
-    public string GetText(CellPosition cell) => _getValue(cell) switch
+    public string GetText(CellPosition cell) => GetValue(cell) switch
     {
         null => "",
         string text => text,
@@ -189,7 +247,7 @@ public sealed class CellChange
 
         foreach (var target in Targets)
         {
-            Source.Invalidate(target);
+            Source.Invalidate(Source.Merges?.Close(target) ?? target);
         }
 
         if (isMoved && origin is { } range)

@@ -78,7 +78,7 @@ public sealed partial class BookEdit
         (int Start, int End) Shrink(int start, int end) => (start < first ? start : Math.Max(first, start - count), end <= first ? end : Math.Max(first, end - count));
     }
 
-    /// <summary>Brings rows or columns to another place. A formula goes on reading the same cells, and one that reads a range reads what is between its ends then.</summary>
+    /// <summary>Brings rows or columns to another place. A formula goes on reading the same cells. A range in which they stay is the same one, and otherwise it reads what is between its ends then.</summary>
     /// <param name="sheet">The sheet.</param>
     /// <param name="isRow">Whether they are rows.</param>
     /// <param name="first">The number of the first one.</param>
@@ -92,6 +92,12 @@ public sealed partial class BookEdit
             if (start >= first && end <= first + count)
             {
                 return (start + newIndex - first, end + newIndex - first);
+            }
+
+            if (start <= Math.Min(first, newIndex) && end >= Math.Max(first, newIndex) + count)
+            {
+                // They only change places in it.
+                return (start, end);
             }
 
             // As if they went, and came back at another place.

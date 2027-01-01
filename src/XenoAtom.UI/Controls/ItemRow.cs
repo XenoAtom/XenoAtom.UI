@@ -56,7 +56,10 @@ public abstract partial class ItemRow : Control
     /// selected row says it already.
     /// </summary>
     /// <remarks>Each row reads first whether the list has the keyboard, so the readers of this value stay the same while the keys go from row to row, and nothing is allocated for them.</remarks>
-    public bool ShowsCurrent => Owner.HasKeyboard && IsCurrent && SystemWindow is { IsFocusVisible: true } && (!IsSelected || Owner.RowSelection == SelectionMode.Several) && !Owner.SelectsCells;
+    public bool ShowsCurrent => Owner.HasKeyboard && IsCurrent && SystemWindow is { IsFocusVisible: true } && (!IsSelected || Owner.RowSelection == SelectionMode.Several) && !ShowsActiveCell;
+
+    /// <summary>Gets whether one of the cells in the row can have the mark of the keyboard, so that the row needs none. The head of a group has no cells.</summary>
+    private protected virtual bool ShowsActiveCell => false;
 
     /// <summary>
     /// Gets whether the row shows its <see cref="ItemsView{T, TKey}.ItemActions"/>: the pointer is over it, the keys have gone to it, or its menu is open. A visual in the row that stands where

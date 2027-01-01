@@ -456,6 +456,19 @@ public sealed partial class CellAxis
 
     private void Watch() => _ = _version.Value;
 
+    /// <summary>Lets everything that follows the lines take over what is new: the merged cells, and the selection of each grid.</summary>
+    internal void TellFollowers()
+    {
+        using var untracked = Run.Untracked();
+        foreach (var follower in _followers)
+        {
+            if (follower.TryGetTarget(out var known))
+            {
+                known.Follow();
+            }
+        }
+    }
+
     private void Changed(CellAxisChange change)
     {
         _changes.Add(change);
@@ -464,14 +477,7 @@ public sealed partial class CellAxis
         if (isFull || change.Kind != CellAxisChangeKind.Size)
         {
             // At once: what follows both the rows and the columns needs their changes in the order in which they came.
-            foreach (var follower in _followers)
-            {
-                if (follower.TryGetTarget(out var known))
-                {
-                    using var untracked = Run.Untracked();
-                    known.Follow();
-                }
-            }
+            TellFollowers();
         }
 
         if (isFull)
