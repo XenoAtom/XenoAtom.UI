@@ -51,7 +51,7 @@ internal static class ActPages
             ],
             Sample = ("ButtonSample.cs", ButtonSample.Create),
             Keys = [("Enter, Space", "Presses the button"), ("Tab", "Goes to the next one")],
-            Doc = "site/docs/buttons.md",
+            Guide = Guide.Buttons,
         },
         new("Split button", Group, Icons.ChevronDown, "A button with an arrow beside it that offers more actions of the same kind.")
         {
@@ -76,7 +76,7 @@ internal static class ActPages
             ],
             Sample = ("SplitButtonSample.cs", SplitButtonSample.Create),
             Keys = [("Enter, Space", "Does the action, or opens the menu on the arrow"), ("Left, Right", "Goes to the arrow and back"), ("Down", "Opens the menu")],
-            Doc = "site/docs/menus.md",
+            Guide = Guide.Menus,
         },
         new("Command", Group, Icons.Bolt, "An action with its name, icon and shortcut. Buttons and menus show it, and when it is off, it is off everywhere.")
         {
@@ -93,7 +93,7 @@ internal static class ActPages
                 new("While it runs", "The command is off until it has ended.", static () => new Button(new Command("Sync", static () => Task.Delay(2000)) { Icon = Icons.Sync })),
             ],
             Sample = ("CommandSample.cs", CommandSample.Create),
-            Doc = "site/docs/commands.md",
+            Guide = Guide.Commands,
         },
         new("Drag and drop", Group, Icons.Grip, "Drag something with the pointer and drop it somewhere else: rows to another place, or files from another app onto a window.")
         {
@@ -106,7 +106,7 @@ internal static class ActPages
             ],
             Keys = [("Alt+Up, Alt+Down", "Moves the current row, or the selected ones"), ("Ctrl+X, Ctrl+V or ⌘X, ⌘V", "Moves them after the current row of the other list"), ("Esc", "Ends the drag without a drop")],
             Sample = ("DragDropSample.cs", DragDropSample.Create),
-            Doc = "site/docs/drag-and-drop.md",
+            Guide = Guide.DragAndDrop,
         },
         new("Drop zone", Group, Icons.Upload, "A place to drop files or other things. It says what it accepts, what is happening, and why it refuses something.")
         {
@@ -124,19 +124,19 @@ internal static class ActPages
             },
             Sample = ("DropZoneSample.cs", DropZoneSample.Create),
             Keys = [("Ctrl+V or ⌘V", "Takes what was copied")],
-            Doc = "site/docs/drag-and-drop.md",
+            Guide = Guide.DragAndDrop,
         },
         new("Link", Group, Icons.Link, "Leads somewhere: to a web page, an email, or another place in the app.")
         {
             Stage = static () =>
             {
-                var link = new Link("Read the guide", new Uri("https://xenoatom.github.io"));
+                var link = new Link("Read the guide", Website.Home);
                 return new Stage(link, Knob.Choice("Text", link.Bind.Text, (Knob.NotSet, null), ("Read the guide", "Read the guide")), Knob.Switch("IsEnabled", link.Bind.IsEnabled));
             },
             Examples = [new("Nothing opens it", "A link opens pages and mails, and nothing else. Of another address it only shows the text, which can be copied.", static () => new Link("A file", new Uri("file:///notes.txt")))],
             Sample = ("LinkSample.cs", LinkSample.Create),
             Keys = [("Enter, Space", "Opens the link")],
-            Doc = "site/docs/text.md",
+            Guide = Guide.Text,
         },
         new("Menu", Group, Icons.Menu, "A list of actions. It opens from a button or with a right-click.")
         {
@@ -167,7 +167,7 @@ internal static class ActPages
             ],
             Sample = ("MenuSample.cs", MenuSample.Create),
             Keys = [("Up, Down", "Goes to another entry"), ("Right, Left", "Opens and closes a menu in the menu"), ("Enter, Space", "Does what the entry says"), ("Esc", "Closes it"), ("A letter", "Goes to the next entry that begins with it")],
-            Doc = "site/docs/menus.md",
+            Guide = Guide.Menus,
         },
     ];
 

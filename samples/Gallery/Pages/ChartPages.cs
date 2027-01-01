@@ -15,7 +15,7 @@ namespace Gallery.Pages;
 internal static class ChartPages
 {
     private const string Group = "Show";
-    private const string Doc = "site/docs/charts.md";
+    private static readonly WebPage s_guide = Guide.Charts;
 
     public static GalleryPage[] All { get; } =
     [
@@ -70,7 +70,7 @@ internal static class ChartPages
                 ("T", "The values as a table"),
             ],
             Sample = ("LineChartSample.cs", LineChartSample.Create),
-            Doc = Doc,
+            Guide = s_guide,
         },
         new("Bar chart", Group, Icons.ChartBar, "Shows which one is the largest, and by how much. Upright for a few short names, sideways for long ones, grouped or stacked for several values.")
         {
@@ -130,7 +130,7 @@ internal static class ChartPages
                 ("T", "The values as a table"),
             ],
             Sample = ("BarChartSample.cs", BarChartSample.Create),
-            Doc = Doc,
+            Guide = s_guide,
         },
     ];
 

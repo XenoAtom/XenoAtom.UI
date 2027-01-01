@@ -28,8 +28,11 @@ internal sealed record GalleryPage(string Name, string Group, IconData Icon, str
     /// <summary>Gets whether what the person can try needs the whole width, so that the code stands below it.</summary>
     public bool IsWide { get; init; }
 
-    /// <summary>Gets the page of the guide that says more, as a file of the repository.</summary>
-    public string? Doc { get; init; }
+    /// <summary>Gets whether it is about a control, so that the website has a page with the same name.</summary>
+    public bool IsControl { get; init; } = Group != "Base";
+
+    /// <summary>Gets the page of the guide that says more.</summary>
+    public WebPage? Guide { get; init; }
 
     /// <summary>Gets what stands at the top instead of the name.</summary>
     public Func<Shelf, Visual>? Banner { get; init; }

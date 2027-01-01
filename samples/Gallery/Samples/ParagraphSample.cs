@@ -12,7 +12,7 @@ internal static class ParagraphSample
 {
     public static Visual Create()
     {
-        var guide = new Uri("https://xenoatom.github.io");
+        var guide = new Uri("https://xenoatom.github.io/ui/docs/");
         return new VStack(
             new TextBlock("Before the first build").Kind(TextKind.Subheading),
             new Paragraph(
