@@ -1,8 +1,8 @@
 ---
-title: Forms and errors
+title: Forms and validation
 ---
 
-# Forms and errors
+# Forms and validation
 
 A `Form` puts labels beside fields and shows what is wrong, right where it is wrong.
 

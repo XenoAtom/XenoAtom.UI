@@ -1,8 +1,8 @@
 ---
-title: Data of your app
+title: App data and settings
 ---
 
-# Data of your app
+# App data and settings
 
 What your app keeps between two starts belongs in a folder of its own. The system says where that is, and your app finds it once it has an id.
 

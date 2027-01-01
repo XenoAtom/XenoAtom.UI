@@ -1,8 +1,8 @@
 ---
-title: Pointer, focus and keys
+title: Pointer, keyboard and focus
 ---
 
-# Pointer, focus and keys
+# Pointer, keyboard and focus
 
 Controls handle clicks and keys for you. Use events when you need something of your own.
 

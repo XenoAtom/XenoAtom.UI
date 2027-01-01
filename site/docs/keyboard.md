@@ -1,8 +1,8 @@
 ---
-title: Without a pointer
+title: Keyboard navigation
 ---
 
-# Without a pointer
+# Keyboard navigation
 
 Every control of the library works with the keyboard alone. Your part is to offer a key for what you add with the pointer.
 
@@ -70,7 +70,7 @@ var main = page.FocusScope(FocusScope.Pane);
 search.Focus();
 ```
 
-[Pointer, focus and keys](input.md) has the details.
+[Pointer, keyboard and focus](input.md) has the details.
 
 ## What is often forgotten
 

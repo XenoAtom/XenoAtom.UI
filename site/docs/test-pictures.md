@@ -1,8 +1,8 @@
 ---
-title: Pictures and trees in tests
+title: Snapshot tests
 ---
 
-# Pictures and trees in tests
+# Snapshot tests
 
 Compare what a window contains as text, and how it looks as a picture. Then you notice a change you did not intend.
 

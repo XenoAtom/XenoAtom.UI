@@ -74,4 +74,4 @@ The previews of Xcode, and everything for the iPhone. For a fast loop, use `dotn
 
 ## Next step
 
-Read [The tree is built once](tree.md). It is the one idea that is really different.
+Read [The visual tree](tree.md). It is the one idea that is really different.

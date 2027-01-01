@@ -57,7 +57,7 @@ There is no property `Greeting` in between. The function reads `name`, so the te
 - **A misspelled name is an error of the compiler**, not a line in the output window. A binding is just code.
 - **Nothing shares a `DataContext`.** Pass a view what it needs as an argument.
 - **Triggers do not exist.** Read the state in a function: `.Opacity(() => isOld.Value ? .5 : 1)`.
-- **All windows run on a second thread.** They scroll and animate while your code is busy. See [Two threads](two-threads.md).
+- **All windows run on a second thread.** They scroll and animate while your code is busy. See [The threading model](two-threads.md).
 - **There is no `Invoke` that blocks.** Use `await` with `InvokeAsync`.
 - **It also runs on macOS and Linux**, and can become [one native program](publish.md).
 
@@ -71,4 +71,4 @@ You cannot put WPF controls into a window of XenoAtom.UI, or the other way aroun
 
 ## Next step
 
-Read [Values that flow](values.md). It replaces most of what you know about bindings.
+Read [State and data binding](values.md). It replaces most of what you know about bindings.

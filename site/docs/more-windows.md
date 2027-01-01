@@ -1,8 +1,8 @@
 ---
-title: Tool windows and windows inside a window
+title: Tool windows and child windows
 ---
 
-# Tool windows and windows inside a window
+# Tool windows and child windows
 
 A window can be a small palette, a note without a frame, or a window that lives inside another one. It is always the same class, `Window`.
 
@@ -96,4 +96,4 @@ await desk.CloseAllAsync();         // asks each window first
 
 ## Next step
 
-Every window has a title bar, and it is yours to fill: [The title bar](title-bar.md).
+Every window has a title bar, and it is yours to fill: [Title bar](title-bar.md).

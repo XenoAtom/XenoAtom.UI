@@ -1,8 +1,8 @@
 ---
-title: Your own renderer
+title: Custom renderers
 ---
 
-# Your own renderer
+# Custom renderers
 
 A renderer changes how a control looks. The control still handles clicks, keys and screen readers.
 
@@ -117,4 +117,4 @@ A [test](small-app.md) can draw all of them into one picture.
 
 ## Next step
 
-You did not write any animation here, but the hover still fades. [Motion](motion.md) explains why.
+You did not write any animation here, but the hover still fades. [Animations](motion.md) explains why.

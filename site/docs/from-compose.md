@@ -70,4 +70,4 @@ Android and iOS, Material components, and previews in the editor. For a fast loo
 
 ## Next step
 
-Read [The tree is built once](tree.md), then [Content that comes and goes](changing-content.md).
+Read [The visual tree](tree.md), then [Dynamic content](changing-content.md).

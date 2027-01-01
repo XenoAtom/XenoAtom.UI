@@ -1,8 +1,8 @@
 ---
-title: Dates, times and colors
+title: Date, time and color pickers
 ---
 
-# Dates, times and colors
+# Date, time and color pickers
 
 A date and a time are fields that the user can type into, with a panel that opens to choose from. A color is a button that opens such a panel.
 

@@ -1,8 +1,8 @@
 ---
-title: Two threads
+title: The threading model
 ---
 
-# Two threads
+# The threading model
 
 Your code runs on one thread, and the window runs on another. So the window keeps responding while your code is busy.
 

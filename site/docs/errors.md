@@ -1,8 +1,8 @@
 ---
-title: When something fails
+title: Error handling
 ---
 
-# When something fails
+# Error handling
 
 Handle the errors you expect where they happen. For all others, listen to `Application.Failed`, or the app ends.
 
@@ -89,7 +89,7 @@ Await the task, or use a [`BackgroundTask`](long-work.md), which shows its error
 
 ## Errors of the user
 
-A wrong date in a field is not an exception. [Forms and errors](forms.md) shows how to check what the user types.
+A wrong date in a field is not an exception. [Forms and validation](forms.md) shows how to check what the user types.
 
 ## While you develop
 

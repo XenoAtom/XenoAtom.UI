@@ -1,8 +1,8 @@
 ---
-title: Content that comes and goes
+title: Dynamic content
 ---
 
-# Content that comes and goes
+# Dynamic content
 
 The window is built once, but parts of it can appear, disappear and repeat. `If`, `ForEach` and `ComputedVisual` do this.
 
@@ -76,4 +76,4 @@ Read only what decides which visual to show. A text inside it can follow its own
 
 ## Next step
 
-You can now fill a window. [Bars, tabs and pages](navigation.md) help the user find their way around it.
+You can now fill a window. [Navigation, tabs and bars](navigation.md) help the user find their way around it.

@@ -1,8 +1,8 @@
 ---
-title: Progress, meters and gauges
+title: Progress bars, meters and gauges
 ---
 
-# Progress, meters and gauges
+# Progress bars, meters and gauges
 
 These controls show how far something is, or how much of something is used. Each one has several looks to choose from.
 

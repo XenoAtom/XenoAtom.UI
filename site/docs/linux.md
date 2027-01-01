@@ -1,8 +1,8 @@
 ---
-title: For Linux
+title: Publishing for Linux
 ---
 
-# For Linux
+# Publishing for Linux
 
 A script packs the app with its icon and its entry for the menu of the desktop.
 

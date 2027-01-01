@@ -1,8 +1,8 @@
 ---
-title: Very many items
+title: Large lists and paging
 ---
 
-# Very many items
+# Large lists and paging
 
 A list with 100,000 items in memory needs nothing special. If the items are on a server or in a database, load them page by page.
 

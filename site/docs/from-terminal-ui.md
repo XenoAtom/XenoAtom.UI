@@ -33,7 +33,7 @@ new VStack(
 
 ## What is new
 
-- **Two threads.** The window scrolls and animates while your code works. A loop with `onUpdate` does not exist: set a value, and the window follows. See [Two threads](two-threads.md).
+- **Two threads.** The window scrolls and animates while your code works. A loop with `onUpdate` does not exist: set a value, and the window follows. See [The threading model](two-threads.md).
 - **Sizes are units, not cells.** A `Spacing(1)` is one thin line here. Use `Spacing(8)`.
 - **Renderers.** A control does not draw itself, so an app can [replace its look](control-parts.md).
 - **Several windows**, dialogs of the system, drag and drop, icons, pictures.
