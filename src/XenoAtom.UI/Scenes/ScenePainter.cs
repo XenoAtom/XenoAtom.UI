@@ -32,7 +32,7 @@ internal sealed class ScenePainter : FigurePainter
         }
 
         // A tool has another thread than the window, and no engine draws for it.
-        var image = collector is null ? request.Drawing.Snapshot : request.Drawing.Update(request, size, pixels, time);
+        var image = collector is null ? request.Drawing.Snapshot : collector.GetImage(request, size, pixels, time);
         if (image is null)
         {
             return;

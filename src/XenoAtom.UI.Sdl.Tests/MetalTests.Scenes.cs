@@ -189,6 +189,40 @@ public sealed partial class MetalTests
         Assert.AreEqual(0, screen.Graphics.Frames.FailureCount);
     }
 
+    /// <summary>A tool draws with the CPU, so it gets a copy of the image, and the one of its picture.</summary>
+    [TestMethod]
+    public void APictureForATool_HasTheScene()
+    {
+        using var screen = new Screen();
+        var view = new SceneView<(int, int, int)>(new Square()) { State = s_sceneRed, Width = 100, Height = 66, CornerRadius = 12 };
+        using var app = TestApplication.Show(new VStack(view) { HorizontalAlignment = HorizontalAlignment.Start, Margin = new InsetsF64(20) }, screen.Options);
+        Check(s_sceneRed);
+        view.State = s_sceneGreen;
+        Check(s_sceneGreen);
+        app.Run(() => view.ResolutionScale = .5);
+        Check(s_sceneGreen);
+
+        void Check((int, int, int) color)
+        {
+            var task = app.Inspector.RenderAsync(default);
+            while (!task.Wait(1))
+            {
+                app.Advance(TimeSpan.Zero);
+            }
+
+            var bitmap = task.Result.Bitmap!;
+            Assert.AreEqual(color, Read(bitmap, 60, 40));
+            Assert.AreEqual((0, 0, 0), Read(bitmap, 110, 60));
+            Assert.AreNotEqual(color, Read(bitmap, 21, 21), "The corner is round.");
+        }
+
+        static (int, int, int) Read(Bitmap bitmap, int x, int y)
+        {
+            var pixel = bitmap.Pixels[((y * bitmap.Stride) + (x * 4))..];
+            return bitmap.Format == BitmapFormat.Bgra8Srgb ? (pixel[2], pixel[1], pixel[0]) : (pixel[0], pixel[1], pixel[2]);
+        }
+    }
+
     [TestMethod]
     public void TheEndOfTheApplication_ReleasesTheEngine()
     {

@@ -188,6 +188,40 @@ internal sealed class MetalSceneSurface : GpuSceneSurface
     protected override bool IsLoss(Exception exception) => exception is MetalDeviceLostException;
 
     /// <inheritdoc/>
+    protected override unsafe Bitmap? Capture()
+    {
+        if (_textures is not { } textures)
+        {
+            return null;
+        }
+
+        using var pool = new AutoreleasePool();
+        var renderer = Graphics.Renderer;
+        var (width, height) = (textures.Size.Width, textures.Size.Height);
+        var pixels = renderer.Device.NewBufferWithLengthOptions((nuint)(width * height * 4), MTLResourceOptions.MTLResourceStorageModeShared);
+        if (pixels.Handle == 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            var commands = MetalGraphics.CreateCommands(renderer);
+            var copy = commands.BlitCommandEncoder();
+            copy.CopyFromTextureSourceSliceSourceLevelSourceOriginSourceSizeToBufferDestinationOffsetDestinationBytesPerRowDestinationBytesPerImage(
+                textures.Color, 0, 0, default, new MTLSize { width = (nuint)width, height = (nuint)height, depth = 1 }, pixels, 0, (nuint)width * 4, (nuint)(width * height * 4));
+            copy.AsMTLCommandEncoderProtocol.EndEncoding();
+            commands.Commit();
+            commands.WaitUntilCompleted();
+            return new Bitmap(textures.Size, BitmapFormat.Bgra8Srgb, textures.Image.Alpha, new ReadOnlySpan<byte>(pixels.Contents(), width * height * 4));
+        }
+        finally
+        {
+            objc_release(pixels);
+        }
+    }
+
+    /// <inheritdoc/>
     protected override void ReleaseTargets()
     {
         Graphics.Scenes.Remove(this);
@@ -280,6 +314,8 @@ internal sealed class MetalSceneSurface : GpuSceneSurface
         public Size32 Size { get; }
 
         public TextureImage Image { get; }
+
+        public MTLTextureProtocol Color => _color;
 
         public MTLRenderPassDescriptor GetPass(MTLClearColor color, double depth)
         {

@@ -23,7 +23,7 @@ internal sealed class WindowLoop(IWindowPlatform platform, ApplicationInfo info)
     private bool _isStarted;
     private volatile bool _isDone;
     private int _lastNumber;
-    private SceneCollector? _scenes;
+    private SceneHost? _scenes;
 
     public IWindowPlatform Platform => platform;
 
@@ -55,7 +55,7 @@ internal sealed class WindowLoop(IWindowPlatform platform, ApplicationInfo info)
     public WindowTool? Tool { get; set; }
 
     /// <summary>Gets or sets what draws the views of engines, or <see langword="null"/> when there was none yet. The first view sets it on the UI thread.</summary>
-    public SceneCollector? Scenes
+    public SceneHost? Scenes
     {
         get => Volatile.Read(ref _scenes);
         set => Volatile.Write(ref _scenes, value);

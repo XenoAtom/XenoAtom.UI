@@ -20,6 +20,9 @@ public sealed class SceneDrawing
     // After a pause of any length, such as in a hidden window, something that moves goes on where it was.
     private static readonly TimeSpan s_longestStep = TimeSpan.FromMilliseconds(250);
 
+    // A window that is hidden draws no frame. Then a tool gets the last image after so many milliseconds.
+    private const int LongestReading = 1000;
+
     private readonly Lock _lock = new();
     private readonly Action _redraw;
 
@@ -43,6 +46,7 @@ public sealed class SceneDrawing
     private volatile bool _hasFailed;
     private volatile bool _isNotSupported;
     private volatile WritableBitmap? _readable;
+    private List<Reading>? _readings;
 
     internal SceneDrawing() => _redraw = () =>
     {
@@ -173,6 +177,30 @@ public sealed class SceneDrawing
     /// <summary>Lets the window thread look after what has waited for another one.</summary>
     internal void Wake() => _board?.Wake();
 
+    /// <summary>Gets a slot into which the image comes that belongs to a picture, for a tool on the UI thread.</summary>
+    /// <param name="request">What the picture says.</param>
+    /// <param name="size">The place, in pixels.</param>
+    /// <param name="isDone">Completed when the slot has the image, or when there is none.</param>
+    /// <returns>The slot, or <see langword="null"/> while the view is in no window.</returns>
+    internal ImageSlot? Read(SceneRequest request, Size32 size, out Task isDone)
+    {
+        var board = _board;
+        if (board is null)
+        {
+            isDone = Task.CompletedTask;
+            return null;
+        }
+
+        var reading = new Reading(request.Visit, request.Version, new ImageSlot(size), new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously), Environment.TickCount64 + LongestReading);
+        isDone = reading.IsDone.Task;
+        board.Windows.Post(() =>
+        {
+            board.Add(this);
+            (_readings ??= []).Add(reading);
+        });
+        return reading.Slot;
+    }
+
     /// <summary>Finds what a frame needs of the engine.</summary>
     /// <param name="request">What the picture says.</param>
     /// <param name="size">The place, in pixels.</param>
@@ -282,6 +310,50 @@ public sealed class SceneDrawing
     /// <returns>Whether something still waits for the GPU.</returns>
     internal bool Tend()
     {
+        var isRead = _readings is { Count: > 0 } && TendReadings();
+        return TendSurface() || isRead;
+    }
+
+    /// <summary>Tells each tool that waits for an image that there is none.</summary>
+    internal void EndReadings()
+    {
+        if (_readings is { } readings)
+        {
+            readings.ForEach(static reading => reading.IsDone.TrySetResult());
+            readings.Clear();
+        }
+    }
+
+    // Returns whether a tool still waits for the frame with its picture.
+    private bool TendReadings()
+    {
+        for (var i = _readings!.Count - 1; i >= 0; i--)
+        {
+            var reading = _readings[i];
+            var isGone = _isRetiring || _hasFailed || _isNotSupported || reading.Visit <= _closedVisit;
+            if (!isGone && (NeedsFrame || reading.Visit != _visit || reading.Version > _version) && Environment.TickCount64 < reading.End)
+            {
+                continue;
+            }
+
+            try
+            {
+                reading.Slot.SetContent(isGone ? null : Snapshot ?? Surface?.Capture());
+            }
+            catch (Exception) when (Surface is not null)
+            {
+                // The next frame finds out what is wrong with the device. The picture has no image then.
+            }
+
+            reading.IsDone.TrySetResult();
+            _readings.RemoveAt(i);
+        }
+
+        return _readings.Count > 0;
+    }
+
+    private bool TendSurface()
+    {
         if (IsClosed && !_isRetiring && (!IsInFrame || View is not { CanShowFrames: true }))
         {
             _isRetiring = true;
@@ -370,4 +442,7 @@ public sealed class SceneDrawing
 
     // A frame that changes nothing makes no object for the function.
     private void Send(SceneView? view, int visit, SceneStatus status, Exception? error) => PostToUI(_ => view?.OnStatus(visit, status, error));
+
+    /// <summary>A tool that waits for the image of a picture.</summary>
+    private sealed record Reading(int Visit, long Version, ImageSlot Slot, TaskCompletionSource IsDone, long End);
 }

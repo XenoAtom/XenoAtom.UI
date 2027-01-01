@@ -7,7 +7,7 @@ using XenoAtom.UI.Scenes;
 namespace XenoAtom.UI.Hosting;
 
 /// <summary>All views of engines in the windows of an application. Only the window thread uses it.</summary>
-internal sealed class SceneBoard(WindowLoop windows) : SceneCollector
+internal sealed class SceneBoard(WindowLoop windows) : SceneHost
 {
     // How soon it looks again whether the GPU has finished something. Nothing else tells it.
     private static readonly TimeSpan s_patience = TimeSpan.FromMilliseconds(2);
@@ -64,6 +64,9 @@ internal sealed class SceneBoard(WindowLoop windows) : SceneCollector
             windows.Post(_nothing);
         }
     }
+
+    /// <inheritdoc/>
+    public override ImageSource? GetImage(SceneRequest request, Size32 size, double scale, TimeSpan time) => request.Drawing.Update(request, size, scale, time);
 
     /// <inheritdoc/>
     public override void BeginFrame(WindowView view, TimeSpan time)
@@ -146,6 +149,7 @@ internal sealed class SceneBoard(WindowLoop windows) : SceneCollector
         _timer?.Dispose();
         foreach (var drawing in _all)
         {
+            drawing.EndReadings();
             drawing.Surface?.Release();
         }
 

@@ -51,6 +51,10 @@ public abstract class SceneSurface
     /// <returns>Whether it does.</returns>
     protected internal virtual bool IsLoss(Exception exception) => false;
 
+    /// <summary>Copies the last image into memory, for a picture that a tool draws. It can wait for the GPU: nobody asks for it while a person only uses the application.</summary>
+    /// <returns>The copy, or <see langword="null"/> when there is no image.</returns>
+    protected internal virtual Bitmap? Capture() => null;
+
     /// <summary>Gives the next frame its number.</summary>
     protected void BeginFrame() => _lastFrame++;
 

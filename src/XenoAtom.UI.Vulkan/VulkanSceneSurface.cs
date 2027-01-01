@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Runtime.InteropServices;
 using XenoAtom.Drawing.Vulkan;
 using XenoAtom.Graphics;
 using XenoAtom.UI.Controls;
@@ -166,6 +167,36 @@ internal sealed class VulkanSceneSurface : GpuSceneSurface
 
     /// <inheritdoc/>
     protected override bool IsLoss(Exception exception) => exception is GraphicsDeviceLostException;
+
+    /// <inheritdoc/>
+    protected override Bitmap? Capture()
+    {
+        if (_textures is not { } textures)
+        {
+            return null;
+        }
+
+        var device = Graphics.Device;
+        var (width, height) = (textures.Size.Width, textures.Size.Height);
+        using var copy = device.CreateTexture(TextureDescription.Texture2D((uint)width, (uint)height, 1, 1, ColorFormat, TextureUsage.Staging));
+        using var commands = device.CreateCommandBuffer();
+        commands.Begin();
+        commands.CopyTexture(textures.Color, copy);
+        commands.End();
+        device.Submit(commands).Wait();
+        var mapped = device.Map(copy, MapMode.Read, 0);
+        try
+        {
+            var stride = (int)mapped.RowPitch;
+            var pixels = new byte[(stride * (height - 1)) + (width * 4)];
+            Marshal.Copy(mapped.Data, pixels, 0, pixels.Length);
+            return new Bitmap(textures.Size, BitmapFormat.Bgra8Srgb, textures.Image.Alpha, pixels, stride);
+        }
+        finally
+        {
+            device.Unmap(copy, 0);
+        }
+    }
 
     /// <inheritdoc/>
     protected override void ReleaseTargets()
