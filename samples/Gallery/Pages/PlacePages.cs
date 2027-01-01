@@ -19,7 +19,7 @@ internal static class PlacePages
 
     public static GalleryPage[] All { get; } =
     [
-        new("Plate", Group, Icons.Panel, "A pane of the window. Plates sit side by side with a thin seam between them, and never on top of each other.")
+        new("Plate", Group, PageIcons.Plate, "A pane of the window. Plates sit side by side with a thin seam between them, and never on top of each other.")
         {
             Stage = static () =>
             {
@@ -29,7 +29,7 @@ internal static class PlacePages
             Sample = ("PlateSample.cs", PlateSample.Create),
             Guide = Guide.Panels,
         },
-        new("Group", Group, Icons.List, "Controls that belong together, under a title.")
+        new("Group", Group, PageIcons.Group, "Controls that belong together, under a title.")
         {
             Stage = static () =>
             {
@@ -39,7 +39,7 @@ internal static class PlacePages
             Sample = ("GroupSample.cs", GroupSample.Create),
             Guide = Guide.Panels,
         },
-        new("Collapsible", Group, Icons.ChevronDown, "A title that shows or hides what is below it. In an accordion one part is open, and the others sum up their content in a few words.")
+        new("Collapsible", Group, PageIcons.Collapsible, "A title that shows or hides what is below it. In an accordion one part is open, and the others sum up their content in a few words.")
         {
             Stage = static () =>
             {
@@ -60,14 +60,14 @@ internal static class PlacePages
             Keys = [("Enter, Space", "Opens or closes it"), ("Up, Down", "Goes to another title of the accordion"), ("Home, End", "Goes to the first or the last one")],
             Guide = Guide.Navigation,
         },
-        new("Rule", Group, Icons.Minus, "A thin line between two groups.")
+        new("Rule", Group, PageIcons.Rule, "A thin line between two groups.")
         {
             Stage = static () => new Stage(new Rule { Width = 200 }),
             Examples = [new("IsVertical", "Between visuals that stand side by side.", static () => new HStack("Left", new Rule { IsVertical = true }, "Right") { Spacing = 8 })],
             Sample = ("RuleSample.cs", RuleSample.Create),
             Guide = Guide.Panels,
         },
-        new("Stacks", Group, Icons.List, "Arrange things in a row, in a column, in wrapping lines, on top of each other, or along the edges.")
+        new("Stacks", Group, PageIcons.Stacks, "Arrange things in a row, in a column, in wrapping lines, on top of each other, or along the edges.")
         {
             Stage = static () =>
             {
@@ -94,7 +94,7 @@ internal static class PlacePages
             Sample = ("StackSample.cs", StackSample.Create),
             Guide = Guide.Layout,
         },
-        new("Grid", Group, Icons.Table, "Rows and columns that line up, such as in a form.")
+        new("Grid", Group, PageIcons.GridCells, "Rows and columns that line up, such as in a form.")
         {
             Examples =
             [
@@ -117,7 +117,7 @@ internal static class PlacePages
             Keys = [("Left, Right", "Move the seam"), ("Up, Down", "Move it between parts one below the other"), ("Home, End", "As far as the parts allow")],
             Guide = Guide.Panels,
         },
-        new("Dock view", Group, Icons.Columns, "Documents in the middle and tools around them. Drag each one by its tab, and see where it will land before you let go.")
+        new("Dock view", Group, PageIcons.DockView, "Documents in the middle and tools around them. Drag each one by its tab, and see where it will land before you let go.")
         {
             Stage = static () =>
             {
@@ -144,7 +144,7 @@ internal static class PlacePages
             ],
             Guide = Guide.Docking,
         },
-        new("Title bar", Group, Icons.Panel, "A window title that belongs to the app. The system still moves the window with it, and the app has room for its own controls.")
+        new("Title bar", Group, PageIcons.TitleBar, "A window title that belongs to the app. The system still moves the window with it, and the app has room for its own controls.")
         {
             Stage = static () =>
             {
@@ -154,7 +154,7 @@ internal static class PlacePages
             Sample = ("TitleBarSample.cs", TitleBarSample.Create),
             Guide = Guide.TitleBar,
         },
-        new("Windows", Group, Icons.Layers, "A note, a tool or a question: each is a Window. The app shows it on the screen or in an area of another window, and it can move between them while it is open.")
+        new("Windows", Group, PageIcons.Windows, "A note, a tool or a question: each is a Window. The app shows it on the screen or in an area of another window, and it can move between them while it is open.")
         {
             Body = static _ => WindowsPage.Create(),
             IsWide = true,
@@ -162,7 +162,7 @@ internal static class PlacePages
             Keys = [("Ctrl+F6", "Goes to the next window on the desk"), ("Ctrl+F4", "Closes it"), ("Alt+-", "Opens the menu of its title"), ("Esc", "Ends a move, and the window goes back")],
             Guide = Guide.Windows,
         },
-        new("Window area", Group, Icons.Panel, "A place with windows inside. People can move, resize, minimize and restore them, and they always stay inside.")
+        new("Window area", Group, PageIcons.WindowArea, "A place with windows inside. People can move, resize, minimize and restore them, and they always stay inside.")
         {
             Stage = static () =>
             {
@@ -179,7 +179,7 @@ internal static class PlacePages
             Keys = [("Ctrl+F6", "Goes to the next window, with Shift to the one before"), ("Ctrl+F4", "Closes the window"), ("Alt+-, Ctrl+- on a Mac", "Opens the menu of its title, which can also move and resize it")],
             Guide = Guide.MoreWindows,
         },
-        new("Menu bar", Group, Icons.Menu, "The menus of an app, side by side. On macOS they are in the menu bar of the system.")
+        new("Menu bar", Group, PageIcons.MenuBar, "The menus of an app, side by side. On macOS they are in the menu bar of the system.")
         {
             Stage = static () =>
             {
@@ -231,7 +231,7 @@ internal static class PlacePages
             Keys = [("Up, Down", "Opens the place above or below"), ("Home, End", "The first and the last one"), ("Letters", "Opens the place that begins with them")],
             Guide = Guide.Navigation,
         },
-        new("Breadcrumb", Group, Icons.ChevronRight, "Shows the way to where you are. Click a part to go there. In a narrow window the middle moves into a menu.")
+        new("Breadcrumb", Group, PageIcons.Breadcrumb, "Shows the way to where you are. Click a part to go there. In a narrow window the middle moves into a menu.")
         {
             Stage = static () =>
             {
@@ -253,7 +253,7 @@ internal static class PlacePages
             Keys = [("Tab", "Goes to the parts and leaves them"), ("Left, Right", "Goes to the part beside it"), ("Enter", "Goes to this place"), ("F2", "Writes a path, when the app takes one"), ("Esc", "Shows the parts again")],
             Guide = Guide.Navigation,
         },
-        new("Tab view", Group, Icons.Code, "Documents side by side, one of them open. Tabs that do not fit are in the list at the end.")
+        new("Tab view", Group, PageIcons.TabView, "Documents side by side, one of them open. Tabs that do not fit are in the list at the end.")
         {
             Stage = static () =>
             {
@@ -273,7 +273,7 @@ internal static class PlacePages
             Keys = [("Ctrl + Tab", "The next tab, with Shift the one before"), ("Ctrl + W", "Closes the open tab"), ("Left, Right", "Opens the tab beside it"), ("Delete", "Closes the tab")],
             Guide = Guide.Navigation,
         },
-        new("Status bar", Group, Icons.Info, "The bottom line of a window: what is going on, what was measured, and what the keys do right now.")
+        new("Status bar", Group, PageIcons.StatusBar, "The bottom line of a window: what is going on, what was measured, and what the keys do right now.")
         {
             Stage = static () =>
             {
@@ -286,7 +286,7 @@ internal static class PlacePages
             Keys = [("Tab", "Goes to the first item with a command"), ("Left, Right", "Goes to the one beside it"), ("Enter, Space", "Runs the command")],
             Guide = Guide.Navigation,
         },
-        new("Scroll area", Group, Icons.Swap, "Shows part of something larger. It follows the wheel, a finger and the keys, and the bar shows where you are.")
+        new("Scroll area", Group, PageIcons.ScrollArea, "Shows part of something larger. It follows the wheel, a finger and the keys, and the bar shows where you are.")
         {
             Examples =
             [

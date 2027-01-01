@@ -18,7 +18,7 @@ internal sealed class CellCover(CellPane pane, CellSurface surface) : CellStrip
     public override CellArea Area => pane.Area;
 
     /// <inheritdoc/>
-    public override bool HasKeyboard => surface.Grid.IsFocused;
+    public override bool HasKeyboard => surface.Grid.IsFocused || surface.Grid.IsEditing;
 
     /// <summary>Gets the place in the part where there are cells.</summary>
     public RectF64 GetPlace()
@@ -42,16 +42,27 @@ internal sealed class CellCover(CellPane pane, CellSurface surface) : CellStrip
         var selection = surface.Grid.Selection;
         var ranges = selection.Span;
         var place = GetPlace();
-        if (ranges.IsEmpty || place.Width <= 0 || place.Height <= 0)
+        if (place.Width <= 0 || place.Height <= 0)
         {
             return;
         }
 
         using var clipping = context.Clipping(RectF64.FromSize(0, 0, place.Width, place.Height));
+        if (Area == CellArea.Cells)
+        {
+            DrawMarks(context, renderer, place);
+        }
+
+        if (ranges.IsEmpty)
+        {
+            return;
+        }
+
         switch (Area)
         {
             case CellArea.Cells:
                 DrawRanges(context, renderer, place, ranges, selection.Active!.Value);
+                DrawHand(context, renderer, place);
                 break;
             case CellArea.ColumnTitles:
                 DrawTitles(context, renderer, place, ranges, pane.ColumnPart, isColumns: true);
@@ -98,6 +109,52 @@ internal sealed class CellCover(CellPane pane, CellSurface surface) : CellStrip
     {
     }
 
+    /// <summary>Draws the marks of the app, and what was cut.</summary>
+    private void DrawMarks(DrawContext context, CellRenderer renderer, RectF64 place)
+    {
+        if (surface.Grid.ShownMarks is { } marks)
+        {
+            foreach (var mark in marks)
+            {
+                Draw(context, mark);
+            }
+        }
+
+        if (surface.Grid.CutMark is { } cut)
+        {
+            Draw(context, cut);
+        }
+
+        void Draw(DrawContext context, CellMark mark)
+        {
+            if (ReferenceEquals(mark.Source, pane.Source) && mark.Range is { IsEmpty: false } range && FindFrame(place, range) is { } frame)
+            {
+                renderer.DrawMark(this, context, frame, mark.Color, mark.IsDashed, mark.HasGround);
+            }
+        }
+    }
+
+    /// <summary>Draws the handle that fills, and where the hand would leave what it holds.</summary>
+    private void DrawHand(DrawContext context, CellRenderer renderer, RectF64 place)
+    {
+        var grid = surface.Grid;
+        if (grid.HandleRange is { IsEmpty: false } range && FindFrame(place, range) is { } frame)
+        {
+            renderer.DrawFillHandle(this, context, new PointF64(IsRightToLeft ? frame.Left : frame.Right, frame.Bottom));
+        }
+
+        if (grid.HandTarget is { } target && FindFrame(place, target) is { } there)
+        {
+            renderer.DrawMark(this, context, there, ThemeColor.Accent, isDashed: true, hasGround: false);
+        }
+    }
+
+    /// <summary>Gets the place of a frame around some cells. It is on the lines around them, and those before the first cell belong to the cells before it.</summary>
+    private RectF64? FindFrame(RectF64 place, CellRange range)
+        => Find(place, range.Row, range.Column, range.RowEnd, range.ColumnEnd) is { } found
+            ? Mirror(new RectF64(found.Left > 0 ? found.Left - 1 : found.Left, found.Top > 0 ? found.Top - 1 : found.Top, found.Right, found.Bottom), place.Width)
+            : null;
+
     private void DrawRanges(DrawContext context, CellRenderer renderer, RectF64 place, ReadOnlySpan<CellRange> ranges, CellPosition active)
     {
         var activeRange = pane.Source?.Merges?.Find(active) ?? new CellRange(active);
@@ -119,11 +176,9 @@ internal sealed class CellCover(CellPane pane, CellSurface surface) : CellStrip
 
         foreach (var range in ranges)
         {
-            if (Find(place, range.Row, range.Column, range.RowEnd, range.ColumnEnd) is { } found)
+            if (FindFrame(place, range) is { } frame)
             {
-                // The frame is on the lines around the cells. Those before the first cell belong to the cells before it.
-                found = new RectF64(found.Left > 0 ? found.Left - 1 : found.Left, found.Top > 0 ? found.Top - 1 : found.Top, found.Right, found.Bottom);
-                renderer.DrawSelectionFrame(this, context, Mirror(found, place.Width), range.Contains(active));
+                renderer.DrawSelectionFrame(this, context, frame, range.Contains(active));
             }
         }
 

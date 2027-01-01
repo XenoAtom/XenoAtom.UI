@@ -46,4 +46,16 @@ public sealed class ClipboardData
             _formats[format] = value;
         }
     }
+
+    /// <summary>Puts together what was in the clipboard.</summary>
+    internal static ClipboardData Create(string? text, Dictionary<string, ReadOnlyMemory<byte>> formats)
+    {
+        var data = new ClipboardData { Text = text };
+        foreach (var (format, bytes) in formats)
+        {
+            data._formats[format] = bytes;
+        }
+
+        return data;
+    }
 }

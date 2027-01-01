@@ -14,6 +14,9 @@ namespace XenoAtom.UI.Controls;
 /// </summary>
 internal sealed partial class CellSurface : Visual
 {
+    // So little is missing between two parts of a text that nobody sees it.
+    private const double Joined = 4;
+
     private readonly CellPane?[] _panes = new CellPane?[16];
 
     // What one of the four kinds of parts shows, and how far its changes are known.
@@ -39,6 +42,10 @@ internal sealed partial class CellSurface : Visual
     /// <summary>Gets a list for the tile that is drawn now.</summary>
     public List<CellRange> Merges { get; } = [];
 
+    /// <summary>Gets whether the columns that are scrolled are at their start and at their end, so that they go on beside the ones that stay.</summary>
+    [Bindable]
+    internal partial (bool AtStart, bool AtEnd) Joins { get; private set; }
+
     /// <summary>Gets a number that changes when a part or a tile has another place.</summary>
     [Bindable]
     internal partial int PlacesVersion { get; private set; }
@@ -51,6 +58,14 @@ internal sealed partial class CellSurface : Visual
 
     /// <summary>Gets a part, or <see langword="null"/> when it has no cells.</summary>
     public CellPane? GetPane(CellPartKind rows, CellPartKind columns) => _panes[((int)rows * 4) + (int)columns];
+
+    /// <summary>Makes what has the editor of a cell, above all parts.</summary>
+    public CellEditHost AddHost()
+    {
+        var host = new CellEditHost(this);
+        AddChild(host);
+        return host;
+    }
 
     /// <summary>Finds what stands for the active cell.</summary>
     public Visual? FindActiveCell()
@@ -117,6 +132,7 @@ internal sealed partial class CellSurface : Visual
                 window.Application!.FrameClock.Follow();
             }
 
+            Joins = (seen.X < Joined, max.X - seen.X < Joined);
             hasOtherBlocks |= SetSources(parts);
             var near = (Rows.Scrolled.Near, Columns.Scrolled.Near);
             (isElsewhere, _near) = (isElsewhere || near != _near, near);
@@ -167,6 +183,14 @@ internal sealed partial class CellSurface : Visual
                 pane.SeenPart = new RectF64(left, rows.Seen.Start, right, rows.Seen.End);
                 context.Arrange(pane, RectF64.FromSize(columns.Place, rows.Place, columns.Length, rows.Length), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
             }
+        }
+
+        if (Children is [.., CellEditHost host])
+        {
+            var place = host.Part is var (rows, columns)
+                ? RectF64.FromSize(Columns.Parts[(int)columns].Place, Rows.Parts[(int)rows].Place, Columns.Parts[(int)columns].Length, Rows.Parts[(int)rows].Length)
+                : context.Bounds;
+            context.Arrange(host, place, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         }
     }
 
@@ -228,7 +252,7 @@ internal sealed partial class CellSurface : Visual
                     }
 
                     pane = new CellPane(this, rows, columns);
-                    AddChild(pane);
+                    InsertChild(Children is [.., CellEditHost] ? Children.Length - 1 : Children.Length, pane);
                     hasOtherBlocks = true;
                 }
 

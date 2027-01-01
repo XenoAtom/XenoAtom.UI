@@ -180,6 +180,21 @@ public sealed class GalleryTests
         }
     }
 
+    [TestMethod]
+    public void SearchBox_ShowsWhatItFinds()
+    {
+        using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Page = "Search box" }));
+        var search = app.Find(Role.SearchBox, "Search");
+        var cities = app.Find(Role.List, "Cities");
+        search.Fill("york");
+        app.Advance(TimeSpan.FromSeconds(1));
+        Assert.IsTrue(cities.Exists(Role.ListItem, "New York"));
+        Assert.IsFalse(cities.Exists(Role.ListItem, "Oslo"));
+        search.Fill("hello");
+        app.Advance(TimeSpan.FromSeconds(1));
+        Assert.IsTrue(app.Exists(Role.Text, "No city has this in its name"));
+    }
+
     /// <summary>Opens a page as somebody does who knows its name.</summary>
     internal static void OpenPage(TestApplication app, string page)
     {
@@ -519,9 +534,13 @@ public sealed class GalleryTests
             content.Add(body(shelf));
         }
 
-        if (page.Stage is { } stage)
+        if (page.Stage?.Invoke() is { } stage)
         {
-            content.Add(stage().Control);
+            content.Add(stage.Control);
+            if (stage.Below is { } below)
+            {
+                content.Add(below);
+            }
         }
 
         foreach (var example in page.Examples)

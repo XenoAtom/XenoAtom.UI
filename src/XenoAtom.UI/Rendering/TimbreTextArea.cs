@@ -20,6 +20,10 @@ public class TimbreTextArea : ControlRenderer<TextArea>
     // A usual line of a note. A form gives a field the width that it wants.
     private const double UsualWidth = 320;
 
+    // In a cell: below the last line, and for the caret behind the longest one.
+    private const double CellBottom = 3;
+    private const double CaretRoom = 3;
+
     /// <summary>Gets the renderer that all of them share.</summary>
     public static TimbreTextArea Default { get; } = new();
 
@@ -27,6 +31,16 @@ public class TimbreTextArea : ControlRenderer<TextArea>
     public override SizeHints Measure(TextArea control, MeasureContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
+        if (control.IsInCell)
+        {
+            // The text begins where the one of the cell does, and stays there when it gets more lines.
+            var row = context.Sizes.GetText(TextKind.Body).LineHeight;
+            var top = Math.Max(0, (control.CellHeight - row) / 2);
+            var side = CellTile.Side;
+            var content = control.MeasureContent(context, new InsetsF64(side, top, side, Math.Min(top, CellBottom)));
+            var width = Math.Min(control.MeasureLines(context) + (2 * side) + CaretRoom, context.Constraints.MaxWidth);
+            return content with { Natural = new SizeF64(width, content.Natural.Height) };
+        }
 
         // The sign of an error has its room at all times: the text would wrap at other places while somebody writes.
         var sign = context.Sizes.SmallIcon + Gap;
@@ -40,6 +54,12 @@ public class TimbreTextArea : ControlRenderer<TextArea>
     {
         ArgumentNullException.ThrowIfNull(control);
         var bounds = context.Bounds;
+        if (control.IsInCell)
+        {
+            control.ArrangeContent(context, bounds, default);
+            return;
+        }
+
         var right = control.Error is null ? bounds.Right : Math.Max(bounds.Left, bounds.Right - context.Round(context.Sizes.SmallIcon + Gap));
         control.ArrangeContent(context, new RectF64(bounds.Left, bounds.Top, right, bounds.Bottom), s_cornerSpace);
     }
@@ -49,6 +69,12 @@ public class TimbreTextArea : ControlRenderer<TextArea>
     {
         ArgumentNullException.ThrowIfNull(control);
         var (isEnabled, hasError) = (control.IsEffectivelyEnabled, control.Error is not null);
+        if (control.IsInCell)
+        {
+            DrawInCell(control, context, hasError);
+            return;
+        }
+
         DrawFace(control, context);
         context.Content(control, isEnabled ? ThemeColor.Ink : ThemeColor.InkOff);
         if (isEnabled && (hasError || control.IsFocused))
@@ -78,6 +104,22 @@ public class TimbreTextArea : ControlRenderer<TextArea>
         {
             context.Outline(bounds, radius, 1, ThemeColor.Line);
         }
+    }
+
+    /// <summary>Draws the field in a cell of a <see cref="CellGrid"/>. It hides the cells over which it grows.</summary>
+    /// <param name="control">The field.</param>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="hasError">Whether its text is wrong.</param>
+    protected virtual void DrawInCell(TextArea control, DrawContext context, bool hasError)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+
+        // The frame is on the lines around the cells, as the one of the active cell.
+        var bounds = context.Bounds;
+        var frame = new RectF64(bounds.Left - 1, bounds.Top - 1, bounds.Right, bounds.Bottom);
+        context.Fill(frame, ThemeColor.Plate);
+        context.Content(control, ThemeColor.Ink);
+        context.Outline(frame, 0, 2, hasError ? ThemeColor.Fault : ThemeColor.Accent);
     }
 
     /// <summary>Draws the ring around a field that has the keyboard, or whose text is wrong.</summary>

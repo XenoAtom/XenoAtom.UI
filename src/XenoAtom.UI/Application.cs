@@ -320,7 +320,11 @@ public sealed class Application
     }
 
     /// <summary>Gets the images of files. An application that shows none has no such cache.</summary>
-    internal Controls.ImageCache Images => _images ??= new Controls.ImageCache();
+    internal Controls.ImageCache Images
+    {
+        get => _images ??= new Controls.ImageCache();
+        set => _images = value;
+    }
 
     /// <summary>Gets the timers that run.</summary>
     internal TimerQueue Timers => _timers ??= new TimerQueue(this);

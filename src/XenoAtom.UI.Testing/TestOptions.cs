@@ -104,7 +104,7 @@ public sealed record TestOptions
     /// <summary>Gets what makes the presenter of a window, to test this library with a GPU.</summary>
     internal Func<Mcp.Offline.IPlayedPresenter>? CreatePresenter { get; init; }
 
-    /// <summary>For the gallery, which can open a page with photos during any action of a random test.</summary>
+    /// <summary>For tests and pictures of pages with photos, which a random test can open at any time. The photos are there, and load one after the other.</summary>
     internal bool WaitsForImages { get; init; }
 
     internal static void VerifyScale(double scale, string name)

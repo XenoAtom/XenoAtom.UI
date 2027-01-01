@@ -1,0 +1,64 @@
+﻿Window "Household 2026"
+  TitleBar
+    Text "Household 2026"
+    Group "Sheets"
+      TabList
+        Tab "Budget", 1 of 3 (Selected)
+        Tab "Loan", 2 of 3
+        Tab "Weather", 3 of 3
+      Button "New sheet"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  ToolBar "Tools"
+    Button "Undo" (Disabled)
+    Button "Redo" (Disabled)
+    Separator
+    ComboBox "How numbers are written" = "Money" (Collapsed)
+    Button "Fewer decimals"
+    Button "More decimals"
+    Separator
+    ToggleButton "Bold" = on
+    Button "Text color"
+    Button "Cell color"
+    Button "Lines"
+    Separator
+    ToggleButton "Align at the start" = off
+    ToggleButton "Center" = off
+    ToggleButton "Align at the end" = off
+    ToggleButton "Wrap long texts" = off
+    ToggleButton "Merge cells" = off
+    Separator
+    Button "Sum"
+    ToggleButton "Keep titles in view" = on
+    Separator
+    ToggleButton "Show sums and chart" = on
+    Button "Run a command"
+  TextBox "Name of the cells" = "A5:M6"
+  TextBox "Formula" = "Income"
+    ScrollArea
+  Grid "Cells", 1000000 items (Focused) help "Press Esc and then Tab to leave the cells"
+    ScrollArea
+      Row, 5 of 1000000
+        Cell "A5" = "Income", 1 of 1000
+      ScrollBar = 0 in 0..35999321
+      ScrollBar = 0 in 0..136740
+  ScrollArea "Selection"
+    Text "A5:M6"
+    Text "26 cells with something in them"
+    Text "Sum"
+    Text "€113,457"
+    Text "Average"
+    Text "€4,727"
+    Text "Min"
+    Text "€3,249"
+    Text "Max"
+    Text "€5,975"
+    Text "Count"
+    Text "24"
+    Text "CHART"
+    Chart "Chart of the selection" = "Jul, Income 5,515 €, Spending 5,522 €"
+      ToggleButton "Income" = on
+      ToggleButton "Spending" = on
+  Group
+    Status "Ready"

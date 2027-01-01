@@ -99,6 +99,14 @@ internal sealed class CellReader : Visual
             source.Watch();
             (semantics.Role, semantics.Position) = (Role.Cell, new SemanticPosition(active.Column, source.Columns.Count));
             (semantics.Name, semantics.Value) = (grid.GetCellName(active), source.GetText(active));
+            if (source.CanWrite(active))
+            {
+                semantics.Actions |= SemanticActions.SetValue;
+            }
         }
+
+        /// <inheritdoc/>
+        protected internal override bool OnAction(in SemanticRequest request)
+            => request.Action == SemanticActions.SetValue && request.Value is { } text && _reader._surface.Grid.WriteActive(text);
     }
 }

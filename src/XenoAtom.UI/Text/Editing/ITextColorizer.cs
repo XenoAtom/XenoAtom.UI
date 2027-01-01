@@ -117,8 +117,14 @@ public readonly struct TextColorSpans
     /// <param name="length">Its length. A part that is empty is left out.</param>
     /// <param name="kind">What it is.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is negative, or the part begins before the end of the last one.</exception>
-    public void Add(int start, int length, TextColorKind kind)
-        => Add(new TextColorSpan(start, length, kind));
+    public void Add(int start, int length, TextColorKind kind) => Add(new TextColorSpan(start, length, kind));
+
+    /// <summary>Adds a part with a color of its own, such as a reference in a formula whose cells have a frame in this color. Use it only where the color says something that no kind does.</summary>
+    /// <param name="start">Where it begins in the line.</param>
+    /// <param name="length">Its length. A part that is empty is left out.</param>
+    /// <param name="color">The color. One of the theme is right in the light and in the dark.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is negative, or the part begins before the end of the last one.</exception>
+    public void Add(int start, int length, ThemeColor color) => Add(new TextColorSpan(start, length, TextColorKind.Plain) { Color = color });
 
     /// <summary>Adds a part, optionally with its own ink and style. Adjacent parts with the same kind and style are joined.</summary>
     /// <param name="span">The part.</param>

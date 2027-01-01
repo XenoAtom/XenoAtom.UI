@@ -68,7 +68,9 @@ sealed class IniColorizer : ITextColorizer
 }
 ```
 
-The theme decides which color a comment has. Return the `TextColorState` for the next line, for example `new TextColorState(1)` inside a comment. A scanner can also store an immutable object in `Context`. After an edit, the editor compares states to tell when it can stop. Even if `colors.IsRequested` is false, return the same state as when painting.
+The theme decides which color a comment has. Where the color itself says something, give a color in the place of a kind: a spreadsheet writes each reference of a formula in the color of the frame around its cells.
+
+Return the `TextColorState` for the next line, for example `new TextColorState(1)` inside a comment. A scanner can also store an immutable object in `Context`. After an edit, the editor compares states to tell when it can stop. Even if `colors.IsRequested` is false, return the same state as when painting.
 
 The [Gallery](https://github.com/XenoAtom/XenoAtom.UI/tree/main/samples/Gallery/Code) has colorizers for C#, JSON and XML that you can copy.
 

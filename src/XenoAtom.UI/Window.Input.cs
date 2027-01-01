@@ -395,6 +395,14 @@ public partial class Window
             }
         }
 
+        for (var i = route.OwnCount - 1; i >= 0 && !e.IsHandled && Application is not null; i--)
+        {
+            if (route[i] is { IsEffectivelyEnabled: true } visual && !IsBlocked(visual))
+            {
+                visual.OnPreviewKey(ref e);
+            }
+        }
+
         if (e.IsHandled || Application is null)
         {
             // The handler can have closed the window.

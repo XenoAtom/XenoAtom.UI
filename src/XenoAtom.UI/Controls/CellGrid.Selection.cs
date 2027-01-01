@@ -17,6 +17,10 @@ public partial class CellGrid
 
     // What the hand has pressed and makes larger: the cells, or the titles of rows or columns.
     private (CellArea Area, bool IsRowScrolled, bool IsColumnScrolled)? _pressed;
+    private CellHand _hand;
+
+    // Whether the last key was Esc.
+    private bool _leavesWithTab;
     private PointF64 _pointer;
     private UITimer? _pull;
 
@@ -78,23 +82,26 @@ public partial class CellGrid
         return true;
     }
 
+    /// <summary>A drag selects cells, also in something that somebody can carry.</summary>
+    internal override bool UsesDrag => true;
+
     /// <inheritdoc/>
     protected internal override void OnFocusGot()
     {
         using var untracked = Run.Untracked();
-        if (!SystemWindow!.IsFocusVisible || SelectionMode == CellSelectionMode.None)
+        if (SelectionMode == CellSelectionMode.None)
         {
             return;
         }
 
-        // Who comes with the keyboard sees where the keys go: to the cell where they were, or to the first one in view.
-        if (Selection.Active is { } active)
-        {
-            Reveal(active);
-        }
-        else
+        // The keys always have a cell: the one where they were, or the first one in view. Who comes with the keyboard sees it.
+        if (Selection.Active is not { } active)
         {
             GoToFirst();
+        }
+        else if (SystemWindow!.IsFocusVisible)
+        {
+            Reveal(active);
         }
     }
 
@@ -105,14 +112,27 @@ public partial class CellGrid
         {
             e.IsHandled = true;
             _pull?.Stop();
-            _pressed = null;
-            Selection.CancelPress();
+            (_pressed, HandTarget) = (null, null);
+            if (_hand == CellHand.Selects)
+            {
+                Selection.CancelPress();
+            }
+
             return;
         }
 
-        if (Input?.Commands is { } commands && KeyGesture.Find(e) is { } gesture && commands.Has(gesture, SystemWindow!.Application!.KeyboardStyle))
+        if (e.Key == Key.Escape && e.Modifiers == KeyModifiers.None && EndCut())
         {
-            // The app has given this key to a command of the grid.
+            e.IsHandled = true;
+            return;
+        }
+
+        // Esc and then Tab leaves the cells, as it leaves an editor. The arrows still work after Esc.
+        var leaves = _leavesWithTab;
+        _leavesWithTab = e.Key == Key.Escape || (leaves && e.Key == Key.None);
+        if (HasCommand(e) || !IsFocused)
+        {
+            // The app has given this key to a command of the grid, or it was for the field in a cell.
             return;
         }
 
@@ -167,6 +187,47 @@ public partial class CellGrid
                     CopyByKey();
                 }
 
+                break;
+            case Key.X when modifiers == primary && CanEditActive():
+            case Key.Delete when modifiers == KeyModifiers.Shift && CanEditActive():
+                if (!e.IsRepeat && CreateCut() is { } cut)
+                {
+                    ClipboardWriter.Write(SystemWindow?.Application?.Clipboard, cut);
+                }
+
+                break;
+            case Key.V when modifiers == primary && CanEditActive():
+            case Key.Insert when modifiers == KeyModifiers.Shift && CanEditActive():
+                PasteByKey();
+                break;
+            case Key.D when modifiers == primary && CanEditActive():
+                _ = FillSelected(isDown: true);
+                break;
+            case Key.R when modifiers == primary && CanEditActive():
+                _ = FillSelected(isDown: false);
+                break;
+            case Key.Z when modifiers == primary && History is { CanUndo: true }:
+                Restore(isUndone: true);
+                break;
+            case Key.Z when modifiers == (primary | KeyModifiers.Shift) && History is { CanRedo: true }:
+            case Key.Y when modifiers == KeyModifiers.Control && History is { CanRedo: true }:
+                Restore(isUndone: false);
+                break;
+            case Key.F2 when modifiers == KeyModifiers.None && CanEditActive():
+                _ = BeginEdit();
+                break;
+            case Key.Delete when modifiers == KeyModifiers.None && CanEditActive():
+                _ = Clear();
+                break;
+            case Key.Backspace when modifiers == KeyModifiers.None && CanEditActive():
+                _ = BeginEdit(new CellEditStart(CellEditMode.Enter, ""));
+                break;
+            case Key.Enter when modifiers is KeyModifiers.None or KeyModifiers.Shift && CanEditActive():
+                _ = GoOn(isTab: false, extends);
+                break;
+            case Key.Tab when modifiers is KeyModifiers.None or KeyModifiers.Shift && !leaves && Bind.AcceptsTab.Peek() && CanEditActive():
+                // At the end of a row the keyboard leaves the grid, as from each control.
+                e.IsHandled = GoOn(isTab: true, extends);
                 break;
             case Key.Enter when modifiers == KeyModifiers.None && HasListener(ActivatedEvent) && Selection.Active is { } active:
                 if (!e.IsRepeat)
@@ -230,6 +291,7 @@ public partial class CellGrid
     /// <returns>Whether something else is selected now.</returns>
     private bool Go(CellPosition cell, bool extends)
     {
+        _tabbed = null;
         if (extends)
         {
             var isOther = Selection.ExtendTo(new CellRange(cell), cell);
@@ -392,6 +454,11 @@ public partial class CellGrid
             return;
         }
 
+        if (IsEditing && !LeaveCell(pressed, ref e))
+        {
+            return;
+        }
+
         if (e.Button == PointerButton.Right)
         {
             // A menu is for what is selected, and for the cell under the pointer otherwise.
@@ -410,9 +477,31 @@ public partial class CellGrid
             return;
         }
 
-        if (e.ClickCount == 2 && pressed.Area == CellArea.Cells && e.Modifiers == KeyModifiers.None)
+        var hand = FindHand(e.GetPosition(_surface));
+        if (e.ClickCount == 2 && e.Modifiers == KeyModifiers.None && (hand == CellHand.Fills || pressed.Area == CellArea.Cells))
         {
-            Activate();
+            if (hand == CellHand.Fills)
+            {
+                FillBesideNeighbor();
+            }
+            else
+            {
+                Activate();
+            }
+
+            return;
+        }
+
+        if (hand == CellHand.Selects && pressed.Area == CellArea.Cells && PressCell(pressed.Cell, e))
+        {
+            return;
+        }
+
+        _hand = hand;
+        if (hand != CellHand.Selects)
+        {
+            // What moves is taken where the hand is, so it stays under it.
+            (_taken, _pressed, _pointer, _canPull) = (pressed.Cell, (CellArea.Cells, pressed.IsRowScrolled, pressed.IsColumnScrolled), e.PositionInWindow, default);
             return;
         }
 
@@ -471,13 +560,18 @@ public partial class CellGrid
             {
                 Activate();
             }
-            else
+            else if (pressed.Area != CellArea.Cells || !PressCell(pressed.Cell, e))
             {
                 _ = Select(pressed, e.Modifiers);
             }
         }
 
         e.IsHandled |= _pressed is not null;
+        if (_pressed is not null && _hand != CellHand.Selects)
+        {
+            Drop(e);
+        }
+
         EndPress();
     }
 
@@ -487,14 +581,21 @@ public partial class CellGrid
         _pull?.Stop();
         if (_pressed is not null)
         {
-            _pressed = null;
-            Selection.EndPress();
+            (_pressed, HandTarget) = (null, null);
+            if (_hand == CellHand.Selects)
+            {
+                Selection.EndPress();
+            }
         }
     }
 
     private void Activate()
     {
-        if (HasListener(ActivatedEvent) && Selection.Active is { } active)
+        if (CanEditActive())
+        {
+            _ = BeginEdit();
+        }
+        else if (HasListener(ActivatedEvent) && Selection.Active is { } active)
         {
             Raise(ActivatedEvent, new ChosenEventArgs<CellPosition>(active));
         }
@@ -505,6 +606,7 @@ public partial class CellGrid
     private bool Select(in PressedCells pressed, KeyModifiers modifiers)
     {
         var selection = Selection;
+        _tabbed = null;
         if ((modifiers & KeyModifiers.Shift) != 0 && selection.Active is not null)
         {
             _ = selection.ExtendTo(pressed.Range, pressed.Cell);
@@ -554,13 +656,21 @@ public partial class CellGrid
     {
         var origin = _surface.GetPositionInWindow();
         var pointer = ScrollPart.ToLayout(_pointer);
-        if (Selection.IsPressLost)
+        var point = new PointF64(pointer.X - origin.X, pointer.Y - origin.Y);
+        if (_hand == CellHand.Selects && Selection.IsPressLost)
         {
             EndPress();
         }
-        else if (FindPressed(new PointF64(pointer.X - origin.X, pointer.Y - origin.Y), _pressed) is { } pressed)
+        else if (FindPressed(point, _pressed) is { } pressed)
         {
-            _ = Selection.ExtendTo(pressed.Range, pressed.Cell);
+            if (_hand == CellHand.Selects)
+            {
+                _ = Selection.ExtendTo(pressed.Range, pressed.Cell);
+            }
+            else
+            {
+                DragTo(pressed, point);
+            }
         }
     }
 

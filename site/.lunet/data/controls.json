@@ -2,7 +2,12 @@
   {
     "name": "Button",
     "slug": "button",
-    "group": "Act",
+    "group": "Buttons and commands",
+    "icon": {
+      "path": "M3.5 2.7l9.4 3.8-4 1.7-1.7 4z",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Does something right away. Each view has one main button, for what most people do next.",
     "classes": [
       {
@@ -89,7 +94,12 @@
   {
     "name": "Split button",
     "slug": "split-button",
-    "group": "Act",
+    "group": "Buttons and commands",
+    "icon": {
+      "path": "M1.5 4.5h13v7h-13zM9.5 4.5v7M11 7.4l1 1.1 1-1.1",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "A button with an arrow beside it that offers more actions of the same kind.",
     "classes": [
       {
@@ -171,7 +181,12 @@
   {
     "name": "Command",
     "slug": "command",
-    "group": "Act",
+    "group": "Buttons and commands",
+    "icon": {
+      "path": "M9 2 3.8 9H8l-1 5 5.2-7H8z",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "An action with its name, icon and shortcut. Buttons and menus show it, and when it is off, it is off everywhere.",
     "classes": [
       {
@@ -239,7 +254,12 @@
   {
     "name": "Drag and drop",
     "slug": "drag-and-drop",
-    "group": "Act",
+    "group": "Buttons and commands",
+    "icon": {
+      "path": "M6 4h.01M10 4h.01M6 8h.01M10 8h.01M6 12h.01M10 12h.01",
+      "grid": 16,
+      "line": 1.9
+    },
     "summary": "Drag something with the pointer and drop it somewhere else: rows to another place, or files from another app onto a window.",
     "classes": [],
     "code": "internal static class DragDropSample\n{\n    private sealed record Song(\n        string Name, string Artist, string From, string To);\n\n    /// <summary>What is dragged: some rows, and the list from which they come.</summary>\n    private sealed record Songs(\n        IReadOnlyList<Song> Items, BindableList<Song> From);\n\n    public static Visual Create()\n    {\n        BindableList<Song> tonight = [\n            new(\"Harbor Lights\", \"The Night Ferry\", \"#FF8A5C\", \"#7A2E8E\"),\n            new(\"Paper Kites\", \"Lena Moor\", \"#FFD166\", \"#EF476F\"),\n            new(\"Slow Tide\", \"Arden & Wells\", \"#4CC9F0\", \"#3A0CA3\"),\n            new(\"Copper Wire\", \"Static Garden\", \"#F4A259\", \"#5B2A1E\"),\n            new(\"Northbound\", \"The Night Ferry\", \"#80ED99\", \"#22577A\"),\n        ];\n        BindableList<Song> later = [\n            new(\"Glass Rooms\", \"Ida Brandt\", \"#C77DFF\", \"#3C096C\"),\n            new(\"Summer Static\", \"Static Garden\", \"#F72585\", \"#4361EE\"),\n            new(\"Moss\", \"Lena Moor\", \"#B5E48C\", \"#1A759F\"),\n        ];\n        return new HStack(\n            CreateList(\"Tonight\", tonight),\n            CreateList(\"Another day\", later))\n        {\n            Spacing = 16,\n            HorizontalAlignment = HorizontalAlignment.Stretch,\n        };\n    }\n\n    private static Visual CreateList(string name, BindableList<Song> songs)\n    {\n        var list = new ListView<Song, string>(\n            songs, static song => song.Name)\n        {\n            ItemContent = (item, _) => CreateRow(item),\n            Name = name,\n            ItemText = static song => song.Name,\n            SelectionMode = SelectionMode.Several,\n            EmptyContent = static () => new TextBlock(\"Drop songs here\")\n                .Color(ThemeColor.InkSoft),\n            Height = 330,\n        }\n            .CanMoveItems()\n\n            // The names go along, for a field or another app.\n            .DragItems(items => new DragData(\n                new Songs(items, songs),\n                string.Join('\\n', items.Select(static song => song.Name)))\n            {\n                Allowed = DropEffect.Move,\n                Ended = effect =>\n                {\n                    if (effect == DropEffect.Move)\n                    {\n                        foreach (var song in items)\n                        {\n                            songs.Remove(song);\n                        }\n                    }\n                },\n            })\n            .DropBetweenItems<Songs>((e, index, moved) =>\n            {\n                if (ReferenceEquals(moved.From, songs))\n                {\n                    // CanMoveItems moves them in their own list.\n                    e.Effect = DropEffect.None;\n                    return;\n                }\n\n                for (var i = 0; i < moved.Items.Count; i++)\n                {\n                    songs.Insert(index + i, moved.Items[i]);\n                }\n            });\n        return new VStack(\n            new TextBlock(name) { Kind = TextKind.Subheading },\n            new Plate(list) { Padding = new InsetsF64(4) })\n            { Spacing = 6 }.Grow(1);\n    }\n\n    private static Visual CreateRow(State<Song> song) => new HStack(\n        new Cover(song) { Width = 36, Height = 36 },\n        new VStack(\n            new TextBlock(() => song.Value.Name) { MaxLines = 1 }\n                .Trimming(TextTrimming.End),\n            new TextBlock(() => song.Value.Artist)\n            {\n                Kind = TextKind.BodySmall,\n                Color = ThemeColor.InkSoft,\n                MaxLines = 1,\n            }.Trimming(TextTrimming.End)).Grow(1))\n    {\n        Spacing = 12,\n        Padding = new InsetsF64(0, 5),\n    };\n\n    /// <summary>The cover of a song, in its two colors.</summary>\n    private sealed class Cover(State<Song> song) : Visual\n    {\n        protected override void OnRender(DrawContext context)\n        {\n            var bounds = context.Bounds;\n            var colors = new LinearGradient(\n                default,\n                new(bounds.Right, bounds.Bottom),\n                Color.Parse(song.Value.From),\n                Color.Parse(song.Value.To));\n            context.Recorder.FillRoundedRect(\n                new RoundedRectF64(bounds, 6), colors, context.Transform);\n            context.Icon(Icons.Sound, bounds.Deflate(10), ThemeColor.OnAccent);\n        }\n    }\n}",
@@ -287,7 +307,12 @@
   {
     "name": "Drop zone",
     "slug": "drop-zone",
-    "group": "Act",
+    "group": "Buttons and commands",
+    "icon": {
+      "path": "M8 10V2.7M5 5.5l3-3 3 3M3 13.2h10",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "A place to drop files or other things. It says what it accepts, what is happening, and why it refuses something.",
     "classes": [
       {
@@ -340,7 +365,12 @@
   {
     "name": "Link",
     "slug": "link",
-    "group": "Act",
+    "group": "Buttons and commands",
+    "icon": {
+      "path": "M6.8 9.2a2.6 2.6 0 0 0 3.7 0l2.3-2.3a2.6 2.6 0 0 0-3.7-3.7l-.9.9M9.2 6.8a2.6 2.6 0 0 0-3.7 0L3.2 9.1a2.6 2.6 0 0 0 3.7 3.7l.9-.9",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Leads somewhere: to a web page, an email, or another place in the app.",
     "classes": [
       {
@@ -405,7 +435,12 @@
   {
     "name": "Menu",
     "slug": "menu",
-    "group": "Act",
+    "group": "Buttons and commands",
+    "icon": {
+      "path": "M2.5 4.2h11M2.5 8h11M2.5 11.8h11",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "A list of actions. It opens from a button or with a right-click.",
     "classes": [
       {
@@ -453,7 +488,12 @@
   {
     "name": "Check box",
     "slug": "check-box",
-    "group": "Choose",
+    "group": "Selection and sliders",
+    "icon": {
+      "path": "M2.5 2.5h11v11h-11zM5.2 8.2l2 2 3.7-4.3",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "An option in a form that is on or off. It takes effect when the form is applied.",
     "classes": [
       {
@@ -522,7 +562,12 @@
   {
     "name": "Switch",
     "slug": "switch",
-    "group": "Choose",
+    "group": "Selection and sliders",
+    "icon": {
+      "path": "M5 4.5h6a3.5 3.5 0 0 1 0 7H5a3.5 3.5 0 0 1 0-7zM11 6.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "A setting that is on or off. It takes effect at once, without another button to press.",
     "classes": [
       {
@@ -587,7 +632,12 @@
   {
     "name": "Toggle button",
     "slug": "toggle-button",
-    "group": "Choose",
+    "group": "Selection and sliders",
+    "icon": {
+      "path": "M2.5 2.5h11v11h-11zM6.3 5.2h2.1a1.3 1.3 0 0 1 0 2.6H6.3zM6.3 7.8h2.5a1.5 1.5 0 0 1 0 3H6.3zM6.3 5.2v5.6",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "A button that stays pressed. It shows a state of the view, often in a tool bar.",
     "classes": [
       {
@@ -652,7 +702,12 @@
   {
     "name": "Radio group",
     "slug": "radio-group",
-    "group": "Choose",
+    "group": "Selection and sliders",
+    "icon": {
+      "path": "M8 2.2a5.8 5.8 0 1 1 0 11.6A5.8 5.8 0 0 1 8 2.2M8 5.7a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "One choice out of two to five. All of them stay visible, each with room for a line of explanation.",
     "classes": [
       {
@@ -701,7 +756,12 @@
   {
     "name": "Segmented control",
     "slug": "segmented-control",
-    "group": "Choose",
+    "group": "Selection and sliders",
+    "icon": {
+      "path": "M1.5 5h13v6h-13zM5.8 5v6M10.2 5v6",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "One choice out of two to five words or icons, such as how a list is shown. It takes effect at once.",
     "classes": [
       {
@@ -740,7 +800,12 @@
   {
     "name": "Select",
     "slug": "select",
-    "group": "Choose",
+    "group": "Selection and sliders",
+    "icon": {
+      "path": "M5 6l3-3 3 3M5 10l3 3 3-3",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "One choice out of many. The list opens over the control, so the current choice stays where it is.",
     "classes": [
       {
@@ -808,7 +873,12 @@
   {
     "name": "Combo box",
     "slug": "combo-box",
-    "group": "Choose",
+    "group": "Selection and sliders",
+    "icon": {
+      "path": "M1.5 4.5h13v7h-13zM4 6.6v2.8M9.6 7.2l1.4 1.5 1.4-1.5",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "One choice out of very many, found by typing part of it. It can also take any text and offer common ones.",
     "classes": [
       {
@@ -900,7 +970,12 @@
   {
     "name": "Slider",
     "slug": "slider",
-    "group": "Choose",
+    "group": "Selection and sliders",
+    "icon": {
+      "path": "M4 2.5v3.2M4 9v4.5M2.5 7.3h3M12 2.5V7M12 10.3v3.2M10.5 8.6h3M8 2.5v1.6M8 7.4v6.1M6.5 5.7h3",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "A number set by position, for when people judge it by eye or ear and not by its digits.",
     "classes": [
       {
@@ -1026,7 +1101,12 @@
   {
     "name": "Dial",
     "slug": "dial",
-    "group": "Choose",
+    "group": "Selection and sliders",
+    "icon": {
+      "path": "M8 5.7a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6zM8 5.7V8M3 13a6.5 6.5 0 1 1 10 0",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "A number set by turning a knob, up or to the right for more. It takes less room than a slider, so a panel can hold many.",
     "classes": [
       {
@@ -1171,7 +1251,12 @@
   {
     "name": "Text box",
     "slug": "text-box",
-    "group": "Edit",
+    "group": "Text and input",
+    "icon": {
+      "path": "M1.5 4.5h13v7h-13zM4.5 6.6v2.8",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "One line of text to type. With a check, it says right away what is wrong and what would work.",
     "classes": [
       {
@@ -1285,7 +1370,12 @@
   {
     "name": "Text area",
     "slug": "text-area",
-    "group": "Edit",
+    "group": "Text and input",
+    "icon": {
+      "path": "M2 2.5h12v11H2zM4.5 5.5h7M4.5 8h7M4.5 10.5h3.5",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Several lines of text, such as a description or a message. It grows with the text up to a limit, then scrolls.",
     "classes": [
       {
@@ -1384,8 +1474,13 @@
   {
     "name": "Search box",
     "slug": "search-box",
-    "group": "Edit",
-    "summary": "A field to search in. It waits a moment after the last key, and shows how many results there are.",
+    "group": "Text and input",
+    "icon": {
+      "path": "M7 2.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9M10.3 10.3l3.2 3.2",
+      "grid": 16,
+      "line": 1.4
+    },
+    "summary": "A field to search in. The results are in a list of the app. The field waits a moment after the last key, and shows how many there are.",
     "classes": [
       {
         "name": "SearchBox",
@@ -1420,7 +1515,13 @@
         "shot": "control-search-box-off"
       }
     ],
-    "examples": [],
+    "examples": [
+      {
+        "title": "With a drop-down",
+        "text": "To take one of the results as the value, use a combo box. It opens its list under the field.",
+        "shot": "control-search-box-1"
+      }
+    ],
     "properties": [
       {
         "name": "Delay",
@@ -1491,7 +1592,12 @@
   {
     "name": "Number box",
     "slug": "number-box",
-    "group": "Edit",
+    "group": "Text and input",
+    "icon": {
+      "path": "M3.5 2.2h9v11.6h-9zM5.8 4.8h4.4M5.8 8h.01M8 8h.01M10.2 8h.01M5.8 11h.01M8 11h.01M10.2 11h.01",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "A number to type, drag or change in steps. It calculates 1024/3, and invalid text never becomes a value.",
     "classes": [
       {
@@ -1612,7 +1718,12 @@
   {
     "name": "Date picker",
     "slug": "date-picker",
-    "group": "Edit",
+    "group": "Text and input",
+    "icon": {
+      "path": "M2.5 3.6h11v9.9h-11zM2.5 6.9h11M5.5 2.2v2.6M10.5 2.2v2.6",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "A date to type, change in steps, or pick from a month. The order, the names and the calendar follow the culture of the user.",
     "classes": [
       {
@@ -1737,7 +1848,12 @@
   {
     "name": "Time picker",
     "slug": "time-picker",
-    "group": "Edit",
+    "group": "Text and input",
+    "icon": {
+      "path": "M8 2.2a5.8 5.8 0 1 1 0 11.6A5.8 5.8 0 0 1 8 2.2M8 5v3.2l2.3 1.4",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "A time to type, change in steps, or pick from a list. Short forms such as 9 and 905 work too.",
     "classes": [
       {
@@ -1832,7 +1948,12 @@
   {
     "name": "Color picker",
     "slug": "color-picker",
-    "group": "Edit",
+    "group": "Text and input",
+    "icon": {
+      "path": "M8 2.2a5.8 5.8 0 1 0 0 11.6c1 0 1.5-.6 1.5-1.3 0-1-.8-1.2-.8-2 0-.7.6-1.1 1.4-1.1h1.6c1.3 0 2.1-.8 2.1-2C13.8 4.4 11.2 2.2 8 2.2M5 7.8h.01M6.4 5.2h.01M9.6 5.2h.01",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "A color from an area, sliders, numbers or text, in RGB, HSL, HSV and OKLCH. Paste a web color such as #4BB6FF with Ctrl+V, even while the panel is closed.",
     "classes": [
       {
@@ -1928,7 +2049,12 @@
   {
     "name": "Field",
     "slug": "field",
-    "group": "Edit",
+    "group": "Text and input",
+    "icon": {
+      "path": "M2 3.5h5M2 6.5h12v6H2z",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "A label, a control, and a line below for help or an error. In a form, all labels have the same width.",
     "classes": [
       {
@@ -1982,7 +2108,12 @@
   {
     "name": "Property grid",
     "slug": "property-grid",
-    "group": "Edit",
+    "group": "Text and input",
+    "icon": {
+      "path": "M6.9 2.2h2.2l.4 1.7 1.2.7 1.7-.5L13.5 6l-1.2 1.3v1.4l1.2 1.3-1.1 1.9-1.7-.5-1.2.7-.4 1.7H6.9l-.4-1.7-1.2-.7-1.7.5L2.5 10l1.2-1.3V7.3L2.5 6l1.1-1.9 1.7.5 1.2-.7zM8 6.1a1.9 1.9 0 1 1 0 3.8 1.9 1.9 0 0 1 0-3.8",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Names and values, each with an editor that fits its type. Click the dot to go back to the default.",
     "classes": [
       {
@@ -2033,7 +2164,12 @@
   {
     "name": "Masked input",
     "slug": "masked-input",
-    "group": "Edit",
+    "group": "Text and input",
+    "icon": {
+      "path": "M1.5 4.5h13v7h-13zM3.8 9.3h1.8M7.1 9.3h1.8M10.4 9.3h1.8",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Text in a fixed format, such as a serial number. The separators are filled in, and pasting keeps what fits.",
     "classes": [
       {
@@ -2089,7 +2225,12 @@
   {
     "name": "Password box",
     "slug": "password-box",
-    "group": "Edit",
+    "group": "Text and input",
+    "icon": {
+      "path": "M6 2.8a3.2 3.2 0 1 1 0 6.4A3.2 3.2 0 0 1 6 2.8M8.3 8.3l5.2 5.2M11 11l1.6-1.6",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Text that nobody sees, and that is never a string in memory. Screen readers and tools only learn that it is a password.",
     "classes": [
       {
@@ -2133,7 +2274,12 @@
   {
     "name": "Code editor",
     "slug": "code-editor",
-    "group": "Edit",
+    "group": "Text and input",
+    "icon": {
+      "path": "M5.3 4.4 1.8 8l3.5 3.6M10.7 4.4 14.2 8l-3.5 3.6M9.2 3.2 6.8 12.8",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Edits code of any size. A file of 100 MB opens at once, and each letter is there in the next frame.",
     "classes": [
       {
@@ -2270,7 +2416,12 @@
   {
     "name": "Text",
     "slug": "text",
-    "group": "Show",
+    "group": "Display and charts",
+    "icon": {
+      "path": "M3.2 4.6V3h9.6v1.6M8 3v10M6.3 13h3.4",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Shows text, in a font for reading or in one for numbers, code and technical names.",
     "classes": [
       {
@@ -2330,7 +2481,12 @@
   {
     "name": "Icons",
     "slug": "icons",
-    "group": "Show",
+    "group": "Display and charts",
+    "icon": {
+      "path": "M8 2.3l1.75 3.6 3.95.55-2.85 2.75.7 3.95L8 11.25 4.45 13.15l.7-3.95L2.3 6.45l3.95-.55z",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Shows an icon in the color of the text beside it. An app contains only the icons it uses.",
     "classes": [
       {
@@ -2358,7 +2514,12 @@
   {
     "name": "Image",
     "slug": "image",
-    "group": "Show",
+    "group": "Display and charts",
+    "icon": {
+      "path": "M2.2 3h11.6v10H2.2zM2.4 11.4l3.4-3.6 2.6 2.7 1.7-1.7 3.5 3.4M10.6 5.8h.01",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "A photo or another image, from a file or from memory. It loads at the size it is shown, and the app never waits for it.",
     "classes": [
       {
@@ -2390,7 +2551,12 @@
   {
     "name": "SVG",
     "slug": "svg",
-    "group": "Show",
+    "group": "Display and charts",
+    "icon": {
+      "path": "M3.5 11.5c0-5.5 9-2.5 9-7M2 11.5h3v2.5H2zM11 2h3v2.5h-3z",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "A drawing from an SVG file. It is made of shapes and not of pixels, so it stays sharp at any size.",
     "classes": [],
     "code": "internal static class SvgSample\n{\n    public static Visual Create()\n    {\n        var flowers = Load(\"flowers.svg\", ink: Colors.Black);\n        return new HStack(\n            new Image(CreateImage(flowers)) { Name = \"A vase with flowers\", Height = 96 },\n            new Button(new HStack(\n                new Image().Use(new SvgIcon(\"bell.svg\")),\n                new TextBlock(\"Remind me\")).Spacing(6))\n                    .VerticalAlignment(VerticalAlignment.Center)) { Spacing = 24 };\n    }\n\n    /// <summary>Creates an image that is sharp at each size, with the colors that a\n    // browser gives the file.</summary>\n    public static PictureImage CreateImage(SvgPicture file)\n    {\n        var size = new Size32((int)Math.Ceiling(file.Size.Width),\n            (int)Math.Ceiling(file.Size.Height));\n        return new PictureImage(file.Picture, new RectF64(PointF64.Zero, file.Size),\n            size) { BlendSpace = BlendSpace.EncodedSrgb };\n    }\n\n    // With a font of the app, the texts of a file look the same on each computer.\n    private static readonly FontCollection s_fonts = FontCollection.FromFaces(\n        FontFace.Load(Open(\"Recursive.ttf\")));\n\n    /// <summary>Reads a file that is in the program. For one on the disk, write\n    // SvgPicture.Load(\"flowers.svg\").</summary>\n    public static SvgPicture Load(string name, Color ink)\n    {\n        using var file = Open(name);\n        return SvgPicture.Load(file,\n            new SvgOptions { Fonts = s_fonts, CurrentColor = ink, PatternScale = 4 });\n    }\n\n    private static Stream Open(string name) => typeof(SvgSample)\n        .Assembly.GetManifestResourceStream(name)!;\n\n    /// <summary>Draws a file as an icon. What it calls currentColor is the color of the\n    // text around it, or another one.</summary>\n    internal sealed class SvgIcon(string name, ThemeColor color = default)\n        : ControlRenderer<Image>\n    {\n        public override SizeHints Measure(Image control, MeasureContext context)\n        {\n            var side = context.TextKind == TextKind.Label ? context.Sizes.SmallIcon\n                : context.Sizes.Icon;\n            return new SizeHints(new SizeF64(side, side));\n        }\n\n        public override void Render(Image control, DrawContext context)\n        {\n            var (kept, ink) = (Keep(control, static () => new Kept()),\n                context.GetColor(color));\n            if (kept.File is null || kept.Ink != ink)\n            {\n                (kept.File, kept.Ink) = (Load(name, ink), ink);\n            }\n\n            var place = Matrix3x2F64.CreateFromRects(new RectF64(PointF64.Zero,\n                kept.File.Size), context.Bounds);\n            context.Recorder.Draw(kept.File.Picture, place * context.Transform);\n        }\n\n        private sealed class Kept\n        {\n            public SvgPicture? File { get; set; }\n\n            public Color Ink { get; set; }\n        }\n    }\n}",
@@ -2415,7 +2581,12 @@
   {
     "name": "Lamp",
     "slug": "lamp",
-    "group": "Show",
+    "group": "Display and charts",
+    "icon": {
+      "path": "M6.2 11.5h3.6M6.7 14h2.6M6.2 11.5c0-1.7-2.2-2.3-2.2-5a4 4 0 0 1 8 0c0 2.7-2.2 3.3-2.2 5",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "A small light with a word for the state, so it never relies on color alone.",
     "classes": [
       {
@@ -2449,7 +2620,12 @@
   {
     "name": "Paragraph",
     "slug": "paragraph",
-    "group": "Show",
+    "group": "Display and charts",
+    "icon": {
+      "path": "M2 3.5h12M2 6.5h12M2 9.5h12M2 12.5h6.5",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Text to read, with parts that look different: bold, struck through, code, a color, a link. It wraps as one text.",
     "classes": [
       {
@@ -2514,7 +2690,12 @@
   {
     "name": "Text selection area",
     "slug": "text-selection-area",
-    "group": "Show",
+    "group": "Display and charts",
+    "icon": {
+      "path": "M5.5 2.5C7 2.5 8 3 8 4.2v7.6c0 1.2-1 1.7-2.5 1.7M10.5 2.5C9 2.5 8 3 8 4.2M8 11.8c0 1.2 1 1.7 2.5 1.7M2 5.5v5M14 5.5v5",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Lets people select across all the text inside it, as in a browser, and copy it.",
     "classes": [
       {
@@ -2566,7 +2747,12 @@
   {
     "name": "Key cap",
     "slug": "key-cap",
-    "group": "Show",
+    "group": "Display and charts",
+    "icon": {
+      "path": "M1.8 4h12.4v8H1.8zM4.2 6.6h.01M6.7 6.6h.01M9.3 6.6h.01M11.8 6.6h.01M5.5 9.5h5",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Shows keys the way they look on the keyboard: symbols on a Mac, words elsewhere.",
     "classes": [
       {
@@ -2591,7 +2777,12 @@
   {
     "name": "Meter",
     "slug": "meter",
-    "group": "Show",
+    "group": "Display and charts",
+    "icon": {
+      "path": "M2 5h10.4v6H2zM14.2 7v2M4.3 7.3v1.4M6.6 7.3v1.4",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Shows a level against a limit as a bar, such as the memory in use. The warning colors always start at the same level, so you can also read it without them. Choose one of the looks, or make your own.",
     "classes": [
       {
@@ -2680,7 +2871,12 @@
   {
     "name": "Gauge",
     "slug": "gauge",
-    "group": "Show",
+    "group": "Display and charts",
+    "icon": {
+      "path": "M3.6 12.2a5.8 5.8 0 1 1 8.8 0M8 8.8l2.4-3",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Shows a level against a limit as an arc, with the number in the middle. Use it on a dashboard, or as a small arc in the row of a list.",
     "classes": [
       {
@@ -2774,7 +2970,12 @@
   {
     "name": "Progress bar",
     "slug": "progress-bar",
-    "group": "Show",
+    "group": "Display and charts",
+    "icon": {
+      "path": "M3.5 5.5h9a2.5 2.5 0 0 1 0 5h-9a2.5 2.5 0 0 1 0-5zM4 8h4.5",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Shows how far along something is, or that it is working when nobody knows how far. Choose one of the looks, or make your own.",
     "classes": [
       {
@@ -2826,7 +3027,12 @@
   {
     "name": "Task list",
     "slug": "task-list",
-    "group": "Show",
+    "group": "Display and charts",
+    "icon": {
+      "path": "M7.5 4.2h6M7.5 11.8h6M2.4 4.2l1.2 1.2 2.2-2.5M2.4 11.8l1.2 1.2 2.2-2.5",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Shows the long-running work of an app, with its progress and a button to cancel it. In a window without this list, each task shows a message in the corner.",
     "classes": [
       {
@@ -2845,7 +3051,12 @@
   {
     "name": "Scope",
     "slug": "scope",
-    "group": "Show",
+    "group": "Display and charts",
+    "icon": {
+      "path": "M1.8 8h2.1l1.8-4.5 3 9L10.6 8h3.6",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "A curve that moves smoothly with the display while the values arrive from another thread.",
     "classes": [
       {
@@ -2895,7 +3106,12 @@
   {
     "name": "Sparkline",
     "slug": "sparkline",
-    "group": "Show",
+    "group": "Display and charts",
+    "icon": {
+      "path": "M1.5 10.5l3-3.5 2.5 2.5 3.5-5.5 4 4.5",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "A small curve in a line of text or in a row. Is it quiet, busy or rising?",
     "classes": [
       {
@@ -2945,7 +3161,12 @@
   {
     "name": "Spinner",
     "slug": "spinner",
-    "group": "Show",
+    "group": "Display and charts",
+    "icon": {
+      "path": "M8 1.5v2.8M8 11.7v2.8M1.5 8h2.8M11.7 8h2.8M3.4 3.4l2 2M10.6 10.6l2 2M3.4 12.6l2-2M10.6 5.4l2-2",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Something is going on, and it will not take long. It appears only when an answer takes longer than a quarter of a second, so quick work does not flash. Choose one of the looks, or make your own.",
     "classes": [
       {
@@ -2977,7 +3198,12 @@
   {
     "name": "Line chart",
     "slug": "line-chart",
-    "group": "Show",
+    "group": "Display and charts",
+    "icon": {
+      "path": "M2.5 2.5v11h11M4.8 10.3l2.6-3.2 2 1.6L13 4.2",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Shows how values change, and how they compare. It takes a few points or millions of them, and can move with time.",
     "classes": [
       {
@@ -3061,7 +3287,12 @@
   {
     "name": "Bar chart",
     "slug": "bar-chart",
-    "group": "Show",
+    "group": "Display and charts",
+    "icon": {
+      "path": "M2.5 2.5v11h11M5.5 11V8.2M8.5 11V4.8M11.5 11V6.8",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Shows which one is the largest, and by how much. Upright for a few short names, sideways for long ones, grouped or stacked for several values.",
     "classes": [
       {
@@ -3141,7 +3372,12 @@
   {
     "name": "Canvas",
     "slug": "canvas",
-    "group": "Show",
+    "group": "Display and charts",
+    "icon": {
+      "path": "M13.4 2.6 7.6 8.6M5.9 8.3a2.3 2.3 0 0 1 1.9 2.1c0 2-1.7 3.1-5.3 2.9 1.1-.8 1-1.6 1.2-2.9.2-1.3 1.1-2.1 2.2-2.1",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "A surface to draw on, such as a plan, a map or a page. Whatever people can press or move on it is a node that draws itself.",
     "classes": [
       {
@@ -3241,7 +3477,12 @@
   {
     "name": "3D scene",
     "slug": "3d-scene",
-    "group": "Show",
+    "group": "Display and charts",
+    "icon": {
+      "path": "M8 2.2l5.2 2.7v6.2L8 13.8l-5.2-2.7V4.9zM2.9 5 8 7.7 13.1 5M8 7.7v6",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "The scene of a 3D engine, in the frame of the window. Turn it with the mouse, click an object, and change it with the controls beside it.",
     "classes": [
       {
@@ -3310,7 +3551,12 @@
   {
     "name": "Document flow",
     "slug": "document-flow",
-    "group": "Show",
+    "group": "Display and charts",
+    "icon": {
+      "path": "M4 2.5h5L12.3 6v7.5H4zM9 2.7V6h3.2",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "A long page of text, code, pictures and controls. Only the visible part has visuals, and people can select across all of it.",
     "classes": [
       {
@@ -3414,7 +3660,12 @@
   {
     "name": "List",
     "slug": "list",
-    "group": "Data",
+    "group": "Lists, tables and trees",
+    "icon": {
+      "path": "M5.5 4h8M5.5 8h8M5.5 12h8M2.7 4h.01M2.7 8h.01M2.7 12h.01",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Items from top to bottom, each in a row with any content. A million of them cost no more than a few.",
     "classes": [
       {
@@ -3528,7 +3779,12 @@
   {
     "name": "Tiles",
     "slug": "tiles",
-    "group": "Data",
+    "group": "Lists, tables and trees",
+    "icon": {
+      "path": "M2.5 2.5h4.2v4.2H2.5zM9.3 2.5h4.2v4.2H9.3zM2.5 9.3h4.2v4.2H2.5zM9.3 9.3h4.2v4.2H9.3z",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Items side by side, such as the pictures in a folder. The tiles grow to fill the line, or keep the shape of their pictures.",
     "classes": [
       {
@@ -3635,7 +3891,12 @@
   {
     "name": "Tree",
     "slug": "tree",
-    "group": "Data",
+    "group": "Lists, tables and trees",
+    "icon": {
+      "path": "M2.6 2.7h3.6v2.8H2.6zM9.6 6h3.8v2.8H9.6zM9.6 10.7h3.8v2.8H9.6zM4.4 5.5v6.6h5.2M4.4 7.4h5.2",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Items with others in them, such as projects, files or layers. Each row can have a second line, signs, a time, and buttons that appear when you point at it.",
     "classes": [
       {
@@ -3763,7 +4024,12 @@
   {
     "name": "Selection list",
     "slug": "selection-list",
-    "group": "Data",
+    "group": "Lists, tables and trees",
+    "icon": {
+      "path": "M3.5 3.5h9M1.5 6h13v4h-13zM3.5 12.5h9",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "A list with a check box for each item, and one for all of them.",
     "classes": [
       {
@@ -3848,7 +4114,12 @@
   {
     "name": "Data grid",
     "slug": "data-grid",
-    "group": "Data",
+    "group": "Lists, tables and trees",
+    "icon": {
+      "path": "M1.5 2.5h13v11h-13zM1.5 6h13M6 6v7.5",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Items in rows, with a column for each value. People can sort and filter them, change the columns, and edit the cells.",
     "classes": [
       {
@@ -3964,7 +4235,12 @@
   {
     "name": "Tree grid",
     "slug": "tree-grid",
-    "group": "Data",
+    "group": "Lists, tables and trees",
+    "icon": {
+      "path": "M1.5 2.5h13v11h-13zM1.5 5.7h13M9.5 5.7v7.8M4 7.5v3.8h3M4 8.7h3",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "A data grid whose rows open and close: for items with several values and others inside, such as folders with their sizes, or a budget.",
     "classes": [
       {
@@ -4064,7 +4340,12 @@
   {
     "name": "Cell grid",
     "slug": "cell-grid",
-    "group": "Data",
+    "group": "Lists, tables and trees",
+    "icon": {
+      "path": "M1.5 2.5h13v11h-13zM1.5 6.2h13M1.5 9.8h13M5.8 2.5v11M10.2 2.5v11",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Cells with the number of a row and a column, as in a spreadsheet. For rows that are items, such as files or people, use a data grid.",
     "classes": [
       {
@@ -4072,7 +4353,7 @@
         "address": "XenoAtom.UI.Controls.CellGrid"
       }
     ],
-    "code": "internal static class CellGridSample\n{\n    private static readonly (string City, int[] Rain)[] s_cities =\n    [\n        (\"Bergen\", [255, 190, 200, 140, 105, 135, 165, 230, 285, 290, 280, 285]),\n        (\"Dublin\", [63, 49, 54, 51, 60, 57, 56, 73, 60, 79, 73, 76]),\n        (\"Lisbon\", [100, 85, 53, 68, 54, 16, 4, 6, 33, 101, 128, 127]),\n        (\"Nice\", [69, 45, 39, 69, 45, 34, 12, 18, 73, 133, 104, 93]),\n        (\"Vienna\", [38, 40, 51, 45, 69, 70, 70, 72, 61, 38, 49, 48]),\n        (\"Mumbai\", [1, 0, 0, 0, 11, 537, 920, 561, 384, 91, 11, 2]),\n    ];\n\n    private sealed class RainSheet()\n        : CellSource(new CellAxis(s_cities.Length + 1, 26), new CellAxis(13, 56))\n    {\n        public override void Show(CellPosition cell, in CellWriter writer)\n        {\n            if (cell.Row == 0 || cell.Column == 0)\n            {\n                writer.Text(GetText(cell),\n                    new CellTextStyle { Weight = 600,\n                    Align = cell.Column == 0 ? TextAlign.Start : TextAlign.Center });\n                return;\n            }\n\n            var rain = s_cities[cell.Row - 1].Rain[cell.Column - 1];\n            if (rain >= 50)\n            {\n                writer.Fill(Color.FromOklch(.65, .17, 250, Math.Min(.8, rain / 400d)));\n            }\n\n            writer.Text(GetText(cell),\n                new CellTextStyle { Kind = TextKind.Numeric, Align = TextAlign.End });\n        }\n\n        public override string GetText(CellPosition cell) => cell switch\n        {\n            (0, 0) => \"mm\",\n            (0, _) => CultureInfo.InvariantCulture.DateTimeFormat.GetAbbreviatedMonthName(\n                cell.Column),\n            (_, 0) => s_cities[cell.Row - 1].City,\n            _ => s_cities[cell.Row - 1].Rain[cell.Column - 1].ToString(\n                CultureInfo.InvariantCulture),\n        };\n    }\n\n    public static Visual Create()\n    {\n        var sheet = new RainSheet();\n        sheet.Columns.SetSize(0, 1, 90);\n\n        // The months and the cities stay while the others are scrolled.\n        var grid = new CellGrid(sheet) { Name = \"Rain\",\n            Frozen = new CellPanes(Rows: 1, Columns: 1), Height = 230 };\n        grid.Selection.Set(new CellRange(row: 2, column: 1, rowCount: 2, columnCount: 3));\n        var sum = new TextBlock(() =>\n            $\"{Sum(grid):N0} mm in the selected cells\") { Margin = new InsetsF64(8, 4) };\n        return new Plate(new VStack(grid, sum)) { Padding = new InsetsF64(4),\n            HorizontalAlignment = HorizontalAlignment.Stretch };\n    }\n\n    /// <summary>Runs again after each change of the selection, because it reads\n    // it.</summary>\n    private static int Sum(CellGrid grid)\n    {\n        var sum = 0;\n        foreach (var selected in grid.Selection.Ranges)\n        {\n            // A whole column goes up to the last row, however many there are.\n            var range = selected.Clamp(grid.Source.Rows, grid.Source.Columns);\n            for (var row = Math.Max(1, range.Row); row < range.RowEnd; row++)\n            {\n                sum += s_cities[row - 1].Rain.Skip(Math.Max(0, range.Column - 1))\n                    .Take(range.ColumnEnd - Math.Max(1, range.Column)).Sum();\n            }\n        }\n\n        return sum;\n    }\n}",
+    "code": "internal static class CellGridSample\n{\n    private static readonly (string City, int[] Rain)[] s_cities =\n    [\n        (\"Bergen\", [255, 190, 200, 140, 105, 135, 165, 230, 285, 290, 280, 285]),\n        (\"Dublin\", [63, 49, 54, 51, 60, 57, 56, 73, 60, 79, 73, 76]),\n        (\"Lisbon\", [100, 85, 53, 68, 54, 16, 4, 6, 33, 101, 128, 127]),\n        (\"Nice\", [69, 45, 39, 69, 45, 34, 12, 18, 73, 133, 104, 93]),\n        (\"Vienna\", [38, 40, 51, 45, 69, 70, 70, 72, 61, 38, 49, 48]),\n        (\"Mumbai\", [1, 0, 0, 0, 11, 537, 920, 561, 384, 91, 11, 2]),\n    ];\n\n    private sealed class RainSheet()\n        : CellSource(new CellAxis(s_cities.Length + 1, 26), new CellAxis(13, 56))\n    {\n        /// <summary>The sum reads it, so it is right after each change.</summary>\n        public State<int> Changes { get; } = new(0);\n\n        public override void Show(CellPosition cell, in CellWriter writer)\n        {\n            if (cell.Row == 0 || cell.Column == 0)\n            {\n                writer.Text(GetText(cell),\n                    new CellTextStyle { Weight = 600,\n                    Align = cell.Column == 0 ? TextAlign.Start : TextAlign.Center });\n                return;\n            }\n\n            var rain = s_cities[cell.Row - 1].Rain[cell.Column - 1];\n            if (rain >= 50)\n            {\n                writer.Fill(Color.FromOklch(.65, .17, 250, Math.Min(.8, rain / 400d)));\n            }\n\n            writer.Text(GetText(cell),\n                new CellTextStyle { Kind = TextKind.Numeric, Align = TextAlign.End });\n        }\n\n        public override string GetText(CellPosition cell) => cell switch\n        {\n            (0, 0) => \"mm\",\n            (0, _) => CultureInfo.InvariantCulture.DateTimeFormat.GetAbbreviatedMonthName(\n                cell.Column),\n            (_, 0) => s_cities[cell.Row - 1].City,\n            _ => s_cities[cell.Row - 1].Rain[cell.Column - 1].ToString(\n                CultureInfo.InvariantCulture),\n        };\n\n        public override bool CanWrite(CellPosition cell) =>\n            cell is { Row: > 0, Column: > 0 };\n\n        /// <summary>Also for what somebody pastes, fills, moves and takes back.</summary>\n        public override string? SetText(CellPosition cell, string text)\n        {\n            if (!int.TryParse(text.Length == 0 ? \"0\" : text, NumberStyles.None,\n                CultureInfo.InvariantCulture, out var rain) || rain > 9999)\n            {\n                return \"Write the rain in millimeters, from 0 to 9999.\";\n            }\n\n            s_cities[cell.Row - 1].Rain[cell.Column - 1] = rain;\n            Changes.Value++;\n            return null;\n        }\n    }\n\n    public static Visual Create()\n    {\n        var sheet = new RainSheet();\n        sheet.Columns.SetSize(0, 1, 90);\n\n        // The months and the cities stay while the others are scrolled.\n        var grid = new CellGrid(sheet) { Name = \"Rain\",\n            Frozen = new CellPanes(Rows: 1, Columns: 1), Height = 230,\n            History = new CellHistory() };\n        grid.Selection.Set(new CellRange(row: 2, column: 1, rowCount: 2, columnCount: 3));\n        var sum = new TextBlock(() =>\n            $\"{Sum(grid, sheet.Changes.Value):N0} mm in the selected cells\") { Margin = new InsetsF64(8, 4) };\n        return new Plate(new VStack(grid, sum)) { Padding = new InsetsF64(4),\n            HorizontalAlignment = HorizontalAlignment.Stretch };\n    }\n\n    /// <summary>Runs again after each change of the selection and of the rain, because it\n    // reads both.</summary>\n    private static int Sum(CellGrid grid, int _)\n    {\n        var sum = 0;\n        foreach (var selected in grid.Selection.Ranges)\n        {\n            // A whole column goes up to the last row, however many there are.\n            var range = selected.Clamp(grid.Source.Rows, grid.Source.Columns);\n            for (var row = Math.Max(1, range.Row); row < range.RowEnd; row++)\n            {\n                sum += s_cities[row - 1].Rain.Skip(Math.Max(0, range.Column - 1))\n                    .Take(range.ColumnEnd - Math.Max(1, range.Column)).Sum();\n            }\n        }\n\n        return sum;\n    }\n}",
     "states": [],
     "examples": [
       {
@@ -4087,6 +4368,10 @@
       }
     ],
     "properties": [
+      {
+        "name": "History",
+        "text": "What takes back the changes of the user with Ctrl&#x2B;Z."
+      },
       {
         "name": "Source",
         "text": "The cells."
@@ -4120,6 +4405,14 @@
         "text": "Whether there are lines between the cells."
       },
       {
+        "name": "EditBar",
+        "text": "A field that shows the text of the active cell and in which somebody can write it, such as the bar above a sheet."
+      },
+      {
+        "name": "AcceptsTab",
+        "text": "Whether Tab goes to the next cell where somebody can write, as in a spreadsheet."
+      },
+      {
         "name": "SelectionMode",
         "text": "What can be selected."
       }
@@ -4143,12 +4436,40 @@
         "text": "Select whole columns, whole rows, everything"
       },
       {
-        "keys": "Ctrl+C",
-        "text": "Copies the selected cells as a table"
+        "keys": "Ctrl+C, Ctrl+X, Ctrl+V",
+        "text": "Copies the selected cells as a table, cuts and pastes them"
+      },
+      {
+        "keys": "A letter, F2, Enter, Tab",
+        "text": "Begin a new value, go on with the old one, and write it"
+      },
+      {
+        "keys": "Del",
+        "text": "Empties the selected cells"
+      },
+      {
+        "keys": "Ctrl+D, Ctrl+R",
+        "text": "Fill the selected cells from the first row or column"
+      },
+      {
+        "keys": "Ctrl+Z, Ctrl+Y",
+        "text": "Take a change back, and do it again"
+      },
+      {
+        "keys": "Esc and then Tab",
+        "text": "Leaves the cells"
       },
       {
         "keys": "A drag, Shift+Click, Ctrl+Click",
         "text": "Select a range, up to there, and one more or one less"
+      },
+      {
+        "keys": "The handle at the corner of a selection",
+        "text": "Fills more cells: numbers count on, and all else is repeated"
+      },
+      {
+        "keys": "The frame of a selection",
+        "text": "Moves the cells, and copies them with Ctrl"
       },
       {
         "keys": "A click on a title, or on the corner",
@@ -4163,12 +4484,17 @@
         "text": "Gives it the size of its content"
       }
     ],
-    "tree": "Grid \"Rain\", 7 items\n  ScrollArea\n    Row, 3 of 7\n      Cell \"B3\" = \"63\", 2 of 13\n    ScrollBar = 0 in 0..162\nText \"404 mm in the selected cells\""
+    "tree": "Grid \"Rain\", 7 items help \"Press Esc and then Tab to leave the cells\"\n  ScrollArea\n    Row, 3 of 7\n      Cell \"B3\" = \"63\", 2 of 13\n    ScrollBar = 0 in 0..162\nText \"404 mm in the selected cells\""
   },
   {
     "name": "Log",
     "slug": "log",
-    "group": "Data",
+    "group": "Lists, tables and trees",
+    "icon": {
+      "path": "M1.5 2.5h13v11h-13zM4 5.8l2.2 2.2L4 10.2M8 10.5h4",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "The output of a running program. It follows the newest line until someone scrolls away, and takes 100,000 lines a second from any thread.",
     "classes": [
       {
@@ -4268,7 +4594,12 @@
   {
     "name": "Plate",
     "slug": "plate",
-    "group": "Place",
+    "group": "Layout and navigation",
+    "icon": {
+      "path": "M3.5 3h9a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "A pane of the window. Plates sit side by side with a thin seam between them, and never on top of each other.",
     "classes": [
       {
@@ -4300,7 +4631,12 @@
   {
     "name": "Group",
     "slug": "group",
-    "group": "Place",
+    "group": "Layout and navigation",
+    "icon": {
+      "path": "M4 3.5H2v10h12v-10h-2M6 3.5h4M5 7h6M5 10h6",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Controls that belong together, under a title.",
     "classes": [
       {
@@ -4328,7 +4664,12 @@
   {
     "name": "Collapsible",
     "slug": "collapsible",
-    "group": "Place",
+    "group": "Layout and navigation",
+    "icon": {
+      "path": "M2.5 3.5l1.7 1.7 1.7-1.7M8.5 4.3H14M5 8.5h9M5 12.2h9",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "A title that shows or hides what is below it. In an accordion one part is open, and the others sum up their content in a few words.",
     "classes": [
       {
@@ -4391,7 +4732,12 @@
   {
     "name": "Rule",
     "slug": "rule",
-    "group": "Place",
+    "group": "Layout and navigation",
+    "icon": {
+      "path": "M1.5 8h13M4 4h8M4 12h8",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "A thin line between two groups.",
     "classes": [
       {
@@ -4421,7 +4767,12 @@
   {
     "name": "Stacks",
     "slug": "stacks",
-    "group": "Place",
+    "group": "Layout and navigation",
+    "icon": {
+      "path": "M2 2h12v3H2zM2 6.5h12v3H2zM2 11h12v3H2z",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Arrange things in a row, in a column, in wrapping lines, on top of each other, or along the edges.",
     "classes": [
       {
@@ -4481,7 +4832,12 @@
   {
     "name": "Grid",
     "slug": "grid",
-    "group": "Place",
+    "group": "Layout and navigation",
+    "icon": {
+      "path": "M2 2.5h4.5v5H2zM9 2.5h5v5H9zM2 10h12v3.5H2z",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Rows and columns that line up, such as in a form.",
     "classes": [
       {
@@ -4519,7 +4875,12 @@
   {
     "name": "Splitter",
     "slug": "splitter",
-    "group": "Place",
+    "group": "Layout and navigation",
+    "icon": {
+      "path": "M2 3h12v10H2zM9 3v10",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Two parts with a seam between them. Move it with the pointer, a finger or the arrow keys.",
     "classes": [
       {
@@ -4568,7 +4929,12 @@
   {
     "name": "Dock view",
     "slug": "dock-view",
-    "group": "Place",
+    "group": "Layout and navigation",
+    "icon": {
+      "path": "M1.5 2.5h13v11h-13zM5.5 2.5v11M5.5 9.5h9",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Documents in the middle and tools around them. Drag each one by its tab, and see where it will land before you let go.",
     "classes": [
       {
@@ -4649,7 +5015,12 @@
   {
     "name": "Title bar",
     "slug": "title-bar",
-    "group": "Place",
+    "group": "Layout and navigation",
+    "icon": {
+      "path": "M1.5 2.5h13v11h-13zM1.5 6h13M9.5 4.2h.1M12 4.2h.1",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "A window title that belongs to the app. The system still moves the window with it, and the app has room for its own controls.",
     "classes": [
       {
@@ -4685,7 +5056,12 @@
   {
     "name": "Windows",
     "slug": "windows",
-    "group": "Place",
+    "group": "Layout and navigation",
+    "icon": {
+      "path": "M1.5 2.5h9v7h-9zM1.5 5h9M12.5 6h2v7.5h-9v-2",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "A note, a tool or a question: each is a Window. The app shows it on the screen or in an area of another window, and it can move between them while it is open.",
     "classes": [
       {
@@ -4770,7 +5146,12 @@
   {
     "name": "Window area",
     "slug": "window-area",
-    "group": "Place",
+    "group": "Layout and navigation",
+    "icon": {
+      "path": "M1.5 2.5h13v11h-13zM4 5h5v3.5H4zM7 8.5V11h5V7H9",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "A place with windows inside. People can move, resize, minimize and restore them, and they always stay inside.",
     "classes": [
       {
@@ -4807,7 +5188,12 @@
   {
     "name": "Menu bar",
     "slug": "menu-bar",
-    "group": "Place",
+    "group": "Layout and navigation",
+    "icon": {
+      "path": "M1.5 2.5h13v11h-13zM1.5 6h13M3.5 4.2h1.7M7 4.2h1.7M5 6v4.5h5V6",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "The menus of an app, side by side. On macOS they are in the menu bar of the system.",
     "classes": [
       {
@@ -4852,7 +5238,12 @@
   {
     "name": "Tool bar",
     "slug": "tool-bar",
-    "group": "Place",
+    "group": "Layout and navigation",
+    "icon": {
+      "path": "M13.3 4.6l-2 2-1.9-1.9 2-2A3.4 3.4 0 0 0 7 7l-4.2 4.2a1.4 1.4 0 0 0 2 2L9 9a3.4 3.4 0 0 0 4.3-4.4",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "The commands of a view, side by side. What does not fit goes into a menu at the end, the least important first.",
     "classes": [
       {
@@ -4884,7 +5275,12 @@
   {
     "name": "Navigation list",
     "slug": "navigation-list",
-    "group": "Place",
+    "group": "Layout and navigation",
+    "icon": {
+      "path": "M2 3h12v10H2zM6.2 3v10",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "The places in an app, one of them open. Where there is little room, it can show only the icons.",
     "classes": [
       {
@@ -4965,7 +5361,12 @@
   {
     "name": "Breadcrumb",
     "slug": "breadcrumb",
-    "group": "Place",
+    "group": "Layout and navigation",
+    "icon": {
+      "path": "M1.5 5l3 3-3 3M6.5 5l3 3-3 3M11.5 5l3 3-3 3",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Shows the way to where you are. Click a part to go there. In a narrow window the middle moves into a menu.",
     "classes": [
       {
@@ -5022,7 +5423,12 @@
   {
     "name": "Tab view",
     "slug": "tab-view",
-    "group": "Place",
+    "group": "Layout and navigation",
+    "icon": {
+      "path": "M1.5 13.5v-11h5v3h8v8zM6.5 2.5h4v3",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Documents side by side, one of them open. Tabs that do not fit are in the list at the end.",
     "classes": [
       {
@@ -5091,7 +5497,12 @@
   {
     "name": "Status bar",
     "slug": "status-bar",
-    "group": "Place",
+    "group": "Layout and navigation",
+    "icon": {
+      "path": "M1.5 2.5h13v11h-13zM1.5 10h13M3.5 11.8H6M11.5 11.8h1",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "The bottom line of a window: what is going on, what was measured, and what the keys do right now.",
     "classes": [
       {
@@ -5132,7 +5543,12 @@
   {
     "name": "Scroll area",
     "slug": "scroll-area",
-    "group": "Place",
+    "group": "Layout and navigation",
+    "icon": {
+      "path": "M1.5 2.5h13v11h-13zM12 5v3.5M4 5.5h5M4 8h5M4 10.5h3",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Shows part of something larger. It follows the wheel, a finger and the keys, and the bar shows where you are.",
     "classes": [
       {
@@ -5191,7 +5607,12 @@
   {
     "name": "Tooltip",
     "slug": "tooltip",
-    "group": "Above",
+    "group": "Dialogs and popups",
+    "icon": {
+      "path": "M8 2.2a5.8 5.8 0 1 1 0 11.6A5.8 5.8 0 0 1 8 2.2M6.3 6.5a1.75 1.75 0 1 1 2.6 1.5c-.6.35-.9.7-.9 1.3M8 11.2h.01",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Explains something when the pointer rests on it or the keyboard reaches it. The app should make sense without it.",
     "classes": [],
     "code": "internal static class TooltipSample\n{\n    public static Visual Create() => new HStack(\n        new Button(\"Sync\").Tooltip(\"Gets what others have changed\"),\n        Button.IconOnly(new Command(\"Settings\", static () => { })\n        {\n            Icon = Icons.Settings,\n        })).Spacing(8);\n}",
@@ -5205,7 +5626,12 @@
   {
     "name": "Popup",
     "slug": "popup",
-    "group": "Above",
+    "group": "Dialogs and popups",
+    "icon": {
+      "path": "M9 2.5h4.5V7M13.2 2.8 7.5 8.5M11.5 9.3v4.2h-9v-9h4.2",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Shows anything at a place in the window. Click outside it or press Esc to close it.",
     "classes": [
       {
@@ -5246,7 +5672,12 @@
   {
     "name": "Command palette",
     "slug": "command-palette",
-    "group": "Above",
+    "group": "Dialogs and popups",
+    "icon": {
+      "path": "M2 2.5h12v4H2zM4 4.5h3M3.5 9.5h9M3.5 12.5h6",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Finds any command of the app by part of its name. Recently used ones come first.",
     "classes": [
       {
@@ -5287,7 +5718,12 @@
   {
     "name": "Dialog",
     "slug": "dialog",
-    "group": "Above",
+    "group": "Dialogs and popups",
+    "icon": {
+      "path": "M1.5 3h13v10h-13zM4 6h6M9.5 10.3H12",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "A question that needs an answer before the work goes on. Its buttons are verbs, never Yes and No.",
     "classes": [
       {
@@ -5315,7 +5751,12 @@
   {
     "name": "Toast",
     "slug": "toast",
-    "group": "Above",
+    "group": "Dialogs and popups",
+    "icon": {
+      "path": "M4 11V7a4 4 0 0 1 8 0v4l1.2 1H2.8zM6.9 14h2.2",
+      "grid": 16,
+      "line": 1.4
+    },
     "summary": "Says that something has happened, then goes away by itself. What people must know belongs in the window.",
     "classes": [
       {

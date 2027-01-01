@@ -28,14 +28,14 @@ internal static class ShowPages
             Sample = ("ImageSample.cs", ImageSample.Create),
             Guide = Guide.Images,
         },
-        new("SVG", Group, Icons.Brush, "A drawing from an SVG file. It is made of shapes and not of pixels, so it stays sharp at any size.")
+        new("SVG", Group, PageIcons.Curve, "A drawing from an SVG file. It is made of shapes and not of pixels, so it stays sharp at any size.")
         {
             Stage = SvgPage.CreateStage,
             Examples = SvgPage.Examples,
             Sample = ("SvgSample.cs", SvgSample.Create),
             Guide = Guide.Images,
         },
-        new("Lamp", Group, Icons.Power, "A small light with a word for the state, so it never relies on color alone.")
+        new("Lamp", Group, PageIcons.Lamp, "A small light with a word for the state, so it never relies on color alone.")
         {
             Stage = static () =>
             {
@@ -54,7 +54,7 @@ internal static class ShowPages
             Sample = ("LampSample.cs", LampSample.Create),
             Guide = Guide.Gauges,
         },
-        new("Paragraph", Group, Icons.Text, "Text to read, with parts that look different: bold, struck through, code, a color, a link. It wraps as one text.")
+        new("Paragraph", Group, PageIcons.Paragraph, "Text to read, with parts that look different: bold, struck through, code, a color, a link. It wraps as one text.")
         {
             Stage = static () =>
             {
@@ -83,7 +83,7 @@ internal static class ShowPages
             Keys = [("Tab", "Goes from link to link, and to a text that can be selected"), ("Enter, Space", "Opens the link"), ("Shift+arrows", "Selects"), ("Shift+Home, End", "Selects to the start or the end of the line"), ("Esc", "Selects nothing")],
             Guide = Guide.Text,
         },
-        new("Text selection area", Group, Icons.Text, "Lets people select across all the text inside it, as in a browser, and copy it.")
+        new("Text selection area", Group, PageIcons.TextCursor, "Lets people select across all the text inside it, as in a browser, and copy it.")
         {
             Stage = static () =>
             {
@@ -220,13 +220,13 @@ internal static class ShowPages
             Sample = ("GaugeSample.cs", GaugeSample.Create),
             Guide = Guide.Gauges,
         },
-        new("Progress bar", Group, Icons.Download, "Shows how far along something is, or that it is working when nobody knows how far. Choose one of the looks, or make your own.")
+        new("Progress bar", Group, PageIcons.ProgressBar, "Shows how far along something is, or that it is working when nobody knows how far. Choose one of the looks, or make your own.")
         {
             Stage = ProgressBarPage.CreateStage,
             Sample = ("ProgressBarSample.cs", ProgressBarSample.Create),
             Guide = Guide.Gauges,
         },
-        new("Task list", Group, Icons.List, "Shows the long-running work of an app, with its progress and a button to cancel it. In a window without this list, each task shows a message in the corner.")
+        new("Task list", Group, Icons.Checklist, "Shows the long-running work of an app, with its progress and a button to cancel it. In a window without this list, each task shows a message in the corner.")
         {
             Examples =
             [
@@ -263,7 +263,7 @@ internal static class ShowPages
             Sample = ("ScopeSample.cs", ScopeSample.Create),
             Guide = Guide.LiveValues,
         },
-        new("Sparkline", Group, Icons.ChartLine, "A small curve in a line of text or in a row. Is it quiet, busy or rising?")
+        new("Sparkline", Group, PageIcons.Sparkline, "A small curve in a line of text or in a row. Is it quiet, busy or rising?")
         {
             Stage = static () =>
             {
@@ -284,7 +284,7 @@ internal static class ShowPages
             Sample = ("SparklineSample.cs", SparklineSample.Create),
             Guide = Guide.LiveValues,
         },
-        new("Spinner", Group, Icons.Sync, "Something is going on, and it will not take long. It appears only when an answer takes longer than a quarter of a second, so quick work does not flash. Choose one of the looks, or make your own.")
+        new("Spinner", Group, PageIcons.Spinner, "Something is going on, and it will not take long. It appears only when an answer takes longer than a quarter of a second, so quick work does not flash. Choose one of the looks, or make your own.")
         {
             Stage = SpinnerPage.CreateStage,
             Sample = ("SpinnerSample.cs", SpinnerSample.Create),

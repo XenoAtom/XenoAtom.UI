@@ -26,13 +26,20 @@ internal sealed class ImageCache
 
     // The one that was used last is the first.
     private readonly LinkedList<Entry> _order = new();
-    private readonly SemaphoreSlim _gate = new(Math.Clamp(Environment.ProcessorCount / 2, 1, 4));
+    private readonly SemaphoreSlim _gate;
 
     // What was read before this look is too old: the app has read the file again, or the file has gone. It counts as long as something loads.
     private readonly Dictionary<string, long> _tooOld = new(StringComparer.Ordinal);
     private int _loading;
     private long _byteCount;
     private long _lastLook;
+
+    /// <summary>Creates a cache that is empty.</summary>
+    /// <param name="isInOrder">
+    /// Whether one file loads after the other, for a test that compares pictures. Otherwise two images of one file load at the same time, and it depends on the
+    /// computer whether the small one gets the pixels of the large one.
+    /// </param>
+    public ImageCache(bool isInOrder = false) => _gate = new SemaphoreSlim(isInOrder ? 1 : Math.Clamp(Environment.ProcessorCount / 2, 1, 4));
 
     /// <summary>For a test: holds each answer until this task has ended, just before the image gets it. So the test decides what happens first.</summary>
     internal Func<string, Task>? Answering { get; set; }

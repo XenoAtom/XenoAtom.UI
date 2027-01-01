@@ -1,0 +1,53 @@
+﻿Window "Household 2026"
+  TitleBar
+    Text "Household 2026"
+    Group "Sheets"
+      TabList
+        Tab "Budget", 1 of 3 (Selected)
+        Tab "Loan", 2 of 3
+        Tab "Weather", 3 of 3
+      Button "New sheet"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  ToolBar "Tools"
+    Button "Undo" (Disabled)
+    Button "Redo" (Disabled)
+    Separator
+    ComboBox "How numbers are written" = "General" (Collapsed)
+    Button "Fewer decimals"
+    Button "More decimals"
+    Separator
+    ToggleButton "Bold" = off
+    Button "Text color"
+    Button "Cell color"
+    Button "Lines"
+    Separator
+    ToggleButton "Align at the start" = off
+    ToggleButton "Center" = off
+    ToggleButton "Align at the end" = off
+    ToggleButton "Wrap long texts" = off
+    ToggleButton "Merge cells" = off (Disabled)
+    Separator
+    Button "Sum"
+    ToggleButton "Keep titles in view" = on
+    Separator
+    ToggleButton "Show sums and chart" = on
+    Button "Run a command"
+  TextBox "Name of the cells" = "N9"
+  TextBox "Formula" = "=SUM(B5:M5)-SUM(B6:M6"
+    ScrollArea
+  Grid "Cells", 1000000 items help "Press Esc and then Tab to leave the cells"
+    ScrollArea
+      Row, 9 of 1000000
+        Cell "N9" = "", 14 of 1000
+      TextBox "N9" = "=SUM(B5:M5)-SUM(B6:M6" (Focused)
+        ScrollArea
+      ScrollBar = 0 in 0..23999280
+      ScrollBar = 1 in 0..90667
+  ScrollArea "Selection"
+    Text "N9"
+    Text "Empty"
+    Text "Select several cells to see their sum, their average and a chart."
+  Group
+    Status "Writing"

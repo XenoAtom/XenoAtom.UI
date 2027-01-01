@@ -1,0 +1,400 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Input;
+
+namespace XenoAtom.UI.Controls;
+
+public partial class CellGrid
+{
+    // What was cut, and what the clipboard got for it. Another text there ends it.
+    private (CellMark Place, string Text)? _cut;
+
+    /// <summary>
+    /// Gets or sets what takes back the changes of the user with Ctrl+Z. Without one these keys do nothing in the grid, and go to the app, which can have a history of its own for its document.
+    /// </summary>
+    [Bindable]
+    public partial CellHistory? History { get; set; }
+
+    /// <summary>Empties the selected cells.</summary>
+    /// <returns>Whether it is done. It is not when the source refuses it, for which the grid shows a hint.</returns>
+    public bool Clear()
+    {
+        VerifyAccess();
+        using var untracked = Run.Untracked();
+        return !Selection.IsEmpty && EndEdit(keeps: true) && Write(new CellChange(Source, CellChangeKind.Clear, GetVisible(Selection.Span), static _ => ""), selected: null);
+    }
+
+    /// <summary>Goes on with the range that was selected last over a larger one, as the handle at its corner does: numbers with the same step count on, and all else is repeated.</summary>
+    /// <param name="target">The larger range. It has all cells of the selected one, and goes beyond it in one direction only.</param>
+    /// <returns>Whether it is done. It is not when the source refuses it, for which the grid shows a hint.</returns>
+    /// <exception cref="ArgumentException">It is no such range.</exception>
+    public bool Fill(CellRange target) => Fill(target, turnsSeries: false);
+
+    /// <summary>Moves the range that was selected last, or copies it.</summary>
+    /// <param name="target">Where its first cell goes.</param>
+    /// <param name="copies">Whether the cells keep their values.</param>
+    /// <returns>Whether it is done. It is not when there is no room, or when the source refuses it, for which the grid shows a hint.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">There is no such cell.</exception>
+    public bool MoveTo(CellPosition target, bool copies)
+    {
+        VerifyAccess();
+        using var untracked = Run.Untracked();
+        ArgumentOutOfRangeException.ThrowIfNegative(target.Row, nameof(target));
+        ArgumentOutOfRangeException.ThrowIfNegative(target.Column, nameof(target));
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(target.Row, Source.Rows.Count, nameof(target));
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(target.Column, Source.Columns.Count, nameof(target));
+        return Selection.Last is { IsEmpty: false } origin && EndEdit(keeps: true) && Move(Source, origin, target, copies);
+    }
+
+    /// <summary>
+    /// Copies the selected cells, and remembers them: the next <see cref="PasteAsync"/> of this grid moves them. Until then nothing changes, and a dashed frame shows them. Escape, a change of the cells and
+    /// another text in the clipboard end it.
+    /// </summary>
+    /// <param name="cancellationToken">Ends the wait.</param>
+    /// <returns>Whether they are in the clipboard. Only one range can be cut, and only one in which somebody can write.</returns>
+    /// <exception cref="InvalidOperationException">The task fails with it when the system refuses, for example because another program holds the clipboard.</exception>
+    /// <exception cref="OperationCanceledException">The task ends with it when the wait has ended, or the application.</exception>
+    public async Task<bool> CutAsync(CancellationToken cancellationToken = default)
+    {
+        VerifyAccess();
+        if (SystemWindow?.Application?.Clipboard is not { } clipboard || CreateCut() is not { } data)
+        {
+            return false;
+        }
+
+        await clipboard.SetAsync(data, cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
+    /// <summary>
+    /// Writes the clipboard into the cells: one value into all selected ones, and a block of them from the first selected cell on. A block that fits several times into the selected range is repeated. What
+    /// was cut in this grid is moved.
+    /// </summary>
+    /// <param name="cancellationToken">Ends the wait.</param>
+    /// <returns>Whether it is done. It is not when the clipboard has nothing for the source, when there is no room, or when the source refuses it, for which the grid shows a hint.</returns>
+    /// <exception cref="InvalidOperationException">The task fails with it when the system refuses, for example because another program holds the clipboard.</exception>
+    /// <exception cref="OperationCanceledException">The task ends with it when the wait has ended, or the application.</exception>
+    public async Task<bool> PasteAsync(CancellationToken cancellationToken = default)
+    {
+        VerifyAccess();
+        if (SystemWindow?.Application?.Clipboard is not { } clipboard || Selection.Last.IsEmpty || !EndEdit(keeps: true))
+        {
+            return false;
+        }
+
+        // Where it goes is known now. The clipboard can need a while.
+        var (source, place) = (Source, new CellPlace(Source, Selection.Last));
+        var ranges = Selection.Ranges.ToArray();
+        var formats = new Dictionary<string, ReadOnlyMemory<byte>>();
+        foreach (var format in source.PasteFormats)
+        {
+            if (await clipboard.GetAsync(format, cancellationToken).ConfigureAwait(true) is { } bytes)
+            {
+                formats[format] = bytes;
+            }
+        }
+
+        var text = await clipboard.GetTextAsync(cancellationToken).ConfigureAwait(true);
+        return SystemWindow is not null && ReferenceEquals(source, Source) && place.IsUntouched && Paste(source, place.Range, ranges, text, ClipboardData.Create(text, formats));
+    }
+
+    private bool Paste(CellSource source, CellRange selected, CellRange[] ranges, string? text, ClipboardData data)
+    {
+        using var untracked = Run.Untracked();
+        if (_cut is { } cut && cut.Text == text && cut.Place is { IsUntouched: true, Range: { IsEmpty: false } origin })
+        {
+            return Move(cut.Place.Source, origin, selected.Start, copies: false);
+        }
+
+        EndCut();
+        if (string.IsNullOrEmpty(text) && data.Formats.Count == 0)
+        {
+            return false;
+        }
+
+        var lines = TabText.Parse(text ?? "");
+        var (height, width) = (lines.Count, lines.Max(static line => line.Count));
+        if (height == 1 && width == 1)
+        {
+            var value = lines[0][0];
+            return Write(new CellChange(source, CellChangeKind.Paste, GetVisible(ranges), _ => value) { Clipboard = data, OriginFinder = static _ => default(CellPosition) }, selected: null);
+        }
+
+        // As often as it fits into what is selected. Otherwise once, from the first cell on.
+        var (rows, columns) = (source.Rows, source.Columns);
+        var (isOpenDown, isOpenAcross) = (selected.RowCount == CellRange.ToEnd, selected.ColumnCount == CellRange.ToEnd);
+        selected = selected.Clamp(rows, columns);
+        var (selectedRows, selectedColumns) = (new CellLineMap(rows, selected.Row, selected.RowEnd).Count, new CellLineMap(columns, selected.Column, selected.ColumnEnd).Count);
+        var isRepeated = ranges.Length == 1 && !isOpenDown && !isOpenAcross && selectedRows % height == 0 && selectedColumns % width == 0;
+        var (rowCount, columnCount) = isRepeated ? (selectedRows, selectedColumns) : (height, width);
+        if (Take(rows, selected.Row, rowCount) is not { } downMap || Take(columns, selected.Column, columnCount) is not { } acrossMap)
+        {
+            Refuse(new CellAddress(source, selected.Start), UIStrings.Of(this).NoRoomForCells(height, width));
+            return false;
+        }
+
+        var change = new CellChange(source, CellChangeKind.Paste, CellLineMap.Cross(downMap, acrossMap), cell =>
+        {
+            var line = lines[downMap.Find(cell.Row) % height];
+            return acrossMap.Find(cell.Column) % width is var at && at < line.Count ? line[at] : "";
+        }) { Clipboard = data, OriginFinder = cell => new CellPosition(downMap.Find(cell.Row) % height, acrossMap.Find(cell.Column) % width) };
+        return Write(change, CellRange.FromEnds(downMap.Runs[0].First, acrossMap.Runs[0].First, downMap.Runs[^1].End, acrossMap.Runs[^1].End));
+    }
+
+    private bool Move(CellSource from, CellRange origin, CellPosition target, bool copies)
+    {
+        var to = Source;
+        var there = origin.Clamp(from.Rows, from.Columns);
+        var (rowCount, columnCount) = (origin.IsWholeColumns ? CellRange.ToEnd : there.RowCount, origin.IsWholeRows ? CellRange.ToEnd : there.ColumnCount);
+        target = new CellPosition(origin.IsWholeColumns ? 0 : target.Row, origin.IsWholeRows ? 0 : target.Column);
+        var range = new CellRange(target.Row, target.Column, rowCount, columnCount);
+        if (there.IsEmpty || (ReferenceEquals(from, to) && origin.Start == target))
+        {
+            return false;
+        }
+
+        if ((rowCount != CellRange.ToEnd && range.RowEnd > to.Rows.Count) || (columnCount != CellRange.ToEnd && range.ColumnEnd > to.Columns.Count))
+        {
+            Refuse(new CellAddress(to, target), UIStrings.Of(this).NoRoomForCells(there.RowCount, there.ColumnCount));
+            return false;
+        }
+
+        // Only what is not empty is kept. The rest becomes empty.
+        var texts = new Dictionary<CellPosition, string>();
+        foreach (var cell in new CellChange(from, CellChangeKind.Clear, [origin], static _ => "").Cells)
+        {
+            if (!from.Rows.IsHidden(cell.Row) && !from.Columns.IsHidden(cell.Column))
+            {
+                texts[new CellPosition(cell.Row - origin.Row + target.Row, cell.Column - origin.Column + target.Column)] = from.GetEditText(cell) ?? "";
+            }
+        }
+
+        var change = new CellChange(to, CellChangeKind.Move, GetVisible([range]), cell => texts.GetValueOrDefault(cell, "")) { Origin = origin, OriginSource = from, KeepsOrigin = copies };
+        return Write(change, range);
+    }
+
+    private bool Fill(CellRange target, bool turnsSeries)
+    {
+        VerifyAccess();
+        using var untracked = Run.Untracked();
+        var source = Source;
+        var seed = Selection.Last.Clamp(source.Rows, source.Columns);
+        target = target.Clamp(source.Rows, source.Columns);
+        var (isSameRows, isSameColumns) = ((seed.Row, seed.RowEnd) == (target.Row, target.RowEnd), (seed.Column, seed.ColumnEnd) == (target.Column, target.ColumnEnd));
+        if (seed.IsEmpty || !target.Contains(seed) || isSameRows == isSameColumns || (isSameColumns ? target.Row < seed.Row && target.RowEnd > seed.RowEnd : target.Column < seed.Column && target.ColumnEnd > seed.ColumnEnd))
+        {
+            throw new ArgumentException($"{target} does not go on from {seed} in one direction.", nameof(target));
+        }
+
+        return EndEdit(keeps: true) && Fill(seed, target, turnsSeries);
+    }
+
+    private bool Fill(CellRange seed, CellRange target, bool turnsSeries)
+    {
+        var source = Source;
+        var direction = target.RowEnd > seed.RowEnd ? CellDirection.Down : target.Row < seed.Row ? CellDirection.Up : target.ColumnEnd > seed.ColumnEnd ? CellDirection.End : CellDirection.Start;
+        var rest = direction switch
+        {
+            CellDirection.Down => CellRange.FromEnds(seed.RowEnd, seed.Column, target.RowEnd, seed.ColumnEnd),
+            CellDirection.Up => CellRange.FromEnds(target.Row, seed.Column, seed.Row, seed.ColumnEnd),
+            CellDirection.End => CellRange.FromEnds(seed.Row, seed.ColumnEnd, seed.RowEnd, target.ColumnEnd),
+            _ => CellRange.FromEnds(seed.Row, target.Column, seed.RowEnd, seed.Column),
+        };
+        if (CellSelection.CountVisible(rest, source.Rows, source.Columns) > MostCopied || CellSelection.CountVisible(seed, source.Rows, source.Columns) > MostCopied)
+        {
+            Refuse(new CellAddress(source, seed.Start), UIStrings.Of(this).TooManyCells);
+            return false;
+        }
+
+        var fill = new CellFill(source, seed, rest, direction, turnsSeries, System.Globalization.CultureInfo.CurrentCulture);
+        return !fill.IsEmpty && Write(new CellChange(source, CellChangeKind.Fill, fill.Targets, fill.GetValue) { Origin = seed, OriginSource = source, KeepsOrigin = true, Direction = direction, IsSeries = fill.IsSeries, OriginFinder = fill.GetOrigin }, target);
+    }
+
+    /// <summary>Goes on with the first row or column of what is selected over the rest of it. From one row alone it takes the one before it.</summary>
+    private bool FillSelected(bool isDown)
+    {
+        var source = Source;
+        var range = Selection.Last.Clamp(source.Rows, source.Columns);
+        if (range.IsEmpty)
+        {
+            return false;
+        }
+
+        var (lines, axis) = isDown ? (new CellLineMap(source.Rows, range.Row, range.RowEnd), source.Rows) : (new CellLineMap(source.Columns, range.Column, range.ColumnEnd), source.Columns);
+        if (lines.Count == 0)
+        {
+            return false;
+        }
+
+        var first = lines.Runs[0].First;
+        var seed = lines.Count > 1 ? first : GetNext(axis, first, -1);
+        return seed + 1 < (isDown ? range.RowEnd : range.ColumnEnd) && (isDown
+            ? Fill(CellRange.FromEnds(seed, range.Column, seed + 1, range.ColumnEnd), CellRange.FromEnds(seed, range.Column, range.RowEnd, range.ColumnEnd), turnsSeries: false)
+            : Fill(CellRange.FromEnds(range.Row, seed, range.RowEnd, seed + 1), CellRange.FromEnds(range.Row, seed, range.RowEnd, range.ColumnEnd), turnsSeries: false));
+    }
+
+    private bool WriteValue(CellSource source, CellPosition cell, CellRange[] targets, object? value)
+        => Write(new CellChange(source, CellChangeKind.Edit, targets is [{ IsOneCell: true }] ? targets : GetVisible(source, targets), _ => value) { Origin = new CellRange(cell), OriginSource = source, KeepsOrigin = true }, selected: null);
+
+    /// <summary>Writes a text into the active cell without a field, for an agent or a screen reader.</summary>
+    internal bool WriteActive(string text) => EndEdit(keeps: true) && CanEditActive() && Selection.Active is { } active && WriteValue(Source, active, [new CellRange(active)], text);
+
+    /// <summary>Gives a change to the source, after a look at each cell.</summary>
+    /// <param name="change">The change.</param>
+    /// <param name="selected">What is selected then, or <see langword="null"/> when it stays as it is.</param>
+    private bool Write(CellChange change, CellRange? selected)
+    {
+        var source = change.Source;
+        var words = UIStrings.Of(this);
+        if (source.Merges is { } merges)
+        {
+            foreach (var target in change.Targets)
+            {
+                if (change.Kind is CellChangeKind.Paste or CellChangeKind.Fill or CellChangeKind.Move && merges.IsCutBy(target))
+                {
+                    Refuse(new CellAddress(source, target.Start), words.MergedCellsInTheWay);
+                    return false;
+                }
+            }
+        }
+
+        var (count, first) = (0L, (CellPosition?)null);
+        foreach (var cell in change.Cells)
+        {
+            first ??= cell;
+            if (++count > MostCopied)
+            {
+                Refuse(new CellAddress(source, cell), words.TooManyCells);
+                return false;
+            }
+
+            if (!source.CanWrite(cell))
+            {
+                return RefuseLocked(source, cell);
+            }
+        }
+
+        foreach (var cell in change.GetEmptied())
+        {
+            first ??= cell;
+            if (!change.OriginSource!.CanWrite(cell))
+            {
+                return RefuseLocked(change.OriginSource, cell);
+            }
+        }
+
+        if (first is not { } begin)
+        {
+            // All of it is empty already.
+            return true;
+        }
+
+        EndCut();
+        if ((History is { } history ? history.Write(change) : change.Apply()) is { } error)
+        {
+            Refuse(new CellAddress(source, begin), error);
+            return false;
+        }
+
+        if (selected is { } range && ReferenceEquals(source, Source))
+        {
+            Selection.Replace(range, range.Start);
+        }
+
+        return true;
+
+        bool RefuseLocked(CellSource sheet, CellPosition cell)
+        {
+            Refuse(new CellAddress(sheet, cell), words.CellIsLocked(ReferenceEquals(sheet, Source) ? GetCellName(cell) : $"{cell.Row + 1}, {cell.Column + 1}"));
+            return false;
+        }
+    }
+
+    private void Restore(bool isUndone)
+    {
+        if (History is { } history && EndEdit(keeps: true) && (isUndone ? history.Undo() : history.Redo()) is { } change && ReferenceEquals(change.Source, Source) && change.Targets is [var range, ..])
+        {
+            // Everybody sees what has changed.
+            EndCut();
+            foreach (var other in change.Targets)
+            {
+                range = CellRange.FromEnds(Math.Min(range.Row, other.Row), Math.Min(range.Column, other.Column), Math.Max(range.RowEnd, other.RowEnd), Math.Max(range.ColumnEnd, other.ColumnEnd));
+            }
+
+            Selection.Replace(range, null);
+            Reveal(range.Start);
+        }
+    }
+
+    private ClipboardData? CreateCut()
+    {
+        if (Selection.Ranges is not [var range] || !CanEditActive() || CreateCopy() is not { } copy)
+        {
+            return null;
+        }
+
+        Raise(CopyingEvent, copy);
+        if (copy.IsHandled || copy.Data.Text is not { } text)
+        {
+            return null;
+        }
+
+        EndCut();
+        _cut = (new CellMark(Source, range, ThemeColor.Accent) { IsDashed = true }, text);
+        CutMark = _cut.Value.Place;
+        return copy.Data;
+    }
+
+    private bool EndCut()
+    {
+        var hadCut = _cut is not null;
+        (_cut, CutMark) = (null, null);
+        return hadCut;
+    }
+
+    /// <summary>Like a handler of an event: nobody waits for the end.</summary>
+    private async void PasteByKey()
+    {
+        try
+        {
+            _ = await PasteAsync();
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or OperationCanceledException)
+        {
+            // The system does not give it, for example because another program holds the clipboard, or the application ends.
+        }
+    }
+
+    private List<CellRange> GetVisible(ReadOnlySpan<CellRange> ranges) => GetVisible(Source, ranges);
+
+    /// <summary>Gets the parts of some ranges without hidden rows and columns.</summary>
+    private static List<CellRange> GetVisible(CellSource source, ReadOnlySpan<CellRange> ranges)
+    {
+        var (rows, columns, found) = (source.Rows, source.Columns, new List<CellRange>());
+        foreach (var range in ranges)
+        {
+            var there = range.Clamp(rows, columns);
+            var (down, across) = (new CellLineMap(rows, there.Row, there.RowEnd), new CellLineMap(columns, there.Column, there.ColumnEnd));
+            if (down.Count == there.RowCount && across.Count == there.ColumnCount)
+            {
+                found.Add(range);
+            }
+            else
+            {
+                found.AddRange(CellLineMap.Cross(down, across));
+            }
+        }
+
+        return found;
+    }
+
+    /// <summary>Gets so many lines from one on, without the hidden ones, or <see langword="null"/> when there are not enough.</summary>
+    private static CellLineMap? Take(CellAxis axis, int first, int count)
+    {
+        var last = axis.CountVisibleBefore(first) + count - 1;
+        return last < axis.VisibleCount ? new CellLineMap(axis, first, axis.GetVisible(last) + 1) : null;
+    }
+}

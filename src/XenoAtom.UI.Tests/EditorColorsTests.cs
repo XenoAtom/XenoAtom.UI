@@ -251,6 +251,8 @@ public sealed class EditorColorsTests
         }
 
         Assert.AreEqual(ThemeColor.OkInk, CodeInks.Get(ThemeColor.Parse("#FFFFFF"), ThemeColor.OkInk, Theme.Marcato, ThemeColor.Plate));
+        // A theme role, such as a formula reference's frame, already has a high-contrast color.
+        Assert.AreEqual(ThemeColor.Chart1, CodeInks.Get(ThemeColor.Chart1, ThemeColor.Inherited, Theme.Marcato, ThemeColor.Plate));
     }
 
     [TestMethod]

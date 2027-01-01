@@ -27,5 +27,10 @@ internal static class CodeInks
     /// <param name="theme">The theme.</param>
     /// <param name="ground">What is behind the text.</param>
     public static ThemeColor Get(ThemeColor wanted, ThemeColor usual, Theme theme, ThemeColor ground)
-        => wanted.IsInherited || theme.Mode == ThemeMode.HighContrast ? usual : wanted.Role == ColorRole.None ? ThemeColors.GetReadable(theme[wanted], theme[ground]) : wanted;
+        => wanted.Role switch
+        {
+            ColorRole.Inherited => usual,
+            ColorRole.None => theme.Mode == ThemeMode.HighContrast ? usual : ThemeColors.GetReadable(theme[wanted], theme[ground]),
+            _ => wanted,
+        };
 }

@@ -181,6 +181,74 @@ To add another format to the clipboard, or to refuse, handle `Copying`:
 grid.Copying += (_, e) => e.IsHandled = e.Ranges.Count > 1;
 ```
 
+## Let the user write
+
+Say with `CanWrite` which cells can change, and take the text in `SetText`. It returns `null`, or what is wrong, which the grid shows at the cell:
+
+```csharp
+var budget = new CellGrid(new Costs(rain)) { Name = "Costs", History = new CellHistory() };
+
+sealed class Costs(double[,] costs) : CellSource(
+    new CellAxis(costs.GetLength(0), 26), new CellAxis(costs.GetLength(1), 90))
+{
+    public override void Show(CellPosition cell, in CellWriter writer)
+        => writer.Text(GetText(cell), new CellTextStyle { Align = TextAlign.End });
+
+    public override string GetText(CellPosition cell)
+        => costs[cell.Row, cell.Column].ToString("N2");
+
+    public override bool CanWrite(CellPosition cell) => cell.Column > 0;
+
+    public override string? SetText(CellPosition cell, string text)
+    {
+        if (!double.TryParse(text.Length == 0 ? "0" : text, out var value))
+        {
+            return "Write a number, such as 12.5.";
+        }
+
+        costs[cell.Row, cell.Column] = value;
+        return null;
+    }
+}
+```
+
+That is all for what the users of a spreadsheet know:
+
+- **Write:** a letter begins a new value, and <kbd>F2</kbd> or a double-click goes on with the old one. <kbd>Enter</kbd> and <kbd>Tab</kbd> write it and go on.
+- **Empty:** <kbd>Del</kbd> empties the selected cells.
+- **Fill:** the handle at the corner of the selection repeats its cells, or counts on from numbers.
+- **Move:** the frame of the selection carries its cells, and copies them with <kbd>Ctrl</kbd>.
+- **Cut and paste:** also from and to other programs.
+- **Undo:** with a `CellHistory`, <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes back each of these as one step.
+
+<kbd>Tab</kbd> goes to the next cell, so somebody without a mouse leaves the grid with <kbd>Esc</kbd> and then <kbd>Tab</kbd>. Set `AcceptsTab` to `false` in a form.
+
+`GetEditText` gives the text to write on with when it is not the one that is shown, such as a formula.
+
+For a document with more than texts, override `Write` in the place of `SetText`. It gets everything that the user does at once as one `CellChange`, and does all of it or nothing.
+
+### A bar above the sheet
+
+`EditBar` is a text area that shows the text of the active cell. The user can write in the bar or in the cell, and both show the same text:
+
+```csharp
+var bar = new TextArea { Name = "Cell", MinRows = 1, MaxRows = 4 };
+grid.EditBar = bar;
+```
+
+### Your own editor
+
+`CreateEditor` makes what the user writes with. Derive from `CellTextEditor` for a text with rules, or from `CellEditor` for another control. An editor with `TakesCells` gets the cells that the user clicks, as a formula does.
+
+## Mark cells
+
+`Marks` are colored frames above the cells. They stay with their cells when rows are inserted:
+
+```csharp
+var months = new CellRange(row: 0, column: 1, rowCount: 5, columnCount: 3);
+grid.Marks.Add(new CellMark(grid.Source, months, ThemeColor.Ok) { HasGround = true });
+```
+
 ## Switch between sheets
 
 One grid can show one sheet after another. `GetView` tells what is selected and how far it is scrolled, and `SetView` brings it back:
