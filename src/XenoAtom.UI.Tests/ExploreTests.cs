@@ -15,6 +15,8 @@ namespace XenoAtom.UI.Tests;
 [TestClass]
 public sealed class ExploreTests
 {
+    public TestContext TestContext { get; set; } = null!;
+
     [TestMethod]
     public void AnExceptionAfterThreeClicks_IsFoundWithThreeActions()
     {
@@ -54,6 +56,36 @@ public sealed class ExploreTests
             },
             seed: 1,
             actions: 20);
+    }
+
+    [TestMethod]
+    public void AReportOfABackgroundTask_IsNoFrameWithoutAReason()
+    {
+        var (text, begun, told) = (new State<string>("One"), new SemaphoreSlim(0), new SemaphoreSlim(0));
+        using var app = new TestApplication(() => new Window("Test") { Content = new VStack(new TextBlock(() => text.Value), new TaskList()) });
+        var explorer = new Explorer(app, new UpdateCheck(app.Inspector), looksAtFocus: false);
+        app.Run(() => BackgroundTask.Start(app.Window, "Copy", async task =>
+        {
+            await begun.WaitAsync(task.CancellationToken);
+            task.Report(.5);
+            told.Release();
+            await Task.Delay(Timeout.Infinite, task.CancellationToken);
+        }));
+        explorer.VerifyRest();
+
+        // The thread of the work tells it between an action and the look whether the application is quiet.
+        var frames = app.FrameCount;
+        begun.Release();
+        Assert.IsTrue(told.Wait(TimeSpan.FromSeconds(30), TestContext.CancellationToken));
+        explorer.VerifyRest();
+        Assert.IsGreaterThan(frames, app.FrameCount);
+
+        // Without such work, nobody can have a reason.
+        app.Run(static () => Application.Current.BackgroundTasks[0].Cancel());
+        app.WaitUntil(static () => Application.Current.BackgroundTasks.All(static task => task.State == BackgroundTaskState.Canceled));
+        explorer.VerifyRest();
+        text.Value = "Two";
+        Assert.ThrowsExactly<TestFailedException>(explorer.VerifyRest);
     }
 
     [TestMethod]

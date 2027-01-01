@@ -9,6 +9,7 @@ using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
+using XenoAtom.UI.Tasks;
 
 namespace XenoAtom.UI.Testing;
 
@@ -414,11 +415,13 @@ internal sealed class Explorer(TestApplication app, UpdateCheck updates, bool lo
     }
 
     /// <summary>An application that rests shows no frame.</summary>
-    private void VerifyRest()
+    internal void VerifyRest()
     {
+        // Work on a thread of its own tells how far it is whenever it likes.
+        var hasWork = app.Application.Tasks is TaskBoard tasks && tasks.All.Any(static task => task.IsWorking);
         var frames = app.FrameCount;
         app.Turn();
-        if (app.FrameCount != frames)
+        if (app.FrameCount != frames && !hasWork)
         {
             throw new TestFailedException("The application draws again although nothing has happened.");
         }
