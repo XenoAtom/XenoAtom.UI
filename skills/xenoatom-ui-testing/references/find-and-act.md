@@ -1,0 +1,52 @@
+# Find and act
+
+```csharp
+var save = app.Find(Role.Button, "Save");               // role and name, as a screen reader
+var host = app.Find("host");                             // Visual.Id
+var editor = app.Find<CodeEditor>();                     // by type. editor.Visual is the control
+var failed = app.Find(Role.Status, static node => node.Value == "failed");
+var row = app.Find(Role.ListItem, "Berlin");
+row.Find(Role.Button, "Remove").Click();                 // inside
+var all = app.FindAll(Role.ListItem);                    // in the order of the window
+var isOpen = app.Exists(Role.Dialog);
+```
+
+A node looks again each time you use it, so keep it and ask it after a click. Print `app.GetTree()` to see roles and names.
+
+| Control | `Role` |
+| :--- | :--- |
+| `TextBlock` | `Text` |
+| `TextArea`, `CodeEditor` | `TextBox` |
+| `ListView` and its rows | `List`, `ListItem` |
+| `DataGrid`, its rows, its titles | `Grid`, `Row`, `ColumnHeader` |
+| `TreeView` and its rows | `Tree`, `TreeItem` |
+| A toast, a `Lamp`, a `StatusItem` | `Status` |
+| `Button`, `TextBox`, `SearchBox`, `NumberBox`, `PasswordBox`, `CheckBox`, `Switch`, `RadioButton`, `Slider`, `Tab`, `MenuItem`, `Dialog`, `Link`, `Meter` | The same name |
+
+| As | Methods |
+| :--- | :--- |
+| A mouse | `Click`, `DoubleClick`, `RightClick`, `Hover`, `DragTo(node)`, `Wheel(x, y)` of a node |
+| A mouse in parts | `app.PointerDown()`, `node.Hover(place)`, `node.HoverText(index)`, `app.PointerUp()`, `app.HoldKeys(KeyModifiers.Shift)` |
+| A keyboard, where the focus is | `app.Type("text")`, `app.PressKey(Key.Down, KeyModifiers.Shift)`, `node.Focus()` |
+| A screen reader | `Press`, `Fill`, `Toggle`, `Select`, `Increase`, `Decrease`, `Expand`, `Collapse`, `ShowMenu`, `GoToItem(index)` |
+
+- `Click` scrolls the node into view, and fails when a person could not click there: covered, cut off, behind a dialog.
+- Commands have no node of their own: press their keys, or click their button or menu item.
+- Read: `Name`, `Value`, `Error`, `Help`, `IsEnabled`, `IsChecked`, `IsSelected`, `IsFocused`, `Bounds`.
+
+## Menus, lists, grids
+
+```csharp
+row.RightClick();
+app.Find(Role.MenuItem, "Delete").Click();
+
+app.Find(Role.List, "People").GoToItem(4000);            // rows that are scrolled away have no node before
+app.Find(Role.ColumnHeader, "Title").Click();            // sorts
+Assert.AreEqual("Dune, 412, No", app.FindAll(Role.Row, static r => r.Name is not null)[0].Name);
+
+var sheet = app.Find(Role.Grid, "Budget");               // a CellGrid has no nodes for its cells
+Assert.AreEqual("1,200", sheet.GetCellText(row: 6, column: 1));
+sheet.GoToCell(row: 6, column: 1);
+```
+
+`app.Window.Commands` and your model are normal objects: a test can also check them directly.

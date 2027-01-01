@@ -13,6 +13,7 @@ State<int> count = new(0);
 Command open = null!, save = null!, undo = null!, redo = null!;
 ApplicationInfo info = null!;
 FileList files = null!;
+TestApplication app = null!;
 Task SaveAsync() => Task.CompletedTask;
 Window CreateWindow() => new("");
 
@@ -248,3 +249,57 @@ string path = "";
 LogDocument log = null!;
 Command build = null!;
 State<int> errors = new(0);
+
+// only for: skills/xenoatom-ui-design/references/good-look.md
+Visual places = null!;
+Visual details = null!;
+
+// only for: skills/xenoatom-ui-design/references/own-controls.md
+Person person = new();
+sealed partial class Person { [Bindable] public partial string Name { get; set; } = ""; }
+
+// only for: skills/xenoatom-ui-design/references/example-control.md
+State<int> stars = new(3);
+
+// only for: skills/xenoatom-ui-design/references/canvas.md
+State<string> selected = new("");
+Stack<RectF64> undo = new();
+Canvas sketch = null!;
+
+// only for: skills/xenoatom-ui-design/references/motion.md
+State<bool> isWide = new(true);
+State<bool> isOld = new(true);
+TextBlock status = null!;
+
+// only for: skills/xenoatom-ui-design/references/scenes-3d.md
+SceneView<Color> view = null!;
+State<double> yaw = new(0);
+
+// only for: skills/xenoatom-ui-publish/references/crashes.md
+void Log(Exception error) { }
+
+// only for: skills/xenoatom-ui-publish/references/languages.md
+State<double> size = new(0);
+static class Texts { public static string Files => "Files"; public static string Save => "Save"; }
+
+// only for: skills/xenoatom-ui-publish/references/security.md
+string fileName = "";
+
+// only for: skills/xenoatom-ui-testing/SKILL.md
+sealed class SettingsView : Component { protected override Visual Build() => ""; }
+
+// only for: skills/xenoatom-ui-testing/references/find-and-act.md
+TestNode row = null!;
+
+// only for: skills/xenoatom-ui-testing/references/time-and-work.md
+sealed class CityView(Func<Task<string>> load) : Component { protected override Visual Build() => load().Status.ToString(); }
+
+// only for: skills/xenoatom-ui-testing/references/own-controls.md
+sealed partial class Knob : Visual { [Bindable] public partial int Value { get; set; } [RoutedEvent] public partial event EventHandler<RoutedEventArgs>? Turned; }
+
+// only for: skills/xenoatom-ui-testing/references/explore.md
+Window CreateWindow(FakeServer server) => new($"{server}");
+sealed class FakeServer { }
+
+// only for: skills/xenoatom-ui-testing/references/measure.md
+object? model = null;
