@@ -27,6 +27,13 @@ public abstract partial class DataGridColumn
     public partial string? Title { get; set; }
 
     /// <summary>
+    /// Gets or sets a title for this column and those beside it, or <see langword="null"/>. Columns beside each other with the same one have it once, above their own titles. When somebody brings
+    /// another column between them, each part has it.
+    /// </summary>
+    [Bindable]
+    public partial string? Group { get; set; }
+
+    /// <summary>
     /// Gets or sets how wide the column is. By default <see cref="Track.Auto"/>: as wide as the widest of the first cells, and never less than its title. It grows when a value in view changes or
     /// an item comes, and not when somebody scrolls to a wider one. A <see cref="Track.Share"/> takes what the others leave. When the user changes the width, it becomes <see cref="Track.Fixed"/>.
     /// They cannot change one that follows a function.

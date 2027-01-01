@@ -13,7 +13,8 @@ namespace XenoAtom.UI.Controls;
 /// <param name="Width">How wide it is.</param>
 /// <param name="Align">Where its content stands. The cells take it from here: each of them would have to follow the column otherwise.</param>
 /// <param name="IsByContent">Whether its content says how wide it is.</param>
-internal readonly record struct ColumnPlace(DataGridColumn Column, double Left, double Width, TextAlign Align, bool IsByContent)
+/// <param name="Group">The title that it has together with others, or <see langword="null"/>.</param>
+internal readonly record struct ColumnPlace(DataGridColumn Column, double Left, double Width, TextAlign Align, bool IsByContent, string? Group)
 {
     public double Right => Left + Width;
 
@@ -50,6 +51,9 @@ internal sealed class ColumnPlaces(ColumnPlace[] items, int frozen, int frozenAt
     public int ScrolledEnd => items.Length - frozenAtEnd;
 
     public double Width => width;
+
+    /// <summary>Gets whether some of the columns have a common title.</summary>
+    public bool HasGroups { get; } = Array.Exists(items, static item => item.Group is not null);
 
     public double Scale => scale;
 
@@ -159,6 +163,9 @@ internal sealed class ColumnSet(DataGridColumn[] columns, ColumnSet.Wish[] decla
     // Where the others are scrolled there has to be some room for them.
     private const double RoomToScroll = 80;
 
+    // The title that each one has together with others. A change of it makes a new set, as one of a width does.
+    private readonly string?[] _groups = Array.ConvertAll(columns, static column => column.Group is { Length: > 0 } group ? group : null);
+
     // A scroll viewer asks for the width with and without a bar.
     private (ColumnPlaces? First, ColumnPlaces? Second) _last;
 
@@ -254,7 +261,7 @@ internal sealed class ColumnSet(DataGridColumn[] columns, ColumnSet.Wish[] decla
         {
             if (isThere[i])
             {
-                places[place++] = new ColumnPlace(columns[i], left, widths[i], declared[i].Align, declared[i].IsByContent);
+                places[place++] = new ColumnPlace(columns[i], left, widths[i], declared[i].Align, declared[i].IsByContent, _groups[i]);
                 left += widths[i];
                 stay = i < frozen ? place : stay;
                 stayAtEnd += i >= widths.Length - frozenAtEnd ? 1 : 0;

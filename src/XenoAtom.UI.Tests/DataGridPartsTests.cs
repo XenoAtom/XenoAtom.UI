@@ -188,6 +188,87 @@ public sealed class DataGridPartsTests
             ],
         }).Verify();
 
+    [TestMethod]
+    public void AGroup_HasOneTitleAboveItsColumns()
+    {
+        var (grid, _) = Create();
+        grid.FrozenColumns = 1;
+        using var app = Show(grid);
+        var before = Title(app, "Rent");
+        app.Run(() => (grid.Columns[1].Group, grid.Columns[2].Group, grid.Columns[4].Group) = ("Home", "Home", "Fun"));
+        app.Turn();
+        Assert.AreEqual(new RectF64(before.Left, before.Top, before.Left + 240, before.Bottom), Place("Home"));
+
+        // The titles are below it, also where there is none.
+        Assert.AreEqual(before.Bottom, Title(app, "Rent").Top);
+        Assert.AreEqual(before.Bottom, Title(app, "Month").Top);
+
+        // It keeps its place among the columns, and ends where another one comes between.
+        app.Run(() => grid.ScrollPart.ScrollTo(new PointF64(100, 0), Motion.None));
+        app.Turn();
+        Assert.AreEqual(before.Left - 100, Place("Home").Left, .01);
+        app.Run(() => grid.ScrollPart.ScrollTo(default, Motion.None));
+        app.Run(() => grid.Columns.Move(3, 2));
+        app.Turn();
+        Assert.AreEqual(2, GetGroups().Count(static title => title.Text == "Home"));
+        app.Run(() => grid.Columns[2].Group = "Home");
+        app.Turn();
+        Assert.AreEqual(1, GetGroups().Count(static title => title.Text == "Home"));
+        Assert.AreEqual(360, Place("Home").Width, .01);
+
+        // One that stays and one that is scrolled are not beside each other for long.
+        app.Run(() => grid.Columns[0].Group = "Home");
+        app.Turn();
+        Assert.AreEqual(2, GetGroups().Count(static title => title.Text == "Home"));
+        app.Run(() =>
+        {
+            foreach (var column in grid.Columns)
+            {
+                column.Group = null;
+            }
+        });
+        app.Turn();
+        Assert.AreEqual(before, Title(app, "Rent"));
+        Assert.IsEmpty(GetGroups());
+
+        DataGridGroupTitle[] GetGroups() => [.. app.FindAll<DataGridGroupTitle>().Select(static found => found.Visual).Where(static title => title.IsVisible)];
+
+        RectF64 Place(string text)
+        {
+            var title = GetGroups().Single(title => title.Text == text);
+            return RectF64.FromSize(title.GetPositionInWindow().X, title.GetPositionInWindow().Y, title.Size.Width, title.Size.Height);
+        }
+    }
+
+    [TestMethod]
+    public void GroupsAndColumnsAtTheEnd_LookRight() => StateSheet.Capture(
+        static () =>
+        {
+            var (grid, _) = Create();
+            (grid.FrozenColumns, grid.FrozenColumnsAtEnd) = (1, 1);
+            (grid.Columns[1].Group, grid.Columns[2].Group) = ("Every month", "Every month");
+            (grid.Columns[3].Group, grid.Columns[4].Group) = ("Sometimes", "Sometimes");
+            (grid.Width, grid.Height) = (460, 210);
+            return grid;
+        },
+        new StateSheetOptions
+        {
+            Skins = [Skin.Default, new DraftSkin()],
+            Densities = [Density.Regular],
+            States =
+            [
+                ControlState.Normal,
+                new("Scrolled, with filters", static (app, node) =>
+                {
+                    var grid = (DataGrid<Month, string>)app.Inspector.GetVisual(node.Target)!;
+                    grid.ShowsFilters = true;
+                    grid.ScrollPart.ScrollTo(new PointF64(170, 0), Motion.None);
+                }),
+                new("From right to left", static (app, _) => app.Window.FlowDirection = FlowDirection.RightToLeft),
+                ControlState.Disabled,
+            ],
+        }).Verify();
+
     private static (DataGrid<Month, string> Grid, BindableList<Month> Items) Create()
     {
         var items = new BindableList<Month>(

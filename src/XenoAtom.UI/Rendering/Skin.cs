@@ -131,6 +131,11 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<DataGridTitle> GetDataGridTitle(DataGridTitle title) => TimbreDataGridTitle.Default;
 
+    /// <summary>Gets what draws the common title of several columns in a grid.</summary>
+    /// <param name="title">The title.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<DataGridGroupTitle> GetDataGridGroupTitle(DataGridGroupTitle title) => TimbreDataGridGroupTitle.Default;
+
     /// <summary>Gets what draws the header of a group in a list.</summary>
     /// <param name="header">The header.</param>
     /// <returns>The renderer.</returns>

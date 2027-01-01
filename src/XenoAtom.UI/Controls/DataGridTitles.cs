@@ -15,6 +15,9 @@ internal sealed partial class DataGridTitles : Visual
     // The parts of each column, in the order of the columns.
     private readonly List<Part> _parts = [];
 
+    // The common titles of columns. Those after the first ones are hidden and wait.
+    private readonly List<DataGridGroupTitle> _groups = [];
+
     // Hidden parts that the next columns get, so that nothing is made while somebody scrolls to the side.
     private readonly List<Part> _free = [];
 
@@ -107,7 +110,48 @@ internal sealed partial class DataGridTitles : Visual
             _free.RemoveAt(i);
         }
 
+        UpdateGroups(places, first, end, firstHere, endHere);
         SortParts(places);
+    }
+
+    /// <summary>Makes the common titles of columns near the viewport. Each one has the room of all its columns, also of those further away, so its text does not move.</summary>
+    private void UpdateGroups(ColumnPlaces places, int first, int end, int firstHere, int endHere)
+    {
+        var items = places.Items;
+        var count = 0;
+        for (var i = first; i < end && places.HasGroups; i++)
+        {
+            if (items[i].Group is not { } text)
+            {
+                continue;
+            }
+
+            var start = i;
+            while (start > firstHere && items[start - 1].Group == text)
+            {
+                start--;
+            }
+
+            while (i + 1 < endHere && items[i + 1].Group == text)
+            {
+                i++;
+            }
+
+            if (count == _groups.Count)
+            {
+                _groups.Add(new DataGridGroupTitle());
+                _hasNewParts = true;
+                AddChild(_groups[count]);
+            }
+
+            var title = _groups[count++];
+            (title.Text, title.Place, title.IsVisible) = (text, (items[start].Left, items[i].Right), true);
+        }
+
+        for (; count < _groups.Count; count++)
+        {
+            _groups[count].IsVisible = false;
+        }
     }
 
     /// <summary>Shows where a title goes when the hand lets it go.</summary>
@@ -155,6 +199,12 @@ internal sealed partial class DataGridTitles : Visual
         var places = Columns.Places;
 
         // Fields far to the side are not made, and the header has the same height without them.
+        var group = places is { HasGroups: true } ? context.Sizes.Row : 0;
+        foreach (var common in _groups)
+        {
+            group = Math.Max(group, context.Measure(common, LayoutConstraints.Unbounded).Natural.Height);
+        }
+
         var (title, filter) = (0d, HasFilters() ? context.Sizes.Control + FilterGap : 0);
         foreach (var part in _parts)
         {
@@ -167,7 +217,7 @@ internal sealed partial class DataGridTitles : Visual
             }
         }
 
-        return new SizeHints(context.RoundUp(new SizeF64(places?.GetWidth(_part) ?? 0, title + filter)));
+        return new SizeHints(context.RoundUp(new SizeF64(places?.GetWidth(_part) ?? 0, group + title + filter)));
     }
 
     /// <inheritdoc/>
@@ -179,7 +229,18 @@ internal sealed partial class DataGridTitles : Visual
             return;
         }
 
-        var (start, height, title) = (places.GetLeft(_part), context.Bounds.Height, 0d);
+        var (start, height, group, title) = (places.GetLeft(_part), context.Bounds.Height, places.HasGroups ? Scope!.Sizes.Row : 0, 0d);
+        foreach (var common in _groups)
+        {
+            group = Math.Max(group, context.Measure(common, LayoutConstraints.Unbounded).Natural.Height);
+        }
+
+        foreach (var common in _groups)
+        {
+            var (left, right) = common.Place;
+            context.Arrange(common, RectF64.FromSize(left - start, 0, right - left, group), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        }
+
         foreach (var part in _parts)
         {
             title = Math.Max(title, context.Measure(part.Title, LayoutConstraints.Unbounded).Natural.Height);
@@ -197,9 +258,9 @@ internal sealed partial class DataGridTitles : Visual
             left -= start;
             part.Arrange(
                 context,
-                RectF64.FromSize(left, 0, width, title),
-                RectF64.FromSize(left + width - Math.Min(width, DataGridSeam.Thickness), 0, Math.Min(width, DataGridSeam.Thickness), title),
-                RectF64.FromSize(left + FilterSide, title, Math.Max(0, width - (2 * FilterSide)), Math.Max(0, height - title - FilterGap)));
+                RectF64.FromSize(left, group, width, title),
+                RectF64.FromSize(left + width - Math.Min(width, DataGridSeam.Thickness), group, Math.Min(width, DataGridSeam.Thickness), title),
+                RectF64.FromSize(left + FilterSide, group + title, Math.Max(0, width - (2 * FilterSide)), Math.Max(0, height - group - title - FilterGap)));
         }
     }
 
@@ -269,6 +330,7 @@ internal sealed partial class DataGridTitles : Visual
         }
 
         _hasNewParts = false;
+        _order.AddRange(_groups);
         foreach (var part in _parts)
         {
             _order.Add(part.Title);
