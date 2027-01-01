@@ -2,7 +2,7 @@
   <Import Project="..\Library.props" />
 
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
+    <OutputType>WinExe</OutputType>
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>xenoatom-ui-inspector</ToolCommandName>
     <Description>A window that shows an application of XenoAtom.UI while it runs: its tree, its properties, its frames and what has caused them. XenoAtom.UI.Mcp.Tool starts it with "inspect".</Description>

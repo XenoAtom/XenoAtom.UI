@@ -10,6 +10,7 @@ namespace XenoAtom.UI.Sdl.Checks;
 /// <summary>The program of the package XenoAtom.UI.Gallery: it gives the terminal back when its window is open, and says what is wrong before that.</summary>
 internal static class GalleryToolChecks
 {
+    private const string Word = "word";
     private static readonly TimeSpan s_limit = TimeSpan.FromSeconds(30);
 
     public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("gallery-tool", GivesTheTerminalBack)];
@@ -35,7 +36,8 @@ internal static class GalleryToolChecks
             // dnx runs it with dotnet, and "dotnet tool install" makes a program of it.
             StartsApart(new ProcessStartInfo("dotnet", [library, "--agent", .. arguments]), folder);
             StartsApart(new ProcessStartInfo(Path.ChangeExtension(library, OperatingSystem.IsWindows() ? ".exe" : null), ["--agent", .. arguments]), folder);
-            NobodyListensByDefault(new ProcessStartInfo("dotnet", [library, "--wait", .. arguments]), folder);
+            NobodyListensByDefault(new ProcessStartInfo("dotnet", [library, $"--starter={Word}", .. arguments]), folder);
+            EndsWithTheFirstProcess(new ProcessStartInfo("dotnet", [library, $"--starter={Word}", .. arguments]));
         }
         finally
         {
@@ -61,7 +63,7 @@ internal static class GalleryToolChecks
         start.Environment[RunningApp.FolderVariable] = folder;
         var (exitCode, error) = Run(start);
         CheckRun.AreEqual(0, exitCode);
-        CheckRun.IsTrue(!error.Contains("window of the gallery", StringComparison.Ordinal));
+        CheckRun.AreEqual("", string.Join('\n', error.Split('\n').Where(static line => line.Trim().Length == 32)));
 
         // The first process has ended, and the window is that of another one.
         using var gallery = Process.GetProcessById(RunningApp.Find(folder).Single().ProcessId);
@@ -70,10 +72,11 @@ internal static class GalleryToolChecks
         CheckRun.IsTrue(gallery.WaitForExit(s_limit));
     }
 
+    /// <summary>Plays the first of the two processes.</summary>
     private static void NobodyListensByDefault(ProcessStartInfo start, string folder)
     {
         start.Environment[RunningApp.FolderVariable] = folder;
-        start.Environment["XENOATOM_UI_GALLERY_STARTER"] = "1";
+        start.RedirectStandardInput = true;
         start.RedirectStandardError = true;
         using var gallery = Process.Start(start)!;
         try
@@ -82,7 +85,7 @@ internal static class GalleryToolChecks
             {
                 while (await gallery.StandardError.ReadLineAsync() is { } line)
                 {
-                    if (line == "The window of the gallery is open.")
+                    if (line == Word)
                     {
                         return true;
                     }
@@ -92,12 +95,28 @@ internal static class GalleryToolChecks
             });
             CheckRun.IsTrue(open.Wait(s_limit) && open.Result);
             CheckRun.AreEqual(0, RunningApp.Find(folder).Count);
+
+            // From now on the first one may end.
+            gallery.StandardInput.Close();
+            CheckRun.IsTrue(!gallery.WaitForExit(300));
         }
         finally
         {
             gallery.Kill();
             gallery.WaitForExit();
         }
+    }
+
+    /// <summary>After Ctrl+C in the terminal, no window opens that nobody waits for.</summary>
+    private static void EndsWithTheFirstProcess(ProcessStartInfo start)
+    {
+        start.RedirectStandardInput = true;
+        start.RedirectStandardError = true;
+        using var gallery = Process.Start(start)!;
+        gallery.StandardInput.Close();
+        var error = gallery.StandardError.ReadToEndAsync();
+        CheckRun.IsTrue(gallery.WaitForExit(s_limit));
+        CheckRun.IsTrue(!error.Result.Contains(Word, StringComparison.Ordinal));
     }
 
     private static (int ExitCode, string Error) Run(ProcessStartInfo start)

@@ -51,6 +51,9 @@ internal sealed record GalleryOptions
     /// <summary>Gets whether the package keeps the terminal until the window closes.</summary>
     public bool Waits { get; init; }
 
+    /// <summary>Gets the word of the process that has started the package once more, or <see langword="null"/>.</summary>
+    public string? Starter { get; init; }
+
     /// <summary>Creates the command line.</summary>
     /// <param name="action">What to do with the options.</param>
     /// <param name="tool">The name of the command of the package, which has more options, or <see langword="null"/>.</param>
@@ -87,17 +90,18 @@ internal sealed record GalleryOptions
             { "text=", "Sets the text size in {PERCENT} (50..300).", (int v) => options = options with { TextSize = v }, Validate.Range(50, 300) },
             { "skin=", $"Sets the skin ({EnumNames<SkinChoice>()}).", v => options = options with { Skin = ParseEnum<SkinChoice>(v) }, EnumValidator<SkinChoice>(), false },
             { "speed=", "Sets animation speed in {PERCENT} (5..400).", (int v) => options = options with { Speed = v }, Validate.Range(5, 400) },
-            { "still", "Disables control animations.", _ => options = options with { MovesControls = false } },
-            { "softscroll", "Enables smooth scrolling for wheel and keyboard.", _ => options = options with { HasSoftScrolling = true } },
+            { "still", "Disables control animations.", v => options = options with { MovesControls = v is null } },
+            { "softscroll", "Enables smooth scrolling for wheel and keyboard.", v => options = options with { HasSoftScrolling = v is not null } },
             { "motion=", $"Sets motion preference ({EnumNames<MotionChoice>()}).", v => options = options with { Motion = ParseEnum<MotionChoice>(v) }, EnumValidator<MotionChoice>(), false },
-            { "rtl", "Uses right-to-left layout.", _ => options = options with { IsRightToLeft = true } },
+            { "rtl", "Uses right-to-left layout.", v => options = options with { IsRightToLeft = v is not null } },
             { "frame=", "Sets the window frame (Content, System).", v => options = options with { Frame = ParseEnum<WindowFrameKind>(v) }, Validate.That<string>(v => TryRead<WindowFrameKind>(v, out var frame) && frame != WindowFrameKind.None, "The frame must be Content or System."), false },
-            { "software", "Draws with the CPU.", _ => options = options with { IsSoftware = true } },
+            { "software", "Draws with the CPU.", v => options = options with { IsSoftware = v is not null } },
         };
         if (tool is not null)
         {
-            app.Add("agent", "Lets an agent on this computer see and use the gallery, with XenoAtom.UI.Mcp.Tool.", _ => options = options with { HasAgent = true });
-            app.Add("wait", "Keeps the terminal until the window closes.", _ => options = options with { Waits = true });
+            app.Add("agent", "Lets an agent on this computer see and use the gallery, with XenoAtom.UI.Mcp.Tool.", v => options = options with { HasAgent = v is not null });
+            app.Add("wait", "Keeps the terminal until the window closes.", v => options = options with { Waits = v is not null });
+            app.Add("starter=", "The first of the two processes of the package.", v => options = options with { Starter = v }, true);
             app.Add(new VersionOption());
         }
 

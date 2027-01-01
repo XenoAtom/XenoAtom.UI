@@ -49,7 +49,7 @@ Why the method is as it is:
 `dnx XenoAtom.UI.Gallery` opens the gallery. `src/XenoAtom.UI.Gallery` has a start of its own and compiles the sources of `samples/Gallery`.
 
 - [x] The package with its readme, icon, description and notices. `dotnet pack src/XenoAtom.UI.slnx` makes it and the other 11 packages, and no more.
-- [x] **The terminal is free when the window is open.** `dnx` waits for its tool, so the tool starts itself once more with `StartDetached` and ends after the first picture. What the second process writes before that goes to the terminal, and its exit code is the one of the first.
+- [x] **The terminal is free when the window is open.** `dnx` waits for its tool, so the tool starts itself once more with `StartDetached` and ends after the first picture. What the second process writes before that goes to the terminal, and its exit code is the one of the first. `src/ToolStart.cs` does it, for the inspector too: `dnx XenoAtom.UI.Mcp.Tool inspect` had the same problem.
 - [x] `--wait` keeps the terminal, and `--agent` starts the endpoint for an agent.
 - [x] The package from a local folder, started with `dnx` outside of the repository: on Linux with X11 and Wayland in a window, and on a Mac without one. An agent has visited all 81 pages over `XenoAtom.UI.Mcp.Tool`, and no exception and no warning came.
 - [x] The check `gallery-tool` of `XenoAtom.UI.Sdl.Checks`, which the CI job `windows` runs: the start with `dotnet` and as a program, a wrong option, no display, and that nobody listens without `--agent`. So CI needs no step of its own.
@@ -61,9 +61,10 @@ Why the method is as it is:
 ### Decisions
 
 - **A project of its own in `src`.** The sample stays the simple program that the docs show. It also publishes as a native program, which a tool cannot do at the same time.
-- **Gives the terminal back on each system.** A person types a command to see a window, and wants to go on. Ctrl+C before the window ends both processes; after it, the gallery is an app like any other, and lives on when the terminal closes.
+- **Gives the terminal back on each system.** A person types a command to see a window, and wants to go on. Ctrl+C before the window ends both processes, because the second one ends when its standard input does; after it, the gallery is an app like any other, and lives on when the terminal closes.
 - **The second process starts in the folder of the user.** On Windows nobody could delete the folder of the terminal otherwise.
 - **`--agent` is an option, and off.** With it, each program of the same user can control the gallery. It shows no data of the user, but nobody should listen without being asked.
+- **An agent that starts it with `app_start` keeps the process:** it reads the output and ends it, so nothing starts twice.
 - **One package for all systems.** One for each system would make the download smaller, but would be seven packages to publish.
 
 ### Size
@@ -79,3 +80,16 @@ Why the method is as it is:
 `src/Tool.targets` removes them, so the package of the inspector also went from 52.0 MB to 39.2 MB. The pictures stay: they are what the pages show.
 
 An app that does not use this has no byte more: nothing of it is in a library.
+
+## 4. The review
+
+By astra, on 2027-01-01. It reproduced most of its 11 findings. All are repaired, each with a test or a check where a machine without Windows can run one:
+
+- [x] `--agent-`, which turns the option off, turned it on. The other options without a value had the same mistake.
+- [x] Ctrl+C right after the start could leave a gallery behind. Now the second process notices that the first one is gone.
+- [x] `app_start` with `offline` opened a real window.
+- [x] A line of a driver without an end, or one with the same text, hid the message that the window is open. Now the message is a random word on a line of its own.
+- [x] An error while the window itself opens was an unhandled exception.
+- [x] `--` at the end of the command line broke the second start, and a variable of the environment reached the browser. Neither is used now.
+- [x] `ParentConsole` also gives back the handle of the standard input, and a second call of `Desktop.UseParentConsole()` does nothing. Its docs say that it replaces a writer of `Console.SetOut`, and that Ctrl+C in the moment of a write ends the app. Nobody can prevent this on Windows. Read only, not run there.
+- [ ] `--agent=false` turns the option on, and `--page-` ends with an unhandled exception. Both are faults of XenoAtom.CommandLine, which ignores the value of an option that has none, and gives an option with a value none. They are repaired there, in a commit that waits for its next version.

@@ -3,44 +3,30 @@
 // See license.txt file in the project root for full license information.
 
 using Gallery.Shell;
-using GalleryTool;
 using XenoAtom.UI;
 using XenoAtom.UI.AccessKit;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Mcp;
 using XenoAtom.UI.Sdl;
+using XenoAtom.UI.Tools;
 
 Desktop.UseParentConsole();
 
 var commandApp = GalleryOptions.CreateCommandApp(
-    options => options.Waits ? ValueTask.FromResult(Show(options)) : new ValueTask<int>(DetachedStart.RunAsync(args)),
+    options => options.Waits || options.Starter is not null || ToolStart.IsStartedByAgent ? ValueTask.FromResult(Show(options)) : new ValueTask<int>(ToolStart.RunApartAsync(args)),
     "xenoatom-ui-gallery");
 return await commandApp.RunAsync(args).ConfigureAwait(false);
 
 int Show(GalleryOptions options)
 {
     var info = new ApplicationInfo { AppId = "io.xenoatom.ui.samples.gallery", Name = "Gallery" };
-    var hasWindow = false;
-    try
+    return ToolStart.Run(options.Starter, (options.IsSoftware ? Desktop.Software : Desktop.Default).WithScreenReaders(), info, () =>
     {
-        Application.Run((options.IsSoftware ? Desktop.Software : Desktop.Default).WithScreenReaders(), info, () =>
+        if (options.HasAgent)
         {
-            if (options.HasAgent)
-            {
-                McpEndpoint.Start(Application.Current);
-            }
+            McpEndpoint.Start(Application.Current);
+        }
 
-            var window = MainWindow.Create(GallerySettings.Read(args, options));
-            DetachedStart.TellWhenOpen(Application.Current, window);
-            hasWindow = true;
-            return window;
-        });
-        return 0;
-    }
-    catch (SdlException exception) when (!hasWindow)
-    {
-        // Such as a terminal on a computer without a display.
-        Console.Error.WriteLine($"No window can open here: {exception.Message}");
-        return 1;
-    }
+        return MainWindow.Create(GallerySettings.Read(args, options));
+    });
 }
