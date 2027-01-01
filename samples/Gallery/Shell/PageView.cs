@@ -33,7 +33,8 @@ internal static class PageView
 
         if (page.Stage is { } createStage)
         {
-            main.Add(CreateStage(createStage()));
+            var stage = CreateStage(createStage());
+            main.Add(page.StartsWithSample ? Section("Try its properties", null, stage) : stage);
         }
 
         var sections = Sections([.. page.Examples.Select(static example => Section(example.Title, example.Text, example.Create()))]);

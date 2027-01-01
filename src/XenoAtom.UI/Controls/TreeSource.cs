@@ -283,6 +283,12 @@ internal sealed class TreeSource<T, TKey>(TreeItems<T> roots, Func<T, TreeItems<
         return spot.Branch.FindOpen(spot.Child)?.Items ?? getChildren(GetItem(spot));
     }
 
+    /// <summary>Gets what is in an item, or for -1 those that are in no other one.</summary>
+    public TreeItems<T> GetItemsIn(int parent) => parent < 0 ? roots : GetItems(parent);
+
+    /// <summary>Gets whether the levels show only some of their items, or in another order than their lists.</summary>
+    public bool HasQuery => !_query.IsEmpty;
+
     /// <summary>Gets why a row has no item, or <see langword="null"/> when it is on its way.</summary>
     public Exception? GetError(int index) => Find(index) is var spot && spot.IsFailure ? spot.Branch.Items.Error : spot.Branch.View.HasFailed(spot.Child) ? spot.Branch.Items.Paged?.Error : null;
 

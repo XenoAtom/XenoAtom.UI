@@ -24,4 +24,7 @@ public sealed class TreeRename<T>(Func<T, string?> getName, Action<T, string> se
     /// somebody writes at once.
     /// </summary>
     public Func<T, string, int>? GetSelected { get; init; }
+
+    /// <summary>Gets what creates the field for a new name, from the name of the field and with what checks it. Only an app that makes a <see cref="TreeRename{T}"/> needs a text field, so NativeAOT leaves it out of the others.</summary>
+    internal Func<string, State<string>, Func<string, string?>, TextBox> CreateField { get; } = static (name, text, validate) => new TextBox { Name = name }.Text(text).Validate(validate);
 }

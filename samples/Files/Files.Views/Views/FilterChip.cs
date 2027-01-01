@@ -20,21 +20,24 @@ internal sealed class FilterChip : Pressable
 
     /// <summary>Initializes a new instance of the <see cref="FilterChip"/> class.</summary>
     /// <param name="text">What it leaves.</param>
-    /// <param name="hue">Its color, or <see langword="null"/>.</param>
+    /// <param name="type">The type of the files that it leaves, whose sign it shows, or <see langword="null"/>.</param>
     /// <param name="count">How many files it leaves.</param>
     /// <param name="isOn">Whether it is chosen.</param>
     /// <param name="press">Chooses it, or takes the choice back.</param>
-    public FilterChip(string text, ThemeColor? hue, Func<int> count, Func<bool> isOn, Action press)
+    public FilterChip(string text, FileType? type, Func<int> count, Func<bool> isOn, Action press)
     {
-        (_text, Hue, _count, _isOn, _press) = (text, hue, count, isOn, press);
+        (_text, Type, _count, _isOn, _press) = (text, type, count, isOn, press);
         AddChild(Label = new TextBlock(() => $"{text}  {count():N0}") { MaxLines = 1 });
     }
 
     /// <summary>Gets whether it is chosen.</summary>
     public bool IsOn => _isOn();
 
-    /// <summary>Gets its color.</summary>
-    public ThemeColor? Hue { get; }
+    /// <summary>Gets the type of the files that it leaves, or <see langword="null"/>.</summary>
+    public FileType? Type { get; }
+
+    /// <summary>Gets whether it is the one that leaves all files. Nobody has to choose it, so it is quiet while it is on.</summary>
+    public bool LeavesAll { get; init; }
 
     /// <summary>Gets its text.</summary>
     public Visual Label { get; }
@@ -44,11 +47,11 @@ internal sealed class FilterChip : Pressable
     {
         var row = new WrapStack { Spacing = 6, LineSpacing = 6, HorizontalAlignment = HorizontalAlignment.Stretch };
         row.Name = "Filters";
-        row.Add(new FilterChip("All", null, () => view.Summary.Count, () => !view.Filter.HasChoice, () => view.Filter = view.Filter with { Type = null, IsRecent = false, IsLarge = false }));
+        row.Add(new FilterChip("All", null, () => view.Summary.Count, () => !view.Filter.HasChoice, () => view.Filter = view.Filter with { Type = null, IsRecent = false, IsLarge = false }) { LeavesAll = true });
         for (var i = 0; i < FileTypes.Count; i++)
         {
             var type = (FileType)i;
-            row.Add(new FilterChip(FileTypes.GetName(type), FileHues.Get(type), () => view.Summary.GetCount(type), () => view.Filter.Type == type, () => view.Filter = view.Filter with { Type = view.Filter.Type == type ? null : type })
+            row.Add(new FilterChip(FileTypes.GetName(type), type, () => view.Summary.GetCount(type), () => view.Filter.Type == type, () => view.Filter = view.Filter with { Type = view.Filter.Type == type ? null : type })
                 .IsVisible(() => view.Summary.GetCount(type) > 0 || view.Filter.Type == type));
         }
 
@@ -83,54 +86,42 @@ internal sealed class FilterChip : Pressable
 
     private sealed class ChipRenderer : ControlRenderer<FilterChip>
     {
-        private const double Side = 12;
-        private const double Dot = 8;
+        private const double Side = 9;
 
         public static ChipRenderer Default { get; } = new();
 
         public override SizeHints Measure(FilterChip control, MeasureContext context)
         {
-            var label = context.Measure(control.Label, LayoutConstraints.Unbounded, TextKind.Label).Natural;
-            return new SizeHints(context.RoundUp(new SizeF64(label.Width + (2 * Side) + GetDotRoom(control), Math.Max(26, label.Height + 8))));
+            var label = context.Measure(control.Label, LayoutConstraints.Unbounded, TextKind.Body).Natural;
+            return new SizeHints(context.RoundUp(new SizeF64(label.Width + (2 * Side) + GetSignRoom(control, context.Sizes), Math.Max(24, label.Height + 6))));
         }
 
         public override void Arrange(FilterChip control, ArrangeContext context)
-            => context.Arrange(control.Label, new RectF64(Side + GetDotRoom(control), 0, Math.Max(0, context.Bounds.Width - Side), context.Bounds.Height), HorizontalAlignment.Start, VerticalAlignment.Center);
+            => context.Arrange(control.Label, new RectF64(Side + GetSignRoom(control, context.Sizes), 0, Math.Max(0, context.Bounds.Width - Side), context.Bounds.Height), HorizontalAlignment.Start, VerticalAlignment.Center);
 
         public override void Render(FilterChip control, DrawContext context)
         {
-            var (bounds, radius) = (context.Bounds, context.Bounds.Height / 2);
+            var (bounds, radius) = (context.Bounds, context.Theme.Sizes.ControlRadius);
             var isOn = control.IsOn;
-            if (isOn)
+            if (isOn || control.IsHovered)
             {
-                context.Fill(bounds, radius, ThemeColor.Ink);
-            }
-            else if (control.Hue is { } hue)
-            {
-                context.Fill(bounds, radius, context.Theme.GetTint(hue));
-            }
-            else
-            {
-                context.Fill(bounds, radius, ThemeColor.Well);
+                context.Fill(bounds, radius, !isOn ? ThemeColor.Hover : control.LeavesAll ? ThemeColor.Choice : ThemeColor.AccentSoft);
             }
 
-            if (!isOn && (control.IsHovered || context.Theme.Mode == ThemeMode.HighContrast))
+            context.Outline(bounds, radius, 1, isOn && !control.LeavesAll ? ThemeColor.Accent : isOn || control.IsHovered || context.Theme.Mode == ThemeMode.HighContrast ? ThemeColor.LineStrong : ThemeColor.Line);
+            if (control.Type is { } type)
             {
-                context.Outline(bounds, radius, 1, ThemeColor.LineStrong);
+                var sign = context.Sizes.SmallIcon;
+                context.Icon(FileHues.GetIcon(type), RectF64.FromSize(control.IsRightToLeft ? bounds.Width - Side - sign : Side, (bounds.Height - sign) / 2, sign, sign), FileHues.Get(type));
             }
 
-            if (control.Hue is { } dot)
-            {
-                context.Recorder.FillEllipse(RectF64.FromSize(control.IsRightToLeft ? bounds.Width - Side + 1 - Dot : Side - 1, (bounds.Height - Dot) / 2, Dot, Dot), context.GetColor(dot), context.Transform);
-            }
-
-            context.Draw(control.Label, isOn ? ThemeColor.Plate : ThemeColor.Ink);
+            context.Draw(control.Label, isOn ? ThemeColor.Ink : ThemeColor.InkSoft);
             if (control.IsFocused && control.Window is { IsFocusVisible: true })
             {
                 context.FocusRing(bounds, radius);
             }
         }
 
-        private static double GetDotRoom(FilterChip control) => control.Hue is null ? 0 : Dot + 4;
+        private static double GetSignRoom(FilterChip control, ThemeSizes sizes) => control.Type is null ? 0 : sizes.SmallIcon + 5;
     }
 }

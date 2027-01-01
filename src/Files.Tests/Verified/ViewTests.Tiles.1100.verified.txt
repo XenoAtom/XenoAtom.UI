@@ -33,7 +33,6 @@
     Navigation "Way"
       Link "Ada"
       Link "Pictures" (Selected)
-    Text "Pictures"
     Text "19 items   512 MB   newest: Today 12:07"
     Button "New folder" help "New folder"
     Button "Sort: Newest first"
@@ -63,7 +62,7 @@
         ListItem "Machine hall.jpg 239 KB", 10 of 19
         ListItem "Poppy.jpg 239 KB", 11 of 19
         ListItem "Sails at noon.jpg 241 KB", 12 of 19
-        ScrollBar = 0 in 0..1140
+        ScrollBar = 0 in 0..1090
   ScrollArea "Preview"
     Image "Sunrise on a snowy peak."
     Text "First light.jpg"
@@ -79,6 +78,6 @@
     Text "Pictures"
     Text "COLORS IN IT"
     Button "Open"
-    Button "Copy" help "Copy"
-    Button "Copy path" help "Copy path"
-    Button "Move to trash" help "Move to trash"
+    Button "Copy"
+    Button "Copy path"
+    Button "Move to trash"

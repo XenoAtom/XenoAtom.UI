@@ -270,8 +270,16 @@ internal sealed class FindPane : IDisposable
         var tree = Tree = new TreeView<FoundItem, string>(search.Files, static item => item.Key, static item => item is FoundFile file ? file.Lines : null)
         {
             ItemContent = (item, _) => CreateRow(item),
+
+            // A screen reader has the count already, in the text of the item.
+            EndContent = static (item, _) => new TextBlock(() => item.Value is FoundFile file ? $"{file.Count}" : "") { Name = "", Kind = TextKind.Numeric, Color = ThemeColor.InkFaint },
             Name = "What was found",
             ItemText = static item => item is FoundFile file ? VisibleText.Of($"{file.Name}, {(file.Folder.Length > 0 ? $"{file.Folder}, " : "")}{EditorContext.GetCount(file.Count, "match", "matches")}") : VisibleText.OfLines($"{((FoundLine)item).Index + 1}: {((FoundLine)item).Text}"),
+            ItemActions =
+            [
+                new("Replace only here", Icons.Swap, item => ReplaceAsync(GetLines(item))) { ShownWhen = _ => _replaces.Value, CanExecute = _ => CanReplace },
+                new("Take out of the list", Icons.Minus, item => search.TakeOut(GetLines(item).ToHashSet())) { CanExecute = _ => _progress.Value is null },
+            ],
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
         };
@@ -318,7 +326,6 @@ internal sealed class FindPane : IDisposable
         var get = () => item.Value as FoundFile;
         return new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
             .Left(Drawing.ForKind(_context, () => get()?.Kind ?? FileKind.Other).VerticalAlignment(VerticalAlignment.Center))
-            .Right(new TextBlock(() => $"{get()?.Count}") { Kind = TextKind.Numeric, Color = ThemeColor.InkFaint, VerticalAlignment = VerticalAlignment.Center, Margin = new InsetsF64(8, 0, 6, 0) })
             .Center(new VStack(
                 new TextBlock(() => VisibleText.Of(get()?.Name ?? "")) { Kind = TextKind.LabelStrong, Wrapping = TextWrapping.Wrap, MaxLines = 2, Trimming = TextTrimming.End },
                 new TextBlock(() => VisibleText.Of(get()?.Folder ?? "")) { Kind = TextKind.Caption, Color = ThemeColor.InkFaint, MaxLines = 1, Trimming = TextTrimming.Middle }.IsVisible(() => get()?.Folder.Length > 0)) { Margin = new InsetsF64(8, 3, 0, 3), VerticalAlignment = VerticalAlignment.Center })

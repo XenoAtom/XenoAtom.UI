@@ -391,6 +391,6 @@ internal sealed class FilesList : IDisposable
         protected override XenoAtom.UI.SizeHints OnMeasure(XenoAtom.UI.Rendering.MeasureContext context) => new(new SizeF64(112, 100));
 
         protected override void OnRender(XenoAtom.UI.Rendering.DrawContext context)
-            => context.DrawFolder(context.Bounds, FileHues.Get(pane.Current?.Color ?? FolderColor.Blue), null, pane.View.Error is not null ? Icons.Warning : pane.View.Filter is { HasChoice: true } or { Term.Length: > 0 } ? Icons.Search : Icons.Plus);
+            => context.DrawFolder(context.Bounds, FileHues.Get(pane.Current), null, pane.View.Error is not null ? Icons.Warning : pane.View.Filter is { HasChoice: true } or { Term.Length: > 0 } ? Icons.Search : Icons.Plus);
     }
 }

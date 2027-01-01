@@ -215,30 +215,29 @@ internal sealed class ViewOptions
                 context.Outline(bounds, 7, 2, ThemeColor.Accent);
             }
 
-            var left = (bounds.Width - 62) / 2;
+            var (left, ink) = ((bounds.Width - 62) / 2, isOn ? ThemeColor.AccentInk : ThemeColor.InkFaint);
             switch (control.View)
             {
                 case FilesView.Tiles:
                     for (var i = 0; i < 6; i++)
                     {
-                        context.Fill(RectF64.FromSize(left + ((i % 3) * 22), 14 + ((i / 3) * 19), 18, 15), 2.5, i % 2 == 0 ? ThemeColor.Chart5 : ThemeColor.Chart1);
+                        context.Fill(RectF64.FromSize(left + ((i % 3) * 22), 14 + ((i / 3) * 19), 18, 15), 2.5, ink);
                     }
 
                     break;
                 case FilesView.Wall:
                     ReadOnlySpan<(double Left, double Width, double Top)> pictures = [(0, 26, 0), (28, 14, 0), (44, 18, 0), (0, 14, 1), (16, 22, 1), (40, 22, 1)];
-                    var number = 0;
                     foreach (var (at, width, row) in pictures)
                     {
-                        context.Fill(RectF64.FromSize(left + at, 14 + (row * 18), width, 16), (number++ % 3) switch { 0 => ThemeColor.Chart3, 1 => ThemeColor.Chart2, _ => ThemeColor.Chart6 });
+                        context.Fill(RectF64.FromSize(left + at, 14 + (row * 18), width, 16), 1.5, ink);
                     }
 
                     break;
                 default:
                     for (var i = 0; i < 3; i++)
                     {
-                        context.Fill(RectF64.FromSize(left + 2, 14 + (i * 12), 11, 9), 2, i switch { 0 => ThemeColor.Chart1, 1 => ThemeColor.Chart6, _ => ThemeColor.Chart4 });
-                        context.Fill(RectF64.FromSize(left + 18, 16.5 + (i * 12), 42, 4), 2, ThemeColor.InkFaint);
+                        context.Fill(RectF64.FromSize(left + 2, 14 + (i * 12), 11, 9), 2, ink);
+                        context.Fill(RectF64.FromSize(left + 18, 16.5 + (i * 12), 42, 4), 2, ink);
                     }
 
                     break;

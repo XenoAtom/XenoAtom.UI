@@ -30,11 +30,10 @@
     Button "Back"
     Button "Forward" (Disabled)
     Button "Up"
+    Text "19 items   512 MB   newest: Today 12:07"
     Navigation "Way"
       Link "Ada"
       Link "Pictures" (Selected)
-    Text "Pictures"
-    Text "19 items   512 MB   newest: Today 12:07"
     Button "New folder" help "New folder"
     Button "Sort: Newest first"
     SearchBox "Search" = "" help "Search Pictures"
@@ -67,7 +66,10 @@
         ListItem "Machine hall.jpg 239 KB", 10 of 19
         ListItem "Poppy.jpg 239 KB", 11 of 19
         ListItem "Sails at noon.jpg 241 KB", 12 of 19
-        ScrollBar = 0 in 0..938
+        Heading "This week 2"
+        ListItem "Steel bridge.jpg 244 KB", 13 of 19
+        ListItem "Winter pass.jpg 240 KB", 14 of 19
+        ScrollBar = 0 in 0..865
   ScrollArea "Preview"
     Text "Pictures"
     Text "In it"

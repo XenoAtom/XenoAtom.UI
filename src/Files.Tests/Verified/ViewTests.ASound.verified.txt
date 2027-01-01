@@ -30,13 +30,12 @@
     Button "Back"
     Button "Forward" (Disabled)
     Button "Up"
+    Text "8 sounds   68.8 MB   newest: March 19"
+    ToggleButton "Pin this folder" = off
     Navigation "Way"
       Link "Ada"
       Link "Music"
       Link "Night train" (Selected)
-    Text "Night train"
-    ToggleButton "Pin this folder" = off
-    Text "8 sounds   68.8 MB   newest: March 19"
     Button "New folder" help "New folder"
     Button "Sort: By name"
     SearchBox "Search" = ""
@@ -73,6 +72,6 @@
     Text "Place"
     Text "Night train"
     Button "Open"
-    Button "Copy" help "Copy"
-    Button "Copy path" help "Copy path"
-    Button "Move to trash" help "Move to trash"
+    Button "Copy"
+    Button "Copy path"
+    Button "Move to trash"
