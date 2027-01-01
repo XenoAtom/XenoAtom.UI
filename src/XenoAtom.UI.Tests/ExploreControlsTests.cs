@@ -113,6 +113,23 @@ public sealed class ExploreControlsTests
             Rename = new TreeRename<Twig>(static twig => twig.Key % 4 == 1 ? null : $"Twig {twig.Key}", (_, name) => log.Text = name) { Validate = static (_, name) => name.Length > 9 ? "Too long" : null },
         }.SelectionMode(() => (SelectionMode)(count.Value % 3)).OnActivated(_ => count.Value++);
         tree.Bind.ItemFilter.BindTo(new Computed<Func<Twig, bool>?>(() => count.Value % 4 == 3 ? static twig => twig.Key % 5 != 2 : null));
+
+        // The same items with columns, where a filter keeps the parents in some of the states.
+        var twigGrid = new DataGrid<Twig, int>(twigs, static twig => twig.Key, static twig => twig.Children)
+        {
+            Name = "Twig grid",
+            Width = 300,
+            Height = 140,
+            Columns =
+            {
+                new TextColumn<Twig>("Name", static twig => $"Twig {twig.Key}") { Icon = static twig => twig.Key % 3 == 0 ? null : Icons.Folder, Width = Track.Share(1), Write = (_, text) => log.Text = text },
+                new NumberColumn<Twig, int>("Size", twig => (twig.Key * 7 % 10) + count.Value),
+                new CheckColumn<Twig>("Open", static twig => twig.Key % 2 == 0),
+            },
+        }.ShowsFilters(() => count.Value % 2 == 0).FrozenColumns(() => count.Value % 2).FilterMode(() => (TreeFilterMode)(count.Value / 2 % 2));
+        twigGrid.SelectionMode(() => (SelectionMode)(count.Value % 3)).OnActivated(_ => count.Value++);
+        twigGrid.Bind.ItemFilter.BindTo(new Computed<Func<Twig, bool>?>(() => count.Value % 4 == 1 ? static twig => twig.Key % 4 == 2 : null));
+        twigGrid.Bind.TreeColumn.BindTo(new Computed<DataGridColumn?>(() => count.Value % 5 == 3 ? twigGrid.Columns[count.Value % 3] : null));
         var folder = new State<string?>("one/two/three/four");
         var breadcrumb = new Breadcrumb<string>(folder, static path => path.LastIndexOf('/') is > 0 and var end ? path[..end] : null, static path => path[(path.LastIndexOf('/') + 1)..])
         {
@@ -346,6 +363,7 @@ public sealed class ExploreControlsTests
                 }.ShowsFilters(() => count.Value % 2 == 1).FrozenColumns(() => count.Value % 3).SelectionMode(() => (SelectionMode)(count.Value % 3)),
                 new WrapStack(
                     tree,
+                    twigGrid,
                     new Button("Graft").Click(() => (twigs[0].Children is { IsLoaded: true } inner ? inner.Items : twigs).Insert(0, new Twig(1000 + next++, count))),
                     new Button("Prune").IsEnabled(() => twigs.Count > 1).Click(() => twigs.RemoveAt(count.Value % twigs.Count)),
                     new Button("Read again").Click(() => _ = twigs[0].Children?.ReloadAsync())) { Spacing = 6 },
