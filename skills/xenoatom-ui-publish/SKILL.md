@@ -1,6 +1,6 @@
 ---
 name: xenoatom-ui-publish
-description: Make a XenoAtom.UI app ready for its users and ship it, such as NativeAOT publish, program size, packages and signing for Windows, macOS (.app) and Linux, icon, licenses, crash handling, translation, right-to-left, screen readers and accessibility, security of texts and files from outside.
+description: Ships apps with XenoAtom.UI. Use for NativeAOT publish and trim warnings, program size, icons, signing and packages for Windows, macOS (.app, notarizing) and Linux, license texts, crash logs, translation, right-to-left, screen readers, keyboard and contrast, and security of names, links and files from outside. Settings and data files are in xenoatom-ui.
 ---
 
 # Ship a XenoAtom.UI app
@@ -19,15 +19,15 @@ dotnet publish Letters -c Release -r osx-arm64        # or win-x64, win-arm64, l
 </PropertyGroup>
 ```
 
-## Rules that are broken most often
+## What goes wrong most often
 
-1. **Native code is compiled on the system that it is for:** Windows on Windows, macOS on a Mac, Linux on Linux.
-2. **No `XenoAtom.UI.Mcp` in a Release build.** With it each program of the user can control the app. The warning is `XUI100`.
-3. **`AppId` in `ApplicationInfo` never changes.** It names the folder with the data, and finds the icon on Linux. Use the same one in the package.
-4. **`InvariantGlobalization` saves 0.3 MB and takes the number formats** of all users. Only for an app in English.
-5. **Ship the whole publish folder.** `SDL3` and `libHarfBuzzSharp` are beside the program.
-6. **No reflection.** JSON needs a `JsonSerializerContext`. Repair each IL warning of the publish: it is a crash at run time.
-7. **Start the published program once** on each system, and use it. A Debug run says nothing about trimming.
+- **Native code is compiled on the system that it is for:** Windows on Windows, macOS on a Mac, Linux on Linux.
+- **No `XenoAtom.UI.Mcp` in a Release build.** With it each program of the user can control the app. The warning is `XUI100`.
+- **`AppId` in `ApplicationInfo` never changes.** It names the folder with the data, and finds the icon on Linux. Use the same one in the package.
+- **`InvariantGlobalization` saves 0.3 MB and takes the number formats** of all users. Only for an app in English.
+- **Ship the whole publish folder.** `SDL3` and `libHarfBuzzSharp` are beside the program.
+- **No reflection.** JSON needs a `JsonSerializerContext`. Repair each IL warning of the publish: it is a crash at run time.
+- **Start the published program once** on each system, and use it. A Debug run says nothing about trimming.
 
 ## Before the first release
 
@@ -38,16 +38,16 @@ dotnet publish Letters -c Release -r osx-arm64        # or win-x64, win-arm64, l
 - [ ] Names of files from outside are shown with `VisibleText.Of`
 - [ ] Licenses of the libraries are in the package
 
-## References
+## You want to
 
-| You want to | Read |
+| To | Read |
 | :--- | :--- |
-| Publish, size, what does not work in a native app | [native-app](references/native-app.md) |
-| Icon, manifest, console, signature on Windows | [windows](references/windows.md) |
-| An `.app`, signing, notarizing | [macos](references/macos.md) |
-| An archive with menu entry, libraries that must be there | [linux](references/linux.md) |
-| Log a crash, go on or end, save the work | [crashes](references/crashes.md) |
-| Translate, number formats, right to left | [languages](references/languages.md) |
-| Screen readers, keyboard, contrast, large text | [accessibility](references/accessibility.md) |
-| Names, links, files and passwords | [security](references/security.md) |
-| The license texts to ship | [licenses](references/licenses.md) |
+| Publish, size, what does not work in a native app | [references/native-app.md](references/native-app.md) |
+| Icon, manifest, console, signature on Windows | [references/windows.md](references/windows.md) |
+| An `.app`, signing, notarizing | [references/macos.md](references/macos.md) |
+| An archive with menu entry, libraries that must be there | [references/linux.md](references/linux.md) |
+| Log a crash, go on or end, save the work | [references/crashes.md](references/crashes.md) |
+| Translate, number formats, right to left | [references/languages.md](references/languages.md) |
+| Screen readers, keyboard, contrast, large text | [references/accessibility.md](references/accessibility.md) |
+| Names, links, files and passwords | [references/security.md](references/security.md) |
+| The license texts to ship | [references/licenses.md](references/licenses.md) |

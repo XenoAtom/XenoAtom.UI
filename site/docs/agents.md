@@ -56,7 +56,27 @@ With `offline`, an app runs on a server without a display or a GPU. The agent se
 
 ## Teach it the framework
 
-The repository has a [skill](https://github.com/XenoAtom/XenoAtom.UI/tree/main/skills/xenoatom-ui), a short text that tells an agent how to write a view, test it, and look at the result. Copy the folder to where your agent looks for skills.
+The packages contain skills: short texts that an agent reads when it needs them. They have the rules, the names of the controls, and small examples that compile. Run this in the folder of your app:
+
+```sh
+dotnet restore
+dnx --yes --prerelease dotnet-package-skills install
+```
+
+This copies them to `.agents/skills/`, where many agents look. Claude Code has another folder, so add `--destination .claude/skills`. Run it again after an update of the packages, and the skills fit the new version.
+
+| Package | Skill | For |
+| :--- | :--- | :--- |
+| `XenoAtom.UI` | `xenoatom-ui` | State, layout, controls, forms, menus, files. An agent starts here |
+| | `xenoatom-ui-data` | Lists, trees, grids, charts, logs, editors |
+| | `xenoatom-ui-windows` | Windows, dialogs, title bar, docking |
+| | `xenoatom-ui-design` | Themes, own controls, drawing, animations |
+| | `xenoatom-ui-publish` | Native apps, languages, screen readers |
+| `XenoAtom.UI.Testing` | `xenoatom-ui-testing` | Tests, and pictures of a view |
+| `XenoAtom.UI.Mcp` | `xenoatom-ui-inspect` | The tools above, and how to find a fault |
+
+- **The tool is a preview** of the NuGet team, [`dotnet-package-skills`](https://www.nuget.org/packages/dotnet-package-skills). It only looks at packages that your project references directly.
+- **Without the tool**, copy the folders you want from [`skills/`](https://github.com/XenoAtom/XenoAtom.UI/tree/main/skills) of the repository. Each one works alone.
 
 The guide is there as plain Markdown too. Give your agent the list of all pages, <https://xenoatom.github.io/ui/llms.txt>, and it reads what it needs.
 

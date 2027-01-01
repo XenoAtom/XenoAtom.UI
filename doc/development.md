@@ -136,7 +136,28 @@ There is no comment that leaves out a block. When one does not compile, repair i
 
 An example in the XML docs has no such comments, because an editor shows it. What it uses and does not show is in `src/XenoAtom.UI.Docs.Tests/Examples.cs`: first the names for all examples, then those below `// only for: <source file>`, which hide them. A line `// in: …` right below that is the class around the examples of this file, as above.
 
+The skills have no such comments either, because an agent reads all of a file. What their code uses is in `SkillExamples.cs`, in the same way, below `// only for: skills/<skill>/references/<file>.md`. An edit of a page or of this file needs no new build: `--no-build` is enough.
+
 The test also follows each link to a file or a heading of the repository, and looks for each member that a text names as `` `Type.Member` ``. It never asks another site.
+
+## Skills
+
+`skills/` has one folder for each skill, in the format of [agentskills.io](https://agentskills.io/specification). A project names the skills of its package in `PackageSkills`, and `CheckSkills` in [Library.props](../src/Library.props) stops a pack that does not have them. Agents load them in three steps: the description of each skill is always there, `SKILL.md` comes when the description fits the task, and a file in `references/` when `SKILL.md` names it.
+
+| Package | Skills |
+| :--- | :--- |
+| `XenoAtom.UI` | All but those below |
+| `XenoAtom.UI.Testing` | `xenoatom-ui-testing` |
+| `XenoAtom.UI.Mcp` | `xenoatom-ui-inspect` |
+
+- **They are for a model that knows .NET** and has never seen this library: names, which type for which job, lifetimes, and what looks right and is wrong. No introduction, no history. A table or code comes before prose. The order is the one of the skills of XenoAtom.Drawing: a program, which type for what, "What goes wrong most often", "You want to".
+- **One topic, one file,** complete in itself and short: a reference has about 60 to 150 lines. A new topic is a new file and a line in the table of its `SKILL.md`.
+- **Descriptions do not compete.** Each says what a user would ask for, and where its job ends. They are in the context of each user, so a word must earn its place.
+- **A skill is copied alone.** Its links stay in its folder, or go to the website. It names another skill by its name.
+- **A change of an API or of a page of the guide** is also a change of its skill. `SkillTests` checks the format, the sizes, the links, and that each skill is in one package only: the [tool that installs them](https://github.com/NuGet/Client.Tools/tree/main/dotnet-package-skills) skips a skill that two packages have.
+- **Measure** a larger change: let an agent without the skill and one with it solve the same task, and compare what they tried.
+
+To install them into an app as a user does, with the packages of this repository, run the [check of the template](#the-template) with a folder, and then in one of its apps `dnx --yes --prerelease dotnet-package-skills install --global-packages <folder>/packages`.
 
 ## The template
 

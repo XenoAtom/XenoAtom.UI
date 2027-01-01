@@ -17,7 +17,7 @@ new HStack(new Button(save), Button.IconOnly(save)).Spacing(8);
 - **The keys work only from `Commands`** of a visual, the window or `Application.Current.Commands`. The focused visual is asked first, then those around it, the window, the app. Buttons and menus only show the keys.
 - **A function that returns a `Task`** turns the command off until it ends: no double start. `command.IsRunning`, `command.Cancel()`, and `context.CancellationToken` with `new Command("Export", context => ExportAsync(context.CancellationToken))`.
 - **A check mark:** `CheckedWhen = () => hasDetails.Value`, in a command that turns this state on and off.
-- Gestures: `KeyGesture.Primary(Key.S, KeyModifiers.Shift)`, `new KeyGesture(Key.F5)`, `KeyGesture.Primary(Key.K).Then(new KeyGesture(Key.S))`. One per command: for two keys make two commands.
+- Gestures: `KeyGesture.Primary(Key.S, KeyModifiers.Shift)`, `new KeyGesture(Key.F5)`, `KeyGesture.Primary(Key.K).Then(new KeyGesture(Key.S))`. One per command: for two keys make two commands. `new KeyCap(KeyGesture.Primary(Key.S))` shows keys in a page.
 - The key "delete" of a Mac is `Key.Backspace`: give both `Key.Delete` and `Key.Backspace` a command.
 - To quit: `new Command("Quit", window.RequestClose)`. `Application.Shutdown` closes without asking.
 

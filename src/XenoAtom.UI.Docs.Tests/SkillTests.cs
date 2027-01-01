@@ -104,7 +104,7 @@ public sealed partial class SkillTests
         var others = Repository.GetFiles("src", "*.*proj").Concat(Repository.GetFiles("src", "*.props")).Concat(Repository.GetFiles("src", "*.targets"))
             .Where(static path => !path.Contains("/obj/", StringComparison.Ordinal) && !path.Contains("/bin/", StringComparison.Ordinal))
             .Where(path => !expected.Any(entry => path == $"src/{entry.Package}/{entry.Package}.csproj"));
-        CodeTests.Check(others.Where(static path => Repository.Read(path).Contains("PackagePath=\"skills", StringComparison.Ordinal)));
+        CodeTests.Check(others.Where(static path => Repository.Read(path).Contains("<PackageSkills>", StringComparison.Ordinal)));
 
         var folder = Directory.CreateTempSubdirectory("xaui-skills-");
         try

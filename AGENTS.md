@@ -24,7 +24,7 @@ Paths/commands below are relative to this directory.
 - `comparison/`: the same small app with XenoAtom.UI and with two other frameworks, and the program that measures them (`doc/comparison.md`). It is in no solution, so no build of ours restores the others
 - `site/`: the website with the user guide, built with lunet. Read `site/AGENTS.md` first. `eng/site/` has its tools, and `src/XenoAtom.UI.Site.Tests/` fails when a picture of a control or an app is old
 - `api/`: the public API of each package, one file each, written by a test
-- `skills/xenoatom-ui/`: tells an agent how to look at an app, and how to write a view and a test. Keep it short and in sync with the docs
+- `skills/`: what an agent of a user reads to work with the library, in the packages `XenoAtom.UI`, `XenoAtom.UI.Testing` and `XenoAtom.UI.Mcp`. Keep each file short, and in sync with the docs (`doc/development.md`, "Skills")
 - `src/Library.props`: what the projects of all packages have in common
 - Docs to keep in sync with behavior: `readme.md`, the guide for authors of apps in `site/docs/`, and the docs for authors of the library in `doc/`. `src/XenoAtom.UI.Docs.Tests/` compiles their code and follows their links (`doc/development.md`, "Code in the docs")
 

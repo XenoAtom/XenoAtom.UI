@@ -1,6 +1,6 @@
 ---
 name: xenoatom-ui-testing
-description: Test a XenoAtom.UI app or control without a window using XenoAtom.UI.Testing (TestApplication), such as clicking and typing in a unit test, rendering a view to a PNG to look at it, snapshots, fake clock, file dialogs, random exploring, allocations. Use it also to check how a changed view looks.
+description: Tests apps and controls of XenoAtom.UI without a window or a GPU (XenoAtom.UI.Testing, TestApplication, StateSheet, ControlContract). Use to click and type in unit tests, to render a view to a PNG and look at it after a change, for snapshots, a fake clock, file dialogs, random exploring, allocations and leaks. To use an app that runs, take xenoatom-ui-inspect.
 ---
 
 # Test a XenoAtom.UI app
@@ -33,27 +33,27 @@ app.System.TextScale = 1.5;
 app.Capture().Save("light-150.png");
 ```
 
-## Rules that are broken most often
+## What goes wrong most often
 
-1. **`Fill` sets the text and does not give the focus.** For Enter and other keys, `Click()` the field first, then `app.Type` and `app.PressKey`.
-2. **`Find` wants exactly one match.** Two "Save" buttons fail: search inside, `app.Find(Role.Dialog).Find(Role.Button, "Save")`.
-3. **The name of a row has all its texts:** `"Ada Lovelace ada@example.org"`, and of a grid row `"Dune, 412, No"`. The message of a failure shows the tree with all names.
-4. **Time stands still.** Timers, a `SearchBox` (125 ms) and `LiveState<T>` (a frame) need `app.Advance(…)`.
-5. **No `await` in a test while an app runs.** Use `app.WaitUntil(() => …)` for real work of other threads, such as a file that is saved.
-6. **`app.Turn()`** after the test itself has changed a value or called your code. After `Click` and the others it is not needed.
-7. **One `TestApplication` at a time** in a thread. Dispose of it with `using`.
-8. **Each test makes its own model.** Give the view fakes: no real files, no network.
+- **`Fill` sets the text and does not give the focus.** For Enter and other keys, `Click()` the field first, then `app.Type` and `app.PressKey`.
+- **`Find` wants exactly one match.** Two "Save" buttons fail: search inside, `app.Find(Role.Dialog).Find(Role.Button, "Save")`.
+- **The name of a row has all its texts:** `"Ada Lovelace ada@example.org"`, and of a grid row `"Dune, 412, No"`. The message of a failure shows the tree with all names.
+- **Time stands still.** Timers, a `SearchBox` (125 ms) and `LiveState<T>` (a frame) need `app.Advance(…)`.
+- **No `await` in a test while an app runs.** Use `app.WaitUntil(() => …)` for real work of other threads, such as a file that is saved.
+- **`app.Turn()`** after the test itself has changed a value or called your code. After `Click` and the others it is not needed.
+- **One `TestApplication` at a time** in a thread. Dispose of it with `using`.
+- **Each test makes its own model.** Give the view fakes: no real files, no network.
 
-## References
+## You want to
 
-| You want to | Read |
+| To | Read |
 | :--- | :--- |
-| Find, click, type, drag, select, read values | [find-and-act](references/find-and-act.md) |
-| Move the clock, wait, fake a service | [time-and-work](references/time-and-work.md) |
-| Dark mode, clipboard, file dialogs, drops, several windows | [system](references/system.md) |
-| Pictures, trees as text, snapshots | [pictures](references/pictures.md) |
-| Check a control or renderer of your own | [own-controls](references/own-controls.md) |
-| Let it try everything at random | [explore](references/explore.md) |
-| Count allocations and work, find leaks | [measure](references/measure.md) |
-| Test the published program | [real-program](references/real-program.md) |
-| A test class to start from | [example-tests](references/example-tests.md) |
+| Find, click, type, drag, select, read values | [references/find-and-act.md](references/find-and-act.md) |
+| Move the clock, wait, fake a service | [references/time-and-work.md](references/time-and-work.md) |
+| Dark mode, clipboard, file dialogs, drops, several windows | [references/system.md](references/system.md) |
+| Pictures, trees as text, snapshots | [references/pictures.md](references/pictures.md) |
+| Check a control or renderer of your own | [references/own-controls.md](references/own-controls.md) |
+| Let it try everything at random | [references/explore.md](references/explore.md) |
+| Count allocations and work, find leaks | [references/measure.md](references/measure.md) |
+| Test the published program | [references/real-program.md](references/real-program.md) |
+| A test class to start from | [references/example-tests.md](references/example-tests.md) |

@@ -58,14 +58,18 @@ sealed partial class Curve : Visual
 }
 ```
 
-| `context.Recorder` | |
-| :--- | :--- |
-| `Fill(path, paint, transform)`, `Stroke(path, stroke, paint, transform)` | `PathBuilder`, or a fixed `GeometryPath.Parse("M0 0L10 10")` in a static field |
-| `StrokeLine(from, to, stroke, paint, transform)`, `FillEllipse(rect, paint, transform)` | |
-| `DrawImage(bitmap, rect, transform)` | |
-| `new LinearGradient(start, end, [new(0, a), new(1, b)])` | A paint. A `Color` is one too |
+The recorder has far more: gradients, dashes, clips by a path, images, layers with opacity, shadows, blur, SVG, rich text. It is the library XenoAtom.Drawing, with skills of its own. They come only with packages that the project references directly, so add `XenoAtom.Drawing`, `XenoAtom.Drawing.Text` or `XenoAtom.Drawing.Svg` in the version that `XenoAtom.UI` uses, and install the skills again:
 
-`PathBuilder`: `MoveTo`, `LineTo`, `QuadraticTo`, `CubicTo`, `ArcAround(center, radius, start, sweep)`, `Close`. Clear and use it again.
+| Skill | For |
+| :--- | :--- |
+| `xenoatom-drawing` | Paths, strokes, gradients, colors, matrices, clips |
+| `xenoatom-drawing-effects` | Groups with opacity, blend modes, masks, blur, filters |
+| `xenoatom-drawing-images` | Images, patterns, pixels |
+| `xenoatom-drawing-text` | Text on a path, outlines, mixed styles |
+| `xenoatom-drawing-svg` | SVG files |
+| `xenoatom-drawing-performance` | What costs much, and why |
+
+In a visual three things differ from their examples: you never make, clear or render the recorder, `context.Transform` is the last argument of each call, and colors come from `context.GetColor(role)`.
 
 ## Sharp and right
 

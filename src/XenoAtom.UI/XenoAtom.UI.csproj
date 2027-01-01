@@ -4,6 +4,7 @@
   <PropertyGroup>
     <Description>A reactive UI framework for desktop applications in .NET, written in C# without markup, drawn on the GPU with XenoAtom.Drawing and ready for NativeAOT.</Description>
     <PackageTags>ui;gui;desktop;reactive;declarative;controls;theming;animation;vulkan;nativeaot</PackageTags>
+    <PackageSkills>xenoatom-ui;xenoatom-ui-data;xenoatom-ui-windows;xenoatom-ui-design;xenoatom-ui-publish</PackageSkills>
   </PropertyGroup>
 
   <ItemGroup>
@@ -32,11 +33,6 @@
     <None Include="..\..\eng\fonts\OFL.txt" Pack="true" PackagePath="fonts/OFL.txt" Visible="false" />
     <!-- An app ships it, too: it has the licenses of all libraries that come with the packages. -->
     <None Include="..\..\third-party-notices.txt" Pack="true" PackagePath="/" Visible="false" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <!-- The skills for agents, but for the two that come with the package that they are about. Each one is in one package only. -->
-    <None Include="..\..\skills\**\*.md" Exclude="..\..\skills\xenoatom-ui-testing\**;..\..\skills\xenoatom-ui-inspect\**" Pack="true" PackagePath="skills" Visible="false" />
   </ItemGroup>
 
   <ItemGroup>

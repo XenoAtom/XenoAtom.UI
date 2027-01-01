@@ -4,6 +4,7 @@
   <PropertyGroup>
     <Description>The endpoint in an application of XenoAtom.UI, through which an agent sees and drives it while it runs. For development, not for what users get.</Description>
     <PackageTags>ui;gui;desktop;mcp;agent;inspection;nativeaot</PackageTags>
+    <PackageSkills>xenoatom-ui-inspect</PackageSkills>
   </PropertyGroup>
 
   <ItemGroup>
@@ -17,11 +18,6 @@
   <ItemGroup>
     <!-- In "build" and not in "buildTransitive": only the app that itself references the package gets the warning. -->
     <None Include="build\XenoAtom.UI.Mcp.targets" Pack="true" PackagePath="build/XenoAtom.UI.Mcp.targets" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <!-- Its skill for agents -->
-    <None Include="..\..\skills\xenoatom-ui-inspect\**\*.md" Pack="true" PackagePath="skills/xenoatom-ui-inspect" Visible="false" />
   </ItemGroup>
 
   <ItemGroup>
