@@ -59,6 +59,7 @@ internal static class Guide
     public static WebPage Gauges { get; } = new("docs/gauges/", "Progress bars, meters and gauges");
     public static WebPage Charts { get; } = new("docs/charts/", "Charts");
     public static WebPage Canvas { get; } = new("docs/canvas/", "Canvas");
+    public static WebPage Scenes { get; } = new("docs/3d-scenes/", "Embed a 3D scene");
     public static WebPage Documents { get; } = new("docs/documents/", "Documents and large texts");
     public static WebPage CodeEditor { get; } = new("docs/code-editor/", "Code editor");
     public static WebPage Colors { get; } = new("docs/colors/", "Colors, density and text size");

@@ -248,10 +248,14 @@ public sealed class VulkanPresenter : IDisposable
 
         var size = new Size32((int)swapchain.Width, (int)swapchain.Height);
         var options = new RenderOptions { Background = frame.Background, Transform = Matrix3x2F64.CreateScale(metrics.Scale) };
-        _history.Update(frame.Picture, options);
-        if (!_history.HasChanges(size) && !frame.WantsShown)
+        var drawsScenes = _graphics.Scenes.Take(frame.Scenes);
+        if (!drawsScenes)
         {
-            return PresentResult.Shown;
+            _history.Update(frame.Picture, options);
+            if (!_history.HasChanges(size) && !frame.WantsShown)
+            {
+                return PresentResult.Shown;
+            }
         }
 
         var acquireStart = Stopwatch.GetTimestamp();
@@ -267,6 +271,13 @@ public sealed class VulkanPresenter : IDisposable
         {
             // A swapchain from outside can give an image with another size.
             size = new Size32((int)swapchain.Width, (int)swapchain.Height);
+            if (drawsScenes)
+            {
+                // The window is compared only now, with the images that are finished.
+                GpuScenes.Draw(frame.Scenes);
+                _history.Update(frame.Picture, options);
+            }
+
             _commands ??= _graphics.Device.CreateCommandBuffer();
             _commands.Begin();
             var renderer = _graphics.Renderer;

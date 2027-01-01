@@ -101,6 +101,9 @@ public sealed record TestOptions
     /// <summary>Gets what runs for each frame on the window thread, to test this library.</summary>
     internal Action? Presenting { get; init; }
 
+    /// <summary>Gets what makes the presenter of a window, to test this library with a GPU.</summary>
+    internal Func<Mcp.Offline.IPlayedPresenter>? CreatePresenter { get; init; }
+
     /// <summary>For the gallery, which can open a page with photos during any action of a random test.</summary>
     internal bool WaitsForImages { get; init; }
 

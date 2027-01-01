@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A small 3D engine, once with XenoAtom.Graphics and once with Metal. The gallery and the tests show it in a view. -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <RootNamespace>Studio</RootNamespace>
+    <AssemblyName>Studio</AssemblyName>
+    <IsAotCompatible>true</IsAotCompatible>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="XenoAtom.Drawing" />
+    <!-- Metal compiles its shaders when the scene opens. The ones for Vulkan are compiled by the build. -->
+    <EmbeddedResource Include="Studio.metal" LogicalName="Studio.metal" />
+    <PackageReference Include="XenoAtom.Graphics" />
+    <PackageReference Include="XenoAtom.ShaderCompiler.Build" PrivateAssets="all" />
+    <ProjectReference Include="..\..\src\XenoAtom.UI.Metal\XenoAtom.UI.Metal.csproj" />
+    <ProjectReference Include="..\..\src\XenoAtom.UI.Vulkan\XenoAtom.UI.Vulkan.csproj" />
+  </ItemGroup>
+</Project>

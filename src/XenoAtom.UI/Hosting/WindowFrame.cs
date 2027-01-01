@@ -19,6 +19,12 @@ public readonly ref struct WindowFrame
     /// <summary>Gets what the places of the window are for the system, when the system draws no title. In a window without a frame there can be a title too: with it the user moves the window.</summary>
     public ReadOnlySpan<WindowPartArea> Parts { get; init; }
 
+    /// <summary>
+    /// Gets the views of engines in the picture, see <see cref="Controls.SceneView{TState}"/>. A presenter for a GPU draws them before the picture. A platform that gives its frame on to one needs nothing
+    /// of this, and a platform that draws with the CPU can leave it out.
+    /// </summary>
+    public ReadOnlySpan<SceneDrawing> Scenes { get; init; }
+
     /// <summary>Gets the number of the frame. It grows with each frame of the window, and <see cref="IWindowSink.FrameShown"/> names it.</summary>
     public long FrameId { get; init; }
 

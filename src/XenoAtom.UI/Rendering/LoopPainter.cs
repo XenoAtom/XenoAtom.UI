@@ -83,7 +83,7 @@ internal sealed class LoopPainter : FigurePainter
         return isInStep ? time + s_picture : time;
     }
 
-    public override void Draw(in SceneFigure figure, PictureRecorder recorder, PathBuilder path, in Matrix3x2F64 transform, double pixels, TimeSpan time, bool rests)
+    public override void Draw(in SceneFigure figure, PictureRecorder recorder, PathBuilder path, in Matrix3x2F64 transform, double pixels, TimeSpan time, bool rests, SceneCollector? collector)
     {
         var picture = Unsafe.As<LoopPicture>(figure.Look!);
         var place = figure.Place;

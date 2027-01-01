@@ -34,8 +34,28 @@ sealed class VulkanPresenter : IDisposable
   PresentResult Present(in WindowFrame frame, in WindowMetrics metrics)
   bool TryReadShown(out long frame, out long frameId, out long timestamp)
 
+sealed class VulkanSceneDevice // only the library creates one
+  GraphicsDevice Device { get; }
+  OutputDescription Output { get; }
+
+abstract class VulkanSceneEngine<TState> : SceneEngine<TState>
+  protected VulkanSceneEngine()
+  protected virtual SceneTargetOptions Target { get; }
+  protected abstract void Create(VulkanSceneDevice device)
+  protected abstract void Render(VulkanSceneFrame frame)
+
+readonly ref struct VulkanSceneFrame
+  CommandBuffer Commands { get; }
+  TimeSpan Elapsed { get; }
+  Framebuffer Framebuffer { get; }
+  double Scale { get; }
+  Size32 Size { get; }
+  TimeSpan Time { get; }
+  void DisposeLater(IDisposable resource)
+  void WhenCompleted(Action action)
+
 // Types of other packages in this API
 //   XenoAtom.Drawing: PixelArea
 //   XenoAtom.Drawing.Primitives: Size32
-//   XenoAtom.Graphics: GraphicsDevice, Swapchain, SwapchainSource
-//   XenoAtom.UI: IFrameMeter, PresentResult, WindowFrame, WindowMetrics
+//   XenoAtom.Graphics: CommandBuffer, Framebuffer, GraphicsDevice, OutputDescription, Swapchain, SwapchainSource
+//   XenoAtom.UI: IFrameMeter, PresentResult, SceneEngine, SceneTargetOptions, WindowFrame, WindowMetrics

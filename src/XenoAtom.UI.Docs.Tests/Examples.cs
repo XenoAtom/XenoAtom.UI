@@ -36,6 +36,13 @@ sealed partial class Service
 
 sealed record Folder(string Name, string Path, Folder? Parent, BindableList<Folder> Children);
 
+// only for: src/XenoAtom.UI.Metal/MetalSceneEngine.cs
+readonly record struct Camera(double Turn, double Zoom);
+static class Cubes
+{
+    public static Pomme.Metal.MTLRenderPipelineStateProtocol CreatePipeline(Pomme.Metal.MTLDeviceProtocol device, Pomme.Metal.MTLPixelFormat color, Pomme.Metal.MTLPixelFormat depth, int samples) => default;
+}
+
 // only for: src/XenoAtom.UI.Sdl/Desktop.cs
 sealed class NotesView : Component { public void Open(FileList files) { } protected override Visual Build() => "Notes"; }
 
@@ -64,6 +71,10 @@ TestApplication app = null!;
 
 // only for: src/XenoAtom.UI.Testing/TestScope.cs
 TestApplication app = null!;
+
+// only for: src/XenoAtom.UI.Vulkan/VulkanSceneEngine.cs
+readonly record struct Camera(double Turn, double Zoom);
+static class Cubes { public static XenoAtom.Graphics.Pipeline CreatePipeline(XenoAtom.Graphics.GraphicsDevice device, XenoAtom.Graphics.OutputDescription output) => null!; }
 
 // only for: src/XenoAtom.UI/Application.cs
 NotesView notes = null!;
@@ -223,6 +234,12 @@ enum Update { AtNight, Never }
 
 // only for: src/XenoAtom.UI/Controls/Rule.cs
 Visual sound = null!, network = null!;
+
+// only for: src/XenoAtom.UI/Controls/SceneView.cs
+State<double> turn = new(0), zoom = new(1);
+readonly record struct Camera(double Turn, double Zoom);
+sealed class MetalCubes : SceneEngine<Camera>;
+sealed class VulkanCubes : SceneEngine<Camera>;
 
 // only for: src/XenoAtom.UI/Controls/ScrollViewer.cs
 Visual[] rows = null!;

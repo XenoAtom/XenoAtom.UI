@@ -325,6 +325,12 @@ A change is drawn at once, when the display has room for it. While something mov
 | `Later` | No image is free. The newest frame comes at the next `FrameDue`. Do not wait for an image: the window thread takes no input meanwhile |
 | `Hidden` | Nobody can see the window. A frame comes after `StateChanged`, `Exposed` or `Resized` |
 
+**A [3D scene](https://xenoatom.github.io/ui/docs/3d-scenes/)** is drawn before the window that shows it. A window system that gives its frames to a `VulkanPresenter` or a `MetalPresenter` has nothing to do. A renderer of your own finds the scenes of a frame in `WindowFrame.Scenes`:
+
+- Take a scene with `Use` when `FindEngine` finds an engine in it that you can draw. Your `SceneSurface` has the textures of this engine, and says when the GPU has finished with them.
+- When `NeedsFrame` is set, let the engine draw, and give the result to `Show`, or the exception to `Fail`. Do this before you compare the frame with the last one, which needs to know that the image has changed.
+- Leave out what you cannot draw. Such a scene goes on with its `BitmapSceneEngine`, or says that it cannot be shown.
+
 **What a frame costs** is told by `Meter`, an `IFrameMeter`. The [log of the frames](diagnostics.md#what-a-frame-costs) turns it on for each window while somebody listens. A window of `XenoAtom.UI.Vulkan` gives the one of its `VulkanPresenter`. For your own renderer, add up all calls that one frame needs, and give the times of the GPU with the `FrameId` of their frame when they are there. Without a `Meter` these numbers are left out.
 
 #### From the mouse to the screen

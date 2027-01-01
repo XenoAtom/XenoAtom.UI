@@ -32,6 +32,9 @@ public class DraftSkin : Skin
     public override ControlRenderer<Image> GetImage(Image image) => DraftImage.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<SceneView> GetSceneView(SceneView view) => DraftSceneView.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<Lamp> GetLamp(Lamp lamp) => DraftLamp.Default;
 
     /// <inheritdoc/>

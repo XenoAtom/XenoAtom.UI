@@ -39,8 +39,34 @@ sealed class MetalPresenter : IDisposable
   void Rest()
   bool TryReadShown(out long frame, out long frameId, out long timestamp)
 
+sealed class MetalSceneDevice // only the library creates one
+  Metal.MTLPixelFormat ColorFormat { get; }
+  Metal.MTLCommandQueueProtocol CommandQueue { get; }
+  Metal.MTLPixelFormat DepthFormat { get; }
+  Metal.MTLDeviceProtocol Device { get; }
+  int SampleCount { get; }
+  Metal.MTLPixelFormat StencilFormat { get; }
+
+abstract class MetalSceneEngine<TState> : SceneEngine<TState>
+  protected MetalSceneEngine()
+  protected virtual SceneTargetOptions Target { get; }
+  protected abstract void Create(MetalSceneDevice device)
+  protected abstract void Render(MetalSceneFrame frame)
+
+readonly ref struct MetalSceneFrame
+  Metal.MTLCommandBufferProtocol Commands { get; }
+  TimeSpan Elapsed { get; }
+  double Scale { get; }
+  Size32 Size { get; }
+  TimeSpan Time { get; }
+  Metal.MTLRenderCommandEncoderProtocol BeginPass()
+  Metal.MTLRenderCommandEncoderProtocol BeginPass(Metal.MTLClearColor color, double depth)
+  void DisposeLater(IDisposable resource)
+  void WhenCompleted(Action action)
+
 // Types of other packages in this API
 //   Pomme.Metal: Metal
 //   Pomme.QuartzCore: QuartzCore
 //   XenoAtom.Drawing: PixelArea
-//   XenoAtom.UI: IFrameMeter, PresentResult, WindowFrame, WindowMetrics
+//   XenoAtom.Drawing.Primitives: Size32
+//   XenoAtom.UI: IFrameMeter, PresentResult, SceneEngine, SceneTargetOptions, WindowFrame, WindowMetrics
