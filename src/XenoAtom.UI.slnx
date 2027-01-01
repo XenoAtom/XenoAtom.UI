@@ -33,6 +33,7 @@
     <Project Path="../samples/Packing/Packing.csproj" />
     <Project Path="../samples/Settings/Settings.Desktop/Settings.Desktop.csproj" />
     <Project Path="../samples/Settings/Settings.Views/Settings.Views.csproj" />
+    <Project Path="../samples/Sheets/Sheets.Desktop/Sheets.Desktop.csproj" />
     <Project Path="../samples/Sheets/Sheets.Views/Sheets.Views.csproj" />
     <Project Path="../samples/Studio/Studio.csproj" />
     <Project Path="../samples/System/SystemApp.Desktop/SystemApp.Desktop.csproj" />

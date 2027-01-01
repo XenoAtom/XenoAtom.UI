@@ -53,6 +53,9 @@ public sealed record CellLook
     /// <summary>Gets whether its text is bold.</summary>
     public bool IsBold { get; init; }
 
+    /// <summary>Gets whether its text is large, for the title of a sheet.</summary>
+    public bool IsTitle { get; init; }
+
     /// <summary>Gets where its text stands, or <see langword="null"/> for what fits: a number at the end, and a text at the start.</summary>
     public TextAlign? Align { get; init; }
 
