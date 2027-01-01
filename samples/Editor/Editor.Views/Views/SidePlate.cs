@@ -93,6 +93,7 @@ internal sealed class SidePlate
             ItemContent = (item, _) => CreateRow(item),
             Name = "Files",
             ItemText = node => IsChanged(node) ? $"{VisibleText.Of(node.Name)}, {UIStrings.Of(_context.Window.Content!).TabIsNotSaved}" : VisibleText.Of(node.Name),
+            ItemActions = [new("New file", Icons.Plus, node => CreateAsync(isFolder: false, node)) { ShownWhen = static node => node.IsFolder }],
             Expanded = Expanded,
             SelectionMode = SelectionMode.One,
             HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -154,15 +155,17 @@ internal sealed class SidePlate
 
     private static string GetPath(WorkFolder folder, TreeNode node) => folder.GetPath(node.Way.TrimEnd('/'));
 
-    /// <summary>Asks for a name and creates a file or a folder, in the folder of the tree where somebody is.</summary>
-    private async Task CreateAsync(bool isFolder)
+    /// <summary>Asks for a name and creates a file or a folder.</summary>
+    /// <param name="isFolder">Whether it is a folder.</param>
+    /// <param name="place">The folder for it, or <see langword="null"/> for the one of the tree where somebody is.</param>
+    private async Task CreateAsync(bool isFolder, TreeNode? place = null)
     {
         if (_context.Session.Folder is not { } folder)
         {
             return;
         }
 
-        var way = Tree is { } tree && tree.TryGetCurrent(out var node) ? node.IsFolder ? node.Way : node.Parent?.Way ?? "" : "";
+        var way = place is not null ? place.Way : Tree is { } tree && tree.TryGetCurrent(out var node) ? node.IsFolder ? node.Way : node.Parent?.Way ?? "" : "";
         var name = await NameDialog.AskAsync(
             _context,
             $"New {(isFolder ? "folder" : "file")} in {VisibleText.Of(way.Length > 0 ? way.TrimEnd('/') : folder.Name)}",
