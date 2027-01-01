@@ -17,8 +17,8 @@ namespace XenoAtom.UI.Controls;
 ///         using var pixels = frame.Bitmap.LockWrite();
 ///         for (var y = 0; y &lt; frame.Size.Height; y++)
 ///         {
-///             var row = MemoryMarshal.Cast&lt;byte, uint&gt;(pixels.GetRow(y));
-///             …
+///             // Four bytes for each pixel: blue, green, red and alpha
+///             pixels.GetRow(y).Fill((byte)(128 + (127 * Math.Sin(State + (y * 0.1)))));
 ///         }
 ///     }
 /// }

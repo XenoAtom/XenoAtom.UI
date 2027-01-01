@@ -12,17 +12,22 @@ namespace XenoAtom.UI.Metal;
 /// <typeparam name="TState">What it draws.</typeparam>
 /// <remarks>
 /// <code>
-/// sealed class Cubes : MetalSceneEngine&lt;Orbit&gt;
+/// using XenoAtom.UI.Metal;
+/// using static Pomme.Metal;
+/// using static Pomme.ObjCRuntime;
+///
+/// sealed class MetalCubes : MetalSceneEngine&lt;Camera&gt;
 /// {
 ///     private MTLRenderPipelineStateProtocol _pipeline;
 ///
-///     protected override void Create(MetalSceneDevice device) =&gt; _pipeline = …; // for device.ColorFormat, DepthFormat and SampleCount
+///     protected override void Create(MetalSceneDevice device)
+///         =&gt; _pipeline = Cubes.CreatePipeline(device.Device, device.ColorFormat, device.DepthFormat, device.SampleCount);
 ///
 ///     protected override void Render(MetalSceneFrame frame)
 ///     {
 ///         var encoder = frame.BeginPass();
 ///         encoder.SetRenderPipelineState(_pipeline);
-///         …
+///         encoder.DrawPrimitivesVertexStartVertexCount(MTLPrimitiveType.MTLPrimitiveTypeTriangle, 0, 36);
 ///     }
 ///
 ///     protected override void Release() =&gt; objc_release(_pipeline);

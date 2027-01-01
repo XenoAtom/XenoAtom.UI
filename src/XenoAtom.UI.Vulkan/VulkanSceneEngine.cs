@@ -13,16 +13,20 @@ namespace XenoAtom.UI.Vulkan;
 /// <typeparam name="TState">What it draws.</typeparam>
 /// <remarks>
 /// <code>
-/// sealed class Cubes : VulkanSceneEngine&lt;Orbit&gt;
+/// using XenoAtom.Graphics;
+/// using XenoAtom.UI.Vulkan;
+///
+/// sealed class VulkanCubes : VulkanSceneEngine&lt;Camera&gt;
 /// {
 ///     private Pipeline? _pipeline;
 ///
-///     protected override void Create(VulkanSceneDevice device) =&gt; _pipeline = …; // for device.Output
+///     protected override void Create(VulkanSceneDevice device)
+///         =&gt; _pipeline = Cubes.CreatePipeline(device.Device, device.Output);
 ///
 ///     protected override void Render(VulkanSceneFrame frame)
 ///     {
 ///         frame.Commands.SetPipeline(_pipeline!);
-///         …
+///         frame.Commands.Draw(36);
 ///     }
 ///
 ///     protected override void Release() =&gt; _pipeline?.Dispose();
