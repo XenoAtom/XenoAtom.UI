@@ -88,7 +88,7 @@ To go through a list that can be null, use `if (_marks is { } marks)`. An empty 
 
 On ARM64, .NET 11 and NativeAOT have [a fault](https://github.com/dotnet/runtime/issues/134067). `_place = null` can write its zeros to where the object was before the garbage collector moved it. They damage what is there now, and the process ends later and somewhere else, with an `AccessViolationException`. It needs a struct of more than 8 bytes, far from the start of an object. Controls are large objects, so most of these fields are there.
 
-Write `FieldHelper.Clear(ref _place)` for them. You do not need to look for them: `MachineCodeTests` in `XenoAtom.UI.Docs.Tests` compiles all methods of the packages, reads the machine code and names each method that does it, with the offset of the field, in a few seconds. It only runs on a computer with ARM64, such as a Mac. Generic code is compiled for a class and for structs of three sizes, so it can miss a place that only another type makes.
+Write `FieldHelper.Clear(ref _place)` for them. You do not need to look for them: `MachineCodeTests` in `XenoAtom.UI.Docs.Tests` compiles all methods of the packages, reads the machine code and names each method that does it, with the offset of the field, in a few seconds. It only runs on a computer with ARM64, such as a Mac, and in the job `machine-code` of `ci.yml`. Generic code is compiled for a class and for structs of three sizes, so it can miss a place that only another type makes.
 
 .NET 12 has the repair, and [this change](https://github.com/dotnet/runtime/pull/139630) is for .NET 11. Once we support no older runtime, the helper and the test can go. Until then, the controls of an app can have the fault too.
 
