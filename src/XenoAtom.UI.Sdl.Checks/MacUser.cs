@@ -530,6 +530,8 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
     /// <summary>Runs something on the window thread, which is the main thread of the application.</summary>
     private void Do(Action action) => Ask(() =>
     {
+        // AppKit has one for each event of a real user.
+        using var pool = new MacPool();
         action();
         return true;
     });

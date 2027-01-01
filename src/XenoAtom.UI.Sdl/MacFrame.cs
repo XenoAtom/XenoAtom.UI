@@ -15,6 +15,7 @@ internal static partial class MacFrame
 
     public static void Apply(nint window)
     {
+        using var pool = new MacPool();
         Send(window, sel_registerName("setStyleMask:"), Get(window, sel_registerName("styleMask")) | FullSizeContentView);
         Send(window, sel_registerName("setTitlebarAppearsTransparent:"), 1);
 
@@ -32,6 +33,7 @@ internal static partial class MacFrame
     /// <summary>Offers a window for files and texts that the user drags from another application, or not. SDL offers each new one.</summary>
     public static void SetDrops(nint window, bool isEnabled)
     {
+        using var pool = new MacPool();
         if (!isEnabled)
         {
             Send(window, sel_registerName("unregisterDraggedTypes"), 0);
@@ -39,12 +41,10 @@ internal static partial class MacFrame
         }
 
         // The same ones as SDL.
-        var pool = objc_autoreleasePoolPush();
         var types = SendPointer(objc_getClass("NSMutableArray"), sel_registerName("array"), 0);
         Send(types, sel_registerName("addObject:"), (nuint)GetText("public.file-url"));
         Send(types, sel_registerName("addObject:"), (nuint)GetText("public.utf8-plain-text"));
         Send(window, sel_registerName("registerForDraggedTypes:"), (nuint)types);
-        objc_autoreleasePoolPop(pool);
     }
 
     /// <summary>
@@ -53,13 +53,13 @@ internal static partial class MacFrame
     /// </summary>
     public static void PassKeyboard()
     {
+        using var pool = new MacPool();
         var application = SendPointer(objc_getClass("NSApplication"), sel_registerName("sharedApplication"), 0);
         if (!Is(application, "isActive") || SendPointer(application, sel_registerName("keyWindow"), 0) != 0)
         {
             return;
         }
 
-        var pool = objc_autoreleasePoolPush();
         var windows = SendPointer(application, sel_registerName("orderedWindows"), 0);
         for (nuint i = 0, count = Get(windows, sel_registerName("count")); i < count; i++)
         {
@@ -71,8 +71,6 @@ internal static partial class MacFrame
             }
         }
 
-        objc_autoreleasePoolPop(pool);
-
         static bool Is(nint target, string name) => (Get(target, sel_registerName(name)) & 0xFF) != 0;
     }
 
@@ -82,6 +80,7 @@ internal static partial class MacFrame
     /// <param name="canBeSmall">Whether it can go into the Dock.</param>
     public static void UseDoubleClick(nint window, bool isResizable, bool canBeSmall)
     {
+        using var pool = new MacPool();
         if (IsDoubleClickFor("Minimize"))
         {
             if (canBeSmall)
@@ -99,13 +98,11 @@ internal static partial class MacFrame
     /// <summary>Gets whether the user has chosen this name in the settings of the system.</summary>
     public static bool IsDoubleClickFor(string name)
     {
-        // The texts live until the end of the pool. The loop of the application has none of its own here.
-        var pool = objc_autoreleasePoolPush();
+        // The texts live until the end of the pool.
+        using var pool = new MacPool();
         var settings = SendPointer(objc_getClass("NSUserDefaults"), sel_registerName("standardUserDefaults"), 0);
         var action = SendPointer(settings, sel_registerName("stringForKey:"), (nuint)GetText("AppleActionOnDoubleClick"));
-        var isChosen = IsText(name);
-        objc_autoreleasePoolPop(pool);
-        return isChosen;
+        return IsText(name);
 
         bool IsText(string text) => action != 0 && (SendPointer(action, sel_registerName("isEqualToString:"), (nuint)GetText(text)) & 0xFF) != 0;
     }
@@ -114,6 +111,7 @@ internal static partial class MacFrame
     /// <returns>The place, or nothing when they are not there, as in full screen.</returns>
     public static RectF64 GetButtons(nint window)
     {
+        using var pool = new MacPool();
         if ((Get(window, sel_registerName("styleMask")) & FullScreen) != 0)
         {
             return default;
@@ -182,12 +180,6 @@ internal static partial class MacFrame
 
     [LibraryImport(ObjC, StringMarshalling = StringMarshalling.Utf8)]
     private static partial nint objc_getClass(string name);
-
-    [LibraryImport(ObjC)]
-    private static partial nint objc_autoreleasePoolPush();
-
-    [LibraryImport(ObjC)]
-    private static partial void objc_autoreleasePoolPop(nint pool);
 
     [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
     private static partial nuint Get(nint target, nint selector);

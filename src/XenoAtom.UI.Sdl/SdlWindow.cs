@@ -486,6 +486,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
     private void Rest()
     {
+        using var pool = new MacPool();
         FieldHelper.Clear(ref _restAt);
         _surface.Rest();
     }
@@ -564,6 +565,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
     public PresentResult Present(in WindowFrame frame)
     {
+        using var pool = new MacPool();
         var pixels = _wanted is null ? default : GetMetrics().Pixels;
         if (IsGiven(pixels))
         {
@@ -765,6 +767,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
     {
         if (!_isDisposed)
         {
+            using var pool = new MacPool();
             var hasDialog = SystemDialog?.Invoke() == false;
             _isDisposed = true;
             _platform.Remove(this);
