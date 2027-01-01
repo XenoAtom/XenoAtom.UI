@@ -19,6 +19,7 @@ internal sealed partial class BookView
     private readonly State<long> _version = new(0);
     private readonly Computed<CellLook> _look;
     private readonly Computed<SelectionFacts> _facts;
+    private readonly Computed<SelectionChart?> _chart;
 
     public BookView(Workbook book, TextArea bar)
     {
@@ -41,6 +42,8 @@ internal sealed partial class BookView
             return SelectionFacts.Read(Sheet, Grid.Selection.Ranges);
         });
 
+        _chart = new Computed<SelectionChart?>(() => Facts.FindChart());
+
         Grid.EditEnded += (_, e) =>
         {
             // Who took cells of another sheet goes back to where the formula is.
@@ -49,6 +52,8 @@ internal sealed partial class BookView
                 Show(source.Sheet);
             }
         };
+
+        Grid.Watch(() => Sheet.Charts.Select(static chart => (chart, chart.Place)).ToArray(), UpdateCharts);
 
         // The cells that a formula reads have a frame, in the color that they have in its text.
         Grid.Watch(() => Grid.Editor is CellTextEditor editor ? (editor.Text, true) : (Facts.Ranges is [var range] && (range.IsOneCell || IsMerged) ? Active.EditText : "", false), UpdateMarks);

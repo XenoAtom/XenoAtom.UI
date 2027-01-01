@@ -37,6 +37,8 @@ internal static class SheetIcons
 
     public static IconData Wrap { get; } = new("M2.5 3h11M2.5 7.6h8.7a2.1 2.1 0 0 1 0 4.2H8.6M10 10.3l-1.6 1.5L10 13.3M2.5 12h3");
 
+    public static IconData Corner { get; } = new("M13.5 6l-7.5 7.5M13.5 10.5l-3 3");
+
     public static IconData Function { get; } = new("M10.6 3.2c-1.9-1-3-.1-3.3 1.6L6 11.6c-.3 1.7-1.3 2.4-2.9 1.6M4.6 7h5M10.4 8.6l3 4M13.4 8.6l-3 4");
 
     public static IconData TextColor { get; } = new("M3.8 10.2L8 1.8l4.2 8.4M5.2 7.4h5.6");

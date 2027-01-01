@@ -100,7 +100,7 @@ public sealed partial class BookEdit
         }
     }
 
-    /// <summary>Lets all formulas read the same cells as before.</summary>
+    /// <summary>Lets all formulas and charts read the same cells as before.</summary>
     /// <param name="sheet">The sheet whose lines have another number.</param>
     /// <param name="isRow">Whether these are its rows.</param>
     /// <param name="map">Gets where a range of lines is now. It is empty when nothing is left of it.</param>
@@ -118,18 +118,37 @@ public sealed partial class BookEdit
             }
         }
 
-        string? FollowOne(FormulaReference reference, Sheet own)
+        foreach (var chart in sheet.ChartList.ToArray())
         {
-            var range = reference.Range;
-            if (!ReferenceEquals(_book.FindSheet(reference.Sheet, own), sheet) || (isRow ? range.IsWholeColumns : range.IsWholeRows))
+            if (FollowRange(chart.Data) is { } data && FollowRange(chart.Place) is { } place)
             {
-                return reference.ToString();
+                SetChart(chart, data, place);
+            }
+            else
+            {
+                // Its numbers have gone, or all cells below it.
+                RemoveChart(sheet, chart);
+            }
+        }
+
+        CellRange? FollowRange(CellRange range)
+        {
+            if (isRow ? range.IsWholeColumns : range.IsWholeRows)
+            {
+                return range;
             }
 
             var (start, end) = isRow ? map(range.Row, range.RowEnd) : map(range.Column, range.ColumnEnd);
             end = Math.Min(end, isRow ? Sheet.RowCount : Sheet.ColumnCount);
-            return end <= start ? null
-                : reference.WithRange(isRow ? new CellRange(start, range.Column, end - start, range.ColumnCount) : new CellRange(range.Row, start, range.RowCount, end - start)).ToString();
+            return end <= start ? null : isRow ? new CellRange(start, range.Column, end - start, range.ColumnCount) : new CellRange(range.Row, start, range.RowCount, end - start);
+        }
+
+        string? FollowOne(FormulaReference reference, Sheet own)
+        {
+            return !ReferenceEquals(_book.FindSheet(reference.Sheet, own), sheet) ? reference.ToString()
+                : FollowRange(reference.Range) is not { } range ? null
+                : range == reference.Range ? reference.ToString()
+                : reference.WithRange(range).ToString();
         }
     }
 

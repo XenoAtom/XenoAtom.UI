@@ -61,6 +61,7 @@
     Text "€5,975"
     Text "Count"
     Text "24"
+    Button "Put the chart on the sheet"
     Text "CHART"
     Chart "Chart of the selection" = "Jul, Income 5,515 €, Spending 5,522 €"
       ToggleButton "Income" = on

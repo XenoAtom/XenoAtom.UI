@@ -46,6 +46,11 @@
     ScrollArea
       Row, 3 of 1000000
         Cell "A3" = "Day", 1 of 1000
+      Button "More about the chart"
+      Text "Lowest, Highest"
+      Chart "Chart on the sheet" = "12/31/2026, Lowest -2.4, Highest 2.7"
+        ToggleButton "Lowest" = on
+        ToggleButton "Highest" = on
       ScrollBar = 0 in 0..23999280
       ScrollBar = 0 in 0..90797
   ScrollArea "Selection"
@@ -61,6 +66,7 @@
     Text "25.4"
     Text "Count"
     Text "362"
+    Button "Put the chart on the sheet"
     Text "CHART"
     Chart "Chart of the selection" = "06/30/2026, Lowest 12.9, Highest 20.4"
       ToggleButton "Lowest" = on

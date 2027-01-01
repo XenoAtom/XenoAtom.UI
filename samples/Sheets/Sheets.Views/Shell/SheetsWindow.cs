@@ -48,7 +48,7 @@ public sealed class SheetsWindow
             .Top(_actions.CreateTools(showPane, palette).Margin(new InsetsF64(10, 8, 10, 6)))
             .Top(CreateFormulaBar(bar).Margin(new InsetsF64(10, 0, 10, 8)))
             .Center(_view.Grid);
-        var selection = new SelectionPane(_view);
+        var selection = new SelectionPane(_view, _actions.AddChart);
         var pane = new If(() => HasPane, () => new Plate(selection.Visual) { Padding = default, Margin = new InsetsF64(Seam, 0, Seam, 0) }.Width(() => 320 * _application.Theme.TextScale));
         _window.TitleBar = CreateTitleBar(name);
 

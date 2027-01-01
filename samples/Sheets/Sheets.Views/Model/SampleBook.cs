@@ -257,7 +257,8 @@ public static class SampleBook
             sheet.Write(row, 4, rain, one).Write(row, 5, Math.Round(7 + (random.NextDouble() * 13) + (Math.Max(0, wet) * 14) - (season * 2), 0), CellLook.Default).Write(row, 6, sun, one);
         }
 
-        sheet.Write(2, 8, "The year", heading with { Align = null }).Write(3, 8, "", s_heading).Write(3, 9, "", s_heading);
+        _ = sheet.Edit.AddChart(sheet.Sheet, new CellRange(4, 1, 365, 2), new CellRange(4, 8, 12, 5));
+        sheet.Write(17, 8, "The year", s_heading).Write(17, 9, "", s_heading);
         (string Name, string Formula, CellLook Look)[] facts =
         [
             ("Warmest", "MAX(C5:C369)", one), ("Coldest", "MIN(B5:B369)", one), ("Mean", "AVERAGE(D5:D369)", one),
@@ -266,17 +267,17 @@ public static class SampleBook
         ];
         for (var i = 0; i < facts.Length; i++)
         {
-            sheet.Write(4 + i, 8, facts[i].Name, CellLook.Default).Formula(4 + i, 9, facts[i].Formula, facts[i].Look);
+            sheet.Write(18 + i, 8, facts[i].Name, CellLook.Default).Formula(18 + i, 9, facts[i].Formula, facts[i].Look);
         }
 
         var months = CultureInfo.InvariantCulture.DateTimeFormat;
-        sheet.Write(14, 8, "Month", s_heading).Write(14, 9, "Mean", unit with { IsBold = true }).Write(14, 10, "Rain", unit with { IsBold = true }).Write(14, 11, "Sun", unit with { IsBold = true });
+        sheet.Write(27, 8, "Month", s_heading).Write(27, 9, "Mean", unit with { IsBold = true }).Write(27, 10, "Rain", unit with { IsBold = true }).Write(27, 11, "Sun", unit with { IsBold = true });
         var start = 5;
         for (var month = 1; month <= 12; month++)
         {
             var end = start + DateTime.DaysInMonth(Year, month) - 1;
-            sheet.Write(14 + month, 8, months.GetMonthName(month), CellLook.Default);
-            sheet.Formula(14 + month, 9, $"AVERAGE(D{start}:D{end})", one).Formula(14 + month, 10, $"SUM(E{start}:E{end})", one).Formula(14 + month, 11, $"SUM(G{start}:G{end})", one);
+            sheet.Write(27 + month, 8, months.GetMonthName(month), CellLook.Default);
+            sheet.Formula(27 + month, 9, $"AVERAGE(D{start}:D{end})", one).Formula(27 + month, 10, $"SUM(E{start}:E{end})", one).Formula(27 + month, 11, $"SUM(G{start}:G{end})", one);
             start = end + 1;
         }
 

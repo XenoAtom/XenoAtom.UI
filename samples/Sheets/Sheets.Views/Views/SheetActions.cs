@@ -52,6 +52,7 @@ internal sealed class SheetActions
         RemoveColumns = new Command("Delete columns", () => view.RemoveLines(isRow: false)) { Icon = SheetIcons.RemoveColumns, CanExecute = () => view.CanChangeLines(isRow: false) };
         SortUp = new Command("Sort ascending", () => view.Sort(isDescending: false)) { Icon = SheetIcons.SortUp, CanExecute = () => !grid.IsEditing };
         SortDown = new Command("Sort descending", () => view.Sort(isDescending: true)) { Icon = SheetIcons.SortDown, CanExecute = () => !grid.IsEditing };
+        AddChart = new Command("Put the chart on the sheet", view.AddChart) { Icon = Icons.Pin, CanExecute = () => !grid.IsEditing && view.Chart is not null };
         Open = new Command("Open a CSV file", view.OpenAsync) { Icon = Icons.FolderOpen, Gesture = KeyGesture.Primary(Key.O), CanExecute = () => !grid.IsEditing };
         Save = new Command("Save the sheet as CSV", view.SaveAsync) { Icon = Icons.Save, Gesture = KeyGesture.Primary(Key.S), CanExecute = () => !grid.IsEditing };
     }
@@ -102,12 +103,14 @@ internal sealed class SheetActions
 
     public Command SortDown { get; }
 
+    public Command AddChart { get; }
+
     public Command Open { get; }
 
     public Command Save { get; }
 
     /// <summary>Gets what changes the cells.</summary>
-    public IEnumerable<Command> OfCells => [Undo, Redo, Sum, Bold, Fewer, More, Left, Center, Right, Wrap, Merge, Clear, InsertRows, InsertColumns, RemoveRows, RemoveColumns, SortUp, SortDown];
+    public IEnumerable<Command> OfCells => [Undo, Redo, Sum, Bold, Fewer, More, Left, Center, Right, Wrap, Merge, Clear, InsertRows, InsertColumns, RemoveRows, RemoveColumns, SortUp, SortDown, AddChart];
 
     /// <summary>Makes the row of tools.</summary>
     /// <param name="last">What stands at the end.</param>

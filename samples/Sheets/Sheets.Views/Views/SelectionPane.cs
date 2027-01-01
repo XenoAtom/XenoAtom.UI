@@ -7,6 +7,7 @@ using Sheets.Model;
 using XenoAtom.Drawing.Text;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Input;
 
 namespace Sheets.Views;
 
@@ -14,12 +15,13 @@ namespace Sheets.Views;
 internal sealed class SelectionPane
 {
     private readonly BookView _view;
-    private readonly Computed<SelectionChart?> _chart;
+    private readonly Command _pin;
 
-    public SelectionPane(BookView view)
+    /// <param name="view">What it shows the selection of.</param>
+    /// <param name="pin">Puts the chart on the sheet.</param>
+    public SelectionPane(BookView view, Command pin)
     {
-        _view = view;
-        _chart = new Computed<SelectionChart?>(() => view.Facts.FindChart());
+        (_view, _pin) = (view, pin);
         var hasOne = new Computed<bool>(() => view.Facts.Ranges is [{ IsOneCell: true }] or [] || view.IsMerged);
         Visual = new ScrollViewer(new VStack(
             new VStack(
@@ -50,8 +52,17 @@ internal sealed class SelectionPane
         rows.Cell(row, 1, new TextBlock { Kind = isStrong ? TextKind.Heading : TextKind.Numeric, MaxLines = 1, HorizontalAlignment = HorizontalAlignment.End, VerticalAlignment = VerticalAlignment.Center }.Text(get).IsVisible(() => isThere.Value));
     }
 
-    private static VStack CreatePart(string title, Visual content)
-        => new(new TextBlock(title.ToUpperInvariant()) { Kind = TextKind.Overline, Color = ThemeColor.InkFaint }, content) { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Stretch };
+    private static VStack CreatePart(string title, Visual content, Button? action = null)
+    {
+        Visual head = new TextBlock(title.ToUpperInvariant()) { Kind = TextKind.Overline, Color = ThemeColor.InkFaint, VerticalAlignment = VerticalAlignment.Center };
+        if (action is not null)
+        {
+            action.Kind = ButtonKind.Quiet;
+            head = new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch }.Right(action).Center(head);
+        }
+
+        return new VStack(head, content) { Spacing = action is null ? 10 : 4, HorizontalAlignment = HorizontalAlignment.Stretch };
+    }
 
     private VStack CreateCells()
     {
@@ -61,7 +72,7 @@ internal sealed class SelectionPane
         AddRow(facts, 2, "Min", () => _view.Facts is { Numbers: > 0 } all ? all.Write(all.Smallest) : "");
         AddRow(facts, 3, "Max", () => _view.Facts is { Numbers: > 0 } all ? all.Write(all.Largest) : "");
         AddRow(facts, 4, "Count", () => _view.Facts is { Numbers: > 0 } all ? all.Numbers.ToString("N0", CultureInfo.CurrentCulture) : "");
-        return new VStack(facts, new If(() => _chart.Value is not null, () => CreatePart("Chart", new ComputedVisual(CreateChart) { HorizontalAlignment = HorizontalAlignment.Stretch })) { HorizontalAlignment = HorizontalAlignment.Stretch })
+        return new VStack(facts, new If(() => _view.Chart is not null, () => CreatePart("Chart", new ComputedVisual(() => SheetCharts.Create(_view.Chart, "Chart of the selection", 210)) { HorizontalAlignment = HorizontalAlignment.Stretch }, Button.IconOnly(_pin))) { HorizontalAlignment = HorizontalAlignment.Stretch })
         {
             Spacing = 22,
             HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -104,49 +115,5 @@ internal sealed class SelectionPane
         }
 
         return rows;
-    }
-
-    private Visual? CreateChart()
-    {
-        if (_chart.Value is not { } chart)
-        {
-            return null;
-        }
-
-        var format = chart.IsPercent ? "0 %" : null;
-        if (chart.IsLine)
-        {
-            var lines = new LineChart { Name = "Chart of the selection", Height = 210, HorizontalAlignment = HorizontalAlignment.Stretch, ValueAxis = { Unit = chart.Symbol, Format = format } };
-            lines.XAxis = chart.IsTime ? new TimeAxis() : new NumberAxis();
-            for (var i = 0; i < chart.Series.Length; i++)
-            {
-                var (name, values) = chart.Series[i];
-                var data = new ChartData();
-                for (var at = 0; at < values.Length; at++)
-                {
-                    _ = chart.IsTime ? data.Add(new DateTimeOffset(chart.Names[at].Date!.Value.ToDateTime(default), TimeSpan.Zero), values[at]) : data.Add(at + 1, values[at]);
-                }
-
-                lines.Series.Add(new LineSeries(name, data) { Color = SheetHues.GetReference(i), IsFilled = chart.Series.Length == 1 });
-            }
-
-            return lines;
-        }
-
-        var points = new BindableList<int>(Enumerable.Range(0, chart.Names.Length));
-        var bars = new BarChart<int>(points, at => chart.Names[at].Text)
-        {
-            Name = "Chart of the selection",
-            Height = 210,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            ValueAxis = { Unit = chart.Symbol, Format = format },
-        };
-        for (var i = 0; i < chart.Series.Length; i++)
-        {
-            var (name, values) = chart.Series[i];
-            bars.Series.Add(new BarSeries<int>(name, at => values[at]) { Color = SheetHues.GetReference(i) });
-        }
-
-        return bars;
     }
 }
