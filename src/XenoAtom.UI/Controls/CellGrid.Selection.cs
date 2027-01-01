@@ -479,6 +479,14 @@ public partial class CellGrid
         var column = isEnd ? FindLast(columns, used.ColumnEnd) : columns.GetVisible(0);
         var row = !isFar ? begin.Row : isEnd ? FindLast(rows, used.RowEnd) : rows.GetVisible(0);
         _ = Go(new CellPosition(row, column), extends);
+        if (!isEnd)
+        {
+            // The first cell can be one that always stays in view. What is scrolled goes to its start too.
+            var (toRow, toColumn) = (isFar ? FindScrolled(rows, Frozen.Rows) : row, FindScrolled(columns, Frozen.Columns));
+            ScrollTo(new CellRange(row, column, Math.Max(row, toRow) - row + 1, Math.Max(column, toColumn) - column + 1));
+        }
+
+        static int FindScrolled(CellAxis axis, int frozen) => axis.GetVisible(Math.Min(axis.CountVisibleBefore(Math.Min(frozen, axis.Count)), axis.VisibleCount - 1));
 
         static int FindLast(CellAxis axis, int end) => axis.GetVisible(Math.Clamp(axis.CountVisibleBefore(end) - 1, 0, axis.VisibleCount - 1));
     }
