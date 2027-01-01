@@ -9,7 +9,7 @@ namespace XenoAtom.UI.Controls;
 internal sealed class CellBlock(int slot)
 {
     /// <summary>How many lines it has, except at the end.</summary>
-    public const int Size = 16;
+    public const int Size = 8;
 
     /// <summary>How many lines beside it are asked for a long text that goes over empty cells.</summary>
     public const int Beside = 32;

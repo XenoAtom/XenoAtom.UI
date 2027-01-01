@@ -222,6 +222,8 @@ public sealed class CellGridTests
     {
         var sheet = new Sheet(1_000_000, 1000);
         using var app = Show(new CellGrid(sheet));
+        // What is beside the view is drawn in the first frames after it.
+        app.Advance(TimeSpan.FromSeconds(1));
         sheet.Shown.Clear();
         app.Run(() => sheet.Set(3, 2, "Changed"));
         Assert.Contains(new CellPosition(3, 2), sheet.Shown);

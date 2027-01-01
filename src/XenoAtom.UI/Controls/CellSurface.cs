@@ -184,17 +184,14 @@ internal sealed partial class CellSurface : Visual
             window.Application!.FrameClock.Follow();
         }
 
+        bool isMissing;
         using (Run.Untracked())
         {
             // What is around the view is made ahead, a part in each frame. So a jump to another place costs only what is seen there.
             var (hasOtherBlocks, ahead) = (false, 1);
             var isElsewhere = Rows.Update(seen.Y, target.Y, isOtherRow, ref ahead, ref hasOtherBlocks);
             isElsewhere |= Columns.Update(seen.X, target.X, isOtherColumn, ref ahead, ref hasOtherBlocks);
-            if (ahead < 0)
-            {
-                window.Application!.FrameClock.Follow();
-            }
-
+            isMissing = ahead < 0;
             Joins = (seen.X < Joined, max.X - seen.X < Joined);
             hasOtherBlocks |= SetSources(parts);
             var near = (Rows.Scrolled.Near, Columns.Scrolled.Near);
@@ -206,6 +203,12 @@ internal sealed partial class CellSurface : Visual
 
             viewer.MadeRows = Rows.GetMade(seen.Y);
             viewer.MadeColumns = Columns.GetMade(seen.X);
+        }
+
+        if (isMissing)
+        {
+            // This run has to hear of the next frame.
+            window.Application!.FrameClock.Follow();
         }
 
         Invalidate(Rows.FirstMoved, Columns.FirstMoved);
