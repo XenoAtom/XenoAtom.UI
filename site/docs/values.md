@@ -1,8 +1,8 @@
 ---
-title: Values that flow
+title: State and data binding
 ---
 
-# Values that flow
+# State and data binding
 
 Change a value, and everything on the screen that reads it updates. You do not tell a control to refresh.
 
@@ -118,4 +118,4 @@ new TextBlock(() => $"{count.Value} files");   // follows count
 
 ## Next step
 
-[Two threads](two-threads.md) explains which thread runs your code, and what to do with slow work.
+[The threading model](two-threads.md) explains which thread runs your code, and what to do with slow work.

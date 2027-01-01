@@ -1,8 +1,8 @@
 ---
-title: Logs
+title: Log view
 ---
 
-# Logs
+# Log view
 
 A `LogView` shows output that never ends, such as the messages of a server or a build. Any thread can write to it.
 

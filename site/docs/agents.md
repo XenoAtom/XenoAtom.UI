@@ -1,8 +1,8 @@
 ---
-title: Agents
+title: AI agents
 ---
 
-# Agents
+# AI agents
 
 A coding agent can see your running app and use it: click, type, take a picture, and find out why something is slow. So it can check its own work.
 
@@ -67,4 +67,4 @@ If your app asks something that a person must decide, it can check `IsFromProgra
 
 ## Next step
 
-Your app is tested, by you and by an agent. Now [ship it](publish.md).
+Your app is tested, by you and by an agent. Now [publish it](publish.md).

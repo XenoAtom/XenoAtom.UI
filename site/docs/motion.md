@@ -1,8 +1,8 @@
 ---
-title: Motion
+title: Animations
 ---
 
-# Motion
+# Animations
 
 Controls move by themselves. For your own visuals, say what may move, and then only change the value.
 
@@ -85,7 +85,7 @@ A function that reads `Clock.Seconds` runs in each frame. It stops while nobody 
 
 ## Less motion
 
-Some people get dizzy from motion, and turn it off in the system. The framework respects that: visuals are at their new place at once, and what appears only fades. You do not have to check it. [Contrast, text size and less motion](readable.md) has more.
+Some people get dizzy from motion, and turn it off in the system. The framework respects that: visuals are at their new place at once, and what appears only fades. You do not have to check it. [Contrast, text size and reduced motion](readable.md) has more.
 
 ## Next step
 

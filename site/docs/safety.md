@@ -1,8 +1,8 @@
 ---
-title: Safety
+title: Security
 ---
 
-# Safety
+# Security
 
 Your app shows files, names and links that come from other people. This page says what the framework checks, and what you have to check.
 

@@ -1,8 +1,8 @@
 ---
-title: A small app, step by step
+title: Step-by-step tutorial
 ---
 
-# A small app, step by step
+# Step-by-step tutorial
 
 You build a packing list: check things off, add more, and undo a removal. It shows how the parts of an app fit together.
 
@@ -193,4 +193,4 @@ public void AnItem_IsAdded_WithEnter()
 
 ## Next step
 
-The app works, and you have already used most ideas of the framework. The next pages explain them, starting with [The tree is built once](tree.md).
+The app works, and you have already used most ideas of the framework. The next pages explain them, starting with [The visual tree](tree.md).

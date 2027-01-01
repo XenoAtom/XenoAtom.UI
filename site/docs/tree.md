@@ -1,8 +1,8 @@
 ---
-title: The tree is built once
+title: The visual tree
 ---
 
-# The tree is built once
+# The visual tree
 
 Your code builds the window once. After that, only values change, and the parts that read them update.
 
@@ -108,4 +108,4 @@ So you do not have to think about how often your view code runs, and a visual th
 
 ## Next step
 
-[Values that flow](values.md) covers all kinds of values, and three mistakes everybody makes once.
+[State and data binding](values.md) covers all kinds of values, and three mistakes everybody makes once.

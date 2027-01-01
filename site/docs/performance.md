@@ -1,8 +1,8 @@
 ---
-title: Speed and memory
+title: Performance
 ---
 
-# Speed and memory
+# Performance
 
 The framework creates no objects while it scrolls, animates or redraws. A few habits keep your own code just as quiet.
 

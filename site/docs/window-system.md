@@ -1,8 +1,8 @@
 ---
-title: A window system of your own
+title: Custom window systems
 ---
 
-# A window system of your own
+# Custom window systems
 
 XenoAtom.UI does not know how to open a window. A window system does that, and you can write one for a place where the usual one does not run, such as a game engine or a device without a desktop.
 

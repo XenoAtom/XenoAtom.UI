@@ -1,8 +1,8 @@
 ---
-title: For macOS
+title: Publishing for macOS
 ---
 
-# For macOS
+# Publishing for macOS
 
 On a Mac, users expect an `.app` that they can drag to their applications. A script of the repository creates it.
 

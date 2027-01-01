@@ -102,4 +102,4 @@ A hidden window does no work. Its values still change, but nothing is laid out o
 
 ## Next step
 
-[Tool windows, notes and windows inside a window](more-windows.md) covers the special kinds. [The title bar](title-bar.md) shows how to put controls into it.
+[Tool windows, notes and windows inside a window](more-windows.md) covers the special kinds. [Title bar](title-bar.md) shows how to put controls into it.

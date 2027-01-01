@@ -1,8 +1,8 @@
 ---
-title: Why is it slow, why did it change
+title: Diagnostics
 ---
 
-# Why is it slow, why did it change
+# Diagnostics
 
 Press a key in your app to see what each frame costs. One line of code turns it on.
 

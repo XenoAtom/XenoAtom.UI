@@ -1,8 +1,8 @@
 ---
-title: Warnings of the compiler
+title: Compiler warnings
 ---
 
-# Warnings of the compiler
+# Compiler warnings
 
 The package finds common mistakes while you type, and one more when you build. Each warning has a number that starts with `XUI`.
 
@@ -147,4 +147,4 @@ With `error` instead of `none`, a warning stops the build. That is a good choice
 
 ## Next step
 
-A coding agent can check your app too. See [Agents](agents.md).
+A coding agent can check your app too. See [AI agents](agents.md).

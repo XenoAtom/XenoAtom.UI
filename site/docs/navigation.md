@@ -1,8 +1,8 @@
 ---
-title: Bars, tabs and pages
+title: Navigation, tabs and bars
 ---
 
-# Bars, tabs and pages
+# Navigation, tabs and bars
 
 These controls sit around the content and help the user find their way: a list of pages, tabs, a tool bar and a status bar.
 
@@ -70,7 +70,7 @@ var tabs = new TabView(tab, new Tab("Reply", () => CreateEditor(reply)));
 - **`IsChanged`** shows a dot on the tab.
 - **`Closing`** can keep the tab open, even after an `await`. Do that also when saving fails, so that no text is lost. When the user closes the window, no tab is asked: handle [`Closing` of the window](windows.md#before-and-after-closing) too.
 
-The user can reorder the tabs and switch with <kbd>Ctrl</kbd>+<kbd>Tab</kbd>. To put the tabs into the title bar, see [The title bar](title-bar.md).
+The user can reorder the tabs and switch with <kbd>Ctrl</kbd>+<kbd>Tab</kbd>. To put the tabs into the title bar, see [Title bar](title-bar.md).
 
 ## Tool bar
 

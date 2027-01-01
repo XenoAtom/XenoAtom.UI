@@ -1,8 +1,8 @@
 ---
-title: For Windows
+title: Publishing for Windows
 ---
 
-# For Windows
+# Publishing for Windows
 
 Publish the app, and ship the whole folder.
 

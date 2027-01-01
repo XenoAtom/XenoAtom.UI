@@ -60,4 +60,4 @@ A `ScrollViewer` creates everything in it, even what is out of sight. That is ri
 
 ## Next step
 
-So far, the content was always the same. [Content that comes and goes](changing-content.md) adds and removes parts.
+So far, the content was always the same. [Dynamic content](changing-content.md) adds and removes parts.

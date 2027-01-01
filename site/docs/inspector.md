@@ -1,8 +1,8 @@
 ---
-title: The inspector
+title: Inspector
 ---
 
-# The inspector
+# Inspector
 
 The inspector is a second window that shows your running app from the inside: its tree, every property, and where each value comes from.
 
@@ -51,7 +51,7 @@ To try another value, type it into **Properties** and press <kbd>Enter</kbd>. Yo
 
 ## See the frames
 
-**Time line** (<kbd>Ctrl</kbd>+<kbd>L</kbd>) shows each frame as a bar. A red one was late. Click it to see how long each step took, and what caused the frame. [Why is it slow](diagnostics.md) explains what the numbers mean.
+**Time line** (<kbd>Ctrl</kbd>+<kbd>L</kbd>) shows each frame as a bar. A red one was late. Click it to see how long each step took, and what caused the frame. [Diagnostics](diagnostics.md) explains what the numbers mean.
 
 ## Send it to somebody
 
