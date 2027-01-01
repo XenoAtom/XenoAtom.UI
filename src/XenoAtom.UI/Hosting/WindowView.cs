@@ -67,8 +67,10 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     // What the window shows is old.
     private bool _isStale;
 
-    // Nobody can see the window.
+    // The window has the keyboard.
     private bool _isActive;
+
+    // Nobody can see the window.
     private bool _isHidden;
 
     // The platform has said that a frame has no use now, and will tell when it has.

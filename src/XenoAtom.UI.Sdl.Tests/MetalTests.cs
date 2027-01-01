@@ -151,15 +151,22 @@ public sealed partial class MetalTests
 
         void GiveImagesBack(int count)
         {
-            for (var i = 0; i < count; i++)
+            var start = Environment.TickCount64;
+            while (count > 0)
             {
-                // A motion of two frames. The image for the third one goes back after a moment, on the thread of the images.
+                // A motion of two frames. The image for the third one goes back after a moment, on the thread of the images. On a busy computer the frames can be too far apart for a
+                // motion, or the image is gone before this thread looks. Then it takes another try.
                 window.Place = (window.Place + 1) % 180;
                 window.Show();
                 window.Place++;
                 window.Show();
-                Assert.IsTrue(SpinWait.SpinUntil(() => window.Presenter.HasImage, TimeSpan.FromSeconds(20)));
-                Assert.IsTrue(SpinWait.SpinUntil(() => !window.Presenter.HasImage, TimeSpan.FromSeconds(20)));
+                if (SpinWait.SpinUntil(() => window.Presenter.HasImage, TimeSpan.FromMilliseconds(200)))
+                {
+                    Assert.IsTrue(SpinWait.SpinUntil(() => !window.Presenter.HasImage, TimeSpan.FromSeconds(20)));
+                    count--;
+                }
+
+                Assert.IsLessThan(60_000, Environment.TickCount64 - start, "The images come and go.");
             }
         }
     }
