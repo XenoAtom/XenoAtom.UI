@@ -157,7 +157,7 @@ internal sealed class CheckRun
         for (var (quiet, last) = (0, -1L); quiet < 15;)
         {
             await Task.Delay(20);
-            await Platform.Do(() => true);
+            await (User is MacUser { IsMenuOpen: true } ? MacUser.Answer() : Platform.Do(() => true));
             var next = Platform.Activity;
             quiet = next == last && !Platform.IsPresenting ? quiet + 1 : 0;
             last = next;

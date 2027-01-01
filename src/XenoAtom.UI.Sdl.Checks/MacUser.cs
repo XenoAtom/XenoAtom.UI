@@ -201,6 +201,14 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
         CFRelease(timer);
     }
 
+    /// <summary>Waits until the window thread answers, also from the loop of a menu. <see cref="WatchedPlatform.Do"/> waits there until the menu closes.</summary>
+    public static Task<bool> Answer()
+    {
+        var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        RunLater(TimeSpan.Zero, () => done.SetResult(true));
+        return done.Task;
+    }
+
     [UnmanagedCallersOnly]
     private static void OnTimer(nint timer, nint info)
     {
