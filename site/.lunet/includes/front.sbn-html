@@ -9,13 +9,13 @@
 <div><dt>82<small>ms</small></dt><dd><strong>from launch to the first frame</strong> The app opens at once.</dd></div>
 <div><dt>0<small>bytes</small></dt><dd><strong>allocated while something moves</strong> Pointer, scrolling and animations leave no work for the garbage collector.</dd></div>
 <div><dt>Low</dt><dd><strong>memory footprint</strong> It hardly grows while you work, also with 100,000 rows.</dd></div>
-<div><dt>9.9<small>MB</small></dt><dd><strong>for a native app</strong> NativeAOT makes one small program, and your users need no .NET.</dd></div></dl>
+<div><dt>7.1<small>MB</small></dt><dd><strong>for a native app on a Mac</strong> NativeAOT makes one small program, and your users need no .NET.</dd></div></dl>
 <h3 class="why">Why it is fast</h3>
 <div class="points"><div><h4>Only what changed is updated</h4><p>The tree of controls is built once. A change updates the text or the color that depends on it, and the rest of the window stays as it is.</p></div>
 <div><h4>Lists make only the rows in sight</h4><p>The others follow when they come into view. So a list of a million rows has no more controls than one of a hundred.</p></div>
 <div><h4>The window has its own thread</h4><p>It draws with the GPU, through Metal or Vulkan. A slow handler of yours never blocks a window that someone is moving.</p></div>
 <div><h4>At rest, it does nothing</h4><p>While nothing changes, there is no frame and no timer. An app that waits leaves the processor and the battery alone.</p></div></div>
-<p class="source">The times, the memory and the size come from a small app, compiled with NativeAOT. It ran on Linux in December 2026, drawn by the processor and without a real screen. The size is that of the program. Two libraries, for windows and for text, lie beside it. Tests check the 0 bytes. <a href="https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/comparison.md">How it was measured, and where XenoAtom.UI is slower than others</a>. <a href="{{ site.basepath }}/docs/performance/">How to keep your own app fast</a>.</p>
+<p class="source">The times and the memory come from a small app, compiled with NativeAOT. It ran on Linux in December 2026, drawn by the processor and without a real screen. The size is that of the program of the sample Counter, drawn with Metal. Two libraries, for windows and for text, lie beside it. <a href="{{ site.basepath }}/docs/publish/#how-large-is-it">The sizes of all files, also on Linux</a>. Tests check the 0 bytes. <a href="https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/comparison.md">How it was measured, and where XenoAtom.UI is slower than others</a>. <a href="{{ site.basepath }}/docs/performance/">How to keep your own app fast</a>.</p>
 </section>
 <section class="section front-looks" aria-labelledby="looks">
 <div class="intro"><h2 id="looks">One app, many looks</h2><p>Pick one. The code of the app stays the same. Only one line at its start changes.</p></div>
