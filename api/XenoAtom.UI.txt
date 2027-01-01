@@ -949,6 +949,9 @@ class UIStrings
   virtual string Saturation { get; }
   virtual string SaturationAndBrightness { get; }
   virtual string Save { get; }
+  virtual string SceneHasFailed { get; }
+  virtual string SceneIsNotSupported { get; }
+  virtual string SceneNeedsGraphics { get; }
   virtual string Search { get; }
   virtual string SecondView { get; }
   virtual string SelectAll { get; }
@@ -1344,6 +1347,18 @@ sealed class BarSeries<T> : ChartSeries
   Func<T, double> Value { get; }
 
 enum BarValues { Auto, Axis, Bars }
+
+abstract class BitmapSceneEngine<TState> : SceneEngine<TState>
+  protected BitmapSceneEngine()
+  protected virtual bool IsOpaque { get; }
+  protected abstract void Render(BitmapSceneFrame frame)
+
+readonly ref struct BitmapSceneFrame
+  WritableBitmap Bitmap { get; }
+  TimeSpan Elapsed { get; }
+  double Scale { get; }
+  Size32 Size { get; }
+  TimeSpan Time { get; }
 
 abstract class Breadcrumb : Control
   [Bindable] Visual? Editor { get; }
@@ -2602,6 +2617,40 @@ sealed class Rule : Control
   Rule()
   bool IsVertical { get; init; }
 
+enum SceneDepth { None, Depth, DepthAndStencil }
+
+abstract class SceneEngine
+
+abstract class SceneEngine<TState> : SceneEngine
+  protected SceneEngine()
+  protected TState State { get; }
+
+enum SceneStatus { Waiting, Shown, NotSupported, Failed }
+
+sealed class SceneTargetOptions
+  SceneTargetOptions()
+  static SceneTargetOptions Default { get; }
+  SceneDepth Depth { get; init; }
+  bool IsOpaque { get; init; }
+  int SampleCount { get; init; }
+
+abstract class SceneView : Control
+  [Bindable] double CornerRadius { get; set; }
+  [Bindable] string? Description { get; set; }
+  [Bindable] Exception? Error { get; }
+  [Bindable] bool IsRunning { get; set; }
+  Visual? Notice { get; }
+  [Bindable] double ResolutionScale { get; set; }
+  [Bindable] SceneStatus Status { get; }
+  void DrawScene(DrawContext context, RectF64 place, double radius)
+  void Redraw()
+  void Retry()
+
+sealed class SceneView<TState> : SceneView
+  SceneView(Func<TState> state, params ReadOnlySpan<SceneEngine<TState>> engines)
+  SceneView(params ReadOnlySpan<SceneEngine<TState>> engines)
+  [Bindable] TState State { get; set; }
+
 sealed class Scope : Control
   Scope()
   [Bindable] [StringSyntax("NumericFormat")] string? Format { get; set; }
@@ -3537,6 +3586,34 @@ enum PopupSide { Bottom, Top, Right, Left, Over }
 
 enum PresentResult { Shown, Again, Later, Hidden }
 
+sealed class SceneDrawing // only the library creates one
+  TimeSpan Elapsed { get; }
+  bool NeedsFrame { get; }
+  double Scale { get; }
+  Size32 Size { get; }
+  SceneSurface? Surface { get; }
+  TimeSpan Time { get; }
+  void Fail(Exception exception)
+  TEngine? FindEngine<TEngine>() where TEngine : class
+  void Show(ImageSource image)
+  void Use(SceneSurface surface)
+
+abstract class SceneSurface
+  protected SceneSurface(SceneDrawing drawing, SceneEngine engine)
+  SceneDrawing Drawing { get; }
+  SceneEngine Engine { get; }
+  protected virtual bool IsLost { get; }
+  protected long LastFrame { get; }
+  protected void BeginFrame()
+  protected virtual Bitmap? Capture()
+  void DisposeLater(IDisposable resource)
+  protected abstract bool IsCompleted(long frame)
+  protected virtual bool IsLoss(Exception exception)
+  void Release()
+  protected abstract void ReleaseTargets()
+  protected abstract void Wait()
+  void WhenCompleted(Action action)
+
 sealed class SystemMenuItem
   SystemMenuItem(string text, Action chosen)
   SystemMenuItem(string text, ImmutableArray<SystemMenuItem> items)
@@ -3568,6 +3645,7 @@ readonly ref struct WindowFrame
   WindowMetrics Metrics { get; init; }
   ReadOnlySpan<WindowPartArea> Parts { get; init; }
   required PictureRecorder Picture { get; init; }
+  ReadOnlySpan<SceneDrawing> Scenes { get; init; }
   bool WantsShown { get; init; }
 
 enum WindowFrameKind { System, Content, None }
@@ -4709,6 +4787,10 @@ class DraftRule : TimbreRule
   DraftRule()
   static DraftRule Default { get; }
 
+class DraftSceneView : TimbreSceneView
+  DraftSceneView()
+  static DraftSceneView Default { get; }
+
 class DraftScope : ControlRenderer<Scope>
   DraftScope()
   static DraftScope Default { get; }
@@ -5074,6 +5156,7 @@ class Skin
   virtual ControlRenderer<PropertyRow> GetPropertyRow(PropertyRow row)
   virtual ControlRenderer<RadioButton> GetRadioButton(RadioButton button)
   virtual ControlRenderer<Rule> GetRule(Rule rule)
+  virtual ControlRenderer<SceneView> GetSceneView(SceneView view)
   virtual ControlRenderer<Scope> GetScope(Scope scope)
   virtual ControlRenderer<ScrollBar> GetScrollBar(ScrollBar bar)
   virtual ControlRenderer<ScrollViewer> GetScrollViewer(ScrollViewer viewer)
@@ -5556,6 +5639,11 @@ class TimbreRule : ControlRenderer<Rule>
   TimbreRule()
   static TimbreRule Default { get; }
 
+class TimbreSceneView : ControlRenderer<SceneView>
+  TimbreSceneView()
+  static TimbreSceneView Default { get; }
+  protected virtual void DrawPlace(SceneView control, DrawContext context)
+
 class TimbreScope : ControlRenderer<Scope>
   TimbreScope()
   static TimbreScope Default { get; }
@@ -5893,7 +5981,7 @@ readonly struct TextStep : IDisposable
   static implicit operator UIText(string? text)
 
 // Types of other packages in this API
-//   XenoAtom.Drawing: Bitmap, CacheStatistics, ImageSource, PictureRecorder, PixelArea, RenderStatistics, Shadow
+//   XenoAtom.Drawing: Bitmap, CacheStatistics, ImageSource, PictureRecorder, PixelArea, RenderStatistics, Shadow, WritableBitmap
 //   XenoAtom.Drawing.Primitives: Color, GeometryPath, InsetsF64, Matrix3x2F64, PathBuilder, PointF64, Rect32, RectF64, RoundedRectF64,
 //     Size32, SizeF64, TextRange
 //   XenoAtom.Drawing.Text: FontCollection, ReusableTextLayout, TextDecorations, TextLayout, TextWrapping

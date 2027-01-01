@@ -29,6 +29,9 @@ internal sealed class PictureDrawing
     private PictureDrawing(Picture picture, Point32 start, Size32 pixels, in RenderOptions options, PictureResult result)
         => (_picture, _start, _pixels, _options, _result) = (picture, start, pixels, options, result);
 
+    /// <summary>Gets what ends when the images of the engines in the picture are there, or <see langword="null"/>.</summary>
+    public Task? Wait { get; private init; }
+
     /// <summary>Draws with the CPU.</summary>
     public PictureResult Draw() => _picture is null
         ? _result
@@ -72,8 +75,9 @@ internal sealed class PictureDrawing
     /// <summary>Copies the last scene.</summary>
     /// <param name="target">A visual in a window, or <see langword="null"/> when it has left.</param>
     /// <param name="request">A request that <see cref="Verify"/> has accepted.</param>
+    /// <param name="scenes">What gets the images of engines, or <see langword="null"/> when nobody waits for those on a GPU.</param>
     /// <exception cref="ArgumentException">The picture would be too large.</exception>
-    public static PictureDrawing Create(Visual? target, in PictureRequest request)
+    public static PictureDrawing Create(Visual? target, in PictureRequest request, SceneReading? scenes)
     {
         if (target?.SystemWindow is not { } window)
         {
@@ -128,17 +132,19 @@ internal sealed class PictureDrawing
             CoveredBy = SnapshotBuilder.FindOver(target, seen)?.GetNodeRef() ?? default,
             IsCut = !visible.Contains(wanted) || (request.Region is { } whole && !surface.Contains(whole)),
         };
-        return new PictureDrawing(Record(window, scene, scale, request), start, new Size32((int)width, (int)height), options, result);
+        return new PictureDrawing(Record(window, scene, scale, request, scenes), start, new Size32((int)width, (int)height), options, result) { Wait = scenes?.Wait };
     }
 
     /// <summary>Copies the pictures of a scene. The window uses their memory again for the next one.</summary>
-    private static Picture Record(Window window, Scene scene, double scale, in PictureRequest request)
+    private static Picture Record(Window window, Scene scene, double scale, in PictureRequest request, SceneReading? scenes)
     {
         var recorder = new PictureRecorder();
         var seen = request.ShowSecrets ? scene : scene.Covered ?? scene;
         seen.RestsPulses = request.RestsPulses;
         seen.Resolve(window.Motions.LookAtAll());
+        seen.Collector = scenes;
         seen.DrawTo(recorder);
+        seen.Collector = null;
 
         if (request.ShowNumbers)
         {

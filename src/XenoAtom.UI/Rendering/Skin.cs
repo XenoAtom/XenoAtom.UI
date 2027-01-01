@@ -86,6 +86,11 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<Image> GetImage(Image image) => TimbreImage.Default;
 
+    /// <summary>Gets what draws the scene of an engine.</summary>
+    /// <param name="view">The view.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<SceneView> GetSceneView(SceneView view) => TimbreSceneView.Default;
+
     /// <summary>Gets what draws a lamp.</summary>
     /// <param name="lamp">The lamp.</param>
     /// <returns>The renderer.</returns>

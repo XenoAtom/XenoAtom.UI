@@ -69,6 +69,20 @@ internal static class CanvasPages
             Sample = ("CanvasSample.cs", CanvasSample.Create),
             Guide = Guide.Canvas,
         },
+        new("3D scene", "Show", Icons.Box, "The scene of a 3D engine, in the frame of the window. Turn it with the mouse, click an object, and change it with the controls beside it.")
+        {
+            Body = static _ => ScenePage.Create(),
+            Keys =
+            [
+                ("Arrows", "Turns the camera around the scene"),
+                ("+, -", "Closer, and further away"),
+                ("Wheel", "The same, after a click on the scene"),
+                ("Right button, Shift", "Moves the camera to the side"),
+            ],
+            Sample = ("SceneSample.cs", SceneSample.Create),
+            IsWide = true,
+            Guide = Guide.Scenes,
+        },
     ];
 
     // The room, in centimetres.

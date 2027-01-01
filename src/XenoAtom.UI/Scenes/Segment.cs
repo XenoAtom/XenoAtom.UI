@@ -22,8 +22,10 @@ internal sealed class Segment(SegmentPool pool)
     /// <summary>The places in the order in which they are drawn: the last one is on top.</summary>
     public UnsafeList<PointerArea> Areas = new();
 
-    /// <summary>What the window thread draws for each frame. A segment with a figure has nothing else.</summary>
-    public SceneFigure Figure;
+    private SceneFigure _figure;
+
+    /// <summary>Gets what the window thread draws for each frame. A segment with a figure has nothing else.</summary>
+    public ref readonly SceneFigure Figure => ref _figure;
 
     /// <summary>Gets or sets the most bytes that it has held. Its memory has room for them. Only the pool sets it.</summary>
     public long Room { get; set; }
@@ -33,13 +35,20 @@ internal sealed class Segment(SegmentPool pool)
 
     public void AddUse() => _uses++;
 
+    /// <summary>Gives this empty segment a figure.</summary>
+    public void SetFigure(in SceneFigure figure)
+    {
+        (figure.Look as CountedLook)?.AddUse();
+        _figure = figure;
+    }
+
     /// <summary>Gets whether another segment has the same picture and the same places.</summary>
     public bool HasSameContent(Segment other) => Areas.AsSpan().SequenceEqual(other.Areas.AsSpan()) && Figure.Equals(other.Figure) && Recorder.HasSameContent(other.Recorder);
 
     /// <summary>Copies the content of another segment into this empty one.</summary>
     public void CopyFrom(Segment other)
     {
-        Figure = other.Figure;
+        SetFigure(other.Figure);
         Recorder.Draw(other.Recorder, Matrix3x2F64.Identity);
         foreach (ref readonly var area in other.Areas.AsSpan())
         {
@@ -75,7 +84,8 @@ internal sealed class Segment(SegmentPool pool)
             var used = RecordedBytes;
             Recorder.Clear();
             Areas.Clear();
-            Figure = default;
+            (_figure.Look as CountedLook)?.Release();
+            _figure = default;
             pool.Return(this, used);
         }
     }

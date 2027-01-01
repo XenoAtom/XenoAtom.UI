@@ -520,7 +520,7 @@ internal sealed class RecordRun(Window window, Visual root) : Run, IVisualRun
     public void AddFigure(in SceneFigure figure)
     {
         Close();
-        GetOpenSegment().Figure = figure;
+        GetOpenSegment().SetFigure(figure);
         Close();
     }
 

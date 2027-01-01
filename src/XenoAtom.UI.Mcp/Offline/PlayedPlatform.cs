@@ -456,6 +456,7 @@ internal class PlayedPlatform(PlayedOptions options, PlayedClock clock) : IWindo
         private WindowMetrics _metrics = platform.CreateMetrics(request);
         private long _shownFrame;
         private PlayedMeter? _meter;
+        private readonly IPlayedPresenter? _presenter = platform.Options.CreatePresenter?.Invoke();
 
         // There is no handle, because there is no window of a system.
         private readonly IScreenReaderWindow? _screenReader = request.Kind != WindowKind.Popup && sink.Semantics is { } semantics ? platform.ScreenReaders?.Connect(default, semantics) : null;
@@ -692,7 +693,7 @@ internal class PlayedPlatform(PlayedOptions options, PlayedClock clock) : IWindo
             HasSecret = (sink as WindowView)?.Scenes.Front.HasSecret == true;
             _frameMetrics = frame.Metrics;
             _meter?.Present(_frame, GetOptions(frame.Metrics), frame.Metrics.Pixels, frame.WantsShown);
-            return PresentResult.Shown;
+            return _presenter?.Present(frame, _metrics) ?? PresentResult.Shown;
         }
 
         public void Resize(SizeF64 size) => ChangeMetrics(size, _metrics.Scale);
@@ -727,6 +728,7 @@ internal class PlayedPlatform(PlayedOptions options, PlayedClock clock) : IWindo
         public void Dispose()
         {
             _screenReader?.Dispose();
+            _presenter?.Dispose();
             lock (platform._lock)
             {
                 platform._windows.Remove(this);

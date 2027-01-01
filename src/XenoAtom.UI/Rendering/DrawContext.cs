@@ -664,6 +664,10 @@ public readonly ref struct DrawContext
         });
     }
 
+    /// <summary>Draws what an engine shows. The window thread draws it for each frame.</summary>
+    internal void Scene(Scenes.SceneRequest request, RectF64 place)
+        => _run.AddFigure(new Scenes.SceneFigure { Painter = Scenes.ScenePainter.Default, Look = request, Place = Move(place) });
+
     /// <summary>Gets a value from the nearest style that has it.</summary>
     /// <typeparam name="TStyle">The style.</typeparam>
     /// <typeparam name="TValue">The type of the value.</typeparam>
