@@ -193,6 +193,8 @@ public abstract partial class ItemsView : Control, IItemList
 
     string IItemList.GetText(int index) => GetItemText(index) ?? "";
 
+    int IItemList.FindHere(int index) => FindLoaded(index);
+
     /// <summary>Takes the changes of the items. A run that calls this runs again after the next one.</summary>
     internal abstract void SyncItems();
 
@@ -266,6 +268,9 @@ public abstract partial class ItemsView : Control, IItemList
     private protected abstract void SelectRange(int from, int to, bool keepsOthers);
 
     private protected abstract void SelectAll();
+
+    /// <summary>Finds the first row from an index on whose item is here, or the number of rows.</summary>
+    private protected abstract int FindLoaded(int index);
 
     /// <summary>Selects no item any more.</summary>
     private protected abstract void SelectNothing();

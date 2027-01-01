@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Diagnostics.CodeAnalysis;
 using XenoAtom.Drawing.Text;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Input;
@@ -23,10 +24,10 @@ namespace XenoAtom.UI.Controls;
 /// </code>
 /// </example>
 /// <remarks>
-/// <para>What is in an item is a <see cref="BindableList{T}"/>, or a <see cref="LazyItems{T}"/> that is read when somebody opens the item. The tree follows both. An item for which the function returns <see langword="null"/> cannot be opened.</para>
+/// <para>What is in an item is a <see cref="BindableList{T}"/>, <see cref="LazyItems{T}"/> that are read when somebody opens the item, or <see cref="PagedItems{T}"/> of which only the pages are here that somebody looks at. The tree follows all of them. An item for which the function returns nothing cannot be opened.</para>
 /// <para>A key belongs to one item of the whole tree. So the open items stay open, and the selected ones selected, while the items change.</para>
 /// <para>
-/// <see cref="ItemsView{T, TKey}.ItemFilter"/> and <see cref="ItemsView{T, TKey}.ItemOrder"/> count for each level alone: an item that the filter takes out goes with all that is in it. There are no groups.
+/// <see cref="ItemsView{T, TKey}.ItemFilter"/> and <see cref="ItemsView{T, TKey}.ItemOrder"/> count for each level alone: an item that the filter takes out goes with all that is in it. There are no groups. Both do nothing with <see cref="PagedItems{T}"/>, which are filtered and sorted where they come from.
 /// </para>
 /// </remarks>
 public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITreeOwner<T, TKey>
@@ -49,43 +50,43 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
     // The last call of RevealAsync.
     private int _reveal;
 
-    /// <summary>Initializes a new instance of the <see cref="TreeView{T, TKey}"/> class for items that are all here. It shows the <see cref="ItemsView{T, TKey}.ItemText"/> of each one.</summary>
+    /// <summary>Initializes a new instance of the <see cref="TreeView{T, TKey}"/> class for items of the app. It shows the <see cref="ItemsView{T, TKey}.ItemText"/> of each one.</summary>
     /// <param name="items">The items that are in no other one.</param>
     /// <param name="getKey">Gets what is different for each item of the tree, such as its path or its number.</param>
-    /// <param name="getChildren">Gets what is in an item, or <see langword="null"/> when nothing can be in it. What it reads is no dependency: write the item again when it has another list.</param>
+    /// <param name="getChildren">Gets what is in an item, the same object each time: a list, <see cref="LazyItems{T}"/>, <see cref="PagedItems{T}"/>, or <see cref="TreeItems{T}.None"/> when nothing can be in it. What it reads is no dependency: write the item again when it has another list.</param>
     /// <exception cref="ArgumentNullException"><paramref name="items"/>, <paramref name="getKey"/> or <paramref name="getChildren"/> is <see langword="null"/>.</exception>
-    public TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, BindableList<T>?> getChildren) : this(items, getKey, getChildren, create: null)
+    public TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, TreeItems<T>> getChildren) : this(items, getKey, getChildren, create: null)
     {
     }
 
-    /// <summary>Initializes a new instance of the <see cref="TreeView{T, TKey}"/> class for items that are all here.</summary>
+    /// <summary>Initializes a new instance of the <see cref="TreeView{T, TKey}"/> class for items of the app.</summary>
     /// <param name="items">The items that are in no other one.</param>
     /// <param name="getKey">Gets what is different for each item of the tree, such as its path or its number.</param>
-    /// <param name="getChildren">Gets what is in an item, or <see langword="null"/> when nothing can be in it. What it reads is no dependency: write the item again when it has another list.</param>
+    /// <param name="getChildren">Gets what is in an item, the same object each time: a list, <see cref="LazyItems{T}"/>, <see cref="PagedItems{T}"/>, or <see cref="TreeItems{T}.None"/> when nothing can be in it. What it reads is no dependency: write the item again when it has another list.</param>
     /// <param name="create">Makes the visual of an item behind its icon, or <see langword="null"/> for the <see cref="ItemsView{T, TKey}.ItemText"/>. As in a <see cref="ListView{T, TKey}"/>, another item can get it later.</param>
     /// <exception cref="ArgumentNullException"><paramref name="items"/>, <paramref name="getKey"/> or <paramref name="getChildren"/> is <see langword="null"/>.</exception>
-    public TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, BindableList<T>?> getChildren, Func<State<T>, Visual>? create)
-        : this(new TreeSource<T, TKey>(items ?? throw new ArgumentNullException(nameof(items)), Wrap(getChildren)), getKey, create)
+    public TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, TreeItems<T>> getChildren, Func<State<T>, Visual>? create)
+        : this(new TreeSource<T, TKey>(items ?? throw new ArgumentNullException(nameof(items)), getChildren ?? throw new ArgumentNullException(nameof(getChildren))), getKey, create)
     {
     }
 
-    /// <summary>Initializes a new instance of the <see cref="TreeView{T, TKey}"/> class for items that are read when somebody opens the one around them. It shows the <see cref="ItemsView{T, TKey}.ItemText"/> of each one.</summary>
-    /// <param name="items">The items that are in no other one.</param>
+    /// <summary>Initializes a new instance of the <see cref="TreeView{T, TKey}"/> class for items that are read page by page. It shows the <see cref="ItemsView{T, TKey}.ItemText"/> of each one.</summary>
+    /// <param name="items">The items that are in no other one. Only the pages that somebody looks at are here.</param>
     /// <param name="getKey">Gets what is different for each item of the tree, such as its path or its number.</param>
-    /// <param name="getChildren">Gets what is in an item, or <see langword="null"/> when nothing can be in it. What it reads is no dependency: write the item again when it has another list.</param>
+    /// <param name="getChildren">Gets what is in an item, the same object each time: a list, <see cref="LazyItems{T}"/>, <see cref="PagedItems{T}"/>, or <see cref="TreeItems{T}.None"/> when nothing can be in it. What it reads is no dependency: write the item again when it has another list.</param>
     /// <exception cref="ArgumentNullException"><paramref name="items"/>, <paramref name="getKey"/> or <paramref name="getChildren"/> is <see langword="null"/>.</exception>
-    public TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, LazyItems<T>?> getChildren) : this(items, getKey, getChildren, create: null)
+    public TreeView(PagedItems<T> items, Func<T, TKey> getKey, Func<T, TreeItems<T>> getChildren) : this(items, getKey, getChildren, create: null)
     {
     }
 
-    /// <summary>Initializes a new instance of the <see cref="TreeView{T, TKey}"/> class for items that are read when somebody opens the one around them.</summary>
-    /// <param name="items">The items that are in no other one.</param>
+    /// <summary>Initializes a new instance of the <see cref="TreeView{T, TKey}"/> class for items that are read page by page.</summary>
+    /// <param name="items">The items that are in no other one. Only the pages that somebody looks at are here.</param>
     /// <param name="getKey">Gets what is different for each item of the tree, such as its path or its number.</param>
-    /// <param name="getChildren">Gets what is in an item, or <see langword="null"/> when nothing can be in it. What it reads is no dependency: write the item again when it has another list.</param>
+    /// <param name="getChildren">Gets what is in an item, the same object each time: a list, <see cref="LazyItems{T}"/>, <see cref="PagedItems{T}"/>, or <see cref="TreeItems{T}.None"/> when nothing can be in it. What it reads is no dependency: write the item again when it has another list.</param>
     /// <param name="create">Makes the visual of an item behind its icon, or <see langword="null"/> for the <see cref="ItemsView{T, TKey}.ItemText"/>. As in a <see cref="ListView{T, TKey}"/>, another item can get it later.</param>
     /// <exception cref="ArgumentNullException"><paramref name="items"/>, <paramref name="getKey"/> or <paramref name="getChildren"/> is <see langword="null"/>.</exception>
-    public TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, LazyItems<T>?> getChildren, Func<State<T>, Visual>? create)
-        : this(new TreeSource<T, TKey>(items ?? throw new ArgumentNullException(nameof(items)), Wrap(getChildren)), getKey, create)
+    public TreeView(PagedItems<T> items, Func<T, TKey> getKey, Func<T, TreeItems<T>> getChildren, Func<State<T>, Visual>? create)
+        : this(new TreeSource<T, TKey>(items ?? throw new ArgumentNullException(nameof(items)), getChildren ?? throw new ArgumentNullException(nameof(getChildren))), getKey, create)
     {
     }
 
@@ -201,46 +202,103 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
         return true;
     }
 
+    /// <summary>Opens all items down to a level that are here. What is on its way, or comes later, stays closed.</summary>
+    /// <param name="level">How many levels can be seen then below the items that are in no other one. With 0 nothing changes. To open everything, also what comes later, use <see cref="ItemSelection{TKey}.SetAll"/> of <see cref="Expanded"/>.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="level"/> is negative.</exception>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public void ExpandTo(int level)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(level);
+        VerifyAccess();
+        using var untracked = Run.Untracked();
+        Expanded.Add(_tree.GetKeysTo(level));
+    }
+
     /// <summary>Opens one item after the other and goes to the last one, which is selected then. It waits for what has to be read on the way.</summary>
     /// <param name="path">The keys of the items: first one that is in no other one, and each next one in the one before.</param>
     /// <returns>Whether the last one was found. It is not when one of them is not there or could not be read, or when somebody wants to go somewhere else meanwhile.</returns>
+    /// <remarks>Of <see cref="PagedItems{T}"/> only the first page and those that are here are looked through. For another one, say where the item is, with <see cref="RevealAtAsync"/>.</remarks>
     /// <exception cref="ArgumentNullException"><paramref name="path"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public async Task<bool> RevealAsync(IReadOnlyList<TKey> path)
     {
         ArgumentNullException.ThrowIfNull(path);
+        return await RevealAtAsync([.. path.Select(static key => new TreeStep<TKey>(key))]);
+    }
+
+    /// <summary>Does the same as <see cref="RevealAsync"/>, for items whose places are known. So it finds them also in <see cref="PagedItems{T}"/>, and loads only their pages.</summary>
+    /// <param name="path">The items: first one that is in no other one, and each next one in the one before.</param>
+    /// <returns>
+    /// Whether the last one was found. It is not when one of them is not there or could not be read, or when somebody wants to go somewhere else meanwhile. When another item is at the place of a step, the
+    /// item is still found on the same page, and never the other one taken for it.
+    /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="path"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public async Task<bool> RevealAtAsync(IReadOnlyList<TreeStep<TKey>> path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
         VerifyAccess();
         var (reveal, ways, selection, window) = (++_reveal, Ways, Bind.Selection.Peek(), SystemWindow);
         var version = selection.Version;
-        for (var i = 0; i < path.Count; i++)
+        PageHold<T>? hold = null;
+        try
         {
-            // While it waits, all rows can have moved.
-            Sync();
-            var row = FindOnPath(path, i);
-            if (row < 0)
+            for (var i = 0; i < path.Count; i++)
             {
-                return false;
-            }
-
-            if (i == path.Count - 1)
-            {
-                Go(row, KeyModifiers.None);
-                return true;
-            }
-
-            var lazy = _tree.GetLazy(row);
-            Expanded.Add(path[i]);
-            if (lazy is { IsLoaded: false })
-            {
-                await lazy.LoadAsync();
-                if (reveal != _reveal || ways != Ways || !IsStill(selection, version) || (window is not null && SystemWindow is null) || !lazy.IsLoaded)
+                // While it waits, all rows can have moved.
+                Sync();
+                var parent = FindOnPath(path, i);
+                if (i > 0 && parent < 0)
                 {
                     return false;
                 }
+
+                // The page of the one before is not needed any more: the item is open.
+                hold?.Dispose();
+                hold = _tree.Hold(parent, path[i].Place ?? 0);
+                if (hold is not null)
+                {
+                    await hold.Loaded;
+                    if (!IsStillWanted())
+                    {
+                        return false;
+                    }
+
+                    Sync();
+                }
+
+                var row = FindOnPath(path, i + 1);
+                if (row < 0)
+                {
+                    return false;
+                }
+
+                if (i == path.Count - 1)
+                {
+                    Go(row, KeyModifiers.None);
+                    return true;
+                }
+
+                var lazy = _tree.GetItems(row).Lazy;
+                Expanded.Add(path[i].Key);
+                if (lazy is { IsLoaded: false })
+                {
+                    await lazy.LoadAsync();
+                    if (!IsStillWanted() || !lazy.IsLoaded)
+                    {
+                        return false;
+                    }
+                }
             }
+        }
+        finally
+        {
+            hold?.Dispose();
         }
 
         return false;
+
+        bool IsStillWanted() => reveal == _reveal && ways == Ways && IsStill(selection, version) && (window is null || SystemWindow is not null);
     }
 
     /// <summary>Lets the user drag rows: all selected ones when the pressed row is one of them, and otherwise this one.</summary>
@@ -281,21 +339,23 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
         KeepLater(isFirst: _renamed.Count == 1);
     }
 
-    void ITreeOwner<T, TKey>.OnHiding(int row, int count)
-    {
-        using var untracked = Run.Untracked();
-        if (Bind.Selection.Peek() is not { HasAll: false, IsEmpty: false } selection)
-        {
-            return;
-        }
+    bool ITreeOwner<T, TKey>.TryGetLastKey(int lastRow, [MaybeNullWhen(false)] out TKey key) => TryGetLastKey(lastRow, out key);
 
-        for (var i = row; i < row + count; i++)
+    bool ITreeOwner<T, TKey>.WantsHidden
+    {
+        get
         {
-            if (_tree.IsLoaded(i) && GetKey(_tree[i]) is var key && selection.Contains(key))
-            {
-                (_hidden ??= []).Add(key);
-                KeepLater(isFirst: _hidden.Count == 1);
-            }
+            using var untracked = Run.Untracked();
+            return Bind.Selection.Peek() is { HasAll: false, IsEmpty: false };
+        }
+    }
+
+    void ITreeOwner<T, TKey>.OnHidden(TKey key)
+    {
+        if (Bind.Selection.Peek().Contains(key))
+        {
+            (_hidden ??= []).Add(key);
+            KeepLater(isFirst: _hidden.Count == 1);
         }
     }
 
@@ -305,12 +365,12 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
         return row.Bind.Index.Peek() is >= 0 and var index && Open(index, isOpen);
     }
 
-    void ITree.TryAgain(TreeFailureRow row)
+    void ITree.TryAgain(TreeWaitingRow row)
     {
         Sync();
         if (row.Bind.Index.Peek() is >= 0 and var index && index < _tree.Count && _tree.HasFailed(index))
         {
-            TryAgain(index);
+            _tree.GetItems(index).TryAgain();
         }
     }
 
@@ -324,10 +384,14 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
     }
 
     /// <inheritdoc/>
-    /// <remarks>These are the rows. What is in a closed item is not meant, because nobody sees it.</remarks>
+    /// <remarks>These are the rows. What is in a closed item is not meant, because nobody sees it. When items come in pages, nobody knows the keys of all rows, and then it is all that the tree has.</remarks>
     private protected override void SelectAll()
     {
-        if (_tree.Count > 0)
+        if (IsPaged)
+        {
+            base.SelectAll();
+        }
+        else if (_tree.Count > 0)
         {
             SelectRange(0, _tree.Count - 1, keepsOthers: false);
         }
@@ -359,13 +423,13 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
             if (row is TreeRow item)
             {
                 (item.Level, item.HasChildren, item.IsExpanded) = (_tree.GetLevel(index), _tree.HasChildren(index), _tree.IsOpen(index));
-                item.ShowLoading(_tree.IsOpen(index) && _tree.GetLazy(index)?.IsLoading == true);
+                item.ShowLoading(_tree.IsOpen(index) && _tree.GetItems(index).IsLoading);
                 var (place, count) = _tree.GetPlaceInLevel(index);
                 item.Place = new SemanticPosition(place, count);
             }
-            else if (row is TreeFailureRow failure)
+            else if (row is TreeWaitingRow waiting && index >= 0)
             {
-                (failure.Level, failure.Message) = (_tree.GetLevel(index), _tree.GetLazy(index)?.Error?.Message ?? "");
+                (waiting.Level, waiting.HasFailed, waiting.Message) = (_tree.GetLevel(index), _tree.HasFailed(index), _tree.GetError(index)?.Message ?? "");
             }
         }
     }
@@ -487,18 +551,6 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
         }
     }
 
-    private static Func<T, TreeChildren<T>> Wrap(Func<T, BindableList<T>?> getChildren)
-    {
-        ArgumentNullException.ThrowIfNull(getChildren);
-        return item => new TreeChildren<T>(getChildren(item), null);
-    }
-
-    private static Func<T, TreeChildren<T>> Wrap(Func<T, LazyItems<T>?> getChildren)
-    {
-        ArgumentNullException.ThrowIfNull(getChildren);
-        return item => new TreeChildren<T>(null, getChildren(item));
-    }
-
     private string? GetItemText(T item) => ItemText is { } get ? get(item) : GetDefaultText(item);
 
     private void OnTreeKey(ref KeyEvent e, int current)
@@ -517,7 +569,7 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
                 e.IsHandled = true;
                 if (!e.IsRepeat)
                 {
-                    TryAgain(current);
+                    _tree.GetItems(current).TryAgain();
                 }
             }
             else if (isAlone && e.Key is Key.Left or Key.Right && e.Key != forward)
@@ -671,12 +723,15 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
         }
     }
 
-    private int FindOnPath(IReadOnlyList<TKey> path, int end)
+    /// <summary>Finds the row of the last one of the first steps of a path, or -1.</summary>
+    private int FindOnPath(IReadOnlyList<TreeStep<TKey>> path, int count)
     {
         var row = -1;
-        for (var i = 0; i <= end; i++)
+        for (var i = 0; i < count; i++)
         {
-            row = _tree.FindIn(row, path[i]);
+            var (parent, (key, place)) = (row, path[i]);
+            row = place is { } known ? _tree.FindIn(parent, key, known) : -1;
+            row = row < 0 ? _tree.FindIn(parent, key) : row;
             if (row < 0)
             {
                 break;
@@ -694,8 +749,6 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
             _ = Open(index, !_tree.IsOpen(index));
         }
     }
-
-    private void TryAgain(int index) => _ = _tree.GetLazy(index)?.LoadAsync();
 
     /// <summary>Opens or closes an item.</summary>
     /// <returns>Whether it is so now. An item without something in it cannot be opened.</returns>
@@ -717,14 +770,14 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
         {
             _tree.Toggles(index);
             _ = expanded.Add(key);
-            if (_tree.GetLazy(index) is { Error: not null } failed)
+            if (_tree.GetItems(index) is { Error: not null } failed)
             {
-                _ = failed.LoadAsync();
+                failed.TryAgain();
             }
         }
         else
         {
-            var lazy = _tree.GetLazy(index);
+            var lazy = _tree.GetItems(index).Lazy;
             LeaveBelow(index);
             _tree.Toggles(index);
             _ = expanded.Remove(key);
@@ -750,7 +803,7 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
         }
         else
         {
-            var lazy = _tree.GetLazy(index);
+            var lazy = _tree.GetItems(index).Lazy;
             LeaveBelow(index);
             Bind.Expanded.Peek().Remove(keys);
             Sync();
@@ -765,9 +818,9 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
     {
         var (end, current, selection) = (_tree.GetEnd(index), Bind.CurrentIndex.Peek(), Bind.Selection.Peek());
         var hidden = new List<TKey>();
-        for (var i = index + 1; i < end && !selection.HasAll && selection.Keys.Count > hidden.Count; i++)
+        for (var i = _tree.FindLoaded(index + 1); i < end && !selection.HasAll && selection.Keys.Count > hidden.Count; i = _tree.FindLoaded(i + 1))
         {
-            if (_tree.IsLoaded(i) && GetKey(i) is var key && selection.Contains(key))
+            if (GetKey(i) is var key && selection.Contains(key))
             {
                 hidden.Add(key);
             }

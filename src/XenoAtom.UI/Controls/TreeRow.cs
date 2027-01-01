@@ -142,7 +142,7 @@ internal interface ITree
     bool Open(TreeRow row, bool isOpen);
 
     /// <summary>Reads again what is in an item, after it was not possible.</summary>
-    void TryAgain(TreeFailureRow row);
+    void TryAgain(TreeWaitingRow row);
 
     void OnFocusLeft(TreeRow row, Visual? next);
 }

@@ -6,12 +6,6 @@ using System.Runtime.InteropServices;
 
 namespace XenoAtom.UI.Controls;
 
-/// <summary>What can be in an item of a tree: a list of the app, or one that is read when somebody opens the item. Without both, nothing can be in it.</summary>
-internal readonly record struct TreeChildren<T>(BindableList<T>? Items, LazyItems<T>? Lazy)
-{
-    public BindableList<T>? List => Lazy?.Items ?? Items;
-}
-
 /// <summary>What a tree asks its control.</summary>
 internal interface ITreeOwner<T, TKey>
     where TKey : notnull
@@ -27,24 +21,33 @@ internal interface ITreeOwner<T, TKey>
 
     TKey GetKey(T item);
 
+    /// <summary>Gets the key that the item of a row had before the last changes, when the control knows it.</summary>
+    bool TryGetLastKey(int lastRow, [System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out TKey key);
+
     /// <summary>Called in the middle of a write: the rows have to be found again.</summary>
     void OnTouched();
 
     /// <summary>An item has another key now, and is still the same.</summary>
     void OnKeyChanged(TKey old, TKey key);
 
-    /// <summary>An item closes, and these rows of what is in it go. Nothing can be changed now.</summary>
-    void OnHiding(int row, int count);
+    /// <summary>Gets whether the control wants to know which items go when one around them closes.</summary>
+    bool WantsHidden { get; }
+
+    /// <summary>An item goes, because one around it closes. Nothing can be changed now.</summary>
+    void OnHidden(TKey key);
 }
 
 /// <summary>
 /// The items of a tree as the rows of a list: those that are in no other one, and what is in each open one below it.
 /// </summary>
 /// <remarks>
-/// All rows are in one flat list, so a row is found by its index at once, and a change moves those behind it as one block of memory. That is fast enough for very many: for 100,000 rows it is less
-/// than a megabyte. Each open item has a run that hears of its own list. After a change only this list is looked at, and the rows of all others stay.
+/// <para>
+/// Nothing is kept for a row. Each open item has a <see cref="Branch"/> with the number of its children and those of them that are open, in their order. So a row is found by going down from the roots,
+/// and an item with a million children costs as much as one with three, until somebody looks at them.
+/// </para>
+/// <para>Each branch is a run that hears of its own list. After a change only this list is looked at, and the rows of all others stay.</para>
 /// </remarks>
-internal sealed class TreeSource<T, TKey>(BindableList<T> roots, Func<T, TreeChildren<T>> getChildren) : ItemsSource<T>
+internal sealed class TreeSource<T, TKey>(TreeItems<T> roots, Func<T, TreeItems<T>> getChildren) : ItemsSource<T>
     where TKey : notnull
 {
     // Above this it is faster to begin anew, and nobody can follow what goes where.
@@ -53,16 +56,15 @@ internal sealed class TreeSource<T, TKey>(BindableList<T> roots, Func<T, TreeChi
     // So deep is no tree but one that goes in circles.
     private const int MostLevels = 1000;
 
-    private readonly List<Node> _rows = [];
     private readonly List<ListChange> _changes = [];
-    private readonly HashSet<Branch> _branches = [];
     private readonly List<Branch> _touched = [];
     private readonly List<Branch> _work = [];
 
-    // Memory that is used again: the rows that come, the children after a change, and what a branch has heard.
-    private readonly List<Node> _made = [];
-    private readonly List<Node?> _next = [];
+    // Memory that is used again: what a branch has heard, which of its items have to be looked at, and the branches that come and go.
     private readonly List<ListChange> _news = [];
+    private readonly List<(int Start, int End, bool WasThere)> _again = [];
+    private readonly List<(int Start, int End, bool WasThere)> _pieces = [];
+    private readonly List<Branch> _moved = [];
 
     // How many rows there are on each level.
     private readonly List<int> _levels = [];
@@ -72,26 +74,46 @@ internal sealed class TreeSource<T, TKey>(BindableList<T> roots, Func<T, TreeChi
     private ItemsQuery<T> _query;
     private ItemSelection<TKey>? _expanded;
     private int _expandedVersion;
-    private Node? _toggled;
+    private Spot? _toggled;
     private bool _isOld = true;
     private bool _isLive;
     private bool _hasMany;
     private long _position;
 
+    // It is another one when a row can be at another place. Items that come later for rows that are there already change nothing of it.
+    private int _structure;
+    private int _branchCount;
+    private int _pagedCount;
+
+    // The rows beside each other that were found the last time. Who asks for one mostly asks for the next one then.
+    private (int First, int End, Branch? Branch, int Child) _found;
+
+    // Whether all pages around the current item are other ones now, so nobody knows where it is.
+    private bool _missesCurrent;
+
     // The item that takes the place of the current one, when that has gone.
-    private Node? _current;
+    private Spot? _current;
 
     /// <inheritdoc/>
-    public override int Count => _rows.Count;
+    public override int Count => _root?.Rows ?? 0;
 
     /// <inheritdoc/>
-    public override T this[int index] => _rows[index].Item;
+    public override T this[int index] => GetItem(Find(index));
+
+    /// <inheritdoc/>
+    public override bool IsPaged => _pagedCount > 0 || roots.Paged is not null;
+
+    /// <inheritdoc/>
+    public override bool CanMissCurrent => _missesCurrent;
+
+    /// <inheritdoc/>
+    public override bool HasState => roots.Paged is { } paged && (paged.Count is null || paged.Error is not null);
 
     /// <summary>Gets the deepest level of all rows.</summary>
     public int DeepestLevel => Math.Max(0, _levels.Count - 1);
 
     /// <summary>Gets the row of the item to which the keys go on when the current one has gone, or -1.</summary>
-    public int Successor => _current is { } node && _root is not null ? FindRow(node) : -1;
+    public int Successor => _current is { } spot && _root is not null ? GetRow(spot) : -1;
 
     public void SetOwner(ITreeOwner<T, TKey> owner) => _owner = owner;
 
@@ -106,85 +128,214 @@ internal sealed class TreeSource<T, TKey>(BindableList<T> roots, Func<T, TreeChi
     }
 
     /// <inheritdoc/>
-    public override bool IsLoaded(int index) => !_rows[index].IsFailure;
+    public override bool IsLoaded(int index) => IsLoaded(Find(index));
 
     /// <inheritdoc/>
-    public override bool HasFailed(int index) => _rows[index].IsFailure;
+    public override bool HasFailed(int index) => Find(index) is var spot && (spot.IsFailure || (!IsLoaded(spot) && spot.Branch.View.HasFailed(spot.Child)));
 
     /// <inheritdoc/>
     public override int FindLoaded(int index)
     {
-        while (index < _rows.Count && _rows[index].IsFailure)
+        while (index < Count)
         {
-            index++;
+            var spot = Find(index);
+            if (IsLoaded(spot))
+            {
+                return index;
+            }
+
+            var (branch, child) = spot;
+            if (child < 0)
+            {
+                index++;
+                continue;
+            }
+
+            // An item that is open is known also when its page has gone.
+            var next = branch.View.FindLoaded(child);
+            var open = branch.FindOpenFrom(child);
+            next = open < branch.Open.Count ? Math.Min(next, branch.Open[open].Place) : next;
+            index = next < branch.Count ? GetRow(new Spot(branch, next)) : GetStart(branch) + branch.Rows;
         }
 
-        return index;
+        return Count;
     }
 
     /// <inheritdoc/>
-    public override ItemRow CreateWaitingRow(ItemsView list) => new TreeFailureRow(list);
+    public override ItemRow CreateWaitingRow(ItemsView list) => new TreeWaitingRow(list);
 
-    /// <summary>Gets how deep a row is.</summary>
-    public int GetLevel(int index) => _rows[index].Level;
+    /// <inheritdoc/>
+    public override Visual CreateState(Func<Func<Visual>?> getEmpty) => new PagedState<T>(roots.Paged!, getEmpty);
 
-    /// <summary>Gets the row of the item around one, or -1.</summary>
-    public int GetParent(int index) => _rows[index].Parent is { Parent: not null } parent ? FindRow(parent) : -1;
-
-    /// <summary>Gets the row after an item and all that is in it.</summary>
-    public int GetEnd(int index) => index + _rows[index].Size;
-
-    /// <summary>Gets whether an item is open.</summary>
-    public bool IsOpen(int index) => _rows[index].Branch is not null;
-
-    /// <summary>Gets the items in one that are read when somebody opens it, or <see langword="null"/>. For a failure they are those that could not be read.</summary>
-    public LazyItems<T>? GetLazy(int index) => (_rows[index].IsFailure ? _rows[index].Parent! : _rows[index]).Children.Lazy;
-
-    /// <summary>Gets whether there is something in an item, or whether nobody knows yet. A run that asks hears of a change.</summary>
-    public bool HasChildren(int index)
+    /// <inheritdoc/>
+    public override void Need(ReadOnlySpan<ItemRow> rows, bool isShown)
     {
-        var node = _rows[index];
-        return node.Children switch
+        if (!IsPaged || _root is null)
         {
-            { Lazy: { } lazy } => !lazy.IsLoaded || lazy.Items.Count > 0,
-            { Items: { } items } => items.Count > 0,
-            _ => false,
-        };
-    }
-
-    /// <summary>Gets which one of those beside each other an item is, and how many these are.</summary>
-    public (int Index, int Count) GetPlaceInLevel(int index)
-    {
-        var node = _rows[index];
-        if (node.IsFailure)
-        {
-            return (0, 1);
+            return;
         }
 
-        var children = node.Parent!.Branch!.Children;
-        return (FindChild(children, node), children.Count);
+        foreach (var row in rows)
+        {
+            if (row.Bind.Index.Peek() is not (>= 0 and var index) || index >= Count)
+            {
+                continue;
+            }
+
+            var (branch, child) = Find(index);
+            if (child < 0)
+            {
+                continue;
+            }
+
+            branch.Need(child);
+            if (branch.FindOpen(child) is { Items.Paged: not null } open && open.Count == 0)
+            {
+                // Somebody sees the open item, but nobody knows yet how many are in it.
+                open.Need(0);
+            }
+        }
+
+        if (isShown && _root.Rows == 0)
+        {
+            _root.Need(0);
+        }
+
+        TellNeed(_root);
+
+        static void TellNeed(Branch branch)
+        {
+            branch.TellNeed();
+            foreach (var open in branch.Open)
+            {
+                TellNeed(open);
+            }
+        }
     }
+
+    /// <inheritdoc/>
+    public override async Task<IReadOnlyList<T>?> LoadRangeAsync(int start, int count, CancellationToken cancellationToken)
+    {
+        var (items, end, version) = (new List<T>(), Math.Min(start + count, Count), _structure);
+        for (var row = start; row < end;)
+        {
+            if (Find(row) is var spot && IsLoaded(spot))
+            {
+                items.Add(GetItem(spot));
+                row++;
+                continue;
+            }
+
+            var (branch, child) = spot;
+            if (child < 0)
+            {
+                // It stands for no item. The one around it is in the range already, or is the nearest one.
+                items.Add(branch.Item);
+                row++;
+                continue;
+            }
+
+            // All that are missing beside each other, up to the next one that is open.
+            var open = branch.FindOpenFrom(child);
+            var most = Math.Min(end - row, (open < branch.Open.Count ? branch.Open[open].Place : branch.Count) - child);
+            var missing = 1;
+            while (missing < most && !branch.View.IsLoaded(child + missing))
+            {
+                missing++;
+            }
+
+            var loaded = await branch.View.LoadRangeAsync(child, missing, cancellationToken);
+            if (loaded is null || loaded.Count != missing || version != _structure)
+            {
+                return null;
+            }
+
+            items.AddRange(loaded);
+            row += missing;
+        }
+
+        return items;
+    }
+
+    /// <summary>Gets how deep a row is.</summary>
+    public int GetLevel(int index) => Find(index).Branch.Level;
+
+    /// <summary>Gets the row of the item around one, or -1.</summary>
+    public int GetParent(int index) => GetStart(Find(index).Branch) - 1;
+
+    /// <summary>Gets the row after an item and all that is in it.</summary>
+    public int GetEnd(int index) => index + 1 + (FindOpen(index)?.Rows ?? 0);
+
+    /// <summary>Gets whether an item is open.</summary>
+    public bool IsOpen(int index) => FindOpen(index) is not null;
+
+    /// <summary>Gets what is in an item. For a row without an item it is what the row stands for, which is on its way or could not be read.</summary>
+    public TreeItems<T> GetItems(int index)
+    {
+        var spot = Find(index);
+        if (!IsLoaded(spot))
+        {
+            return spot.Branch.Items;
+        }
+
+        // It is code of the app, which has nothing to do with what the one who asks depends on.
+        using var untracked = Run.Untracked();
+        return spot.Branch.FindOpen(spot.Child)?.Items ?? getChildren(GetItem(spot));
+    }
+
+    /// <summary>Gets why a row has no item, or <see langword="null"/> when it is on its way.</summary>
+    public Exception? GetError(int index) => Find(index) is var spot && spot.IsFailure ? spot.Branch.Items.Error : spot.Branch.View.HasFailed(spot.Child) ? spot.Branch.Items.Paged?.Error : null;
+
+    /// <summary>Gets whether there is something in an item, or whether nobody knows yet. A run that asks hears of a change.</summary>
+    public bool HasChildren(int index) => IsLoaded(index) && GetItems(index).HasAny;
+
+    /// <summary>Gets which one of those beside each other an item is, and how many these are.</summary>
+    public (int Index, int Count) GetPlaceInLevel(int index) => Find(index) is { IsFailure: false } spot ? (spot.Child, spot.Branch.Count) : (0, 1);
 
     /// <summary>Finds an item among those that are in another one.</summary>
     /// <param name="parent">The row of the other one, or -1 for those that are in none.</param>
     /// <param name="key">The key.</param>
+    /// <param name="place">Where it is among them, when somebody knows it, and otherwise -1.</param>
     /// <returns>Its row, or -1.</returns>
-    public int FindIn(int parent, TKey key)
+    public int FindIn(int parent, TKey key, int place = -1)
     {
-        var comparer = _owner.Expanded.Comparer;
-        if ((parent < 0 ? _root : _rows[parent].Branch) is { } branch)
+        if ((parent < 0 ? _root : FindOpen(parent)) is not { } branch)
         {
-            foreach (var child in branch.Children)
+            return -1;
+        }
+
+        var comparer = _owner.Expanded.Comparer;
+        if (place >= 0)
+        {
+            var spot = new Spot(branch, place);
+            return place < branch.Count && IsLoaded(spot) && comparer.Equals(_owner.GetKey(GetItem(spot)), key) ? GetRow(spot) : -1;
+        }
+
+        foreach (var open in branch.Open)
+        {
+            if (comparer.Equals(open.Key, key))
             {
-                if (comparer.Equals(child.Key, key))
-                {
-                    return FindRow(child);
-                }
+                return GetRow(new Spot(branch, open.Place));
+            }
+        }
+
+        for (var i = branch.View.FindLoaded(0); i < branch.Count; i = branch.View.FindLoaded(i + 1))
+        {
+            if (comparer.Equals(_owner.GetKey(branch.View[i]), key))
+            {
+                return GetRow(new Spot(branch, i));
             }
         }
 
         return -1;
     }
+
+    /// <summary>Asks for the page of an item in another one, and keeps it until somebody has gone to it.</summary>
+    /// <param name="parent">The row of the other one, which is open, or -1 for the items that are in none.</param>
+    /// <param name="place">Where it is among them.</param>
+    /// <returns>The page, or <see langword="null"/> when the item is here, or when the items do not come in pages.</returns>
+    public PageHold<T>? Hold(int parent, int place)
+        => (parent < 0 ? _root : FindOpen(parent)) is { Items.Paged: { } paged } && !paged.IsLoaded(place) ? new PageHold<T>(paged, place) : null;
 
     /// <summary>Gets the keys of an item and of all in it that is here and can be opened, open or not.</summary>
     /// <param name="index">The row of the item.</param>
@@ -192,27 +343,43 @@ internal sealed class TreeSource<T, TKey>(BindableList<T> roots, Func<T, TreeChi
     public List<TKey> GetKeysBelow(int index, bool withEmpty)
     {
         var keys = new List<TKey>();
-        Add(_rows[index].Item, _rows[index].Children, _rows[index].Level);
-        return keys;
-
-        void Add(T item, TreeChildren<T> children, int level)
+        if (IsLoaded(index))
         {
-            if (children.List is not { } items || (items.Count == 0 && !withEmpty))
-            {
-                return;
-            }
+            AddKeys(keys, this[index], GetItems(index), GetLevel(index), int.MaxValue, withEmpty);
+        }
 
-            VerifyLevel(level);
-            keys.Add(_owner.GetKey(item));
-            foreach (var child in items)
-            {
-                Add(child, getChildren(child), level + 1);
-            }
+        return keys;
+    }
+
+    /// <summary>Gets the keys of all items down to a level that are here and have something in them.</summary>
+    public List<TKey> GetKeysTo(int level)
+    {
+        var keys = new List<TKey>();
+        foreach (var item in roots.GetHere())
+        {
+            AddKeys(keys, item, getChildren(item), 0, level, withEmpty: false);
+        }
+
+        return keys;
+    }
+
+    private void AddKeys(List<TKey> keys, T item, TreeItems<T> children, int level, int end, bool withEmpty)
+    {
+        if (children.IsNone || level >= end || (!withEmpty && !children.GetHere().Any()))
+        {
+            return;
+        }
+
+        VerifyLevel(level);
+        keys.Add(_owner.GetKey(item));
+        foreach (var child in children.GetHere())
+        {
+            AddKeys(keys, child, getChildren(child), level + 1, end, withEmpty);
         }
     }
 
     /// <summary>Says that the next change of what is open is about this row only.</summary>
-    public void Toggles(int index) => _toggled = _rows[index];
+    public void Toggles(int index) => _toggled = Find(index);
 
     /// <inheritdoc/>
     public override bool TryGetChanges(ref long position, out ReadOnlySpan<ListChange> changes)
@@ -226,7 +393,8 @@ internal sealed class TreeSource<T, TKey>(BindableList<T> roots, Func<T, TreeChi
         _isOld = true;
         _hasMany = false;
         _changes.Clear();
-        _current = _owner.LastCurrent is >= 0 and var last && last < _rows.Count ? _rows[last] : null;
+        _missesCurrent = false;
+        _current = _owner.LastCurrent is >= 0 and var last && last < Count ? Find(last) : null;
         if (isKnown)
         {
             Follow(expanded);
@@ -240,6 +408,7 @@ internal sealed class TreeSource<T, TKey>(BindableList<T> roots, Func<T, TreeChi
         (_expandedVersion, _toggled, _isOld) = (expanded.Version, null, false);
         isKnown &= !_hasMany;
         _position += isKnown && _changes.Count == 0 ? 0 : 1;
+        _structure += isKnown ? 0 : 1;
         position = _position;
         changes = CollectionsMarshal.AsSpan(_changes);
         return isKnown;
@@ -248,33 +417,22 @@ internal sealed class TreeSource<T, TKey>(BindableList<T> roots, Func<T, TreeChi
     private void Begin()
     {
         EndAll();
-        _root = new Branch(this, new Node(null, default!, default!, new TreeChildren<T>(roots, null), -1));
-        _root.Node.Branch = _root;
-        _made.Clear();
+        _root = new Branch(this, null, default!, default!, 0, roots);
         Fill(_root);
-        _rows.AddRange(_made);
-        foreach (var node in _made)
-        {
-            CountLevel(node, 1);
-        }
-
-        _made.Clear();
         _current = null;
         _hasMany = true;
     }
 
     private void EndAll()
     {
-        foreach (var branch in _branches)
+        if (_root is { } root)
         {
-            branch.End();
+            End(root);
         }
 
-        _branches.Clear();
         _touched.Clear();
-        _rows.Clear();
         _levels.Clear();
-        (_root, _current, _toggled) = (null, null, null);
+        (_root, _current, _toggled, _found) = (null, null, null, default);
     }
 
     /// <summary>Takes what has changed since the last time.</summary>
@@ -297,63 +455,209 @@ internal sealed class TreeSource<T, TKey>(BindableList<T> roots, Func<T, TreeChi
             return;
         }
 
-        if (_toggled is { IsGone: false } toggled && expanded.Version == _expandedVersion + 1)
+        if (_toggled is { Branch.IsDisposed: false, IsFailure: false } toggled && expanded.Version == _expandedVersion + 1)
         {
-            Open(toggled, expanded);
+            Toggle(toggled, expanded);
             return;
         }
 
-        // From the end on, so that the rows before stay where they are.
-        for (var i = _rows.Count - 1; i >= 0; i = Math.Min(i, _rows.Count) - 1)
-        {
-            if (!_rows[i].IsFailure)
-            {
-                Open(_rows[i], expanded);
-            }
-        }
+        CloseOthers(_root!, expanded);
+        OpenOthers(_root!, expanded);
     }
 
     /// <summary>Opens or closes an item as somebody wants it.</summary>
-    private void Open(Node node, ItemSelection<TKey> expanded)
+    private void Toggle(Spot spot, ItemSelection<TKey> expanded)
     {
-        var isOpen = node.Children.List is not null && expanded.Contains(node.Key);
-        if (isOpen == (node.Branch is not null))
+        var (branch, child) = spot;
+        var open = branch.FindOpen(child);
+        var key = open is not null ? open.Key : _owner.GetKey(GetItem(spot));
+        if (expanded.Contains(key) == (open is not null))
         {
             return;
         }
 
-        var row = FindRow(node);
-        if (isOpen)
+        if (open is not null)
         {
-            _made.Clear();
-            AddBranch(node);
-            InsertRows(row + 1, node.Parent);
+            Close(open);
         }
         else
         {
-            _owner.OnHiding(row + 1, node.Size - 1);
-            Close(node, row);
+            _again.Clear();
+            Open(branch, child, GetItem(spot), key);
         }
     }
 
-    private void Close(Node node, int row)
+    /// <summary>Closes all items that are not open any more, the last ones first, so that the rows before stay where they are.</summary>
+    private void CloseOthers(Branch branch, ItemSelection<TKey> expanded)
     {
-        var count = node.Size - 1;
-        if (_current is { } current && current.IsIn(node))
+        var hasMany = false;
+        for (var i = branch.Open.Count - 1; i >= 0; i--)
         {
-            _current = node;
+            var open = branch.Open[i];
+            if (expanded.Contains(open.Key))
+            {
+                CloseOthers(open, expanded);
+            }
+            else if (!_hasMany)
+            {
+                Close(open);
+            }
+            else
+            {
+                // Each one alone would move all behind it.
+                hasMany = true;
+                Hide(open);
+                End(open);
+            }
         }
 
-        RemoveRows(row + 1, count, node);
-        End(node.Branch!);
-        node.Branch = null;
+        if (hasMany)
+        {
+            branch.Open.RemoveAll(static open => open.IsDisposed);
+            Recount(branch);
+        }
     }
 
-    /// <summary>Lets an item be open, and adds the rows of what is in it to <see cref="_made"/>.</summary>
-    private void AddBranch(Node node)
+    /// <summary>Opens all items that are open now. What is in them comes as it is.</summary>
+    private void OpenOthers(Branch branch, ItemSelection<TKey> expanded)
     {
-        VerifyLevel(node.Level);
-        Fill(node.Branch = new Branch(this, node));
+        if (IsAllOpen(expanded))
+        {
+            return;
+        }
+
+        // Before the new ones, which have looked at their items already.
+        for (var i = branch.Open.Count - 1; i >= 0; i--)
+        {
+            OpenOthers(branch.Open[i], expanded);
+        }
+
+        Scan(branch, 0, branch.Count, tells: true);
+    }
+
+    /// <summary>Gets whether each key that is open belongs to an item that is open already, so no other one needs to be asked for its key.</summary>
+    private bool IsAllOpen(ItemSelection<TKey> expanded) => !expanded.HasAll && expanded.Keys.Count <= _branchCount - 1;
+
+    /// <summary>Opens those of some items that are open, and are not so yet.</summary>
+    private void Scan(Branch branch, int first, int end, bool tells)
+    {
+        if (AddOpen(branch, first, end, tells) is > 0 and var rows)
+        {
+            AddRows(branch, rows);
+        }
+    }
+
+    /// <summary>Opens those of some items that are open, and are not so yet.</summary>
+    /// <returns>How many rows have come with them that nobody has counted yet.</returns>
+    private int AddOpen(Branch branch, int first, int end, bool tells)
+    {
+        var expanded = _expanded!;
+        if (IsAllOpen(expanded))
+        {
+            return 0;
+        }
+
+        List<Branch>? many = null;
+        for (var i = branch.View.FindLoaded(first); i < end; i = branch.View.FindLoaded(i + 1))
+        {
+            var item = branch.View[i];
+            var key = _owner.GetKey(item);
+            if (!expanded.Contains(key) || branch.FindOpen(i) is not null)
+            {
+                continue;
+            }
+
+            if (tells && !_hasMany)
+            {
+                Open(branch, i, item, key);
+            }
+            else if (getChildren(item) is { IsNone: false } children)
+            {
+                (many ??= []).Add(Make(branch, i, item, key, children));
+            }
+        }
+
+        if (many is null)
+        {
+            return 0;
+        }
+
+        // All at once. Each one alone would move all behind it.
+        branch.Open.AddRange(many);
+        branch.Open.Sort(static (a, b) => a.Place.CompareTo(b.Place));
+        branch.ValidStarts = 0;
+        var rows = 0;
+        foreach (var open in many)
+        {
+            rows += open.Rows;
+        }
+
+        return rows;
+    }
+
+    private void Open(Branch branch, int child, T item, TKey key)
+    {
+        if (getChildren(item) is not { IsNone: false } children)
+        {
+            return;
+        }
+
+        var open = Make(branch, child, item, key, children);
+        var index = branch.FindOpenFrom(child);
+        branch.Open.Insert(index, open);
+        branch.ValidStarts = Math.Min(branch.ValidStarts, index);
+        AddRows(branch, open.Rows);
+        Tell(ListChangeKind.Insert, GetStart(open), open.Rows);
+    }
+
+    /// <summary>Makes what is in an open item, with all that is open in it. The one around it does not know it yet.</summary>
+    private Branch Make(Branch parent, int place, T item, TKey key, TreeItems<T> children)
+    {
+        VerifyLevel(parent.Level + 1);
+        var branch = new Branch(this, parent, item, key, place, children);
+        Fill(branch);
+        return branch;
+    }
+
+    private void Close(Branch branch)
+    {
+        var (row, parent) = (GetStart(branch), branch.Parent!);
+        Hide(branch);
+        var index = parent.FindOpenFrom(branch.Place);
+        parent.Open.RemoveAt(index);
+        parent.ValidStarts = Math.Min(parent.ValidStarts, index);
+        AddRows(parent, -branch.Rows);
+        Tell(ListChangeKind.Remove, row, branch.Rows);
+        End(branch);
+    }
+
+    /// <summary>What is in an item goes.</summary>
+    private void Hide(Branch branch)
+    {
+        if (_owner.WantsHidden)
+        {
+            TellHidden(branch);
+        }
+
+        if (_current is { } current && IsIn(current.Branch, branch))
+        {
+            _current = new Spot(branch.Parent!, branch.Place);
+        }
+    }
+
+    /// <summary>Tells the keys of all items in one that closes. A list in it can have changed since its rows were counted, and then those count that are there now.</summary>
+    private void TellHidden(Branch branch)
+    {
+        var count = branch.View.Count;
+        for (var i = branch.View.FindLoaded(0); i < count; i = branch.View.FindLoaded(i + 1))
+        {
+            _owner.OnHidden(_owner.GetKey(branch.View[i]));
+        }
+
+        foreach (var open in branch.Open)
+        {
+            TellHidden(open);
+        }
     }
 
     private void VerifyLevel(int level)
@@ -364,37 +668,16 @@ internal sealed class TreeSource<T, TKey>(BindableList<T> roots, Func<T, TreeChi
         }
     }
 
-    /// <summary>Adds the rows of all that is in an open item to <see cref="_made"/>.</summary>
+    /// <summary>Looks at all items of a new branch.</summary>
     private void Fill(Branch branch)
     {
         _ = branch.Update();
         _news.Clear();
-        var first = _made.Count;
-        if (branch.HasFailed)
-        {
-            _made.Add(branch.Failure = Node.CreateFailure(branch.Node));
-        }
-
-        var count = branch.View.Count;
-        branch.Children.Capacity = Math.Max(branch.Children.Capacity, count);
-        for (var i = 0; i < count; i++)
-        {
-            Add(branch, i, branch.View[i]);
-        }
-
-        branch.Rows = _made.Count - first;
-    }
-
-    /// <summary>Makes a node, and adds its row to <see cref="_made"/> with those of what is in it.</summary>
-    private void Add(Branch branch, int index, T item)
-    {
-        var node = new Node(branch.Node, item, _owner.GetKey(item), getChildren(item), branch.Node.Level + 1) { PlaceHint = index };
-        branch.Children.Insert(index, node);
-        _made.Add(node);
-        if (node.Children.List is not null && _expanded!.Contains(node.Key))
-        {
-            AddBranch(node);
-        }
+        branch.HasFailureRow = branch.HasFailed;
+        branch.Count = branch.View.Count;
+        branch.Rows = branch.OwnRows;
+        CountLevel(branch.Level, branch.OwnRows);
+        branch.Rows += AddOpen(branch, 0, branch.Count, tells: false);
     }
 
     /// <summary>Looks at a list that has changed.</summary>
@@ -402,432 +685,572 @@ internal sealed class TreeSource<T, TKey>(BindableList<T> roots, Func<T, TreeChi
     {
         _news.Clear();
         _ = branch.Update();
-        if (branch.HasFailed != (branch.Failure is not null))
+        if (branch.HasFailed != branch.HasFailureRow)
         {
-            var row = FindRow(branch.Node) + 1;
-            if (branch.HasFailed)
+            var row = GetStart(branch);
+            if (!branch.HasFailed && _current is { IsFailure: true } current && ReferenceEquals(current.Branch, branch))
             {
-                _made.Clear();
-                _made.Add(branch.Failure = Node.CreateFailure(branch.Node));
-                InsertRows(row, branch.Node);
+                _current = branch.Parent is { } parent ? new Spot(parent, branch.Place) : null;
             }
-            else
-            {
-                _current = ReferenceEquals(_current, branch.Failure) ? branch.Node : _current;
-                branch.Failure = null;
-                RemoveRows(row, 1, branch.Node);
-            }
+
+            branch.HasFailureRow = branch.HasFailed;
+            CountLevel(branch.Level, branch.HasFailed ? 1 : -1);
+            AddRows(branch, branch.HasFailed ? 1 : -1);
+            Tell(branch.HasFailed ? ListChangeKind.Insert : ListChangeKind.Remove, row, 1);
         }
 
-        if (branch.IsKnown && _news is [])
+        if (!branch.IsKnown)
         {
+            _news.Clear();
+            BeginAgain(branch);
             return;
         }
 
-        if (branch.IsKnown && _news is [{ Kind: not ListChangeKind.Move } only])
+        // First only the numbers: an item can be asked for when all changes are known, because the list has only what is there after the last one.
+        _again.Clear();
+        foreach (var change in _news)
         {
-            var (index, count) = (only.Index, only.Count);
-            switch (only.Kind)
-            {
-                case ListChangeKind.Insert:
-                    InsertChildren(branch, index, count);
-                    break;
-                case ListChangeKind.Remove:
-                    RemoveChildren(branch, index, count);
-                    break;
-                case ListChangeKind.Replace:
-                    for (var i = index; i < index + count; i++)
-                    {
-                        SetItem(branch.Children[i], branch.View[i]);
-                    }
-
-                    break;
-            }
-
-            return;
+            Apply(branch, change);
         }
 
-        FindAgain(branch);
+        _news.Clear();
+        foreach (var (start, end, wasThere) in _again)
+        {
+            LookAgain(branch, start, end, wasThere);
+        }
     }
 
     /// <summary>
-    /// Takes more than one change. The items can be read only as they are after the last one, so first it is found out which nodes stay where, and then the others go and come. An item that has gone and
-    /// come again is found by its key, and what is in it stays open.
+    /// Nobody knows what has changed in a list. An item that is open and still there stays so, with what is in it. The list finds the rows again by their keys.
     /// </summary>
-    private void FindAgain(Branch branch)
+    private void BeginAgain(Branch branch)
     {
-        _next.Clear();
-        if (branch.IsKnown)
+        _hasMany = true;
+        _missesCurrent |= branch.Items.Paged is not null && _current is { } missed && IsIn(missed.Branch, branch);
+        var (place, rows) = (_current is { } current && ReferenceEquals(current.Branch, branch) ? current.Child : -1, branch.Rows);
+        Dictionary<TKey, Branch>? old = null;
+        foreach (var open in branch.Open)
         {
-            _next.AddRange(branch.Children);
-            foreach (var change in _news)
-            {
-                Apply(change);
-            }
+            (old ??= new Dictionary<TKey, Branch>(_expanded!.Comparer))[open.Key] = open;
         }
 
-        var count = branch.View.Count;
-        CollectionsMarshal.SetCount(_next, branch.IsKnown ? _next.Count : count);
-        if (!branch.IsKnown)
+        branch.Open.Clear();
+        branch.ValidStarts = 0;
+        CountLevel(branch.Level, branch.View.Count - branch.Count);
+        branch.Count = branch.View.Count;
+        if (old is not null)
         {
-            CollectionsMarshal.AsSpan(_next).Clear();
-        }
-
-        foreach (var node in _next)
-        {
-            node?.IsKept = true;
-        }
-
-        Dictionary<TKey, Node>? gone = null;
-        foreach (var child in branch.Children)
-        {
-            if (!child.IsKept)
+            for (var i = branch.View.FindLoaded(0); i < branch.Count && old.Count > 0; i = branch.View.FindLoaded(i + 1))
             {
-                (gone ??= new Dictionary<TKey, Node>(_expanded!.Comparer))[child.Key] = child;
-            }
-        }
-
-        for (var i = 0; i < count && gone is not null; i++)
-        {
-            if (_next[i] is null && gone.Remove(_owner.GetKey(branch.View[i]), out var node))
-            {
-                _next[i] = node;
-                node.IsKept = true;
-            }
-        }
-
-        // From the end on: those that have gone, as many together as possible.
-        for (var i = branch.Children.Count - 1; i >= 0; i--)
-        {
-            var end = i + 1;
-            while (i >= 0 && !branch.Children[i].IsKept)
-            {
-                i--;
-            }
-
-            if (i + 1 < end)
-            {
-                RemoveChildren(branch, i + 1, end - i - 1);
-            }
-        }
-
-        for (var i = 0; i < count;)
-        {
-            if (_next[i] is not { } node)
-            {
-                var first = i;
-                while (i < count && _next[i] is null)
+                var item = branch.View[i];
+                if (!old.Remove(_owner.GetKey(item), out var open))
                 {
-                    i++;
+                    continue;
                 }
 
-                InsertChildren(branch, first, i - first);
-                continue;
+                if (getChildren(item) == open.Items)
+                {
+                    (open.Item, open.Place) = (item, i);
+                    branch.Open.Add(open);
+                }
+                else
+                {
+                    End(open);
+                }
             }
 
-            node.IsKept = false;
-            if (!ReferenceEquals(branch.Children[i], node))
+            foreach (var open in old.Values)
             {
-                MoveChild(branch, node, i);
-            }
+                if (_current is { } inside && IsIn(inside.Branch, open))
+                {
+                    _current = new Spot(branch, Math.Min(open.Place, branch.Count - 1));
+                }
 
-            SetItem(node, branch.View[i]);
-            i++;
+                End(open);
+            }
         }
 
-        _next.Clear();
+        if (place >= 0)
+        {
+            _current = GetNearest(branch, place);
+        }
+
+        Recount(branch, rows);
+        Scan(branch, 0, branch.Count, tells: false);
     }
 
-    /// <summary>Takes a change of the numbers only.</summary>
-    private void Apply(in ListChange change)
+    /// <summary>Takes a change of the numbers, and tells it for the rows.</summary>
+    private void Apply(Branch branch, in ListChange change)
     {
+        var (index, count) = (change.Index, change.Count);
         switch (change.Kind)
         {
             case ListChangeKind.Insert:
-                var old = _next.Count;
-                CollectionsMarshal.SetCount(_next, old + change.Count);
-                var next = CollectionsMarshal.AsSpan(_next);
-                next[change.Index..old].CopyTo(next[(change.Index + change.Count)..]);
-                next.Slice(change.Index, change.Count).Clear();
-                break;
-            case ListChangeKind.Remove:
-                _next.RemoveRange(change.Index, change.Count);
-                break;
-            case ListChangeKind.Move:
-                var moved = _next.GetRange(change.OldIndex, change.Count);
-                _next.RemoveRange(change.OldIndex, change.Count);
-                _next.InsertRange(change.Index, moved);
-                break;
-        }
-    }
-
-    private void InsertChildren(Branch branch, int index, int count)
-    {
-        var row = index < branch.Children.Count ? FindRow(branch.Children[index]) : FindRow(branch.Node) + 1 + branch.Rows;
-        _made.Clear();
-        if (count > 1)
-        {
-            // Each one alone would move all behind it.
-            var after = branch.Children.GetRange(index, branch.Children.Count - index);
-            branch.Children.RemoveRange(index, after.Count);
-            for (var i = index; i < index + count; i++)
             {
-                Add(branch, i, branch.View[i]);
-            }
-
-            branch.Children.AddRange(after);
-        }
-        else
-        {
-            Add(branch, index, branch.View[index]);
-        }
-
-        InsertRows(row, branch.Node);
-    }
-
-    private void RemoveChildren(Branch branch, int index, int count)
-    {
-        var (children, rows) = (branch.Children, 0);
-        var row = FindRow(children[index]);
-        for (var i = index; i < index + count; i++)
-        {
-            rows += children[i].Size;
-        }
-
-        for (var node = _current; node is not null; node = node.Parent)
-        {
-            if (ReferenceEquals(node.Parent, branch.Node))
-            {
-                if (FindChild(children, node) is var place && place >= index && place < index + count)
+                var row = GetRow(new Spot(branch, index));
+                for (var i = branch.FindOpenFrom(index); i < branch.Open.Count; i++)
                 {
-                    // The one behind it, or before it, or the one around it.
-                    _current = index + count < children.Count ? children[index + count] : index > 0 ? children[index - 1] : branch.Node.Parent is null ? null : branch.Node;
+                    branch.Open[i].Place += count;
                 }
 
+                MoveAgain(index, 0, 0, count);
+                _again.Add((index, index + count, false));
+                if (_current is { IsFailure: false } current && ReferenceEquals(current.Branch, branch) && current.Child >= index)
+                {
+                    _current = new Spot(branch, current.Child + count);
+                }
+
+                SetCount(branch, count, count);
+                Tell(ListChangeKind.Insert, row, count);
                 break;
             }
-        }
 
-        RemoveRows(row, rows, branch.Node);
-        children.RemoveRange(index, count);
-    }
-
-    private void MoveChild(Branch branch, Node node, int index)
-    {
-        var children = branch.Children;
-        var (old, size) = (FindChild(children, node), node.Size);
-
-        // All before the new place are right already, so it comes from behind.
-        var (from, to) = (FindRow(node), FindRow(children[index]));
-        children.RemoveAt(old);
-        children.Insert(index, node);
-        var rows = CollectionsMarshal.AsSpan(_rows)[to..(from + size)];
-        rows[..(from - to)].Reverse();
-        rows[(from - to)..].Reverse();
-        rows.Reverse();
-        Tell(new ListChange(ListChangeKind.Move, to, size, from));
-    }
-
-    /// <summary>The same item is another object now, or something in it has changed.</summary>
-    private void SetItem(Node node, T item)
-    {
-        var (key, children) = (_owner.GetKey(item), getChildren(item));
-        var isSame = EqualityComparer<T>.Default.Equals(node.Item, item);
-        var hasSameKey = _expanded!.Comparer.Equals(node.Key, key);
-        node.Item = item;
-        if (!hasSameKey)
-        {
-            _owner.OnKeyChanged(node.Key, key);
-            node.Key = key;
-        }
-
-        var row = isSame && children == node.Children ? -1 : FindRow(node);
-        if (children != node.Children)
-        {
-            var wasOpen = node.Branch is not null;
-            if (wasOpen)
+            case ListChangeKind.Remove:
             {
-                Close(node, row);
+                var row = GetRow(new Spot(branch, index));
+                var (first, end, rows) = (branch.FindOpenFrom(index), branch.FindOpenFrom(index + count), count);
+                for (var i = first; i < end; i++)
+                {
+                    rows += branch.Open[i].Rows;
+                }
+
+                // The one behind it, or before it, or the one around it.
+                var place = -1;
+                if (_current is { } current && FindChildAround(current, branch) is >= 0 and var child)
+                {
+                    place = child >= index + count ? child - count : child >= index ? index : child;
+                    if (child >= index && child < index + count)
+                    {
+                        _current = null;
+                    }
+                }
+
+                for (var i = first; i < end; i++)
+                {
+                    End(branch.Open[i]);
+                }
+
+                branch.Open.RemoveRange(first, end - first);
+                branch.ValidStarts = Math.Min(branch.ValidStarts, first);
+                for (var i = first; i < branch.Open.Count; i++)
+                {
+                    branch.Open[i].Place -= count;
+                }
+
+                MoveAgain(index, count, 0, 0);
+                SetCount(branch, -count, -rows);
+                if (place >= 0 && (_current is null || ReferenceEquals(_current.Value.Branch, branch)))
+                {
+                    _current = GetNearest(branch, place);
+                }
+
+                Tell(ListChangeKind.Remove, row, rows);
+                break;
             }
 
-            node.Children = children;
-            if (children.List is not null && (_expanded.Contains(key) || (wasOpen && !hasSameKey)))
-            {
-                _made.Clear();
-                AddBranch(node);
-                InsertRows(row + 1, node.Parent);
-            }
-        }
-
-        if (!isSame)
-        {
-            Tell(new ListChange(ListChangeKind.Replace, row, 1, row));
+            case ListChangeKind.Move:
+                Move(branch, change.OldIndex, index, count);
+                break;
+            case ListChangeKind.Replace:
+                _again.Add((index, index + count, true));
+                break;
         }
     }
 
-    /// <summary>Puts the rows of <see cref="_made"/> into the others.</summary>
-    /// <param name="row">Where.</param>
-    /// <param name="around">The first item around them that does not count them yet. One that has just been opened does.</param>
-    private void InsertRows(int row, Node? around)
+    private void Move(Branch branch, int from, int to, int count)
     {
-        var count = _made.Count;
-        if (count == 0)
+        var (row, rows) = (GetRow(new Spot(branch, from)), count);
+        var (first, end) = (branch.FindOpenFrom(from), branch.FindOpenFrom(from + count));
+        _moved.Clear();
+        for (var i = first; i < end; i++)
+        {
+            rows += branch.Open[i].Rows;
+            _moved.Add(branch.Open[i]);
+        }
+
+        var place = _current is { IsFailure: false } current && ReferenceEquals(current.Branch, branch) ? current.Child : -1;
+        branch.Open.RemoveRange(first, _moved.Count);
+        foreach (var open in branch.Open)
+        {
+            open.Place = MovePlace(open.Place);
+        }
+
+        foreach (var open in _moved)
+        {
+            open.Place = MovePlace(open.Place);
+        }
+
+        branch.Open.InsertRange(branch.FindOpenFrom(to), _moved);
+        _moved.Clear();
+        branch.ValidStarts = 0;
+        _found = default;
+        _current = place >= 0 ? new Spot(branch, MovePlace(place)) : _current;
+        MoveAgain(from, count, to, count);
+        Tell(ListChangeKind.Move, GetRow(new Spot(branch, to)), rows, row);
+
+        int MovePlace(int old)
+        {
+            if (old >= from && old < from + count)
+            {
+                return old - from + to;
+            }
+
+            old -= old >= from + count ? count : 0;
+            return old + (old >= to ? count : 0);
+        }
+    }
+
+    /// <summary>The items that have to be looked at are at other places now.</summary>
+    /// <param name="from">Where some were taken out.</param>
+    /// <param name="removed">How many were.</param>
+    /// <param name="to">Where they came in again.</param>
+    /// <param name="inserted">How many came in. Without any that were taken out, these are new ones at <paramref name="from"/>.</param>
+    private void MoveAgain(int from, int removed, int to, int inserted)
+    {
+        if (_again.Count == 0)
         {
             return;
         }
 
-        _rows.InsertRange(row, _made);
-        for (var i = 0; i < count; i++)
+        _pieces.Clear();
+        foreach (var (start, end, wasThere) in _again)
         {
-            _made[i].RowHint = row + i;
-            CountLevel(_made[i], 1);
-        }
-
-        AddRows(around, count);
-        Tell(new ListChange(ListChangeKind.Insert, row, count, row));
-        _made.Clear();
-    }
-
-    private void RemoveRows(int row, int count, Node parent)
-    {
-        for (var i = row; i < row + count; i++)
-        {
-            var node = _rows[i];
-            CountLevel(node, -1);
-            node.IsGone = true;
-            if (node.Branch is { } branch)
+            // What is before, in and behind the part that was taken out.
+            Add(start, Math.Min(end, from), 0);
+            if (removed > 0 && inserted > 0)
             {
-                End(branch);
+                Keep(Math.Max(start, from) - from + to, Math.Min(end, from + removed) - from + to);
+            }
+
+            Add(Math.Max(start, from + removed), end, removed);
+
+            void Add(int first, int last, int shift)
+            {
+                (first, last) = (first - shift, last - shift);
+                var place = removed > 0 ? to : from;
+                if (inserted == 0)
+                {
+                    Keep(first, last);
+                    return;
+                }
+
+                Keep(first, Math.Min(last, place));
+                Keep(Math.Max(first, place) + inserted, last + inserted);
+            }
+
+            void Keep(int first, int last)
+            {
+                if (first < last)
+                {
+                    _pieces.Add((first, last, wasThere));
+                }
             }
         }
 
-        _rows.RemoveRange(row, count);
-        AddRows(parent, -count);
-        if (count > 0)
+        _again.Clear();
+        _again.AddRange(_pieces);
+    }
+
+    /// <summary>Looks at items that are new, or that are other objects now.</summary>
+    private void LookAgain(Branch branch, int start, int end, bool wasThere)
+    {
+        if (!wasThere)
         {
-            Tell(new ListChange(ListChangeKind.Remove, row, count, row));
+            Scan(branch, start, end, tells: true);
+            return;
+        }
+
+        // Those without rows of their own below them are told together.
+        for (var i = start; i < end;)
+        {
+            var open = branch.FindOpenFrom(i);
+            var next = Math.Min(end, open < branch.Open.Count ? branch.Open[open].Place + 1 : end);
+            var row = GetRow(new Spot(branch, i));
+            for (var child = i; branch.Items.Paged is null && !_hasMany && child < next; child++)
+            {
+                // The app has given an item another key. Of a page nobody knows whether these are the same items.
+                if (branch.FindOpen(child) is null && GetLastRow(row + child - i) is >= 0 and var last && _owner.TryGetLastKey(last, out var old)
+                    && _owner.GetKey(branch.View[child]) is var key && !_expanded!.Comparer.Equals(old, key))
+                {
+                    _owner.OnKeyChanged(old, key);
+                }
+            }
+
+            Tell(ListChangeKind.Replace, row, next - i);
+            i = next;
+        }
+
+        for (var i = branch.FindOpenFrom(start); i < branch.Open.Count && branch.Open[i].Place < end; i++)
+        {
+            SetItem(branch.Open[i]);
+        }
+
+        Scan(branch, start, end, tells: true);
+    }
+
+    /// <summary>An item that is open is another object now, or something in it has changed.</summary>
+    private void SetItem(Branch open)
+    {
+        var (parent, place) = (open.Parent!, open.Place);
+        if (!parent.View.IsLoaded(place))
+        {
+            return;
+        }
+
+        var item = parent.View[place];
+        var key = _owner.GetKey(item);
+        var hasSameKey = _expanded!.Comparer.Equals(open.Key, key);
+        if (!hasSameKey && parent.Items.Paged is null)
+        {
+            _owner.OnKeyChanged(open.Key, key);
+        }
+
+        var isOpen = _expanded.Contains(key) || (!hasSameKey && parent.Items.Paged is null);
+        if (isOpen && getChildren(item) == open.Items)
+        {
+            (open.Item, open.Key) = (item, key);
+            return;
+        }
+
+        Close(open);
+        if (isOpen)
+        {
+            Open(parent, place, item, key);
         }
     }
 
-    private static void AddRows(Node? node, int count)
+    /// <summary>Gets where a row was before all that was told until now, or -1 when it is new or nobody knows.</summary>
+    private int GetLastRow(int row)
     {
-        for (; node is not null; node = node.Parent)
+        for (var i = _changes.Count - 1; i >= 0; i--)
         {
-            node.Branch!.Rows += count;
+            var (kind, index, count, old) = _changes[i];
+            switch (kind)
+            {
+                case ListChangeKind.Insert when row >= index:
+                    if (row < index + count)
+                    {
+                        return -1;
+                    }
+
+                    row -= count;
+                    break;
+                case ListChangeKind.Remove when row >= index:
+                    row += count;
+                    break;
+                case ListChangeKind.Move when row >= index && row < index + count:
+                    row += old - index;
+                    break;
+                case ListChangeKind.Move:
+                    row -= row >= index + count ? count : 0;
+                    row += row >= old ? count : 0;
+                    break;
+            }
+        }
+
+        return _hasMany ? -1 : row;
+    }
+
+    private Spot? GetNearest(Branch branch, int child)
+        => branch.Count > 0 ? new Spot(branch, Math.Clamp(child, 0, branch.Count - 1)) : branch.Parent is { } parent ? new Spot(parent, branch.Place) : null;
+
+    /// <summary>Gets which item of a branch a row belongs to, or -1 when it is not in it.</summary>
+    private static int FindChildAround(Spot spot, Branch branch)
+    {
+        for (var (around, child) = spot; ; (around, child) = (around.Parent, around.Place))
+        {
+            if (ReferenceEquals(around, branch))
+            {
+                return child;
+            }
+
+            if (around.Parent is null)
+            {
+                return -1;
+            }
         }
     }
 
-    private void CountLevel(Node node, int by)
+    private static bool IsIn(Branch? inner, Branch branch)
     {
-        while (_levels.Count <= node.Level)
+        for (; inner is not null; inner = inner.Parent)
+        {
+            if (ReferenceEquals(inner, branch))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void SetCount(Branch branch, int items, int rows)
+    {
+        branch.Count += items;
+        CountLevel(branch.Level, items);
+        AddRows(branch, rows);
+    }
+
+    /// <summary>Counts the rows of a branch again, after many changes of what is open in it.</summary>
+    private void Recount(Branch branch, int? before = null)
+    {
+        var (old, rows) = (before ?? branch.Rows, branch.OwnRows);
+        foreach (var open in branch.Open)
+        {
+            rows += open.Rows;
+        }
+
+        branch.Rows = old;
+        branch.ValidStarts = 0;
+        AddRows(branch, rows - old);
+    }
+
+    /// <summary>Adds rows to a branch and to all around it.</summary>
+    private void AddRows(Branch branch, int count)
+    {
+        _found = default;
+        for (var around = branch; ; around = around.Parent)
+        {
+            around.Rows += count;
+            if (around.Parent is not { } parent)
+            {
+                return;
+            }
+
+            // A new one is not among the others yet, and then none of them moves.
+            parent.ValidStarts = Math.Min(parent.ValidStarts, parent.FindOpenFrom(around.Place) + 1);
+        }
+    }
+
+    private void CountLevel(int level, int by)
+    {
+        while (_levels.Count <= level)
         {
             _levels.Add(0);
         }
 
-        _levels[node.Level] += by;
+        _levels[level] += by;
         while (_levels is [.., 0])
         {
             _levels.RemoveAt(_levels.Count - 1);
         }
     }
 
+    /// <summary>Nobody needs a branch any more, and none of those in it.</summary>
     private void End(Branch branch)
     {
+        foreach (var open in branch.Open)
+        {
+            End(open);
+        }
+
+        CountLevel(branch.Level, -branch.OwnRows);
         branch.End();
-        _branches.Remove(branch);
+        _found = default;
     }
 
-    private void Tell(in ListChange change)
+    private void Tell(ListChangeKind kind, int row, int count, int? old = null)
     {
+        if (count == 0)
+        {
+            return;
+        }
+
+        _structure += kind == ListChangeKind.Replace ? 0 : 1;
+        if (_hasMany)
+        {
+            return;
+        }
+
         if (_changes.Count == MostChanges)
         {
             _hasMany = true;
         }
         else
         {
-            _changes.Add(change);
+            _changes.Add(new ListChange(kind, row, count, old ?? row));
         }
     }
 
-    private int FindRow(Node node) => node.Parent is null ? -1 : node.RowHint = Find(CollectionsMarshal.AsSpan(_rows), node, node.RowHint);
+    private bool IsLoaded(in Spot spot) => !spot.IsFailure && (spot.Branch.View.IsLoaded(spot.Child) || spot.Branch.FindOpen(spot.Child) is not null);
 
-    private static int FindChild(List<Node> children, Node node) => node.PlaceHint = Find(CollectionsMarshal.AsSpan(children), node, node.PlaceHint);
-
-    /// <summary>Finds a node from where it was the last time. Mostly it is still near.</summary>
-    private static int Find(ReadOnlySpan<Node> nodes, Node node, int hint)
+    private T GetItem(in Spot spot)
     {
-        var (before, after) = (Math.Min(hint, nodes.Length - 1), hint + 1);
-        while (before >= 0 || after < nodes.Length)
-        {
-            if (before >= 0)
-            {
-                if (ReferenceEquals(nodes[before], node))
-                {
-                    return before;
-                }
+        var (branch, child) = spot;
 
-                before--;
-            }
-
-            if (after < nodes.Length)
-            {
-                if (ReferenceEquals(nodes[after], node))
-                {
-                    return after;
-                }
-
-                after++;
-            }
-        }
-
-        return -1;
+        // The page of an item that is open can have gone.
+        return child >= 0 && !branch.View.IsLoaded(child) && branch.FindOpen(child) is { } open ? open.Item : branch.View[child];
     }
 
-    /// <summary>An item with a row, or the reason why there are none.</summary>
-    private sealed class Node(Node? parent, T item, TKey key, TreeChildren<T> children, int level)
+    private Branch? FindOpen(int index) => Find(index) is { IsFailure: false } spot ? spot.Branch.FindOpen(spot.Child) : null;
+
+    /// <summary>Gets the first row of what is in an open item.</summary>
+    private static int GetStart(Branch branch) => branch.Parent is { } parent ? GetRow(new Spot(parent, branch.Place)) + 1 : 0;
+
+    private static int GetRow(in Spot spot)
     {
-        public Node? Parent => parent;
+        var (branch, child) = spot;
+        return GetStart(branch) + (child < 0 ? 0 : (branch.HasFailureRow ? 1 : 0) + child + branch.GetRowsBefore(branch.FindOpenFrom(child)));
+    }
 
-        public int Level => level;
-
-        public T Item { get; set; } = item;
-
-        public TKey Key { get; set; } = key;
-
-        public TreeChildren<T> Children { get; set; } = children;
-
-        /// <summary>What is in it, while it is open.</summary>
-        public Branch? Branch { get; set; }
-
-        public bool IsFailure { get; private init; }
-
-        /// <summary>Whether it stays after some changes. It is <see langword="false"/> again after them.</summary>
-        public bool IsKept { get; set; }
-
-        /// <summary>Whether it has no row any more.</summary>
-        public bool IsGone { get; set; }
-
-        public int RowHint { get; set; }
-
-        public int PlaceHint { get; set; }
-
-        /// <summary>The number of rows, with those of what is in it.</summary>
-        public int Size => 1 + (Branch?.Rows ?? 0);
-
-        public static Node CreateFailure(Node parent) => new(parent, default!, default!, default, parent.Level + 1) { IsFailure = true };
-
-        public bool IsIn(Node node)
+    /// <summary>Finds the item of a row.</summary>
+    private Spot Find(int row)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(row);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(row, Count);
+        if (_found.Branch is { } last && row >= _found.First && row < _found.End)
         {
-            for (var around = parent; around is not null; around = around.Parent)
+            return new Spot(last, _found.Child + row - _found.First);
+        }
+
+        var (branch, rest) = (_root!, row);
+        while (true)
+        {
+            if (branch.HasFailureRow && rest-- == 0)
             {
-                if (ReferenceEquals(around, node))
+                return new Spot(branch, -1);
+            }
+
+            // The last open item that begins at the row or before it.
+            var (low, high) = (0, branch.Open.Count);
+            while (low < high)
+            {
+                var middle = (low + high) / 2;
+                if (branch.Open[middle].Place + branch.GetRowsBefore(middle) <= rest)
                 {
-                    return true;
+                    low = middle + 1;
+                }
+                else
+                {
+                    high = middle;
                 }
             }
 
-            return false;
+            var (child, after) = (rest, low < branch.Open.Count ? branch.Open[low].Place : branch.Count - 1);
+            if (low > 0)
+            {
+                var open = branch.Open[low - 1];
+                var below = rest - open.Place - branch.GetRowsBefore(low - 1) - 1;
+                if (below >= 0 && below < open.Rows)
+                {
+                    (branch, rest) = (open, below);
+                    continue;
+                }
+
+                child = below < 0 ? open.Place : open.Place + 1 + below - open.Rows;
+                after = below < 0 ? child : after;
+            }
+
+            // Up to the next one that is open, each row is the next item.
+            _found = (row, row + after - child + 1, branch, child);
+            return new Spot(branch, child);
         }
+    }
+
+    /// <summary>Where a row is: the number of an item in an open one, or -1 for the row that says why there is none.</summary>
+    private readonly record struct Spot(Branch Branch, int Child)
+    {
+        public bool IsFailure => Child < 0;
     }
 
     /// <summary>What is in an open item. It hears of the changes of this list only.</summary>
@@ -840,48 +1263,130 @@ internal sealed class TreeSource<T, TKey>(BindableList<T> roots, Func<T, TreeChi
         private LazyItems<T>? _seen;
         private bool _hasAsked;
 
-        public Branch(TreeSource<T, TKey> tree, Node node)
+        public Branch(TreeSource<T, TKey> tree, Branch? parent, T item, TKey key, int place, TreeItems<T> items)
         {
-            (_tree, Node) = (tree, node);
-            var items = new ListItems<T>(node.Children.List!);
-            if (tree._query.IsEmpty)
+            (_tree, Parent, Item, Key, Place, Items, Level) = (tree, parent, item, key, place, items, parent is null ? 0 : parent.Level + 1);
+            if (items.Paged is { } paged)
             {
-                View = items;
+                // Its items have the order of where they come from.
+                View = new PagedSource<T>(paged) { Changed = () => tree.Changed?.Invoke() };
+                tree._pagedCount++;
             }
             else
             {
-                var view = new ViewedItems<T>(items);
-                view.Set(tree._query);
-                View = view;
+                View = new ListItems<T>(items.List!);
+                if (!tree._query.IsEmpty)
+                {
+                    var view = new ViewedItems<T>(View);
+                    view.Set(tree._query);
+                    View = view;
+                }
             }
 
-            tree._branches.Add(this);
-            if (tree._isLive && node.Children.Lazy is { } lazy)
+            tree._branchCount++;
+            if (tree._isLive && items.Lazy is { } lazy)
             {
                 _seen = lazy;
                 lazy.ViewerCount++;
             }
         }
 
-        public Node Node { get; }
+        /// <summary>What is around it, or <see langword="null"/> for the items that are in no other one.</summary>
+        public Branch? Parent { get; }
+
+        /// <summary>The open item, and its key.</summary>
+        public T Item { get; set; }
+
+        public TKey Key { get; set; }
+
+        /// <summary>The number of the open item among those beside it.</summary>
+        public int Place { get; set; }
+
+        /// <summary>The level of the items in it.</summary>
+        public int Level { get; }
+
+        public TreeItems<T> Items { get; }
 
         public ItemsSource<T> View { get; }
 
-        public List<Node> Children { get; } = [];
+        /// <summary>The number of items in it.</summary>
+        public int Count { get; set; }
 
-        /// <summary>The row that says why the items could not be read.</summary>
-        public Node? Failure { get; set; }
+        /// <summary>Those of its items that are open, in their order.</summary>
+        public List<Branch> Open { get; } = [];
 
         /// <summary>The number of rows of all that is in it.</summary>
         public int Rows { get; set; }
+
+        /// <summary>The number of rows without those of what is open in it.</summary>
+        public int OwnRows => Count + (HasFailureRow ? 1 : 0);
+
+        /// <summary>Of how many of <see cref="Open"/> it is known how many rows are in those before it.</summary>
+        public int ValidStarts { get; set; }
 
         public bool IsKnown { get; private set; }
 
         public bool HasFailed { get; private set; }
 
+        /// <summary>Whether there is a row that says why the items could not be read.</summary>
+        public bool HasFailureRow { get; set; }
+
+        private int RowsBefore { get; set; }
+
+        /// <summary>Gets the rows that are in the open items before one of <see cref="Open"/>, or in all with their number.</summary>
+        public int GetRowsBefore(int index)
+        {
+            if (index == 0)
+            {
+                return 0;
+            }
+
+            for (; ValidStarts < index; ValidStarts++)
+            {
+                Open[ValidStarts].RowsBefore = ValidStarts == 0 ? 0 : Open[ValidStarts - 1].RowsBefore + Open[ValidStarts - 1].Rows;
+            }
+
+            return Open[index - 1].RowsBefore + Open[index - 1].Rows;
+        }
+
+        /// <summary>Finds the first of <see cref="Open"/> that is at a place or behind it.</summary>
+        public int FindOpenFrom(int child)
+        {
+            var (low, high) = (0, Open.Count);
+            while (low < high)
+            {
+                var middle = (low + high) / 2;
+                if (Open[middle].Place < child)
+                {
+                    low = middle + 1;
+                }
+                else
+                {
+                    high = middle;
+                }
+            }
+
+            return low;
+        }
+
+        public Branch? FindOpen(int child) => FindOpenFrom(child) is var index && index < Open.Count && Open[index].Place == child ? Open[index] : null;
+
+        /// <summary>Somebody looks at an item.</summary>
+        public void Need(int child) => (View as PagedSource<T>)?.NeedItem(child);
+
+        /// <summary>Asks for what somebody looks at since the last time, and forgets the rest.</summary>
+        public void TellNeed() => (View as PagedSource<T>)?.EndNeed();
+
         public void End()
         {
             Dispose();
+            _tree._branchCount--;
+            if (View is PagedSource<T> paged)
+            {
+                _tree._pagedCount--;
+                paged.Leave();
+            }
+
             if (_seen is { } lazy)
             {
                 _seen = null;
@@ -889,7 +1394,7 @@ internal sealed class TreeSource<T, TKey>(BindableList<T> roots, Func<T, TreeChi
             }
         }
 
-        public override string ToString() => $"Items in {Node.Item} of {_tree._owner}";
+        public override string ToString() => $"Items in {Item} of {_tree._owner}";
 
         protected override void Execute()
         {
@@ -911,17 +1416,14 @@ internal sealed class TreeSource<T, TKey>(BindableList<T> roots, Func<T, TreeChi
 
         private void Read()
         {
-            if (Node.Children.Lazy is { } lazy)
+            HasFailed = Items.Error is not null && Parent is not null;
+            if (Items.Lazy is { IsLoaded: false, IsLoading: false, Error: null } lazy && _tree._isLive && !_hasAsked)
             {
-                HasFailed = lazy.Error is not null;
-                if (lazy is { IsLoaded: false, IsLoading: false, Error: null } && _tree._isLive && !_hasAsked)
-                {
-                    // Once. When the app cancels it, this must not begin again until somebody opens the item again.
-                    _hasAsked = true;
+                // Once. When the app cancels it, this must not begin again until somebody opens the item again.
+                _hasAsked = true;
 
-                    // It is code of the app, which has no place in the middle of a layout.
-                    lazy.Items.Dispatcher.Post(static state => _ = ((LazyItems<T>)state!).LoadAsync(), lazy);
-                }
+                // It is code of the app, which has no place in the middle of a layout.
+                lazy.Items.Dispatcher.Post(static state => _ = ((LazyItems<T>)state!).LoadAsync(), lazy);
             }
 
             IsKnown = View.TryGetChanges(ref _position, out var changes);

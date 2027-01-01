@@ -156,6 +156,7 @@ internal static class DataPages
                     tree.Expanded.SetAll();
                     return tree;
                 }),
+                new("Millions of rows from a server", "Ten weather stations with a measurement for each hour of 40 years. The tree asks for a page when somebody looks at it, and forgets it later.", StationArchive.Create),
             ],
             Sample = ("TreeSample.cs", TreeSample.Create),
             Keys =

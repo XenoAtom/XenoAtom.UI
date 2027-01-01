@@ -55,6 +55,16 @@ internal static class RowShape
         context.Fill(new RectF64(0, bounds.Height - 1, bounds.Width, bounds.Height), ThemeColor.Line);
     }
 
+    /// <summary>Gets the place of a bar that stands for a text which is on its way.</summary>
+    public static RectF64 GetWaitingBar(ItemRow row, SizeF64 size, double start)
+    {
+        // The bars are not all as long as each other, as names are not.
+        ReadOnlySpan<byte> lengths = [52, 38, 60, 44, 34, 56, 48];
+        const double Height = 8;
+        var width = Math.Max(0, size.Width - start - Side) * lengths[Math.Max(0, row.Index) % lengths.Length] / 100;
+        return RectF64.FromSize(row.IsRightToLeft ? size.Width - start - width : start, (size.Height - Height) / 2, width, Height);
+    }
+
     /// <summary>Draws what is behind the row to which somebody has gone.</summary>
     public static void DrawCurrent(DrawContext context) => context.Surface(context.Bounds, context.Theme.Sizes.ChoiceRadius, ThemeColor.Accent, Relief.Selection);
 }

@@ -404,7 +404,7 @@ public class Skin
     /// <summary>Gets what draws the row of a tree that says why nobody could read what is in an item.</summary>
     /// <param name="row">The row.</param>
     /// <returns>The renderer.</returns>
-    public virtual ControlRenderer<TreeFailureRow> GetTreeFailureRow(TreeFailureRow row) => TimbreTreeFailureRow.Default;
+    public virtual ControlRenderer<TreeWaitingRow> GetTreeWaitingRow(TreeWaitingRow row) => TimbreTreeWaitingRow.Default;
 
     /// <summary>Gets what draws a row of a grid of properties: a name with its value.</summary>
     /// <param name="row">The row.</param>
