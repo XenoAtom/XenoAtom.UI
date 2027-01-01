@@ -278,6 +278,64 @@ public sealed partial class MetalTests
     }
 
     [TestMethod]
+    [Timeout(60_000)]
+    public void EachFrameOnItsWay_IsWatchedForAnError()
+    {
+        using var graphics = CreateGraphics();
+        using var window = new LayerWindow(graphics);
+        var signal = graphics.Device.NewSharedEvent();
+        window.Presenter.Showing = (commands, _) => commands.EncodeWaitForEventValue(signal.AsMTLEventProtocol, 1);
+        try
+        {
+            // The GPU still has the first one when the second one comes. Any of them can fail.
+            window.Show();
+            window.Place = 20;
+            window.Show();
+            Assert.AreEqual(2, window.Presenter.WatchedFrames);
+        }
+        finally
+        {
+            signal.SetSignaledValue(1);
+        }
+
+        window.Presenter.Showing = null;
+        Assert.IsTrue(SpinWait.SpinUntil(() =>
+        {
+            Assert.AreEqual(PresentResult.Shown, window.Present());
+            return window.Presenter.WatchedFrames == 0;
+        }, TimeSpan.FromSeconds(20)));
+        objc_release(signal);
+    }
+
+    [TestMethod]
+    public void ALayerThatSomebodyHasUsed_GetsItsSettings()
+    {
+        using var graphics = CreateGraphics();
+        using var window = new LayerWindow(graphics);
+        window.Layer.SetPresentsWithTransaction(true);
+        window.Layer.SetAllowsNextDrawableTimeout(false);
+        window.Layer.SetDisplaySyncEnabled(false);
+        window.Layer.SetMaximumDrawableCount(2);
+        window.Show();
+        Assert.IsFalse(window.Layer.PresentsWithTransaction());
+        Assert.IsTrue(window.Layer.AllowsNextDrawableTimeout(), "Without it, the thread for the images could wait without an end.");
+        Assert.IsTrue(window.Layer.DisplaySyncEnabled());
+        Assert.AreEqual(3, (int)window.Layer.MaximumDrawableCount());
+    }
+
+    [TestMethod]
+    public void AMacWithoutSuchAGpu_LeavesNothingToDispose()
+    {
+        CreateGraphics().Dispose();
+        foreach (var error in new Exception[] { new PlatformNotSupportedException("Played"), new MetalException("Played") })
+        {
+            var surfaces = new MetalSurfaces(() => throw error);
+            surfaces.Start(null);
+            surfaces.Dispose();
+        }
+    }
+
+    [TestMethod]
     public void FrameThatTheGpuHasNotDrawn_IsDrawnAgainAsAWhole()
     {
         using var graphics = CreateGraphics();
@@ -393,7 +451,7 @@ public sealed partial class MetalTests
             shown.Add((nuint)(100 + i), i, 10 * i);
         }
 
-        // The system has left the second one out, and tells the others in another order. One is of somebody else.
+        // The system has left the second one out, and tells of the first one too late. One is of somebody else.
         shown.OnShown(103, 3);
         shown.OnShown(102, 0);
         shown.OnShown(99, 4);
@@ -401,9 +459,8 @@ public sealed partial class MetalTests
         shown.OnShown(101, 5);
         Assert.IsTrue(shown.TryRead(out var frame, out var id, out var timestamp));
         Assert.AreEqual((3, 30, 3 * Stopwatch.Frequency), (frame, id, timestamp));
-        Assert.IsTrue(shown.TryRead(out frame, out id, out timestamp));
-        Assert.AreEqual((1, 10, 2 * Stopwatch.Frequency), (frame, id, timestamp));
-        Assert.IsFalse(shown.TryRead(out _, out _, out _));
+        Assert.IsFalse(shown.TryRead(out _, out _, out _), "The first one is older than what was told already.");
+        Assert.AreEqual(0, shown.Waiting);
 
         // Nobody reads for a long time: the last ones are there, and nothing grows.
         for (var i = 1; i <= 100; i++)
@@ -493,6 +550,8 @@ public sealed partial class MetalTests
         }
 
         public MetalPresenter Presenter { get; }
+
+        public CAMetalLayer Layer => _layer;
 
         public WindowMetrics Metrics { get; set; } = new(new SizeF64(200, 100), new Size32(200, 100), 1);
 

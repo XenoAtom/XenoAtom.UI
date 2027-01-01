@@ -12,10 +12,14 @@ namespace XenoAtom.UI.Sdl;
 
 /// <summary>Draws the frames with the GPU of a Mac, without a driver for Vulkan between.</summary>
 [SupportedOSPlatform("macos26.0")]
-internal sealed class MetalSurfaces : WindowSurfaces
+internal sealed class MetalSurfaces(Func<MetalGraphics> create) : WindowSurfaces
 {
     private Task<MetalGraphics>? _starting;
     private MetalGraphics? _graphics;
+
+    public MetalSurfaces() : this(static () => new MetalGraphics())
+    {
+    }
 
     /// <summary>Gets the GPU, or <see langword="null"/> before the first window.</summary>
     public MetalGraphics? Gpu => _graphics;
@@ -23,9 +27,9 @@ internal sealed class MetalSurfaces : WindowSurfaces
     public override SDL_WindowFlags WindowFlags => SDL_GetCurrentVideoDriver() == "cocoa" ? SDL_WindowFlags.SDL_WINDOW_METAL : 0;
 
     /// <summary>Compiles the first pipelines while SDL opens the window and the application makes its visuals. macOS keeps them, so this needs no folder.</summary>
-    public override void Start(string? cacheFolder) => _starting = Task.Run(static () =>
+    public override void Start(string? cacheFolder) => _starting = Task.Run(() =>
     {
-        var graphics = new MetalGraphics();
+        var graphics = create();
         try
         {
             graphics.Prepare();
@@ -55,7 +59,7 @@ internal sealed class MetalSurfaces : WindowSurfaces
             {
                 _graphics = _starting.GetAwaiter().GetResult();
             }
-            catch (MetalException)
+            catch (Exception exception) when (exception is MetalException or PlatformNotSupportedException)
             {
                 // There is nothing to dispose.
             }

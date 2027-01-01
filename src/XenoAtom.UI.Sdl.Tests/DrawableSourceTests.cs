@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using XenoAtom.UI.Metal;
 
 namespace XenoAtom.UI.Sdl.Tests;
@@ -57,7 +58,9 @@ public sealed class DrawableSourceTests
         Assert.IsTrue(source.TryTake(layer.Size, TimeSpan.Zero, out _));
         Assert.IsFalse(source.TryTake(layer.Size, TimeSpan.FromMilliseconds(20), out _));
         layer.Free();
-        Assert.IsTrue(source.TryTake(layer.Size, s_patience, out var next));
+
+        // A monitor cannot wait for so many milliseconds.
+        Assert.IsTrue(source.TryTake(layer.Size, TimeSpan.FromDays(25), out var next));
         Assert.AreEqual(2, next);
     }
 
@@ -205,8 +208,34 @@ public sealed class DrawableSourceTests
         Assert.IsTrue(source.TryTake(layer.Size, TimeSpan.Zero, out _));
         Assert.IsFalse(source.TryTake(layer.Size, TimeSpan.FromMilliseconds(20), out _));
         layer.WaitForCalls(2);
-        layer.Free();
+
+        // A frame that waits without asking again also finds the image that comes later.
+        using var timer = new Timer(_ => layer.Free(), null, 300, Timeout.Infinite);
         Assert.IsTrue(source.TryTake(layer.Size, s_patience, out _));
+    }
+
+    [TestMethod]
+    [Timeout(60_000)]
+    public void ALayerWithoutAnImage_LetsTheWindowAskAgain_ButNotInCircles()
+    {
+        // This one does not even wait a second.
+        var layer = new Layer(images: 1) { IsGivingUp = true };
+        using var source = layer.CreateSource();
+        using var ready = new SemaphoreSlim(0);
+        source.Ready = () => ready.Release();
+        Assert.IsTrue(source.TryTake(layer.Size, TimeSpan.Zero, out _));
+        var watch = Stopwatch.StartNew();
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.IsFalse(source.TryTake(layer.Size, TimeSpan.Zero, out _));
+            Assert.IsTrue(ready.Wait(s_patience), "Nothing else would tell a window that it can ask again.");
+        }
+
+        Assert.IsGreaterThanOrEqualTo(250, watch.ElapsedMilliseconds);
+        source.TryTake(layer.Size, TimeSpan.Zero, out _);
+        source.Drop();
+        Thread.Sleep(200);
+        Assert.AreEqual(0, ready.CurrentCount, "No frame waits any more.");
     }
 
     /// <summary>A layer with some images. Each one that is free is given once.</summary>

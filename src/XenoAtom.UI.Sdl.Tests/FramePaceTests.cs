@@ -75,6 +75,28 @@ public sealed partial class FramePaceTests
     }
 
     [TestMethod]
+    [DataRow(60, 3.2)]
+    [DataRow(120, 1.0)]
+    [DataRow(120, 4.0)]
+    public void AnImageThatIsLate_DoesNotCountTheTimeOfTheDrawing(int rate, double drawing)
+    {
+        // Each frame asks twice, because its image comes after 1.2 ms, and then it is drawn.
+        var interval = TimeSpan.FromSeconds(1.0 / rate);
+        var pace = new FramePace { Interval = interval };
+        for (var i = 0; i < 20; i++)
+        {
+            var due = pace.GetNext(TimeSpan.Zero);
+            Assert.AreEqual((interval * i).TotalMilliseconds, due.TotalMilliseconds, .001, $"Frame {i} leaves no refresh out.");
+            pace.Begin(due, due);
+            var free = due + Ms(1.2);
+            pace.OnLate(due, free);
+            pace.OnImageReady(free);
+            pace.Begin(pace.GetNext(free), free);
+            pace.OnPresented(free, free + Ms(drawing), Ms(.1), waiting: 0);
+        }
+    }
+
+    [TestMethod]
     public void AFrameThatWaitsBehindOthers_LeavesOneOut()
     {
         // The same as above, but the display still has two frames to show.

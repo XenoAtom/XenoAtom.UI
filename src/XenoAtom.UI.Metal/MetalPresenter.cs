@@ -34,7 +34,7 @@ public sealed class MetalPresenter : IDisposable
     private readonly MetalGraphics _graphics;
     private readonly CAMetalLayer _layer;
     private readonly DrawableSource _images;
-    private readonly ShownFrames _shown = new();
+    private readonly ShownFrames _shown;
     private readonly RedrawHistory _history = new();
     private GpuMeter.WindowMeter? _meter;
 
@@ -47,8 +47,8 @@ public sealed class MetalPresenter : IDisposable
     private MTLTextureProtocol _picture;
     private int _pictureAge;
 
-    // The last commands whose end nobody has looked at, and how many in a row have failed.
-    private MTLCommandBufferProtocol _last;
+    // The commands whose end nobody has looked at, and how many in a row have failed.
+    private readonly Queue<MTLCommandBufferProtocol> _commands = new(8);
     private int _failures;
 
     // The device was lost, and this window has shown nothing on the new one yet.
@@ -78,6 +78,7 @@ public sealed class MetalPresenter : IDisposable
 
         (_graphics, _layer, IsTransparent) = (graphics, layer, isTransparent);
         objc_retain(layer);
+        _shown = new ShownFrames();
 
         // The thread of the images can still be in a call of the layer after the end of this object.
         _images = new DrawableSource(GetNextImage, static image => objc_release(new ObjCObject(image)), () => objc_release(layer));
@@ -99,7 +100,10 @@ public sealed class MetalPresenter : IDisposable
         }
     }
 
-    /// <summary>Gets or sets what is called when an image is free after <see cref="Present"/> has answered <see cref="PresentResult.Later"/>. It is called on another thread.</summary>
+    /// <summary>
+    /// Gets or sets what is called after <see cref="Present"/> has answered <see cref="PresentResult.Later"/>, when it is worth to present again: an image is free, or the system has given none
+    /// for about a second. It is called on another thread.
+    /// </summary>
     public Action? ImageReady
     {
         get => _images.Ready;
@@ -108,6 +112,9 @@ public sealed class MetalPresenter : IDisposable
 
     /// <summary>Gets or sets what is called with the image of each frame before the GPU gets it, so that a test can copy it, or play an error.</summary>
     internal Action<MTLCommandBufferProtocol, MTLTextureProtocol>? Showing { get; set; }
+
+    /// <summary>Gets how many frames the GPU has got whose end nobody has looked at yet.</summary>
+    internal int WatchedFrames => _commands.Count;
 
     /// <summary>Gets whether <see cref="Rest"/> would give memory back: a picture of this object, which has the size of the window.</summary>
     public bool CanRest => _picture.Handle != 0;
@@ -159,7 +166,7 @@ public sealed class MetalPresenter : IDisposable
         using var pool = new AutoreleasePool();
         try
         {
-            CheckLast();
+            CheckCommands();
             return PresentOnDevice(frame, metrics);
         }
         catch (MetalDeviceLostException)
@@ -214,7 +221,7 @@ public sealed class MetalPresenter : IDisposable
     internal void Release()
     {
         ReleasePicture();
-        SetLast(default);
+        ForgetCommands();
         (_isConnected, _failures, _size) = (false, 0, default);
         _images.Drop();
         _history.Invalidate();
@@ -251,7 +258,7 @@ public sealed class MetalPresenter : IDisposable
         {
             _meter?.Begin(renderer);
             LastChanges = _history.GetArea(size, age: 1);
-            var commands = renderer.CommandQueue.CommandBuffer();
+            var commands = MetalGraphics.CreateCommands(renderer);
             var isDirect = ChangesMostPixels(LastChanges, size);
             if (!isDirect && _picture.Handle == 0)
             {
@@ -264,6 +271,11 @@ public sealed class MetalPresenter : IDisposable
             if (!isDirect)
             {
                 var copy = commands.BlitCommandEncoder();
+                if (copy.Handle == 0)
+                {
+                    throw new MetalException("Metal has no memory for the commands of a frame.");
+                }
+
                 copy.CopyFromTextureToTexture(_picture, image.Texture());
                 copy.AsMTLCommandEncoderProtocol.EndEncoding();
             }
@@ -301,10 +313,8 @@ public sealed class MetalPresenter : IDisposable
             commands.Commit();
         }
 
-        if (_last.Handle == 0)
-        {
-            SetLast(commands);
-        }
+        objc_retain(commands);
+        _commands.Enqueue(commands);
     }
 
     /// <summary>Gives the layer the device, the size, and the way in which its images come to the screen.</summary>
@@ -321,6 +331,13 @@ public sealed class MetalPresenter : IDisposable
             var space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
             _layer.SetColorspace(space);
             objc_release(new ObjCObject(space.Handle));
+
+            // Somebody can have used the layer before. With two images, a display of 120 Hz shows only each second frame, and without the timeout the thread for the images could wait
+            // without an end.
+            _layer.SetMaximumDrawableCount(3);
+            _layer.SetAllowsNextDrawableTimeout(true);
+            _layer.SetDisplaySyncEnabled(true);
+            _layer.SetPresentsWithTransaction(_isInTransaction);
             _isConnected = true;
         }
 
@@ -342,26 +359,30 @@ public sealed class MetalPresenter : IDisposable
         }
     }
 
-    /// <summary>Looks at the last commands. Metal tells only later that the GPU has not done them, and the window then has an old picture or a part of one.</summary>
-    private void CheckLast()
+    /// <summary>Looks at the commands of the last frames. Metal tells only later that the GPU has not done them, and the window then has an old picture or a part of one.</summary>
+    private void CheckCommands()
     {
-        if (_last.Handle == 0)
+        while (_commands.TryPeek(out var commands))
         {
-            return;
-        }
+            switch (commands.Status())
+            {
+                case MTLCommandBufferStatus.MTLCommandBufferStatusCompleted:
+                    objc_release(_commands.Dequeue());
+                    (_isRetry, _failures) = (false, 0);
+                    break;
+                case MTLCommandBufferStatus.MTLCommandBufferStatusError:
+                    // The commands own the error.
+                    var error = commands.Error();
+                    var isLost = !error.IsNull && (MTLCommandBufferError)error.Code() is MTLCommandBufferError.MTLCommandBufferErrorAccessRevoked or MTLCommandBufferError.MTLCommandBufferErrorDeviceRemoved;
+                    var reason = error.IsNull ? "Metal does not say why." : error.LocalizedDescription().ToString();
 
-        switch (_last.Status())
-        {
-            case MTLCommandBufferStatus.MTLCommandBufferStatusCompleted:
-                SetLast(default);
-                (_isRetry, _failures) = (false, 0);
-                break;
-            case MTLCommandBufferStatus.MTLCommandBufferStatusError:
-                var error = _last.Error();
-                var isLost = !error.IsNull && (MTLCommandBufferError)error.Code() is MTLCommandBufferError.MTLCommandBufferErrorAccessRevoked or MTLCommandBufferError.MTLCommandBufferErrorDeviceRemoved;
-                SetLast(default);
-                OnFailed(isLost, error.IsNull ? "Metal does not say why." : error.LocalizedDescription().ToString());
-                break;
+                    // The frames after it can fail for the same reason, and the next one is a complete one.
+                    ForgetCommands();
+                    OnFailed(isLost, reason);
+                    return;
+                default:
+                    return;
+            }
         }
     }
 
@@ -378,18 +399,11 @@ public sealed class MetalPresenter : IDisposable
         _history.Invalidate();
     }
 
-    private void SetLast(MTLCommandBufferProtocol commands)
+    private void ForgetCommands()
     {
-        var last = _last;
-        _last = commands;
-        if (commands.Handle != 0)
+        while (_commands.TryDequeue(out var commands))
         {
-            objc_retain(commands);
-        }
-
-        if (last.Handle != 0)
-        {
-            objc_release(last);
+            objc_release(commands);
         }
     }
 

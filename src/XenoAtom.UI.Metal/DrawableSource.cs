@@ -40,8 +40,14 @@ internal sealed class DrawableSource(Func<(nint Drawable, Size32 Size)> next, Ac
     private long _lastFrame = long.MinValue / 2;
     private bool _isDisposed;
 
-    /// <summary>Gets or sets what is called when there is an image after <see cref="TryTake"/> had none. It comes on the thread of this object.</summary>
+    /// <summary>
+    /// Gets or sets what is called when there is an image after <see cref="TryTake"/> had none, or when the system has given none and it is time to ask again. It comes on the thread of this
+    /// object.
+    /// </summary>
     public Action? Ready { get; set; }
+
+    // The system gives no image after a second, and sometimes at once. The next try comes after this.
+    private static readonly TimeSpan s_pause = TimeSpan.FromMilliseconds(100);
 
     /// <summary>Gets for how long an image waits for a frame that may come.</summary>
     internal TimeSpan Keep { get; init; } = TimeSpan.FromMilliseconds(100);
@@ -95,7 +101,7 @@ internal sealed class DrawableSource(Func<(nint Drawable, Size32 Size)> next, Ac
 
                 old = drawable;
                 Want();
-                var rest = start + (long)time.TotalMilliseconds - Environment.TickCount64;
+                var rest = Math.Min(start + (long)time.TotalMilliseconds - Environment.TickCount64, int.MaxValue);
                 if (old == 0 && (rest <= 0 || !Monitor.Wait(_lock, (int)rest)))
                 {
                     _isMissed = true;
@@ -201,13 +207,18 @@ internal sealed class DrawableSource(Func<(nint Drawable, Size32 Size)> next, Ac
             Action? ready = null;
             lock (_lock)
             {
+                if (image.Drawable == 0 && !_isOld && !_isDisposed)
+                {
+                    Monitor.Wait(_lock, s_pause);
+                }
+
                 (_isAsking, var isOld) = (false, _isOld);
                 _isOld = false;
                 if (!isOld)
                 {
-                    // Without an image the window asks again when it is time for it.
+                    // Without an image, a frame that still waits asks again.
                     _isWanted = false;
-                    if (image.Drawable != 0 && !_isDisposed)
+                    if (!_isDisposed)
                     {
                         (_ready, image) = (image, default);
                         ready = _isMissed ? Ready : null;

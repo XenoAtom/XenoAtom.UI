@@ -145,7 +145,7 @@ internal sealed class FramePace
         if (waiting is 0 or 1 && _lateSince is { } since)
         {
             // Metal has no image for a millisecond now and then, also when the display has shown all frames before. This is no refresh, so the rhythm stays, as with a driver that waits itself.
-            (wait, _last, _lateSince) = (wait + (now - since), _due, null);
+            (wait, _last, _lateSince) = (wait + (given - since), _due, null);
         }
 
         var hasWaited = wait > Interval * LongWait;

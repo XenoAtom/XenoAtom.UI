@@ -112,7 +112,7 @@ public sealed class MetalGraphics : IDisposable
         var target = CreateTexture(renderer.Device, new Size32(size, size), MetalPresenter.OpaqueFormat);
         try
         {
-            var commands = renderer.CommandQueue.CommandBuffer();
+            var commands = CreateCommands(renderer);
             renderer.Render(commands, target, picture, new RenderOptions { Background = Colors.White });
             commands.Commit();
             commands.WaitUntilCompleted();
@@ -154,6 +154,14 @@ public sealed class MetalGraphics : IDisposable
         Release();
         Restarted?.Invoke();
         return true;
+    }
+
+    /// <summary>Creates the commands of a frame. They live until the end of the pool.</summary>
+    /// <exception cref="MetalException">There is no memory for them.</exception>
+    internal static MTLCommandBufferProtocol CreateCommands(MetalRenderer renderer)
+    {
+        var commands = renderer.CommandQueue.CommandBuffer();
+        return commands.Handle != 0 ? commands : throw new MetalException("Metal has no memory for the commands of a frame.");
     }
 
     /// <summary>Creates a texture that only the GPU uses. The caller releases it.</summary>

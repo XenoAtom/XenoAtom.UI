@@ -16,6 +16,7 @@ internal sealed class ShownFrames : IDisposable
     private readonly (nuint Drawable, long Frame, long FrameId)[] _given = new (nuint, long, long)[MaxCount];
     private readonly Queue<(long Frame, long FrameId, long Timestamp)> _shown = new(MaxCount);
     private readonly MTLDrawablePresentedHandler _handler;
+    private long _last;
 
     public ShownFrames() => _handler = new MTLDrawablePresentedHandler(drawable => OnShown(drawable.DrawableID(), drawable.PresentedTime()));
 
@@ -66,8 +67,10 @@ internal sealed class ShownFrames : IDisposable
             {
                 if (given.Frame != 0 && given.Drawable == drawable)
                 {
-                    if (time > 0)
+                    // Who reads gets them in their order, so one that comes too late is left out.
+                    if (time > 0 && given.Frame > _last)
                     {
+                        _last = given.Frame;
                         if (_shown.Count == MaxCount)
                         {
                             _shown.Dequeue();
