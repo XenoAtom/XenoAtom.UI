@@ -95,6 +95,13 @@ internal sealed class CheckRun
                 {
                     run.User = RealUser.Create(run);
                     await Until(() => run.Platform.GetFrames(window) > 0, s_firstFramePatience);
+                    if (run.User is MacUser { CanActivate: true })
+                    {
+                        // A program that the terminal starts is not active there, and the first click only activates it.
+                        window.Activate();
+                        await run.Until(() => window.IsActive);
+                    }
+
                     await run.Settle();
                     await script(run, window);
                     run.End();
@@ -193,8 +200,9 @@ internal sealed class CheckRun
         }
 
         Keep(actual, "actual");
+        actual = WithoutSystemParts(window, expected, actual);
 
-        // The GPU rounds in another way, and the window system draws round corners.
+        // The GPU rounds in another way, and some window systems draw round corners without saying where.
         var comparison = BitmapComparison.Compare(expected, actual, tolerance: 4);
         if (!comparison.HasSameSize || comparison.DifferentPixels > expected.Size.Width * expected.Size.Height / 200)
         {
@@ -202,6 +210,29 @@ internal sealed class CheckRun
         }
 
         _pictures++;
+    }
+
+    // The parts that the system draws get the pixels that the application wants there.
+    private Bitmap WithoutSystemParts(Window window, Bitmap expected, Bitmap actual)
+    {
+        if (expected.Size != actual.Size || User.GetSystemParts(window) is not { Count: > 0 } parts)
+        {
+            return actual;
+        }
+
+        var wanted = expected.ConvertTo(actual.Format, actual.Alpha);
+        var pixels = actual.Pixels.ToArray();
+        foreach (var part in parts)
+        {
+            var left = Math.Clamp((int)Math.Floor(part.Left * window.Scale), 0, actual.Width) * 4;
+            var right = Math.Clamp((int)Math.Ceiling(part.Right * window.Scale), 0, actual.Width) * 4;
+            for (var y = Math.Max((int)Math.Floor(part.Top * window.Scale), 0); y < Math.Min(part.Bottom * window.Scale, actual.Height); y++)
+            {
+                wanted.GetRow(y)[left..right].CopyTo(pixels.AsSpan(y * actual.Stride)[left..right]);
+            }
+        }
+
+        return new Bitmap(actual.Size, actual.Format, actual.Alpha, pixels, actual.Stride);
     }
 
     /// <summary>Compares two pictures, of which one was taken from the screen.</summary>

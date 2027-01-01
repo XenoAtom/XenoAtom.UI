@@ -47,6 +47,12 @@ internal static class TitleChecks
                 throw new CheckSkippedException("Nobody knows with Wayland where a window is, so title-presses and size drag it there.");
             }
 
+            if (run.User is MacUser user)
+            {
+                await PressesATitleOfAMac(run, window, user, button);
+                return;
+            }
+
             // The window follows the pointer at its title.
             var before = await GetPlace();
             await Drag(new PointF64(135, 15), new PointF64(195, 55));
@@ -82,6 +88,31 @@ internal static class TitleChecks
                 run.User.Release(PointerButton.Left);
             }
         });
+    }
+
+    /// <summary>AppKit takes a press on the title for itself when the pointer has come over it before, and the application hears of it all the same.</summary>
+    private static async Task PressesATitleOfAMac(CheckRun run, Window window, MacUser user, Button button)
+    {
+        var menu = new Menu(new MenuItem("One", static () => { }));
+        menu.Open(button);
+        await run.Until(() => window.Layers.Count == 1);
+        await run.Settle();
+        var title = new PointF64(250, 15);
+        user.Click(window, title);
+        await run.Until(() => window.Layers.Count == 0);
+
+        // The system does what the user has chosen, which is to make the window large if they have chosen nothing.
+        if (await run.Platform.Do(() => MacFrame.IsDoubleClickFor("Minimize") || MacFrame.IsDoubleClickFor("None")))
+        {
+            return;
+        }
+
+        await Task.Delay(600);
+        user.Click(window, title);
+        user.Click(PointerButton.Left);
+        await run.Until(() => (window.State & WindowState.Maximized) != 0);
+        await run.Settle();
+        CheckRun.IsTrue((window.State & WindowState.Maximized) != 0, "It stays large.");
     }
 
     private static void HasButtonsThatWork(CheckOptions options)
@@ -174,6 +205,12 @@ internal static class TitleChecks
             if (!run.User.CanActivate)
             {
                 return;
+            }
+
+            if (OperatingSystem.IsMacOS())
+            {
+                // The keyboard goes to the window that is left. Another system decides itself.
+                await run.Until(() => window.IsActive);
             }
 
             // One press moves nothing and changes nothing. Two make the window large, and two bring it back.
