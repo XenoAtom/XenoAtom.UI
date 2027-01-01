@@ -19,7 +19,7 @@ internal interface IBookChange
 /// <summary>
 /// One step of somebody. Each method changes the document at once, and <see cref="Commit"/> calculates what depends on it and gives the step to the history. Who does not commit takes everything back.
 /// </summary>
-public sealed class BookEdit : IDisposable
+public sealed partial class BookEdit : IDisposable
 {
     private readonly Workbook _book;
     private readonly List<IBookChange> _changes = [];
@@ -142,8 +142,20 @@ public sealed class BookEdit : IDisposable
     public Sheet AddSheet(string name, SheetColor color, int index)
     {
         var sheet = new Sheet(_book, name, color);
-        Do(new SheetListChange(sheet, index, isAdded: true));
+        AddSheet(sheet, index);
         return sheet;
+    }
+
+    /// <summary>Adds a sheet that has its cells already. They need no step of their own.</summary>
+    internal void AddSheet(Sheet sheet, int index) => Do(new SheetListChange(sheet, index, isAdded: true));
+
+    /// <summary>Gives the tab of a sheet another color.</summary>
+    public void SetColor(Sheet sheet, SheetColor color)
+    {
+        if (sheet.Color != color)
+        {
+            Do(new ColorChange(sheet, sheet.Color, color));
+        }
     }
 
     /// <summary>Takes a sheet away. Formulas that read it have an error then.</summary>
@@ -170,6 +182,23 @@ public sealed class BookEdit : IDisposable
 
     /// <summary>Merges cells to one, or makes single ones of them again.</summary>
     public void SetMerged(Sheet sheet, CellRange range, bool isMerged) => Do(new MergeChange(sheet, range, isMerged));
+
+    /// <summary>Puts a chart on a sheet.</summary>
+    /// <param name="sheet">The sheet.</param>
+    /// <param name="data">The cells with its numbers.</param>
+    /// <param name="place">The cells below it.</param>
+    public SheetChart AddChart(Sheet sheet, CellRange data, CellRange place)
+    {
+        var chart = new SheetChart(data, place);
+        Do(new ChartListChange(sheet, chart, sheet.ChartList.Count, isAdded: true));
+        return chart;
+    }
+
+    /// <summary>Takes a chart away.</summary>
+    public void RemoveChart(Sheet sheet, SheetChart chart) => Do(new ChartListChange(sheet, chart, sheet.ChartList.IndexOf(chart), isAdded: false));
+
+    /// <summary>Puts a chart above other cells.</summary>
+    public void MoveChart(SheetChart chart, CellRange place) => SetChart(chart, chart.Data, place);
 
     /// <summary>Lets rows and columns stay while the others scroll.</summary>
     public void Freeze(Sheet sheet, CellPanes frozen) => Do(new FrozenChange(sheet, sheet.Frozen, frozen));
@@ -239,6 +268,14 @@ public sealed class BookEdit : IDisposable
 
     /// <summary>Looks at all formulas again at the end, because a sheet has come, gone, or has another name.</summary>
     internal void Rebuild() => _needsRebuild = true;
+
+    private void SetChart(SheetChart chart, CellRange data, CellRange place)
+    {
+        if (chart.Ranges != (data, place))
+        {
+            Do(new ChartChange(chart, chart.Ranges, (data, place)));
+        }
+    }
 
     private void Do(IBookChange change)
     {
@@ -349,6 +386,39 @@ public sealed class BookEdit : IDisposable
             sheet.SetName(name);
             edit.Rebuild();
         }
+    }
+
+    private sealed class ChartListChange(Sheet sheet, SheetChart chart, int index, bool isAdded) : IBookChange
+    {
+        public void Redo(BookEdit edit) => Set(isAdded);
+
+        public void Undo(BookEdit edit) => Set(!isAdded);
+
+        private void Set(bool isThere)
+        {
+            if (isThere)
+            {
+                sheet.ChartList.Insert(index, chart);
+            }
+            else
+            {
+                sheet.ChartList.RemoveAt(index);
+            }
+        }
+    }
+
+    private sealed class ChartChange(SheetChart chart, (CellRange, CellRange) before, (CellRange, CellRange) after) : IBookChange
+    {
+        public void Redo(BookEdit edit) => chart.Ranges = after;
+
+        public void Undo(BookEdit edit) => chart.Ranges = before;
+    }
+
+    private sealed class ColorChange(Sheet sheet, SheetColor before, SheetColor after) : IBookChange
+    {
+        public void Redo(BookEdit edit) => sheet.SetColor(after);
+
+        public void Undo(BookEdit edit) => sheet.SetColor(before);
     }
 
     private sealed class MergeChange(Sheet sheet, CellRange range, bool isMerged) : IBookChange

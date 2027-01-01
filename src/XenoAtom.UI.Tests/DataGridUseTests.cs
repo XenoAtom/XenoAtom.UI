@@ -579,7 +579,7 @@ public sealed class DataGridUseTests
         var part = cells.GetPart(grid.Columns.Single(item => item.Name == column))!;
         var places = part.Columns.Bind.Places.Peek()!;
         var place = places.Items[places.IndexOf(grid.Columns.Single(item => item.Name == column))];
-        var left = place.Left - (part.IsFrozen ? 0 : places.FrozenWidth);
+        var left = place.Left - places.GetLeft(part.Part);
         var position = part.GetPositionInWindow();
         return RectF64.FromSize(position.X + (part.IsRightToLeft ? part.Size.Width - left - place.Width : left), position.Y, place.Width, part.Size.Height);
     }

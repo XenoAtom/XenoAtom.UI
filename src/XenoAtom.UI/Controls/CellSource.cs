@@ -203,6 +203,51 @@ public abstract class CellSource
         return true;
     }
 
+    /// <summary>The user opens or closes a group of rows or columns. A source that loads the lines of a group only then begins with it here.</summary>
+    /// <param name="axis">Either <see cref="Rows"/> or <see cref="Columns"/>.</param>
+    /// <param name="outline">The group as it is now.</param>
+    /// <param name="isOpen">Whether it opens.</param>
+    /// <remarks>The base class calls <see cref="CellOutlines.Open"/> or <see cref="CellOutlines.Close"/>. Without this the group stays as it is.</remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="axis"/> is <see langword="null"/>.</exception>
+    public virtual void OpenOutline(CellAxis axis, CellOutline outline, bool isOpen)
+    {
+        ArgumentNullException.ThrowIfNull(axis);
+        if (isOpen)
+        {
+            axis.Outlines.Open(outline.First, outline.Level);
+        }
+        else
+        {
+            axis.Outlines.Close(outline.First, outline.Level);
+        }
+    }
+
+    /// <summary>The user opens all groups up to a level, and closes the others.</summary>
+    /// <param name="axis">Either <see cref="Rows"/> or <see cref="Columns"/>.</param>
+    /// <param name="count">How many levels are open.</param>
+    /// <remarks>The base class calls <see cref="CellOutlines.ShowLevels"/>.</remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="axis"/> is <see langword="null"/>.</exception>
+    public virtual void ShowOutlineLevels(CellAxis axis, int count)
+    {
+        ArgumentNullException.ThrowIfNull(axis);
+        axis.Outlines.ShowLevels(count);
+    }
+
+    /// <summary>Gets whether somebody can move rows or columns to another place. By default nobody can. When somebody can, the titles of selected ones are held and dragged.</summary>
+    /// <param name="axis">Either <see cref="Rows"/> or <see cref="Columns"/>.</param>
+    /// <returns>Whether <see cref="MoveLines"/> can do it.</returns>
+    public virtual bool CanMoveLines(CellAxis axis) => false;
+
+    /// <summary>Somebody brings rows or columns to another place. The source moves what is in them, and calls <see cref="CellAxis.Move"/> in the same step.</summary>
+    /// <param name="axis">Either <see cref="Rows"/> or <see cref="Columns"/>.</param>
+    /// <param name="first">The first one.</param>
+    /// <param name="count">The number of them.</param>
+    /// <param name="newIndex">Where the first one of them is after that. It is never the same place, and never one that would tear merged cells.</param>
+    /// <returns><see langword="null"/> when it is done, and otherwise what is wrong, for the user. Then everything is where it was.</returns>
+    /// <exception cref="NotSupportedException">The source says with <see cref="CanMoveLines"/> that somebody can do it, and does not have this method.</exception>
+    public virtual string? MoveLines(CellAxis axis, int first, int count, int newIndex)
+        => throw new NotSupportedException($"{GetType().Name} needs {nameof(MoveLines)}, because its {nameof(CanMoveLines)} says that somebody can move lines.");
+
     /// <summary>Says that cells have another content. What nobody sees costs next to nothing, so call it for each one that has changed.</summary>
     /// <param name="range">The cells.</param>
     /// <remarks>What <see cref="Show"/> reads from a <see cref="State{T}"/> or a bindable property needs no call: the grid hears of it by itself.</remarks>

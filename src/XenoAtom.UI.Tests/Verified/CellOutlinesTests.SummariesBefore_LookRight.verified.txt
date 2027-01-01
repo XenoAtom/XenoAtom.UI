@@ -1,0 +1,5 @@
+﻿Window "Test"
+  Grid, 40 items
+    ScrollArea
+      ScrollBar = 0 in 0..504
+      ScrollBar = 0 in 0..426

@@ -30,7 +30,12 @@
     ToggleButton "Merge cells" = off (Disabled)
     Separator
     Button "Sum"
+    Button "Sort ascending" (Disabled)
+    Button "Sort descending" (Disabled)
     ToggleButton "Keep titles in view" = on
+    Separator
+    Button "Open a CSV file" (Disabled)
+    Button "Save the sheet as CSV" (Disabled)
     Separator
     ToggleButton "Show sums and chart" = on
     Button "Run a command"

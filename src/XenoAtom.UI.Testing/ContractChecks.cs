@@ -733,9 +733,10 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
 
     private void VerifyAllocations()
     {
-        // Two pictures read where the keyboard is when it goes from one to the other, and a value with a second reader needs a list for them. It goes with the
-        // last reader, see the doc of XenoAtom.Reactive about performance.
-        const int bytesPerReaderList = 64;
+        // When the keyboard goes from one visual to another, several pictures read for a moment whether it can be seen: the one that had it, the one that gets it, and
+        // in a list also that of its current row. A value with a second reader needs a list of 64 bytes, and with a third one an array of 88 for up to four more.
+        // Both go with the last reader, see the doc of XenoAtom.Reactive about performance.
+        const int bytesPerReaderList = 64 + 88;
 
         // A platform that reads the text around the caret gets a new string for each move of it. This is the work of the platform.
         using var stage = Open(options.Application with { Features = options.Application.Features & ~PlatformFeatures.TextAroundCaret });

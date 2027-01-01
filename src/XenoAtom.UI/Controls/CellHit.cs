@@ -8,7 +8,7 @@ namespace XenoAtom.UI.Controls;
 /// <param name="Area">The part of the grid.</param>
 /// <param name="Cell">
 /// The cell, and for merged cells the first of them. For a title it is counted in the titles: the row of a title of a column is a line of the <see cref="CellGrid.ColumnTitles"/>, and its column
-/// the one of the sheet.
+/// the one of the sheet. For groups, one of both is the level, from 0 for the outermost one, and the other is the row or the column, or -1 for the number of the level.
 /// </param>
 public readonly record struct CellHit(CellArea Area, CellPosition Cell)
 {

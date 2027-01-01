@@ -52,6 +52,9 @@ public sealed class Sheet
     /// <summary>Gets the merged cells.</summary>
     public CellMerges Merges { get; }
 
+    /// <summary>Gets the charts on it. The last one is above the others.</summary>
+    public IReadOnlyList<SheetChart> Charts => ChartList;
+
     /// <summary>Gets the cells from the first one to the last that is filled, or <see langword="null"/> when nothing is.</summary>
     public CellRange? UsedRange => Cells.UsedRange;
 
@@ -59,6 +62,8 @@ public sealed class Sheet
     public int Count => Cells.Count;
 
     internal CellStore Cells { get; } = new();
+
+    internal BindableList<SheetChart> ChartList { get; } = [];
 
     internal Dictionary<int, CellLook> RowLooks { get; } = [];
 

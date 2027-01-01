@@ -38,8 +38,21 @@ public sealed class NumberColumn<T, TValue> : ValueColumn<T, TValue>
     /// <summary>Gets what says whether an item has a number. One without shows a dash and comes last in both orders. By default all have one.</summary>
     public Func<T, bool>? HasValue { get; init; }
 
+    /// <summary>
+    /// Gets what the footer of the grid shows below the numbers: one for all items that the filters leave, in a tree also for those in closed ones. By default nothing. An average has at most two
+    /// digits behind the point without a <see cref="Format"/>.
+    /// </summary>
+    /// <remarks>
+    /// An item that changes counts again when its list hears of it: write it again into the list, or write it in a cell. With <see cref="PagedItems{T}"/> the grid does not have all items, so use
+    /// <see cref="DataGridColumn.Footer"/> for what the server says.
+    /// </remarks>
+    public NumberSummary Summary { get; init; }
+
     /// <summary>Gets what makes the control in which the user changes the value, or <see langword="null"/> for the usual one. It writes into the state that it gets.</summary>
     public Func<State<TValue>, Visual>? Editor { get; init; }
+
+    /// <inheritdoc/>
+    internal override bool HasTotal => Summary != NumberSummary.None;
 
     private protected override TextAlign DefaultAlign => TextAlign.End;
 
@@ -68,6 +81,12 @@ public sealed class NumberColumn<T, TValue> : ValueColumn<T, TValue>
 
     /// <inheritdoc/>
     protected internal override string GetText(T item) => HasValue?.Invoke(item) == false ? "" : Get(item).ToString(Format, CultureInfo.CurrentCulture);
+
+    /// <inheritdoc/>
+    internal override ColumnTotal<T> CreateTotal() => new NumberTotal<T, TValue>(this);
+
+    /// <summary>Reads the number of an item.</summary>
+    internal TValue Read(T item) => Get(item);
 
     /// <inheritdoc/>
     internal override Comparison<T> GetOrder(CultureInfo language)

@@ -41,6 +41,9 @@ public readonly ref struct CellWriter
     /// <summary>Gets the sizes of the theme, such as <see cref="ThemeSizes.Icon"/> for a <see cref="Drawing"/> that grows with the texts.</summary>
     public ThemeSizes Sizes => _cells.Sizes;
 
+    /// <summary>Gets the theme, for a color that is made from others, such as <see cref="XenoAtom.UI.Theme.GetTint"/> for the ground of a cell.</summary>
+    public Theme Theme => _cells.Scope!.Theme;
+
     /// <summary>Gives the cell a ground. Begin with it: it covers what is in the cell already. The mark of a selected row stays visible above it.</summary>
     /// <param name="color">The color, such as <see cref="ThemeColor.CautionSoft"/>. A text has to be readable on it in a light and in a dark theme.</param>
     public void Fill(ThemeColor color)
@@ -184,6 +187,9 @@ public readonly ref struct CellWriter
         var place = _cells.Take(size, size, Gap);
         Renderer?.DrawCheck(_cells, _context, place, isOn, canChange);
     }
+
+    /// <summary>Draws what belongs to a group of rows or columns.</summary>
+    internal void Outline(CellOutlineParts parts) => Renderer?.DrawOutline(_cells, _context, _cells.CellPlace, parts);
 }
 
 /// <summary>Draws a part of a cell. See <see cref="CellWriter.Drawing{TState}"/>.</summary>

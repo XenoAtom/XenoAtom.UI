@@ -266,6 +266,9 @@ public sealed partial class TileView<T, TKey> : ItemsView<T, TKey>, ITileItems
     };
 
     /// <inheritdoc/>
+    private protected override bool ArrowsTurnGroups => false;
+
+    /// <inheritdoc/>
     private protected override int FindWithKey(int current, Key key)
     {
         if (key is Key.Left or Key.Right)
@@ -291,7 +294,7 @@ public sealed partial class TileView<T, TKey> : ItemsView<T, TKey>, ITileItems
             line = isDown && far.First > line.Last ? (far.First, far.First - 1) : !isDown && far.Last < line.First ? (far.Last + 1, far.Last) : line;
         }
 
-        // Over the headers of groups.
+        // Over the headers of groups, when the keys do not go to them.
         var next = isDown ? ItemWay.Find(this, line.Last + 1, 1) : ItemWay.Find(this, line.First - 1, -1);
         if (next < 0)
         {

@@ -1,0 +1,7 @@
+﻿Window "Test"
+  Grid, 40 items (Focused) help "Press Esc and then Tab to leave the cells"
+    ScrollArea
+      Row, 1 of 40
+        Cell "B1" = "0.1", 2 of 12
+      ScrollBar = 0 in 0..596
+      ScrollBar = 0 in 0..312

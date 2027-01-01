@@ -9,6 +9,9 @@ A `DataGrid` is a [list](lists.md) with columns. The user can sort, resize and m
 <!-- given:
 sealed record Cost(int Id, string Name, decimal Price, BindableList<Cost>? Parts);
 BindableList<Cost> budget = [new(1, "Stage", 60_350, [new(2, "Sound", 27_700, null), new(3, "Light", 10_650, null), new(4, "Roof", 22_000, null)]), new(5, "Artists", 83_700, [new(6, "Travel", 11_500, null)]), new(7, "Insurance", 5_900, null)];
+sealed record Month(string Name, decimal Rent, decimal Food, decimal Sum);
+BindableList<Month> months = [new("January", 1_180, 486.35m, 1_666.35m), new("February", 1_180, 852.1m, 2_032.1m), new("March", 1_180, 511.75m, 1_691.75m)];
+sealed class Option(string name, object value) { public string Name => name; public object Value { get; set; } = value; }
 sealed record Service(string Name, LampState Lamp, string State, double Memory, int Priority);
 BindableList<Service> services = [new("audio.engine", LampState.Ok, "Running", 212.4, 1), new("audio.mixer", LampState.Ok, "Running", 96.1, 2), new("network", LampState.Caution, "Slow", 48, 0), new("storage", LampState.Off, "Stopped", 0, 5)];
 DataGrid<Service, string> grid = new(new BindableList<Service>(), static s => s.Name);
@@ -46,13 +49,14 @@ A click on a title sorts by this column, and another click turns the order aroun
 | `NumberColumn` | A number, aligned at the right |
 | `CheckColumn` | A check box. Sorted upwards, the checked ones come first |
 | `LampColumn` | A lamp and a word |
+| `MixedColumn` | In each row what another column shows, see [below](#another-control-in-each-row) |
 | `VisualColumn` | Any visual, such as a button |
 
 Use a `VisualColumn` only if no other column can do it. The grid draws the others itself, without a visual for each cell.
 
 - **`Width`** is a [track](panels.md#grid), as in a `Grid`. Without it, a column is as wide as its title and the first cells need. It gets wider when a value in view changes or a new item comes, but never because the user scrolls. A double-click on the edge of its title, or `grid.Fit(column)`, makes it fit what is in view.
 - **`Priority`** says which columns disappear first when there is not enough space. Those with 0 always stay.
-- **`FrozenColumns`** on the grid keeps the first columns visible while the others scroll sideways.
+- **`FrozenColumns`** on the grid keeps the first columns visible while the others scroll sideways. `FrozenColumnsAtEnd` does the same for the last ones.
 
 ## Let the user edit
 
@@ -72,6 +76,63 @@ new NumberColumn<Service, int>("Priority", static s => s.Priority)
 <kbd>Enter</kbd>, <kbd>F2</kbd> or a double-click opens the cell. <kbd>Enter</kbd> keeps the value, <kbd>Esc</kbd> does not, and <kbd>Tab</kbd> goes to the next cell that can be edited.
 
 If <kbd>Enter</kbd> should open the item instead, set `EditsWithEnter = false`.
+
+When your own code changes a plain property of an item, put the item into the list again, as above. The grid does not see such a change by itself.
+
+### Another control in each row
+
+A list of options has a text in one row and a number in the next. A `MixedColumn` asks you for each item which column draws and edits it:
+
+```csharp
+var text = new TextColumn<Option>("Text", static o => (string)o.Value)
+    { Write = static (o, value) => o.Value = value };
+var number = new NumberColumn<Option, int>("Number", static o => (int)o.Value)
+    { Write = static (o, value) => o.Value = value };
+var check = new CheckColumn<Option>("Check", static o => (bool)o.Value)
+    { Write = static (o, value) => o.Value = value };
+
+var value = new MixedColumn<Option>("Value", o => o.Value switch
+{
+    string => text,
+    int => number,
+    bool => check,
+    _ => null, // an empty cell
+});
+```
+
+If only some items can be edited, give a column `CanWrite`. For the settings of one object, a [`PropertyGrid`](forms.md) does all of this by itself.
+
+## Totals, and titles above several columns
+
+```csharp
+var costs = new DataGrid<Month, string>(months, static m => m.Name)
+{
+    ShowsFooter = true,
+    RowFill = static m => m.Sum > 2_000 ? ThemeColor.CautionSoft : null,
+    Columns =
+    {
+        new TextColumn<Month>("Month", static m => m.Name)
+        {
+            Width = Track.Share(1),
+            Footer = static () => "Together",
+        },
+        CreateMoney("Rent", "Costs", static m => m.Rent),
+        CreateMoney("Food", "Costs", static m => m.Food),
+        CreateMoney("Sum", null, static m => m.Sum),
+    },
+};
+
+static NumberColumn<Month, decimal> CreateMoney(
+    string name, string? group, Func<Month, decimal> get)
+    => new(name, get) { Group = group, Format = "N2", Summary = NumberSummary.Sum };
+```
+
+![Costs of three months, with the title Costs above Rent and Food, and a total below each column](../img/shots/grids-totals-light.webp)
+
+- **`Summary`** counts what the filters leave: the sum, the average, the smallest or the largest number. In a tree, it counts the items that match, and not the parents that are only there to show them.
+- **`Footer`** is for a text of your own.
+- **`Group`** is a title above the columns beside each other that have the same one.
+- **`RowFill`** gives a row a color. Say the reason in a cell too, for people who do not see it.
 
 ## Filters
 

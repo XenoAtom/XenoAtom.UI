@@ -50,6 +50,9 @@ public class DraftSkin : Skin
     public override ControlRenderer<DataGridHeader> GetDataGridHeader(DataGridHeader header) => DraftDataGridHeader.Default;
 
     /// <inheritdoc/>
+    public override ControlRenderer<DataGridFooter> GetDataGridFooter(DataGridFooter footer) => DraftDataGridFooter.Default;
+
+    /// <inheritdoc/>
     public override ControlRenderer<DataGridRow> GetDataGridRow(DataGridRow row) => DraftDataGridRow.Default;
 
     /// <inheritdoc/>

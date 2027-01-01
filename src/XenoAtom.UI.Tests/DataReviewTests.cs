@@ -607,7 +607,7 @@ public sealed class DataReviewTests
         var items = new BindableList<string>(["a1", "b1", "b2"]);
         var fails = true;
         var view = new ViewedItems<string>(new ListItems<string>(items));
-        view.Set(new ItemsQuery<string>(null, (a, b) => fails && a[0] == 'b' ? throw new NotSupportedException() : string.CompareOrdinal(a, b), static s => s[..1], null, null, 0));
+        view.Set(new ItemsQuery<string>(null, (a, b) => fails && a[0] == 'b' ? throw new NotSupportedException() : string.CompareOrdinal(a, b), static s => s[..1], null, null, 0), closed: null);
         var position = 0L;
         Assert.ThrowsExactly<InvalidOperationException>(() => view.TryGetChanges(ref position, out _));
         for (var i = 0; i < view.Count; i++)

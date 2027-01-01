@@ -1,0 +1,60 @@
+﻿Window "Household 2026"
+  TitleBar
+    Text "Household 2026"
+    Group "Sheets"
+      TabList
+        Tab "Budget", 1 of 3 (Selected)
+        Tab "Loan", 2 of 3
+          Menu (Focused)
+            ScrollArea
+              MenuItem "Rename"
+              MenuItem "Color" (Collapsed)
+              Separator
+              MenuItem "Delete"
+        Tab "Weather", 3 of 3
+      Button "New sheet"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  ToolBar "Tools"
+    Button "Undo" (Disabled)
+    Button "Redo" (Disabled)
+    Separator
+    ComboBox "How numbers are written" = "General" (Collapsed)
+    Button "Fewer decimals"
+    Button "More decimals"
+    Separator
+    ToggleButton "Bold" = off
+    Button "Text color"
+    Button "Cell color"
+    Button "Lines"
+    Separator
+    ToggleButton "Align at the start" = off
+    ToggleButton "Center" = off
+    ToggleButton "Align at the end" = off
+    ToggleButton "Wrap long texts" = off
+    ToggleButton "Merge cells" = off (Disabled)
+    Separator
+    Button "Sum"
+    Button "Sort ascending"
+    Button "Sort descending"
+    ToggleButton "Keep titles in view" = on
+    Separator
+    Button "Open a CSV file"
+    Button "More"
+  TextBox "Name of the cells" = "A1"
+  TextBox "Formula" = "Household budget 2026"
+    ScrollArea
+  Grid "Cells", 1000000 items help "Press Esc and then Tab to leave the cells"
+    ScrollArea
+      Row, 1 of 1000000
+        Cell "A1" = "Household budget 2026", 1 of 1000
+      ScrollBar = 0 in 0..23999420
+      ScrollBar = 0 in 0..91067
+  ScrollArea "Selection"
+    Text "A1"
+    Text "Text"
+    Text "Household budget 2026"
+    Text "Select several cells to see their sum, their average and a chart."
+  Group
+    Status "Ready"

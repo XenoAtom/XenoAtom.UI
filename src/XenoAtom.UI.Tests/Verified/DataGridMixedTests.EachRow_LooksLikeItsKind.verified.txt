@@ -1,0 +1,12 @@
+﻿Window "Test"
+  Grid "Settings", 6 items
+    ScrollArea
+      Row "Studio", 1 of 6
+      Row "Engineer, Grace", 2 of 6
+      Row "Tempo, 120", 3 of 6
+      Row "Metronome, No", 4 of 6
+      Row "Count-in, Yes", 5 of 6
+      Row "Level, 82.5", 6 of 6
+    Row
+      ColumnHeader "Setting", 1 of 2
+      ColumnHeader "Value", 2 of 2

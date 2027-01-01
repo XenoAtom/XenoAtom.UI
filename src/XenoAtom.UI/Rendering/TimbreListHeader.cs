@@ -27,7 +27,7 @@ public class TimbreListHeader : ControlRenderer<ListHeader>
         }
 
         // As high as a row, also without a face: the list expects this height of the rows that it has not measured yet.
-        return context.Content(control, s_padding, TextKind.Overline).AtLeast(context.RoundUp(new SizeF64(0, context.Sizes.Row)));
+        return context.Content(control, new InsetsF64(GetStart(control, context.Sizes), s_padding.Top, s_padding.Right, s_padding.Bottom), TextKind.Overline).AtLeast(context.RoundUp(new SizeF64(0, context.Sizes.Row)));
     }
 
     /// <inheritdoc/>
@@ -38,7 +38,7 @@ public class TimbreListHeader : ControlRenderer<ListHeader>
         {
             // Without a face it stands near its rows, and so apart from those of the group before.
             var isPlain = control.Look == ListHeaderKind.Plain;
-            var place = context.Bounds.Deflate(context.Round(new InsetsF64(s_padding.Left, 0, s_padding.Right, isPlain ? s_padding.Bottom : 0)));
+            var place = context.Bounds.Deflate(context.Round(new InsetsF64(GetStart(control, context.Sizes), 0, s_padding.Right, isPlain ? s_padding.Bottom : 0)));
             context.Arrange(content, place, HorizontalAlignment.Stretch, isPlain ? VerticalAlignment.Bottom : VerticalAlignment.Center);
         }
     }
@@ -48,8 +48,18 @@ public class TimbreListHeader : ControlRenderer<ListHeader>
     {
         ArgumentNullException.ThrowIfNull(control);
         DrawFace(control, context);
+        if (control.ShowsCurrent)
+        {
+            DrawCurrent(control, context);
+        }
+
         if (control is { Content: { } content, Look: not ListHeaderKind.Line })
         {
+            if (control.CanClose)
+            {
+                DrawArrow(control, context);
+            }
+
             context.Draw(content, !control.IsEffectivelyEnabled ? ThemeColor.InkOff : control.Look == ListHeaderKind.Band ? ThemeColor.InkSoft : ThemeColor.InkFaint);
         }
     }
@@ -72,7 +82,37 @@ public class TimbreListHeader : ControlRenderer<ListHeader>
                 DrawLine(control, context, ThemeColor.Line);
                 break;
         }
+
+        if (control is { CanClose: true, IsHovered: true })
+        {
+            context.Fill(context.Bounds, context.Theme.Sizes.ControlRadius, ThemeColor.Hover);
+        }
     }
+
+    /// <summary>Draws the arrow of a header that closes and opens its group.</summary>
+    /// <param name="control">The header.</param>
+    /// <param name="context">What it draws with.</param>
+    protected virtual void DrawArrow(ListHeader control, DrawContext context)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        var (sizes, bounds) = (context.Theme.Sizes, context.Bounds);
+        var height = control.Content is { } content && control.Look == ListHeaderKind.Plain ? (2 * content.Position.Y) + content.Size.Height : bounds.Height;
+        var place = TreeShape.Mirror(TreeShape.GetArrowPlace(RowShape.Side, height, sizes), bounds.Width, control.IsRightToLeft);
+        context.Icon(control.IsClosed ? Icons.ChevronRight : Icons.ChevronDown, place, control.IsEffectivelyEnabled ? ThemeColor.InkFaint : ThemeColor.InkOff);
+    }
+
+    /// <summary>Draws a mark around the header to which the keys have gone, see <see cref="ItemRow.ShowsCurrent"/>.</summary>
+    /// <param name="control">The header.</param>
+    /// <param name="context">What it draws with.</param>
+    protected virtual void DrawCurrent(ListHeader control, DrawContext context) => context.Outline(context.Bounds, context.Theme.Sizes.ControlRadius, 1, ThemeColor.Accent);
+
+    /// <inheritdoc/>
+    /// <remarks>The list has the keyboard, and not the header.</remarks>
+    protected override void DrawFocus(ListHeader control, DrawContext context)
+    {
+    }
+
+    private static double GetStart(ListHeader control, ThemeSizes sizes) => control.CanClose ? TreeShape.GetIconStart(RowShape.Side, sizes) : s_padding.Left;
 
     /// <summary>Draws a line in the middle, but not above the first group.</summary>
     private protected static void DrawLine(ListHeader control, DrawContext context, ThemeColor color)
