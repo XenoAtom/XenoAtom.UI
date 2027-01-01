@@ -20,6 +20,7 @@ public sealed class ViewedItemsTests
         var random = new Random(seed);
         var next = 0;
         var hasGroups = seed % 2 == 1;
+        var closed = seed % 4 == 3 ? new ItemSelection<string>() : null;
         var items = new BindableList<Item>(Enumerable.Range(0, random.Next(40)).Select(_ => Create()));
         var view = new ViewedItems<Item>(new ListItems<Item>(items));
         var followed = new List<Item>();
@@ -30,7 +31,12 @@ public sealed class ViewedItemsTests
             if (turn == 0 || random.Next(12) == 0)
             {
                 query = new ItemsQuery<Item>(random.Next(3) == 0 ? null : static item => item.Group != 1, random.Next(3) == 0 ? null : static (a, b) => a.Value.CompareTo(b.Value), hasGroups ? static item => $"g{item.Value / 4}" : null, null, CultureInfo.InvariantCulture, turn);
-                view.Set(query);
+                view.Set(query, closed);
+            }
+
+            for (var i = random.Next(3); closed is not null && i > 0; i--)
+            {
+                Turn(closed);
             }
 
             for (var i = random.Next(4); i > 0; i--)
@@ -41,7 +47,8 @@ public sealed class ViewedItemsTests
             var last = position;
             if (view.TryGetChanges(ref position, out var changes))
             {
-                Assert.AreEqual(changes.Length > 0, position != last);
+                // The header of a closed group can have another number of items, and no row comes or goes.
+                Assert.IsTrue(changes.Length > 0 ? position != last : position == last || closed is not null);
                 foreach (var change in changes)
                 {
                     // The list follows the changes with what is there after the last one, as the rows do.
@@ -60,7 +67,7 @@ public sealed class ViewedItemsTests
             if (query.Group is not null)
             {
                 // Ten is before two for the names.
-                expected = expected.GroupBy(static item => $"g{item.Value / 4}").OrderBy(static group => group.Key, StringComparer.Ordinal).SelectMany(static group => group.Prepend(new Item(-group.Count(), group.First().Value / 4, 0)));
+                expected = expected.GroupBy(static item => $"g{item.Value / 4}").OrderBy(static group => group.Key, StringComparer.Ordinal).SelectMany(group => (closed?.Contains(group.Key) == true ? [] : group.AsEnumerable()).Prepend(new Item(-group.Count(), group.First().Value / 4, 0)));
             }
 
             followed = [.. Enumerable.Range(0, view.Count).Select(Get)];
@@ -72,6 +79,35 @@ public sealed class ViewedItemsTests
                 {
                     Assert.AreEqual(i, view.GetRow(before++));
                 }
+                else if (view.FindGroup(i) is ({ IsClosed: true } group, _, _))
+                {
+                    // An item without a row is at the header.
+                    Assert.AreEqual(i, view.FindHeader(group.Name));
+                    for (var item = 0; item < group.Count; item++)
+                    {
+                        Assert.AreEqual(i, view.GetRow(before));
+                        Assert.AreEqual(group.Name, $"g{view.GetItem(before++).Value / 4}");
+                    }
+                }
+            }
+
+            Assert.AreEqual(items.Count(item => query.Filter?.Invoke(item) != false), view.ItemCount);
+        }
+
+        void Turn(ItemSelection<string> groups)
+        {
+            var name = $"g{random.Next(5)}";
+            switch (random.Next(8))
+            {
+                case 0:
+                    groups.SetAll();
+                    break;
+                case 1:
+                    groups.Clear();
+                    break;
+                case var _ when !groups.Remove(name):
+                    groups.Add(name);
+                    break;
             }
         }
 
@@ -114,7 +150,7 @@ public sealed class ViewedItemsTests
         var asked = 0;
         var items = new BindableList<Item>(Enumerable.Range(0, 1000).Select(static i => new Item(i, i, 0)));
         var view = new ViewedItems<Item>(new ListItems<Item>(items));
-        view.Set(new ItemsQuery<Item>(_ => ++asked > 0, static (a, b) => a.Value.CompareTo(b.Value), null, null, null, 0));
+        view.Set(new ItemsQuery<Item>(_ => ++asked > 0, static (a, b) => a.Value.CompareTo(b.Value), null, null, null, 0), closed: null);
         var position = 0L;
         Assert.IsFalse(view.TryGetChanges(ref position, out _));
         Assert.AreEqual(1000, asked);

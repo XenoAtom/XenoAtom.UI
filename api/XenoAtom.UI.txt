@@ -2441,6 +2441,7 @@ sealed class ItemSelection<TKey> where TKey : notnull
 
 abstract class ItemsView : Control
   [Bindable] bool ActivatesOnClick { get; set; }
+  [Bindable] ItemSelection<string>? ClosedGroups { get; set; }
   [Bindable] int CurrentIndex { get; }
   [Bindable] Func<Visual>? EmptyContent { get; set; }
   Visual EmptyPart { get; }
@@ -2556,8 +2557,11 @@ sealed class Link : Pressable
   [RoutedEvent] event EventHandler<RoutedEventArgs> Clicked
 
 readonly record struct ListGroup(string Name, int Count)
+  bool IsClosed { get; init; }
 
 sealed class ListHeader : ItemRow // only the library creates one
+  bool CanClose { get; }
+  bool IsClosed { get; }
   ListHeaderKind Look { get; }
 
 enum ListHeaderKind { Band, Float, Plain, Line }
@@ -5923,6 +5927,8 @@ class TimbreLink : ControlRenderer<Link>
 class TimbreListHeader : ControlRenderer<ListHeader>
   TimbreListHeader()
   static TimbreListHeader Default { get; }
+  protected virtual void DrawArrow(ListHeader control, DrawContext context)
+  protected virtual void DrawCurrent(ListHeader control, DrawContext context)
   protected virtual void DrawFace(ListHeader control, DrawContext context)
 
 class TimbreListRow : ControlRenderer<ListRow>

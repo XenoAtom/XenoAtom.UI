@@ -50,7 +50,7 @@ internal static class DataPages
                         Height = 180,
                         ItemText = static number => $"Note {number}",
                     }),
-                new("Groups", "The header of the group stays at the top until the next one pushes it away.", static () => new ListView<int, int>(
+                new("Groups", "The header of the group stays at the top until the next one pushes it away. A click on it closes the group.", static () => new ListView<int, int>(
                     new BindableList<int>(Enumerable.Range(1, 1000)),
                     static number => number)
                     {
@@ -60,6 +60,7 @@ internal static class DataPages
                         Height = 180,
                         ItemText = static number => $"Note {number}",
                         ItemGroup = static number => s_months[(number - 1) / 90],
+                        ClosedGroups = new(),
                         GroupOrder = static (a, b) => Array.IndexOf(s_months, a).CompareTo(Array.IndexOf(s_months, b)),
                     }),
                 new("Items of a server", "The list asks for a page when somebody looks at it. Until then its rows are empty.", static () => new ListView<int, int>(
@@ -220,6 +221,14 @@ internal static class DataPages
                         new VisualColumn<int>("Stop", static _ => new Button("Stop") { Kind = ButtonKind.Quiet }, static _ => null) { Title = "" },
                     },
                 }),
+                new("Groups that close", "The app has the names of the closed ones, and can keep them. The header says how many are in there.", static () =>
+                {
+                    var grid = CreateFiles(40);
+                    (grid.Name, grid.Height, grid.HorizontalAlignment) = ("Files by state", 230, HorizontalAlignment.Stretch);
+                    grid.ClosedGroups = new();
+                    grid.ClosedGroups.Add("Clipped");
+                    return grid.GroupBy(static file => file.State);
+                }),
             ],
             Sample = ("DataGridSample.cs", DataGridSample.Create),
             Keys =
@@ -229,6 +238,7 @@ internal static class DataPages
                 ("Enter, F2", "Write in the cell"),
                 ("Enter, Tab, Escape", "While you write: take it, take it and go on, give it up"),
                 ("Space", "Turns a check box on or off, otherwise selects the row"),
+                ("At the header of a group: Left, Right, Space", "Close and open the group"),
                 ("A drag with the pointer", "Selects all rows that the rectangle touches"),
                 ("Ctrl or ⌘ with C", "Copies the selected rows, for a spreadsheet"),
                 ("In the titles: Space, or Shift with it", "Sort by the column, or by one more"),

@@ -1383,7 +1383,7 @@ internal sealed class TreeSource<T, TKey>(TreeItems<T> roots, Func<T, TreeItems<
                 if (!tree._query.IsEmpty)
                 {
                     var view = new ViewedItems<T>(View);
-                    view.Set(tree._query);
+                    view.Set(tree._query, closed: null);
                     View = view;
                 }
             }

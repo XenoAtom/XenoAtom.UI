@@ -3683,7 +3683,7 @@
       },
       {
         "title": "Groups",
-        "text": "The header of the group stays at the top until the next one pushes it away.",
+        "text": "The header of the group stays at the top until the next one pushes it away. A click on it closes the group.",
         "shot": "control-list-2"
       },
       {
@@ -4149,6 +4149,11 @@
         "title": "Controls in a column",
         "text": "Any visual can be in a cell. It costs more than a text that the grid draws.",
         "shot": "control-data-grid-4"
+      },
+      {
+        "title": "Groups that close",
+        "text": "The app has the names of the closed ones, and can keep them. The header says how many are in there.",
+        "shot": "control-data-grid-5"
       }
     ],
     "properties": [
@@ -4222,6 +4227,10 @@
       {
         "keys": "Space",
         "text": "Turns a check box on or off, otherwise selects the row"
+      },
+      {
+        "keys": "At the header of a group: Left, Right, Space",
+        "text": "Close and open the group"
       },
       {
         "keys": "A drag with the pointer",

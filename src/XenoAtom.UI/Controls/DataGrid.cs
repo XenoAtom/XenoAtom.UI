@@ -605,7 +605,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
     }
 
     /// <inheritdoc/>
-    private protected override int FindSuccessor(int index) => _tree?.FindSuccessor(index) ?? index;
+    private protected override int FindSuccessor(int index) => _tree?.FindSuccessor(index) ?? base.FindSuccessor(index);
 
     /// <inheritdoc/>
     protected override void OnAttached()
@@ -655,6 +655,11 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
     {
         // The keys are for the items that are there now.
         Sync();
+        if (CanTurnGroups && Bind.CurrentIndex.Peek() is var current && IsHeader(current) && OnHeaderKey(ref e, current))
+        {
+            return;
+        }
+
         var (modifiers, column) = (e.Modifiers, _columns.PeekCurrent() as DataGridColumn<T>);
         if (_tree is not null && OnTreeKey(ref e, _tree, column))
         {

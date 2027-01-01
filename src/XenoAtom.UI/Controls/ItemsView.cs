@@ -104,6 +104,22 @@ public abstract partial class ItemsView : Control, IItemList
     public partial ListHeaderKind GroupHeaderKind { get; set; }
 
     /// <summary>
+    /// Gets or sets the names of the groups that are closed, so that only their header is there, or <see langword="null"/> when nobody can close a group. That is the default. With a set the headers
+    /// have an arrow. A click on a header closes and opens its group, and the keys go to it too: Left closes it, Right opens it, and Space does both, and so does Enter in a list that uses it (<see cref="ItemsView{T, TKey}.Activated"/>).
+    /// </summary>
+    /// <remarks>
+    /// The app can read and change it, keep it for the next time, and share it between two lists. <see cref="ItemSelection{TKey}.SetAll"/> closes all groups, also those that come later.
+    /// An item in a closed group is there as one that a filter hides: it stays selected, and it has no row, so <see cref="ItemsView{T, TKey}.IndexOf"/> does not find it.
+    /// </remarks>
+    /// <example>
+    /// <code>
+    /// new DataGrid&lt;Service, string&gt;(services, static service => service.Name) { ClosedGroups = new() }.GroupBy(static service => service.State);
+    /// </code>
+    /// </example>
+    [Bindable]
+    public partial ItemSelection<string>? ClosedGroups { get; set; }
+
+    /// <summary>
     /// Gets or sets what makes the visual that the list shows while it has no items, or <see langword="null"/>. It says what belongs here, and has the action that brings it.
     /// </summary>
     [Bindable]
@@ -169,7 +185,7 @@ public abstract partial class ItemsView : Control, IItemList
     CultureInfo IItemList.Language => UIStrings.Of(this).Language;
 
     /// <summary>Makes an item the current one, and scrolls to it. It is not selected by this.</summary>
-    /// <param name="index">The index of its row. For the header of a group, the first item of the group is taken.</param>
+    /// <param name="index">The index of its row. For the header of a group, the first item of the group is taken, unless <see cref="ClosedGroups"/> lets the keys go to headers.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is not in the list.</exception>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public void GoTo(int index)
@@ -207,7 +223,7 @@ public abstract partial class ItemsView : Control, IItemList
 
     int IItemList.ItemCount => RowCount;
 
-    bool IItemList.CanUse(int index) => CanUse(index);
+    bool IItemList.CanUse(int index) => CanUse(index) || CanTurnGroups;
 
     string IItemList.GetText(int index) => GetItemText(index) ?? "";
 
@@ -231,8 +247,29 @@ public abstract partial class ItemsView : Control, IItemList
     /// <summary>Gets the text by which somebody finds an item.</summary>
     private protected abstract string? GetItemText(int index);
 
-    /// <summary>Gets whether a row can be the current one. The header of a group cannot.</summary>
+    /// <summary>Gets whether a row has an item, which somebody can select, use and drag. The header of a group has none.</summary>
     private bool CanUse(int index) => !IsHeader(index);
+
+    /// <summary>Gets whether the headers of groups close and open them. Then the keys go to the headers too. A line has no room for an arrow.</summary>
+    internal bool CanTurnGroups => HasClosableGroups && HeaderLook != ListHeaderKind.Line;
+
+    /// <summary>Gets whether the app lets somebody close groups.</summary>
+    internal abstract bool HasClosableGroups { get; }
+
+    /// <summary>Gets whether a row is the header of a closed group.</summary>
+    internal abstract bool IsClosedHeader(int index);
+
+    /// <summary>Closes or opens a group, and goes to its header.</summary>
+    /// <param name="index">The row of the header.</param>
+    /// <param name="isOpen">Whether it is open afterwards, or <see langword="null"/> for the other way around.</param>
+    /// <returns>Whether that has changed something.</returns>
+    internal abstract bool TurnGroup(int index, bool? isOpen);
+
+    /// <summary>Gets whether Left and Right close and open a group. Where the items are beside each other, they go to the next one.</summary>
+    private protected virtual bool ArrowsTurnGroups => true;
+
+    /// <summary>Goes to a row and shows it.</summary>
+    private protected void ShowRow(int index) => SetCurrent(index, ControlMotions.Scroll);
 
     /// <summary>Gets whether a row is the header of a group.</summary>
     internal abstract bool IsHeader(int index);
@@ -392,9 +429,9 @@ public abstract partial class ItemsView : Control, IItemList
         OnCurrentChanged();
     }
 
-    /// <summary>Gets the row to which the keys go when the current item has gone. By default it is what comes at its place.</summary>
+    /// <summary>Gets the row to which the keys go when the current item has gone. By default it is what comes at its place, or the header of its group when this was closed.</summary>
     /// <param name="index">The row at its place. It can be behind the last one.</param>
-    private protected virtual int FindSuccessor(int index) => index;
+    private protected virtual int FindSuccessor(int index) => CanTurnGroups && IsClosedHeader(index - 1) ? index - 1 : index;
 
     /// <summary>Makes an item the current one without scrolling to it.</summary>
     private protected void SetCurrentIndex(int index)
@@ -625,6 +662,22 @@ public abstract partial class ItemsView : Control, IItemList
             return;
         }
 
+        if (CanTurnGroups && e is { Button: PointerButton.Left, Modifiers: KeyModifiers.None } && IsHeader(index))
+        {
+            e.IsHandled = true;
+            if (e.Kind == PointerKind.Touch)
+            {
+                // The finger can want to scroll.
+                _waiting = row;
+            }
+            else
+            {
+                TurnGroup(index, isOpen: null);
+            }
+
+            return;
+        }
+
         var canDraw = e.Button == PointerButton.Left && e.Kind != PointerKind.Touch && SelectionMode == SelectionMode.Several;
         if (index < 0 || !CanUse(index))
         {
@@ -720,7 +773,11 @@ public abstract partial class ItemsView : Control, IItemList
         if (row.Bind.Index.Peek() is >= 0 and var index)
         {
             e.IsHandled = true;
-            if (e.Button == PointerButton.Middle || (e.Modifiers == PrimaryKey && SelectionMode != SelectionMode.Several && HasActivationApart))
+            if (IsHeader(index))
+            {
+                TurnGroup(index, isOpen: null);
+            }
+            else if (e.Button == PointerButton.Middle || (e.Modifiers == PrimaryKey && SelectionMode != SelectionMode.Several && HasActivationApart))
             {
                 // What is open stays as it is, and so does the selection.
                 ActivateApart(index);
@@ -805,6 +862,11 @@ public abstract partial class ItemsView : Control, IItemList
             return;
         }
 
+        if (IsFocused && CanTurnGroups && IsHeader(current) && OnHeaderKey(ref e, current))
+        {
+            return;
+        }
+
         if (!IsFocused)
         {
             // A control in a row leaves only the ways to other rows to the list. A letter that it writes finds no item.
@@ -850,6 +912,41 @@ public abstract partial class ItemsView : Control, IItemList
                 }
 
                 break;
+        }
+    }
+
+    /// <summary>Handles a key while the header of a group is the current row.</summary>
+    /// <returns>Whether it was for the header.</returns>
+    private protected bool OnHeaderKey(ref KeyEvent e, int header)
+    {
+        if (e.Modifiers != KeyModifiers.None)
+        {
+            return false;
+        }
+
+        switch (e.Key)
+        {
+            case Key.Enter when HasActivation: // Otherwise it belongs to what is around the list, as at a row with an item.
+            case Key.Space when !_typed.IsTyping(e.Time):
+                e.IsHandled = true;
+                if (!e.IsRepeat)
+                {
+                    TurnGroup(header, isOpen: null);
+                }
+
+                return true;
+            case Key.Left or Key.Right when ArrowsTurnGroups:
+                e.IsHandled = true;
+                var isOpen = (e.Key == Key.Right) != IsRightToLeft;
+                if (!TurnGroup(header, isOpen) && isOpen)
+                {
+                    // It is open already, so the key goes into it.
+                    Go(header + 1, KeyModifiers.None);
+                }
+
+                return true;
+            default:
+                return false;
         }
     }
 

@@ -26,16 +26,22 @@ internal abstract class ItemsSource<T>
     /// <summary>Gets the group of a row, and the rows that belong to it with its header, or nothing when there are no groups.</summary>
     public virtual (ListGroup Group, int First, int End)? FindGroup(int index) => null;
 
+    /// <summary>Finds the row of the header of a group, or -1.</summary>
+    public virtual int FindHeader(string name) => -1;
+
+    /// <summary>Gets an item by its number among all items, also one in a closed group, which has no row.</summary>
+    public virtual T GetItem(int item) => this[item];
+
     /// <summary>Gets how many items are before a row.</summary>
     public virtual int GetItemsBefore(int index) => index;
 
-    /// <summary>Gets the row of an item by its number among all items.</summary>
+    /// <summary>Gets the row of an item by its number among all items. An item in a closed group has that of the header.</summary>
     public virtual int GetRow(int item) => item;
 
     /// <summary>Gets whether items are not here before somebody needs them. Then nobody can look at all of them.</summary>
     public virtual bool IsPaged => false;
 
-    /// <summary>Gets whether the item of a row is here.</summary>
+    /// <summary>Gets whether the item of a row is here. A header has none.</summary>
     public virtual bool IsLoaded(int index) => true;
 
     /// <summary>Makes a row for an item that is not here.</summary>

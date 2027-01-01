@@ -146,6 +146,7 @@ public sealed class ExploreControlsTests
         var mixedCheck = new CheckColumn<int>("Check", _ => isOn.Value) { Write = (_, value) => isOn.Value = value };
 
         // The same items with columns, where a filter keeps the parents in some of the states.
+        var closedGroups = new ItemSelection<string>();
         var twigGrid = new DataGrid<Twig, int>(twigs, static twig => twig.Key, static twig => twig.Children)
         {
             Name = "Twig grid",
@@ -382,7 +383,7 @@ public sealed class ExploreControlsTests
                         EmptyContent = () => new Button("The first row").Click(() => rows.Add(next++)),
                         RowMotion = isAnimated ? Motion.Eighth : Motion.None,
                     }.SelectionMode(() => (SelectionMode)(count.Value % 3)).OnActivated(_ => count.Value++),
-                    new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 1000)), static row => row) { ItemContent = static (row, _) => new TextBlock(() => $"{row.Value}"), Name = "Numbers", ItemActions = [new("More", Icons.Plus, _ => count.Value++)], RowHeight = 24, ItemGroup = static row => $"{row / 7:000}", Width = 80, Height = 100, SelectionMode = SelectionMode.Several },
+                    new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 1000)), static row => row) { ItemContent = static (row, _) => new TextBlock(() => $"{row.Value}"), Name = "Numbers", ItemActions = [new("More", Icons.Plus, _ => count.Value++)], RowHeight = 24, ItemGroup = static row => $"{row / 7:000}", ClosedGroups = new(), Width = 80, Height = 100, SelectionMode = SelectionMode.Several },
                     new ListView<int, int>(pages, static row => row) { ItemContent = static (row, _) => new TextBlock(() => $"{row.Value}"), Name = "Pages", ItemText = static row => $"{row}", Width = 80, Height = 100, EmptyContent = static () => new TextBlock("None") }.SelectionMode(() => (SelectionMode)((count.Value + 1) % 3))),
                 new HStack(
                     new TileView<int, int>(rows, static row => row)
@@ -393,7 +394,7 @@ public sealed class ExploreControlsTests
                         TileWidth = 60,
                         Width = 180,
                         Height = 100,
-                    }.CanMoveItems().GroupBy(() => isOn.Value ? static row => $"{row % 3}" : null).ShapeBy(() => isOpen.Value ? static row => .5 + (row % 4) : null).SelectionMode(() => (SelectionMode)(count.Value % 3)).OnActivated(_ => count.Value++),
+                    }.CanMoveItems().GroupBy(() => isOn.Value ? static row => $"{row % 3}" : null).ClosedGroups(closedGroups).ShapeBy(() => isOpen.Value ? static row => .5 + (row % 4) : null).SelectionMode(() => (SelectionMode)(count.Value % 3)).OnActivated(_ => count.Value++),
                     new TileView<int, int>(pages, static row => row) { ItemContent = static (row, _) => new TextBlock(() => $"{row.Value}"), Name = "Tiles of pages", TileWidth = 30, ItemText = static row => $"{row}", Width = 110, Height = 100 }),
                 new DataGrid<int, int>(rows, static row => row)
                 {
@@ -412,6 +413,7 @@ public sealed class ExploreControlsTests
                         new VisualColumn<int>("Act", row => new Button("Add").Name(() => $"Add {row.Value}").Click(() => count.Value++), static _ => "") { Priority = 1 },
                     },
                 }.ShowsFilters(() => count.Value % 2 == 1).FrozenColumns(() => count.Value % 3).FrozenColumnsAtEnd(() => count.Value / 3 % 3).ShowsFooter(() => count.Value % 4 > 1)
+                    .GroupBy(() => isOpen.Value ? static row => $"{row % 3}" : null).ClosedGroups(() => count.Value % 5 == 4 ? null : closedGroups)
                     .SelectionMode(() => (SelectionMode)(count.Value % 3)),
                 new WrapStack(
                     tree,

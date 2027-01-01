@@ -20,6 +20,12 @@ public sealed class ListHeader : ItemRow
     /// <summary>Gets what the header looks like.</summary>
     public ListHeaderKind Look => Owner.HeaderLook;
 
+    /// <summary>Gets whether a click on the header closes and opens the group, see <see cref="ItemsView.ClosedGroups"/>. Then it has an arrow.</summary>
+    public bool CanClose => Owner.CanTurnGroups;
+
+    /// <summary>Gets whether the items of the group are hidden.</summary>
+    public bool IsClosed => Slot is State<ListGroup> { Value.IsClosed: true };
+
     /// <inheritdoc/>
     internal override RowKind Kind => RowKind.Header;
 
@@ -31,7 +37,23 @@ public sealed class ListHeader : ItemRow
     {
         semantics.Role = Role.Heading;
         semantics.Actions |= SemanticActions.ScrollIntoView;
+        if (CanClose)
+        {
+            semantics.States |= IsClosed ? SemanticStates.Collapsed : SemanticStates.Expanded;
+            semantics.Actions |= SemanticActions.Press | (IsClosed ? SemanticActions.Expand : SemanticActions.Collapse);
+        }
     }
+
+    /// <inheritdoc/>
+    protected internal override bool OnAction(in SemanticRequest request) => request.Action switch
+    {
+        SemanticActions.Press => Turn(isOpen: null),
+        SemanticActions.Expand => Turn(isOpen: true),
+        SemanticActions.Collapse => Turn(isOpen: false),
+        _ => base.OnAction(request),
+    };
+
+    private bool Turn(bool? isOpen) => CanClose && Owner.TurnGroup(Bind.Index.Peek(), isOpen);
 
     /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)

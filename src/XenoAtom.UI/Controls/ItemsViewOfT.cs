@@ -36,6 +36,10 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
     private bool _isCurrentMissing;
     private int _currentRow = -1;
 
+    // The name of the group whose header is the current row, and whether somebody has closed or opened one.
+    private string? _currentGroup;
+    private bool _hasTurnedGroups;
+
     // A row that was selected before its item was there, or -1, and what gets the keys of a range.
     private (int Index, ItemSelection<TKey> Selection, int Version)? _selectsLater;
     private Func<State<ListGroup>, Visual>? _groupHeader;
@@ -476,6 +480,12 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
             selection.Change(selection.CopyFrom(list.Bind.Selection.Peek()));
         }
 
+        if (list._hasTurnedGroups && !Bind.ClosedGroups.IsBound && (Bind.ClosedGroups.Peek(), list.Bind.ClosedGroups.Peek()) is ({ } closed, { } lastClosed) && !ReferenceEquals(closed, lastClosed))
+        {
+            _hasTurnedGroups = true;
+            closed.Change(closed.CopyFrom(lastClosed));
+        }
+
         if (list._isCurrentKnown && list.Bind.CurrentIndex.Peek() is >= 0 and var current)
         {
             SyncItems();
@@ -555,7 +565,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
         else
         {
             _items = _view ??= new ViewedItems<T>(_source);
-            _view.Set(query);
+            _view.Set(query, ClosedGroups);
         }
 
         return ReferenceEquals(last, _items);
@@ -597,6 +607,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
         }
 
         var hasLostCurrent = _isCurrentMissing || (old >= 0 && _isCurrentKnown && (isReset || !CanHave(Bind.CurrentIndex.Peek(), _currentKey)));
+        var header = old >= 0 && !_isCurrentKnown ? _currentGroup : null;
         var hasLostRange = range >= 0 && _isRangeKnown && (isReset || !CanHave(RangeStart, _rangeKey));
         var comparer = Bind.Selection.Peek().Comparer;
         var wanted = _wanted is { } last && ReferenceEquals(last.Comparer, comparer) ? last : _wanted = new Dictionary<TKey, int>(comparer);
@@ -659,7 +670,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
                 }
             }
 
-            var found = hasLostCurrent ? wanted[_currentKey!] : -1;
+            var found = hasLostCurrent ? wanted[_currentKey!] : header is not null ? _items.FindHeader(header) : -1;
             if (hasLostRange)
             {
                 RangeStart = wanted[_rangeKey!];
@@ -690,7 +701,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
                 CurrentIndex = -1;
             }
 
-            var hasGone = !_isCurrentMissing && found < 0 && (hasLostCurrent || (isReset && old >= 0));
+            var hasGone = !_isCurrentMissing && found < 0 && (hasLostCurrent || header is not null || (isReset && old >= 0));
             FinishChanges(_items.ItemCount, isReset ? _items.Count : -1, old, found, hasGone, top);
             if (isReset && !hasLostRange)
             {
@@ -802,6 +813,47 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
             : new HStack(new TextBlock(() => group.Value.Name).Trimming(TextTrimming.End), new TextBlock().Color(() => IsEffectivelyEnabled ? ThemeColor.InkFaint : ThemeColor.InkOff).Text(() => group.Value.Count.ToString("N0", CultureInfo.CurrentCulture))) { Spacing = 8 });
         return header;
     }
+
+    /// <inheritdoc/>
+    internal sealed override bool HasClosableGroups => ClosedGroups is not null;
+
+    /// <inheritdoc/>
+    internal sealed override bool IsClosedHeader(int index) => (uint)index < (uint)_items.Count && _items.IsHeader(index) && _items.FindGroup(index)!.Value.Group.IsClosed;
+
+    /// <inheritdoc/>
+    internal sealed override bool TurnGroup(int index, bool? isOpen)
+    {
+        Sync();
+        if (!IsHeader(index) || Bind.ClosedGroups.Peek() is not { } closed)
+        {
+            return false;
+        }
+
+        var group = _items.FindGroup(index)!.Value.Group;
+        if (isOpen == !group.IsClosed)
+        {
+            return false;
+        }
+
+        // The app hears of the set, and can change the items because of it.
+        _hasTurnedGroups = true;
+        SetCurrentIndex(index);
+        if (group.IsClosed)
+        {
+            closed.Remove(group.Name);
+        }
+        else
+        {
+            closed.Add(group.Name);
+        }
+
+        Sync();
+        ShowRow(_items.FindHeader(group.Name));
+        return true;
+    }
+
+    /// <summary>Gets an item by its number, also one in a closed group.</summary>
+    private protected T GetItemByNumber(int item) => _items.GetItem(item);
 
     /// <inheritdoc/>
     internal sealed override bool IsHeader(int index) => (uint)index < (uint)_items.Count && _items.IsHeader(index);
@@ -1043,6 +1095,12 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
             (CurrentItem, _currentKey) = ((true, _items[index]), GetKey(index));
             (_isCurrentKnown, _isCurrentMissing, _currentRow) = (true, false, index);
         }
+        else if (isThere && _items.IsHeader(index))
+        {
+            (CurrentItem, _currentKey, _currentGroup) = (default, default, _items.FindGroup(index)!.Value.Group.Name);
+            (_isCurrentKnown, _isCurrentMissing) = (false, false);
+            return;
+        }
         else if (!isThere || !_isCurrentKnown || index != _currentRow)
         {
             // Otherwise its page has only been forgotten.
@@ -1051,6 +1109,8 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
             _isCurrentMissing &= !isThere;
             _currentKey = _isCurrentMissing ? _currentKey : default;
         }
+
+        _currentGroup = null;
     }
 
     /// <inheritdoc/>
