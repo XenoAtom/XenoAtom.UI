@@ -349,6 +349,9 @@ unused_by_counter=(
   BitmapSceneSurface
   VulkanSceneSurface
   MetalSceneSurface
+  GpuFeed
+  VulkanFeedSurface
+  MetalFeedSurface
   MaskedInput
   InputMask
   DocumentFlow

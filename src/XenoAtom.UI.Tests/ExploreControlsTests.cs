@@ -294,6 +294,7 @@ public sealed class ExploreControlsTests
 
                 // Only one in memory: another thread decides when a file is there, and the same actions could not be played again.
                 new Image(new Bitmap(new Size32(4, 2), BitmapFormat.Rgba8Srgb, BitmapAlpha.Opaque, new byte[32])) { Name = "Image", Height = 20 }.Fit(() => (ImageFit)(count.Value % 3)).Width(() => 20 + (count.Value % 5)),
+                new If(() => count.Value % 4 != 2, () => new SceneView<int>(() => count.Value, new PlayedScene()) { Name = "Scene", Height = 40 }.OnKeyDown(static (_, ref _) => { }).IsRunning(isOn).ResolutionScale(() => isOpen.Value ? .5 : 1).Width(() => 20 + (count.Value * 37 % 160))).Transition(Transition.Fade, Motion.Eighth),
                 new HStack(new Link("Page", new Uri("https://example.com")), new Link("File", new Uri("file:///nothing")), new Link().Text(() => $"Link {count.Value}").Click(() => count.Value++)) { Spacing = 6 },
                 new Splitter(new Plate("Left") { MinWidth = 60 }, new Plate(new Button("Right").Click(() => count.Value++)) { MinWidth = 60 }) { Height = 70 }.IsVertical(() => count.Value % 7 == 6),
                 new TitleBar { Icon = new Icon(Icons.Star), Content = new Button("On the title").Click(() => count.Value++) }.Subtitle(() => count.Value % 2 == 0 ? null : $"Number {count.Value}"),
@@ -402,6 +403,20 @@ public sealed class ExploreControlsTests
         window.Commands.Add(toggle);
         Application.Current.Motions = Moving.GetSettings(isAnimated);
         return window;
+    }
+
+    /// <summary>An engine that sometimes cannot draw.</summary>
+    private sealed class PlayedScene : BitmapSceneEngine<int>
+    {
+        protected override void Render(BitmapSceneFrame frame)
+        {
+            using var pixels = frame.Bitmap.LockWrite();
+            pixels.GetRow(0).Fill((byte)(State * 40));
+            if (State % 5 == 3)
+            {
+                throw new InvalidOperationException("Not this number");
+            }
+        }
     }
 
     /// <summary>A node of a canvas with a text that changes.</summary>

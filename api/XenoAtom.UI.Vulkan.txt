@@ -9,6 +9,12 @@
 
 namespace XenoAtom.UI.Vulkan
 
+readonly struct VulkanFeedFrame<TImage> where TImage : VulkanSceneImage
+  TimeSpan Elapsed { get; }
+  TImage Image { get; }
+  double Scale { get; }
+  TimeSpan Time { get; }
+
 sealed class VulkanGraphics : IDisposable
   VulkanGraphics()
   VulkanGraphics(GraphicsDevice device)
@@ -44,6 +50,15 @@ abstract class VulkanSceneEngine<TState> : SceneEngine<TState>
   protected abstract void Create(VulkanSceneDevice device)
   protected abstract void Render(VulkanSceneFrame frame)
 
+abstract class VulkanSceneFeed<TState, TImage> : SceneEngine<TState> where TImage : VulkanSceneImage
+  protected VulkanSceneFeed()
+  protected virtual bool IsOpaque { get; }
+  protected abstract void BeginRender(VulkanFeedFrame<TImage> frame)
+  protected virtual void Create(GraphicsDevice device)
+  protected abstract TImage CreateImage(Size32 size)
+  protected bool EndRender(VulkanFeedFrame<TImage> frame)
+  protected void Fail(Exception exception)
+
 readonly ref struct VulkanSceneFrame
   CommandBuffer Commands { get; }
   TimeSpan Elapsed { get; }
@@ -54,8 +69,16 @@ readonly ref struct VulkanSceneFrame
   void DisposeLater(IDisposable resource)
   void WhenCompleted(Action action)
 
+class VulkanSceneImage
+  VulkanSceneImage(Size32 size, PixelFormat format, TextureImportDescription memory)
+  VulkanSceneImage(in TextureDescription description, TextureImportDescription memory)
+  ExternalTextureState? Outside { get; init; }
+  Size32 Size { get; }
+  protected virtual void Release()
+
 // Types of other packages in this API
 //   XenoAtom.Drawing: PixelArea
 //   XenoAtom.Drawing.Primitives: Size32
-//   XenoAtom.Graphics: CommandBuffer, Framebuffer, GraphicsDevice, OutputDescription, Swapchain, SwapchainSource
+//   XenoAtom.Graphics: CommandBuffer, ExternalTextureState, Framebuffer, GraphicsDevice, OutputDescription, PixelFormat, Swapchain,
+//     SwapchainSource, TextureDescription, TextureImportDescription
 //   XenoAtom.UI: IFrameMeter, PresentResult, SceneEngine, SceneTargetOptions, WindowFrame, WindowMetrics

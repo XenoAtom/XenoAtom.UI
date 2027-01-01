@@ -158,11 +158,66 @@ sealed class Terrain : VulkanSceneEngine<Color>
         }
     }
 
-    protected override void Release() => _mesh?.Dispose();
+    protected override void Release()
+    {
+        _mesh?.Dispose();
+        _mesh = null;       // Create comes again when the device is another one.
+    }
 }
 ```
 
 `Release` comes when the view has left its window and the GPU has finished all images. To replace something earlier, such as a texture, give the old one to `frame.DisposeLater`.
+
+## An engine with its own device
+
+An engine that exists already, such as a game engine with Direct3D, has a device and a thread of its own. It draws into a texture that both devices can use. Derive from `VulkanSceneFeed`, or from `MetalSceneFeed` on a Mac:
+
+<!-- given:
+sealed class GameEngine
+{
+    public nint CreateSharedTexture(XenoAtom.Drawing.Size32 size) => 0;
+    public void Draw(Color sky, nint texture, Action finished) { }
+    public void Close(nint texture) { }
+    public void Stop() { }
+}
+-->
+
+```csharp
+using XenoAtom.Drawing;
+using XenoAtom.Graphics;
+using XenoAtom.UI.Vulkan;
+
+sealed class Game : VulkanSceneFeed<Color, GameImage>
+{
+    private readonly GameEngine _engine = new();
+
+    protected override GameImage CreateImage(Size32 size)
+        => new(_engine, size, _engine.CreateSharedTexture(size));
+
+    protected override void BeginRender(VulkanFeedFrame<GameImage> frame) => _engine.Draw(
+        State, frame.Image.Handle, finished: () => EndRender(frame));
+
+    protected override void Release() => _engine.Stop();
+}
+
+sealed class GameImage(GameEngine engine, Size32 size, nint handle)
+    : VulkanSceneImage(
+        size,
+        PixelFormat.B8_G8_R8_A8_UNorm,
+        TextureImportDescription.FromD3D11Texture(handle))
+{
+    public nint Handle => handle;
+
+    protected override void Release() => engine.Close(handle);
+}
+```
+
+The window asks for one image at a time with `BeginRender`, and goes on. Call `EndRender` from any thread when the GPU of the engine has finished the image, which a query or a fence tells. Until then the last image stays. So a slow engine never makes the window slow, but its picture comes a little after the controls.
+
+- **Direct3D 11:** make the texture with `SHARED` and `SHARED_NTHANDLE`, on the GPU with the `DeviceLuid` of the device that `Create` gets.
+- **Direct3D 12:** open such a texture of Direct3D 11 with `OpenSharedHandle`.
+- **Linux:** share a DMA-BUF.
+- **A Mac:** give a Metal texture, or an `IOSurface` of another process.
 
 ## What the engine draws into
 
