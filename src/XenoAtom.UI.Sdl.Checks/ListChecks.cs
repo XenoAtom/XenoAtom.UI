@@ -27,6 +27,9 @@ internal static class ListChecks
         {
             Name = "Groups",
             RowHeight = 28,
+
+            // At its corners a window of macOS changes its size, and a press on the end of the bar would do this.
+            Margin = new InsetsF64(0, 0, 0, 24),
             ItemGroup = static item => string.Create(CultureInfo.InvariantCulture, $"Group {item / 9:0000}"),
         };
         CheckRun.Start(options, () => new Window("Groups") { Width = 300, Height = 260, Content = list }, async (run, window) =>

@@ -2,6 +2,8 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Globalization;
+using System.Text.RegularExpressions;
 using XenoAtom.JsonRpc;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
@@ -16,6 +18,9 @@ internal static class AgentChecks
 {
     /// <summary>The argument with which this program is the app, with its window on the screen.</summary>
     public const string AppArgument = "agent-app";
+
+    // The group keeps the numbers among the parts.
+    private static readonly Regex s_number = new("([0-9]+)");
 
     public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("agent", DoesTheSameAsWithoutAWindow), ("agent-offline", NeedsNoDisplay), ("agent-pointer", IsSeenAndGoes)];
 
@@ -33,7 +38,7 @@ internal static class AgentChecks
             throw new CheckSkippedException("The window cannot become active here.");
         }
 
-        await PlayAsync(app);
+        await PlayAsync(app, window.Scale);
         await run.ShowsItsScene(window);
         var picture = (await AppInspector.Get(window.Application!).RenderAsync(new PictureRequest { Target = window.GetNodeRef() })).Bitmap!;
         if (window.Scale == 1)
@@ -79,15 +84,28 @@ internal static class AgentChecks
         }
     }
 
-    private static async Task PlayAsync(IInspectedApp app)
+    private static async Task PlayAsync(IInspectedApp app, double scale = 1)
     {
         var actual = (await AgentRound.PlayAsync(app, InputPace.Person, OperatingSystem.IsMacOS() ? "System" : "Control")).ReplaceLineEndings("\n").Split('\n');
         var expected = (await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Round.txt"))).ReplaceLineEndings("\n").Split('\n');
-        var same = actual.AsSpan().CommonPrefixLength(expected);
+        var same = actual.Zip(expected).TakeWhile(lines => IsSame(lines.First, lines.Second)).Count();
         if (same < actual.Length || same < expected.Length)
         {
             var gesture = actual.Take(same + 1).Last(static line => !line.StartsWith(' '));
             throw new CheckFailedException($"After \"{gesture}\", line {same + 1} is {actual.ElementAtOrDefault(same)}, and without a window {expected.ElementAtOrDefault(same)}.");
+        }
+
+        // The text was written at 100 %. At another scale the edges go to other pixels, so a number can be another one by 1.
+        bool IsSame(string line, string other)
+        {
+            if (line == other || scale == 1)
+            {
+                return line == other;
+            }
+
+            var (parts, others) = (s_number.Split(line), s_number.Split(other));
+            return parts.Length == others.Length && parts.Zip(others).All(static pair => pair.First == pair.Second
+                || (int.TryParse(pair.First, CultureInfo.InvariantCulture, out var one) && int.TryParse(pair.Second, CultureInfo.InvariantCulture, out var two) && Math.Abs(one - two) <= 1));
         }
     }
 

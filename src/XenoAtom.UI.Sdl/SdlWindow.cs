@@ -722,7 +722,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
                 if (_hasEdges && _self.IsAllocated && _platform.IsCocoa && e.type == SDL_EventType.SDL_EVENT_WINDOW_LEAVE_FULLSCREEN)
                 {
                     // SDL gives the window its own style again.
-                    ApplyMacFrame();
+                    ApplyMacFrame(keepsOuterSize: true);
                 }
 
                 // SDL has asked for the corners of its own, and does not know the shadow.
@@ -790,7 +790,12 @@ internal sealed partial class SdlWindow : IPlatformWindow
         SDL_DestroyWindow(_handle);
 
         // SDL can still call the functions of this object until here.
+        MacPresses.Remove(this);
         _self.Dispose();
+        if (_platform.IsCocoa)
+        {
+            MacFrame.PassKeyboard();
+        }
     }
 
     /// <summary>Shows the window with its first frame, and not empty before it.</summary>

@@ -380,7 +380,7 @@ The checks `reader`, `reader-popup` and `reader-windows` read and use a window a
 eng/windows/check-x11.sh eng/windows/with-reader.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll reader reader-popup reader-windows
 ```
 
-On macOS and on a computer with a display, start the program itself. `--software` draws with the CPU, and the name of a check runs only this one. On macOS the screen must not be locked. The program sends its input only to its own windows, and does not move the pointer.
+On macOS and on a computer with a display, start the program itself. `--software` draws with the CPU, and the name of a check runs only this one. On macOS the screen must not be locked, and nobody should use the computer meanwhile, because each window becomes active. The program sends its input only to its own windows, and does not move the pointer. It answers itself when SDL asks the system where the pointer is.
 
 ## The contract with the tools
 

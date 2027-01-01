@@ -30,7 +30,7 @@ Copy [`macos.sh`](https://github.com/XenoAtom/XenoAtom.UI/blob/main/eng/ship/mac
 
 ## Apple silicon and Intel
 
-`osx-arm64` is for Macs with Apple silicon, and `osx-x64` for those with Intel. Publish once for each.
+`osx-arm64` is for Macs with Apple silicon, and `osx-x64` for those with Intel. Publish once for each. XenoAtom.UI is not tested on a Mac with Intel, so try your app there before you ship it.
 
 ## The graphics card
 

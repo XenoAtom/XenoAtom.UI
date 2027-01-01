@@ -214,7 +214,7 @@ On Wayland, the pixels of the CPU go to the compositor in memory that both share
 
 `Desktop.Vulkan` needs a driver for Vulkan 1.3. Windows and Linux have it with the driver of the GPU.
 
-macOS has no Vulkan, so the packages bring MoltenVK, which translates it to Metal. `Desktop.Default` needs it only on a Mac with Intel or before macOS 26. You and your users have nothing to install. For another driver or the validation layers, install the [Vulkan SDK](https://vulkan.lunarg.com/) and load its environment in the shell that starts the app. Use the version you installed.
+macOS has no Vulkan, so the packages bring MoltenVK, which translates it to Metal. `Desktop.Default` needs it only on a Mac with Intel, where nobody has tested it, or before macOS 26. You and your users have nothing to install. For another driver or the validation layers, install the [Vulkan SDK](https://vulkan.lunarg.com/) and load its environment in the shell that starts the app. Use the version you installed.
 
 ```sh
 source ~/VulkanSDK/1.4.370.0/setup-env.sh

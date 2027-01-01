@@ -9,7 +9,7 @@ using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Docs.Tests;
 
-/// <summary>The app that the page "A small app, step by step" of the guide builds does what the page says.</summary>
+/// <summary>The app that the tutorial of the guide builds does what the page says.</summary>
 [TestClass]
 public sealed class PackingTests
 {

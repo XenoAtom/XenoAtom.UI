@@ -100,6 +100,9 @@ internal abstract class RealUser(CheckRun run) : IDisposable
     /// <summary>Takes a picture of the content of a window from the screen, or <see langword="null"/> where a program cannot do it.</summary>
     public abstract Bitmap? TakePicture(Window window);
 
+    /// <summary>Gets the parts of <see cref="TakePicture"/> that the system draws and not the application, in units of the window.</summary>
+    public virtual IReadOnlyList<RectF64> GetSystemParts(Window window) => [];
+
     /// <summary>Takes a picture of the whole screen, or <see langword="null"/> where a program cannot do it. The window lies on white.</summary>
     public virtual Bitmap? TakeScreen() => null;
 

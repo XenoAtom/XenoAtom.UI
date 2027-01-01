@@ -12,6 +12,9 @@ namespace XenoAtom.UI.Sdl.Checks;
 /// Plays the user of a Mac: events go into the queue of the application, from where they take the same way as those of the system. This needs no
 /// permission of the user, and does not move their pointer.
 /// </summary>
+/// <remarks>
+/// Since macOS 26, SDL asks the system where the pointer is and which buttons are down, and does not believe the event. So this program answers both itself, from the first move on.
+/// </remarks>
 internal sealed partial class MacUser(CheckRun run) : RealUser(run)
 {
     private const string ObjC = "/usr/lib/libobjc.A.dylib";
@@ -19,11 +22,25 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
     // The run loop compares the pointer, and not the text.
     private static readonly nint s_commonModes = Marshal.ReadIntPtr(NativeLibrary.GetExport(NativeLibrary.Load(CoreFoundation), "kCFRunLoopCommonModes"));
 
+    // The buttons that are down, as the system counts them.
+    private const nuint Left = 1, Right = 2;
+
     // While the screen is locked, no window is active, and none has pixels.
     private readonly bool _isLocked = IsScreenLocked();
     private Window? _window;
     private CGPoint _position;
     private nuint _held;
+    private int _clicks;
+    private (PointerButton Button, CGPoint Position, long Time)? _pressed;
+
+    // What the system says of the pointer and its buttons, for the program that plays them. The window thread reads and writes it.
+    private static CGPoint? s_place;
+    private static nuint s_buttons;
+    private static nint s_realPlace;
+    private static readonly byte[] s_letters = [0, 11, 8, 2, 14, 3, 5, 4, 34, 38, 40, 37, 46, 45, 31, 35, 12, 15, 1, 17, 32, 9, 13, 7, 16, 6];
+
+    // The window of AppKit that gets the events of the pointer. It keeps them while the button is down.
+    private nint _target;
     private volatile bool _isMenuOpen;
 
     /// <summary>Gets whether a menu that <see cref="OpenMenu"/> has opened is still open.</summary>
@@ -38,20 +55,39 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
         // The system counts from the lower left corner of the window, and in points, as the layout does here.
         _window = window;
         _position = new CGPoint(position.X, window.Size.Height - position.Y);
-        SendMouse(_held == 0 ? 5u : 6u);
+        var (place, isHeld) = (_position, _held != 0);
+        Do(() =>
+        {
+            if (s_place is null)
+            {
+                AnswerForThePointer();
+            }
+
+            var screen = ConvertPoint(GetWindow(window), sel_registerName("convertPointToScreen:"), place);
+            s_place = screen;
+            if (!isHeld)
+            {
+                _target = FindWindow(screen) is var found and not 0 ? found : GetWindow(window);
+            }
+        });
+        SendMouse(_held switch { 0 => 5u, Right => 7u, _ => 6u });
     }
 
     public override void Press(PointerButton button)
     {
-        CheckRun.IsTrue(button == PointerButton.Left);
-        _held = 1;
-        SendMouse(1);
+        CheckRun.IsTrue(button is PointerButton.Left or PointerButton.Right);
+        _held = button == PointerButton.Right ? Right : Left;
+
+        // The system counts the presses that come fast at one place.
+        _clicks = _pressed is { } last && last.Button == button && last.Position == _position && Stopwatch.GetElapsedTime(last.Time) < TimeSpan.FromSeconds(.4) ? _clicks + 1 : 1;
+        _pressed = (button, _position, Stopwatch.GetTimestamp());
+        SendMouse(_held == Right ? 3u : 1u);
     }
 
     public override void Release(PointerButton button)
     {
         _held = 0;
-        SendMouse(2);
+        SendMouse(button == PointerButton.Right ? 4u : 2u);
     }
 
     public override void Wheel(int steps)
@@ -59,24 +95,16 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
         // An NSEvent for the wheel can only be made of an event of the level below.
         var wheel = CGEventCreateScrollWheelEvent(0, 1, 1, -steps);
         var e = SendPointer(objc_getClass("NSEvent"), "eventWithCGEvent:", wheel);
-        Do(() => Send(GetWindow(_window!), "sendEvent:", e));
+
+        // It has the place of the real pointer, so the window would not find the view.
+        Do(() => Send(SendPointer(_target, "contentView", 0), "scrollWheel:", e));
         CFRelease(wheel);
     }
 
     public override void Type(Key key)
     {
         VerifyIsUnlocked();
-        var (code, text) = key switch
-        {
-            Key.Enter => (36, "\r"),
-            Key.Tab => (48, "\t"),
-            Key.Space => (49, " "),
-            Key.Escape => (53, "\u001b"),
-            Key.A => (0, "a"),
-            Key.S => (1, "s"),
-            Key.D => (2, "d"),
-            _ => throw new CheckSkippedException($"The key {key} has no code here."),
-        };
+        var (code, text) = GetCode(key);
         // The window thread knows no application.
         var window = _window ?? Application.Current.Windows[0];
         var characters = GetText(text);
@@ -87,6 +115,27 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
                 kind, default, 0, GetUptime(), GetNumber(window), 0, characters, characters, 0, (ushort)code)));
         }
     }
+
+    // The places of a US keyboard, with the characters that AppKit gives to the keys without one.
+    private static (int Code, string Text) GetCode(Key key) => key switch
+    {
+        Key.Enter => (36, "\r"),
+        Key.Tab => (48, "\t"),
+        Key.Space => (49, " "),
+        Key.Backspace => (51, "\u007f"),
+        Key.Escape => (53, "\u001b"),
+        Key.Home => (115, "\uf729"),
+        Key.PageUp => (116, "\uf72c"),
+        Key.Delete => (117, "\uf728"),
+        Key.End => (119, "\uf72b"),
+        Key.PageDown => (121, "\uf72d"),
+        Key.Left => (123, "\uf702"),
+        Key.Right => (124, "\uf703"),
+        Key.Down => (125, "\uf701"),
+        Key.Up => (126, "\uf700"),
+        >= Key.A and <= Key.Z => (s_letters[key - Key.A], ((char)('a' + (key - Key.A))).ToString()),
+        _ => throw new CheckSkippedException($"The key {key} has no code here."),
+    };
 
     /// <summary>Reads the menus between the one of the app and the one for its windows, with the keys that they show. An item that is off has a <c>!</c>, and one that is on a <c>*</c>.</summary>
     public string ReadMenuBar() => Ask(() =>
@@ -201,6 +250,14 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
         CFRelease(timer);
     }
 
+    /// <summary>Waits until the window thread answers, also from the loop of a menu. <see cref="WatchedPlatform.Do"/> waits there until the menu closes.</summary>
+    public static Task<bool> Answer()
+    {
+        var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        RunLater(TimeSpan.Zero, () => done.SetResult(true));
+        return done.Task;
+    }
+
     [UnmanagedCallersOnly]
     private static void OnTimer(nint timer, nint info)
     {
@@ -303,6 +360,43 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
 
     public override void Close(Window window) => Do(() => Send(GetWindow(window), "performClose:", 0));
 
+    /// <summary>Gets the corners, which the system makes round, and its buttons, which it draws over a title of the app.</summary>
+    public override IReadOnlyList<RectF64> GetSystemParts(Window window)
+    {
+        var (width, height) = (window.Size.Width, window.Size.Height);
+        return Ask(() => GetSystemParts(window, width, height));
+    }
+
+    private IReadOnlyList<RectF64> GetSystemParts(Window window, double width, double height)
+    {
+        var native = GetWindow(window);
+        if ((SendPointer(native, "styleMask", 0) & 1) == 0)
+        {
+            return [];
+        }
+
+        // As large as the corners of macOS 27.
+        const double Corner = 22;
+        // The window of a system title has a line below it, and that one lies over the first row of the content.
+        List<RectF64> parts =
+        [
+            RectF64.FromSize(0, 0, (SendPointer(native, "styleMask", 0) & (1 << 15)) == 0 ? width : 0, 1),
+            RectF64.FromSize(0, 0, Corner, Corner), RectF64.FromSize(width - Corner, 0, Corner, Corner),
+            RectF64.FromSize(0, height - Corner, Corner, Corner), RectF64.FromSize(width - Corner, height - Corner, Corner, Corner),
+        ];
+        for (var i = 0; i < 3; i++)
+        {
+            var button = SendPointer(native, "standardWindowButton:", i);
+            if (button != 0 && (byte)SendPointer(button, "isHiddenOrHasHiddenAncestor", 0) == 0)
+            {
+                var area = ConvertRect(button, sel_registerName("convertRect:toView:"), GetRect(button, sel_registerName("bounds")), 0);
+                parts.Add(RectF64.FromSize(area.X, height - area.Y - area.Height, area.Width, area.Height).Inflate(1));
+            }
+        }
+
+        return parts;
+    }
+
     // The system gives a program a picture of its own windows without asking the user. For all others it needs a permission.
     public override unsafe Bitmap? TakePicture(Window window)
     {
@@ -386,10 +480,52 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
 
     private void SendMouse(nuint type)
     {
-        var (window, position) = (_window!, _position);
-        Do(() => Post(SendMouseEvent(objc_getClass("NSEvent"), sel_registerName("mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:"),
-            type, position, 0, GetUptime(), GetNumber(window), 0, 0, 1, type == 1 ? 1 : 0)));
+        var (held, clicks) = (_held, _clicks);
+        Do(() =>
+        {
+            s_buttons = held;
+            var position = ConvertPoint(_target, sel_registerName("convertPointFromScreen:"), s_place!.Value);
+            Post(SendMouseEvent(objc_getClass("NSEvent"), sel_registerName("mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:"),
+                type, position, 0, GetUptime(), SendPointer(_target, "windowNumber", 0), 0, 0, clicks, type is 1 or 3 ? 1 : 0));
+        });
     }
+
+    // The one that the system would take, if no other app had a window above it.
+    private static nint FindWindow(CGPoint place)
+    {
+        var windows = SendPointer(GetApplication(), "orderedWindows", 0);
+        for (nint i = 0, count = SendPointer(windows, "count", 0); i < count; i++)
+        {
+            var window = SendPointer(windows, "objectAtIndex:", i);
+            var area = GetRect(window, sel_registerName("frame"));
+            if ((byte)SendPointer(window, "isVisible", 0) != 0 && (byte)SendPointer(window, "ignoresMouseEvents", 0) == 0
+                && place.X >= area.X && place.X < area.X + area.Width && place.Y >= area.Y && place.Y < area.Y + area.Height)
+            {
+                return window;
+            }
+        }
+
+        return 0;
+    }
+
+    private static unsafe void AnswerForThePointer()
+    {
+        var events = objc_getClass("NSEvent");
+        s_realPlace = method_setImplementation(class_getClassMethod(events, sel_registerName("mouseLocation")), (nint)(delegate* unmanaged<nint, nint, CGPoint>)&GetPlace);
+        _ = method_setImplementation(class_getClassMethod(events, sel_registerName("pressedMouseButtons")), (nint)(delegate* unmanaged<nint, nint, nuint>)&GetButtons);
+
+        // An event that a program makes for the right button says that it is the first one.
+        _ = method_setImplementation(class_getInstanceMethod(events, sel_registerName("buttonNumber")), (nint)(delegate* unmanaged<nint, nint, nint>)&GetNumberOfButton);
+    }
+
+    [UnmanagedCallersOnly]
+    private static unsafe CGPoint GetPlace(nint self, nint selector) => s_place ?? ((delegate* unmanaged<nint, nint, CGPoint>)s_realPlace)(self, selector);
+
+    [UnmanagedCallersOnly]
+    private static nint GetNumberOfButton(nint e, nint selector) => SendPointer(e, "type", 0) is 3 or 4 or 7 ? 1 : 0;
+
+    [UnmanagedCallersOnly]
+    private static nuint GetButtons(nint self, nint selector) => s_buttons;
 
     /// <summary>Runs something on the window thread, which is the main thread of the application.</summary>
     private void Do(Action action) => Ask(() =>
@@ -434,6 +570,18 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
     private static partial nint SendPoint(nint target, nint selector, CGPoint point);
 
     [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
+    private static partial CGPoint ConvertPoint(nint target, nint selector, CGPoint point);
+
+    [LibraryImport(ObjC)]
+    private static partial nint class_getInstanceMethod(nint type, nint selector);
+
+    [LibraryImport(ObjC)]
+    private static partial nint class_getClassMethod(nint type, nint selector);
+
+    [LibraryImport(ObjC)]
+    private static partial nint method_setImplementation(nint method, nint implementation);
+
+    [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
     private static partial void PostNotification(nint target, nint selector, nint name, nint sender);
 
     [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
@@ -452,6 +600,12 @@ internal sealed partial class MacUser(CheckRun run) : RealUser(run)
     private readonly record struct CGRect(double X, double Y, double Width, double Height);
 
     private const string CoreGraphics = "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics";
+
+    [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
+    private static partial CGRect GetRect(nint target, nint selector);
+
+    [LibraryImport(ObjC, EntryPoint = "objc_msgSend")]
+    private static partial CGRect ConvertRect(nint target, nint selector, CGRect rect, nint view);
 
     [LibraryImport(CoreGraphics)]
     private static partial nint CGWindowListCreateImage(CGRect bounds, uint list, uint window, uint options);
