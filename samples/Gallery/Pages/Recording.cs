@@ -59,21 +59,22 @@ internal sealed partial class Recording(string name, string length, string? deta
             Knob.Switch("ItemEnd", tree.Bind.ItemEnd),
             Knob.Switch("BadgeContent", tree.Bind.BadgeContent),
             Knob.Switch("ItemActions", tree.Bind.ItemActions, []),
-            Knob.Index("CurrentIndex", () => tree.CurrentIndex),
-            Knob.Switch("IsEnabled", tree.Bind.IsEnabled)) { FillsWidth = true };
+            Knob.Switch("IsEnabled", tree.Bind.IsEnabled),
+            Knob.Index("CurrentIndex", () => tree.CurrentIndex)) { FillsWidth = true };
     }
 
-    private static Visual CreateBadge(State<Recording> item, TreeRow row) => new TextBlock("best").Color(ThemeColor.OkInk).IsVisible(() => item.Value.IsBest);
+    private static Visual CreateBadge(State<Recording> item, TreeRow row) => new HStack(new Icon(Icons.Check).Color(ThemeColor.OkInk), new TextBlock("best").Color(ThemeColor.OkInk)) { Spacing = 3 }
+        .IsVisible(() => item.Value.IsBest);
 
     private static BindableList<Recording> Create()
     {
         var best = new Recording("Take 3", "3:42") { IsBest = true };
         var albums = new BindableList<Recording>(
         [
-            new("Low Tide", "11:20", null,
-                new("Harbor Lights", "3:42", "Piano, double bass",
+            new("Night Train", "11:20", null,
+                new("Platform Nine", "3:42", "Piano, double bass",
                     new("Take 1", "3:51"), new("Take 2", "3:48"), best),
-                new("The Ferry Is Late", "4:05", "Guitar, brushes",
+                new("Rain on the Roof", "4:05", "Guitar, brushes",
                     new("Take 1", "4:05"), new("Take 2", "4:11")),
                 new("Salt", "3:33", "Voice alone",
                     new Recording("Take 1", "3:33"))),
