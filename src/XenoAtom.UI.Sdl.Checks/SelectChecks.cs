@@ -97,7 +97,8 @@ internal static class SelectChecks
         };
         var source = new ChoiceSource { Text = "Kelp" };
         var cells = new CellGrid(source) { Name = "Sheet" };
-        CheckRun.Start(options, () => new Window("Choices in cells") { Width = 420, Height = 420, Content = new VStack(grid, cells) }, async (run, window) =>
+        // The window is lower than the list. A list that fits into its window has none of its own.
+        CheckRun.Start(options, () => new Window("Choices in cells") { Width = 420, Height = 300, Content = new VStack(grid, cells) }, async (run, window) =>
         {
             PopupChecks.RequirePopups(window);
             await run.ShowsItsScene(window);
