@@ -2,6 +2,8 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Scenes;
+
 namespace XenoAtom.UI.Hosting;
 
 /// <summary>The work of the window thread: events of the system, and frames. It waits until there is one of them.</summary>
@@ -21,6 +23,7 @@ internal sealed class WindowLoop(IWindowPlatform platform, ApplicationInfo info)
     private bool _isStarted;
     private volatile bool _isDone;
     private int _lastNumber;
+    private SceneCollector? _scenes;
 
     public IWindowPlatform Platform => platform;
 
@@ -50,6 +53,13 @@ internal sealed class WindowLoop(IWindowPlatform platform, ApplicationInfo info)
 
     /// <summary>Gets or sets what a tool does in the windows, or <see langword="null"/>. Only the window thread uses it.</summary>
     public WindowTool? Tool { get; set; }
+
+    /// <summary>Gets or sets what draws the views of engines, or <see langword="null"/> when there was none yet. The first view sets it on the UI thread.</summary>
+    public SceneCollector? Scenes
+    {
+        get => Volatile.Read(ref _scenes);
+        set => Volatile.Write(ref _scenes, value);
+    }
 
     public bool IsDone => _isDone;
 
@@ -108,6 +118,8 @@ internal sealed class WindowLoop(IWindowPlatform platform, ApplicationInfo info)
         {
             _views[i].Draw();
         }
+
+        Scenes?.Turn();
 
         for (var i = _awaited.Count - 1; i >= 0; i--)
         {
@@ -233,6 +245,8 @@ internal sealed class WindowLoop(IWindowPlatform platform, ApplicationInfo info)
         {
             _views[^1].Destroy();
         }
+
+        Scenes?.CloseAll();
     }
 
     void IPlatformSink.Stopping() => UI.RequestShutdown();

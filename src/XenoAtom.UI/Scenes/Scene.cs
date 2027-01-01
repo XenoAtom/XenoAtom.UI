@@ -85,6 +85,9 @@ internal sealed class Scene
     /// <summary>Gets or sets whether what blinks or breathes is as bright as it gets, and what goes the same way again and again is in the middle of it. Only a copy for a comparison of two pictures has it.</summary>
     public bool RestsPulses { get; set; }
 
+    /// <summary>Gets or sets what finds the views of engines while this scene is drawn for a window. Otherwise there is none.</summary>
+    public SceneCollector? Collector { get; set; }
+
     /// <summary>Gets or sets whether something of a secret can be seen in this scene. Only a test asks, and otherwise nobody sets it.</summary>
     public bool HasSecret { get; set; }
 
@@ -1146,7 +1149,7 @@ internal sealed class Scene
                 figure.Start += figure.Drift * way * figure.Period;
             }
 
-            painter.Draw(figure, recorder, _path ??= new PathBuilder(), matrix, Metrics.Scale, _time, RestsPulses);
+            painter.Draw(figure, recorder, _path ??= new PathBuilder(), matrix, Metrics.Scale, _time, RestsPulses, Collector);
         }
         else
         {

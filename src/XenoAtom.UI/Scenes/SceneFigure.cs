@@ -13,7 +13,7 @@ internal struct SceneFigure : IEquatable<SceneFigure>
     /// <summary>What draws it, or <see langword="null"/> when there is no figure.</summary>
     public FigurePainter? Painter;
 
-    /// <summary>What it draws. Nobody changes it.</summary>
+    /// <summary>What it draws. Nobody changes it. A <see cref="CountedLook"/> is used again when no picture has it any more.</summary>
     public object? Look;
 
     /// <summary>What the look needs for the color, made by the UI thread.</summary>
@@ -70,7 +70,8 @@ internal abstract class FigurePainter
     /// <param name="pixels">The number of pixels in a unit of the window.</param>
     /// <param name="time">The time of the frame, on the clock of the application.</param>
     /// <param name="rests">Whether it is for a comparison of two pictures, and must not depend on the time.</param>
-    public abstract void Draw(in SceneFigure figure, PictureRecorder recorder, PathBuilder path, in Matrix3x2F64 transform, double pixels, TimeSpan time, bool rests);
+    /// <param name="collector">What finds the views of engines in the frame of a window, or <see langword="null"/> when it is no such frame.</param>
+    public abstract void Draw(in SceneFigure figure, PictureRecorder recorder, PathBuilder path, in Matrix3x2F64 transform, double pixels, TimeSpan time, bool rests, SceneCollector? collector);
 
     /// <summary>Gets when it looks different.</summary>
     /// <param name="figure">What is drawn.</param>

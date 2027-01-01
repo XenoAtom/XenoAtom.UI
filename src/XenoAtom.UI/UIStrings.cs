@@ -378,6 +378,15 @@ public class UIStrings
     /// <summary>Gets what a screen reader says for a <see cref="Controls.Image"/> whose file cannot be shown.</summary>
     public virtual string ImageHasFailed => "This image cannot be shown.";
 
+    /// <summary>Gets the title in the place of a <see cref="Controls.SceneView"/> that this computer cannot show.</summary>
+    public virtual string SceneIsNotSupported => "This view cannot be shown here";
+
+    /// <summary>Gets the line below <see cref="SceneIsNotSupported"/>.</summary>
+    public virtual string SceneNeedsGraphics => "It needs a graphics card with a newer driver.";
+
+    /// <summary>Gets the title in the place of a <see cref="Controls.SceneView"/> whose engine has failed.</summary>
+    public virtual string SceneHasFailed => "This view has failed";
+
     /// <summary>Gets what a screen reader says of the step at which the work is.</summary>
     /// <param name="name">The name of the step.</param>
     /// <param name="step">Its number, from 1 on.</param>
