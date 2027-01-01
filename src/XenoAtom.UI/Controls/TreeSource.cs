@@ -82,7 +82,9 @@ internal sealed class TreeSource<T, TKey>(TreeItems<T> roots, Func<T, TreeItems<
 
     // It is another one when a row can be at another place. Items that come later for rows that are there already change nothing of it.
     private int _structure;
-    private int _branchCount;
+
+    // The keys that are open. When two items have the same one for a moment and one of them closes, it can miss a key, but it never has one too many.
+    private HashSet<TKey>? _openKeys;
     private int _pagedCount;
 
     // The rows beside each other that were found the last time. Who asks for one mostly asks for the next one then.
@@ -129,6 +131,9 @@ internal sealed class TreeSource<T, TKey>(TreeItems<T> roots, Func<T, TreeItems<
 
     /// <inheritdoc/>
     public override bool IsLoaded(int index) => IsLoaded(Find(index));
+
+    /// <inheritdoc/>
+    public override bool HasNoItem(int index) => Find(index).IsFailure;
 
     /// <inheritdoc/>
     public override bool HasFailed(int index) => Find(index) is var spot && (spot.IsFailure || (!IsLoaded(spot) && spot.Branch.View.HasFailed(spot.Child)));
@@ -229,7 +234,7 @@ internal sealed class TreeSource<T, TKey>(TreeItems<T> roots, Func<T, TreeItems<
             var (branch, child) = spot;
             if (child < 0)
             {
-                // It stands for no item. The one around it is in the range already, or is the nearest one.
+                // It stands for no item. Who selects a range takes the one around it, which is in the range already or is the nearest one.
                 items.Add(branch.Item);
                 row++;
                 continue;
@@ -282,6 +287,10 @@ internal sealed class TreeSource<T, TKey>(TreeItems<T> roots, Func<T, TreeItems<
         using var untracked = Run.Untracked();
         return spot.Branch.FindOpen(spot.Child)?.Items ?? getChildren(GetItem(spot));
     }
+
+    /// <summary>Gets the list with the item of a row, and its index there, or nothing when it comes from a server.</summary>
+    public (BindableList<T>? List, int Index) GetSourcePlace(int index)
+        => Find(index) is { IsFailure: false } spot && spot.Branch.Items.List is { } list ? (list, spot.Branch.View is ViewedItems<T> view ? view.GetNumber(spot.Child) : spot.Child) : (null, -1);
 
     /// <summary>Gets what is in an item, or for -1 those that are in no other one.</summary>
     public TreeItems<T> GetItemsIn(int parent) => parent < 0 ? roots : GetItems(parent);
@@ -537,7 +546,7 @@ internal sealed class TreeSource<T, TKey>(TreeItems<T> roots, Func<T, TreeItems<
 
         _touched.Clear();
         _levels.Clear();
-        (_root, _current, _toggled, _found) = (null, null, null, default);
+        (_root, _current, _toggled, _openKeys, _found) = (null, null, null, null, default);
     }
 
     /// <summary>Takes what has changed since the last time.</summary>
@@ -641,7 +650,7 @@ internal sealed class TreeSource<T, TKey>(TreeItems<T> roots, Func<T, TreeItems<
     }
 
     /// <summary>Gets whether each key that is open belongs to an item that is open already, so no other one needs to be asked for its key.</summary>
-    private bool IsAllOpen(ItemSelection<TKey> expanded) => !expanded.HasAll && expanded.Keys.Count <= _branchCount - 1;
+    private bool IsAllOpen(ItemSelection<TKey> expanded) => !expanded.HasAll && expanded.Keys.Count <= (_openKeys?.Count ?? 0);
 
     /// <summary>Opens those of some items that are open, and are not so yet.</summary>
     private void Scan(Branch branch, int first, int end, bool tells)
@@ -761,6 +770,12 @@ internal sealed class TreeSource<T, TKey>(TreeItems<T> roots, Func<T, TreeItems<
 
         foreach (var open in branch.Open)
         {
+            if (!branch.View.IsLoaded(open.Place))
+            {
+                // Its page has gone, and its row has not.
+                _owner.OnHidden(open.Key);
+            }
+
             TellHidden(open);
         }
     }
@@ -836,7 +851,11 @@ internal sealed class TreeSource<T, TKey>(TreeItems<T> roots, Func<T, TreeItems<
         Dictionary<TKey, Branch>? old = null;
         foreach (var open in branch.Open)
         {
-            (old ??= new Dictionary<TKey, Branch>(_expanded!.Comparer))[open.Key] = open;
+            if (!(old ??= new Dictionary<TKey, Branch>(_expanded!.Comparer)).TryAdd(open.Key, open))
+            {
+                // Two items had the same key.
+                Leave(open);
+            }
         }
 
         branch.Open.Clear();
@@ -860,18 +879,13 @@ internal sealed class TreeSource<T, TKey>(TreeItems<T> roots, Func<T, TreeItems<
                 }
                 else
                 {
-                    End(open);
+                    Leave(open);
                 }
             }
 
             foreach (var open in old.Values)
             {
-                if (_current is { } inside && IsIn(inside.Branch, open))
-                {
-                    _current = new Spot(branch, Math.Min(open.Place, branch.Count - 1));
-                }
-
-                End(open);
+                Leave(open);
             }
         }
 
@@ -882,6 +896,16 @@ internal sealed class TreeSource<T, TKey>(TreeItems<T> roots, Func<T, TreeItems<
 
         Recount(branch, rows);
         Scan(branch, 0, branch.Count, tells: false);
+
+        void Leave(Branch open)
+        {
+            if (_current is { } inside && IsIn(inside.Branch, open))
+            {
+                _current = GetNearest(branch, open.Place);
+            }
+
+            End(open);
+        }
     }
 
     /// <summary>Takes a change of the numbers, and tells it for the rows.</summary>
@@ -1085,9 +1109,12 @@ internal sealed class TreeSource<T, TKey>(TreeItems<T> roots, Func<T, TreeItems<
             i = next;
         }
 
-        for (var i = branch.FindOpenFrom(start); i < branch.Open.Count && branch.Open[i].Place < end; i++)
+        for (var i = branch.FindOpenFrom(start); i < branch.Open.Count && branch.Open[i].Place < end;)
         {
+            // When it closes, the next one takes its place.
+            var place = branch.Open[i].Place;
             SetItem(branch.Open[i]);
+            i += i < branch.Open.Count && branch.Open[i].Place == place ? 1 : 0;
         }
 
         Scan(branch, start, end, tells: true);
@@ -1113,7 +1140,14 @@ internal sealed class TreeSource<T, TKey>(TreeItems<T> roots, Func<T, TreeItems<
         var isOpen = _expanded.Contains(key) || (!hasSameKey && parent.Items.Paged is null);
         if (isOpen && getChildren(item) == open.Items)
         {
-            (open.Item, open.Key) = (item, key);
+            open.Item = item;
+            if (!hasSameKey)
+            {
+                _ = _openKeys!.Remove(open.Key);
+                _ = _openKeys.Add(key);
+                open.Key = key;
+            }
+
             return;
         }
 
@@ -1388,7 +1422,11 @@ internal sealed class TreeSource<T, TKey>(TreeItems<T> roots, Func<T, TreeItems<
                 }
             }
 
-            tree._branchCount++;
+            if (parent is not null)
+            {
+                _ = (tree._openKeys ??= new HashSet<TKey>(tree._expanded!.Comparer)).Add(key);
+            }
+
             if (tree._isLive && items.Lazy is { } lazy)
             {
                 _seen = lazy;
@@ -1485,7 +1523,11 @@ internal sealed class TreeSource<T, TKey>(TreeItems<T> roots, Func<T, TreeItems<
         public void End()
         {
             Dispose();
-            _tree._branchCount--;
+            if (Parent is not null)
+            {
+                _ = _tree._openKeys!.Remove(Key);
+            }
+
             if (View is PagedSource<T> paged)
             {
                 _tree._pagedCount--;

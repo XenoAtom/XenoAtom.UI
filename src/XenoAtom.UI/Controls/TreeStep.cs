@@ -14,9 +14,23 @@ namespace XenoAtom.UI.Controls;
 public readonly record struct TreeStep<TKey>(TKey Key, int? Place)
     where TKey : notnull
 {
+    /// <summary>Gets where the item is among those beside it, counted from 0 in the order in which they are shown, or <see langword="null"/> when nobody knows.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The place is negative.</exception>
+    public int? Place { get; init => field = Verify(value); } = Verify(Place);
+
     /// <summary>Initializes a new instance of the <see cref="TreeStep{TKey}"/> struct for an item that is here as soon as the one around it is open.</summary>
     /// <param name="key">The key of the item.</param>
     public TreeStep(TKey key) : this(key, null)
     {
+    }
+
+    private static int? Verify(int? place)
+    {
+        if (place is { } known)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(known, nameof(Place));
+        }
+
+        return place;
     }
 }
