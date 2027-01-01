@@ -208,3 +208,43 @@ IAsyncEnumerable<string> words = null!;
 // only for: skills/xenoatom-ui-data/references/editor.md
 FileGrant file = null!;
 DocumentEditor editor = null!;
+
+// only for: skills/xenoatom-ui-data/references/syntax-colors.md
+CodeEditor editor = null!;
+
+// only for: skills/xenoatom-ui-windows/references/windows.md
+Visual CreateEditor(string path) => "";
+
+// only for: skills/xenoatom-ui-windows/references/closing.md
+UITimer timer = null!;
+Task<bool> TrySaveAsync() => Task.FromResult(true);
+
+// only for: skills/xenoatom-ui-windows/references/dialogs.md
+State<double> volume = new(0);
+void Delete() { }
+void Rename(string name) { }
+
+// only for: skills/xenoatom-ui-windows/references/title-bar.md
+Visual CreateEditor(string path) => "";
+
+// only for: skills/xenoatom-ui-windows/references/window-area.md
+WindowArea desk = null!;
+Window letter = null!;
+void Save() { }
+
+// only for: skills/xenoatom-ui-windows/references/docking.md
+DockView dock = null!;
+LogDocument log = null!;
+DockPane pane = null!;
+TextDocument document = null!;
+Visual CreateFiles() => "";
+Visual CreateEditor(string path) => "";
+Task<bool> AskToSaveAsync(IReadOnlyList<DockPane> panes) => Task.FromResult(true);
+
+// only for: skills/xenoatom-ui-windows/references/docking-layouts.md
+DockView dock = null!;
+DockLayout edit = null!;
+string path = "";
+LogDocument log = null!;
+Command build = null!;
+State<int> errors = new(0);

@@ -6,6 +6,7 @@
 | `XenoAtom.UI.Sdl` | The app | Windows on Windows, macOS and Linux: `Desktop` |
 | `XenoAtom.UI.AccessKit` | The app | Screen readers: `.WithScreenReaders()` |
 | `XenoAtom.UI.Mcp` | The app, only in Debug | An agent sees and drives the app |
+| `XenoAtom.UI.Tint` | The app, if it shows code | Syntax colors, skill `xenoatom-ui-data` |
 | `XenoAtom.UI.Testing` | The test project | `TestApplication` |
 
 All have the same version. They need the SDK of .NET 11.

@@ -68,6 +68,7 @@ new ListView<Service, string>(services, static service => service.Name)      // 
 | A log, the output of a program | [logs](references/logs.md) |
 | A long text to read, a streamed answer | [documents](references/documents.md) |
 | A text or code editor | [editor](references/editor.md) |
+| Colors for code: TextMate grammars, own colorizer | [syntax-colors](references/syntax-colors.md) |
 | A list with details beside it | [example-master-detail](references/example-master-detail.md) |
 | A monitor with live rows, chart and log | [example-monitor](references/example-monitor.md) |
 

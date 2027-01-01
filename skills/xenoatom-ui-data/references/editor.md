@@ -57,4 +57,4 @@ sealed class WordCompleter(string[] words) : ITextCompleter
 
 New notes of the same source replace the old ones. F8 goes to the next. The completer is asked once for a word, and the editor filters.
 
-Colors of a language are a `Colorizer`. More: <https://xenoatom.github.io/ui/docs/code-editor.md>
+Colors of a language: [syntax-colors](syntax-colors.md). More: <https://xenoatom.github.io/ui/docs/code-editor.md>
