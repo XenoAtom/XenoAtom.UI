@@ -15,7 +15,6 @@
     Navigation "Way"
       Link "Ada"
       Link "Pictures" (Selected)
-    Text "Pictures"
     Text "19 items   512 MB   newest: Today 12:07"
     Button "New folder"
     Button "Sort: Newest first"
@@ -34,4 +33,5 @@
         ListItem "Harbor at dusk.jpg 245 KB", 7 of 19
         ListItem "Fog in the forest.jpg 237 KB", 8 of 19
         ListItem "Northern light.jpg 243 KB", 9 of 19
-        ScrollBar = 0 in 0..1438
+        Heading "Yesterday 3"
+        ScrollBar = 0 in 0..1403

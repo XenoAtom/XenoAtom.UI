@@ -28,7 +28,7 @@
         Row "Wallpaper.jpg, 1600 × 900", 3 of 9
         Row "Fonts for the poster.zip, Archive, ZIP", 4 of 9
         Heading "This week 1"
-        ScrollBar = 0 in 0..868
+        ScrollBar = 0 in 0..864
       Row
         ColumnHeader "Picture", 1 of 2
         ColumnHeader "Name", 2 of 2

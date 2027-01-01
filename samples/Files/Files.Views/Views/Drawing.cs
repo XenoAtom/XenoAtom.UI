@@ -12,22 +12,13 @@ namespace Files.Views;
 /// <summary>A small drawing of a fixed size, which grows with the texts.</summary>
 internal sealed class Drawing(FilesContext context, SizeF64 size, Action<DrawContext, RectF64> draw) : Visual
 {
-    /// <summary>Makes the sign of a folder: a colored plate for a place that each system has, and otherwise a folder in its color.</summary>
-    public static Drawing ForFolder(FilesContext context, Func<Folder?> get, double height)
-        => new(context, new SizeF64(height * 1.12, height), (draw, place) =>
+    /// <summary>Makes the sign of a folder: a line in the color of the texts, or in the one that somebody has given it.</summary>
+    public static Drawing ForFolder(FilesContext context, Func<Folder?> get, double side, Func<bool>? isOpen = null)
+        => new(context, new SizeF64(side, side), (draw, place) =>
         {
-            if (get() is not { } folder)
+            if (get() is { } folder)
             {
-                return;
-            }
-
-            if (folder.Place is null)
-            {
-                draw.DrawFolder(place, FileHues.Get(folder.Color), null, null);
-            }
-            else
-            {
-                draw.DrawChip(place, FileHues.Get(folder.Color), FileHues.GetIcon(folder));
+                draw.Icon(FileHues.GetIcon(folder), place, FileHues.Get(folder) ?? (isOpen?.Invoke() == true ? ThemeColor.AccentInk : ThemeColor.InkSoft));
             }
         });
 

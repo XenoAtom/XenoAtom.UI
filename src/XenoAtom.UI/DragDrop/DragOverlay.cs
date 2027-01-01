@@ -333,11 +333,12 @@ internal partial class DragOverlay : Visual
 
             if (visual.ClipToBounds && !ReferenceEquals(visual, target))
             {
-                area = RectF64.Intersect(area, new RectF64(default, visual.Size));
-                if (area is not { Width: > 0, Height: > 0 })
+                if (Cut(area, new RectF64(default, visual.Size)) is not { } inside)
                 {
                     return null;
                 }
+
+                area = inside;
             }
 
             var position = visual.Position;
@@ -345,17 +346,26 @@ internal partial class DragOverlay : Visual
             if (visual.ScrolledBy is { } scroller)
             {
                 area = area.Offset(scroller.GetShift());
-                var viewport = scroller.Viewport;
-                if (area.Right < viewport.Left || area.Left > viewport.Right || area.Bottom < viewport.Top || area.Top > viewport.Bottom)
+                if (Cut(area, scroller.Viewport) is not { } scrolled)
                 {
                     return null;
                 }
 
-                area = RectF64.Intersect(area, viewport);
+                area = scrolled;
             }
         }
 
         return area;
+    }
+
+    /// <summary>Cuts an area at a place. The line between two rows has no height, and one between two tiles no width: for <see cref="RectF64.Intersect"/> they are nothing.</summary>
+    /// <returns>What is left, or <see langword="null"/>.</returns>
+    private static RectF64? Cut(RectF64 area, RectF64 place)
+    {
+        var (left, top, right, bottom) = (Math.Max(area.Left, place.Left), Math.Max(area.Top, place.Top), Math.Min(area.Right, place.Right), Math.Min(area.Bottom, place.Bottom));
+        return IsSeen(left, right, area.Width) && IsSeen(top, bottom, area.Height) ? new RectF64(left, top, right, bottom) : null;
+
+        static bool IsSeen(double from, double to, double length) => length > 0 ? from < to : from <= to;
     }
 
     private Visual CreateContent(DragData data)

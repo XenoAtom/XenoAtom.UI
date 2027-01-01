@@ -22,25 +22,36 @@ internal static class TreeFilesSample
             ItemIcon = static f => f.Files is null ? FileIcons.Get(f.Name) : Icons.Folder,
             ItemIconColor = static f => f.State == GitState.Ignored ? ThemeColor.InkFaint : f.Files is null ? ThemeColor.InkSoft : ThemeColor.Chart1,
             ItemColor = static f => GetColor(f.State),
-            EndContent = static (f, _) => new TextBlock(() => GetLetter(f.Value.State)).Kind(TextKind.Caption).Color(() => GetColor(f.Value.State)),
+            EndContent = static (item, _) => new TextBlock(() => GetLetter(item.Value.State))
+                .Kind(TextKind.Caption)
+                .Color(() => GetColor(item.Value.State)),
             ItemActions =
             [
-                new("Undo the changes", Icons.Undo, static f => f.State = GitState.Same) { ShownWhen = static f => f.State is GitState.Changed or GitState.Staged },
+                new("Undo the changes", Icons.Undo, static f => f.State = GitState.Same) { ShownWhen = static f => f.State is GitState.Changed or GitState.Deleted },
                 new("Add to the commit", Icons.Plus, static f => f.State = GitState.Staged) { ShownWhen = static f => f.State is GitState.Changed or GitState.New },
+                new("Take out of the commit", Icons.Minus, static f => f.State = GitState.Changed) { ShownWhen = static f => f.State == GitState.Staged },
             ],
             ItemMenu = new(static items => new Menu(
                 new MenuItem("Ignore", () => SourceFile.Mark(items, GitState.Ignored)),
-                new MenuItem("Delete", () => SourceFile.Mark(items, GitState.Deleted)) { IsDanger = true })) { ShownWhen = static f => f.Files is null },
-            Rename = new TreeRename<SourceFile>(static f => f.Name, static (f, name) => f.Name = name) { GetSelected = static (_, name) => Path.GetFileNameWithoutExtension(name).Length },
+                new MenuItem("Delete", () => SourceFile.Mark(items, GitState.Deleted)) { IsDanger = true }))
+            {
+                ShownWhen = static f => f.Files is null,
+            },
+            Rename = new TreeRename<SourceFile>(static f => f.Name, static (f, name) => f.Name = name)
+            {
+                GetSelected = static (f, name) => f.Files is null ? Path.GetFileNameWithoutExtension(name).Length : name.Length,
+            },
             FilterMode = TreeFilterMode.WithParents,
             SelectionMode = SelectionMode.Several,
+            ShowsLines = true,
             RowHeight = 26,
-            Height = 330,
+            Height = 26 * 15,
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
-        tree.MarkedText(() => search.Term).Filter(() => search.Term is { Length: > 0 } term ? f => f.Name.Contains(term, StringComparison.OrdinalIgnoreCase) : null);
+        tree.MarkedText(() => search.Term);
+        tree.Filter(() => search.Term is { Length: > 0 } term ? file => file.Name.Contains(term, StringComparison.OrdinalIgnoreCase) : null);
         tree.Expanded.SetAll();
-        tree.Expanded.Remove(files[2]);
+        tree.Expanded.Remove(files.First(static f => f.State == GitState.Ignored));
         return new VStack(search, tree) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
     }
 
@@ -56,7 +67,7 @@ internal static class TreeFilesSample
     private static string GetLetter(GitState state) => state switch
     {
         GitState.New => "U",
-        GitState.Staged => "\u2713",
+        GitState.Staged => "A",
         GitState.Changed => "M",
         GitState.Deleted => "D",
         _ => "",

@@ -30,11 +30,10 @@
     Button "Back"
     Button "Forward" (Disabled)
     Button "Up"
+    Text "19 items   512 MB   newest: Today 12:07"
     Navigation "Way"
       Link "Ada"
       Link "Pictures" (Selected)
-    Text "Pictures"
-    Text "19 items   512 MB   newest: Today 12:07"
     Button "New folder" help "New folder"
     Button "Sort: Newest first"
     SearchBox "Search" = ""
@@ -63,12 +62,13 @@
         ToggleButton "Kind" = off
         ToggleButton "Date" = on
         Text "Color"
+        RadioButton "No color of its own" (Selected)
         RadioButton "Blue"
         RadioButton "Green"
         RadioButton "Yellow"
         RadioButton "Orange"
         RadioButton "Rose"
-        RadioButton "Violet" (Selected)
+        RadioButton "Violet"
         Separator
         Switch "Two folders beside each other" = off
         Text "Two folders beside each other"
@@ -103,7 +103,9 @@
         Heading "This week 2"
         Row "Steel bridge.jpg, 1600 × 1067, 244 KB, July 06", 13 of 19
         Row "Winter pass.jpg, 1067 × 1600, 240 KB, July 05", 14 of 19
-        ScrollBar = 0 in 0..632
+        Heading "This month 4"
+        Row "Waves.mov, Film, MOV, 96.0 MB, July 04", 15 of 19
+        ScrollBar = 0 in 0..559
       Row
         ColumnHeader "Picture", 1 of 4
         ColumnHeader "Name", 2 of 4

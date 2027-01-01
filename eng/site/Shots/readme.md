@@ -12,6 +12,7 @@ dotnet run --project eng/site/Shots -c Release -- data                # no pictu
 It needs `cwebp` and `img2webp` (`brew install webp`, `apt install webp`).
 
 - **A shot** is a few lines of code: a name, a window, and the steps before the picture. `AppShots.cs` has those of the sample apps. Add a file for another part of the site, and name it in `ShotList.cs`.
+- **The front page** has a row of screens, which `ScreenShots.cs` lists with their texts. `site/AGENTS.md` says how to add one.
 - **The files** are `site/img/shots/<name>-dark.webp` and `-light.webp`, with smaller ones such as `<name>-dark-800.webp`. `site/.lunet/data/shots.json` has their sizes, which the pages need. `colors.json` has the average color of each small block, by which the test finds an old picture.
 - **A moving picture** begins with the still one: `Moves` says what happens then, and `Film.Pass` lets the time go on. Its file is `<name>-dark-moving.webp`. The page loads it only for a reader who has nothing against motion, with a button that stops it.
 - **The guide** has its pictures in `Guide/GuideShots.cs`. Each names a page and the number of a code block, and the program runs this block, so the picture always shows the example above it. Take it again after a change of the example.

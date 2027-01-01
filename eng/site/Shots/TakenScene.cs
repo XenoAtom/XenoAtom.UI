@@ -16,7 +16,11 @@ internal sealed class TakenScene : BitmapSceneEngine<StudioState>
         var isDark = State.Background.ToOklab().Lightness < .5;
         using var file = typeof(TakenScene).Assembly.GetManifestResourceStream(isDark ? "scene-dark.jpg" : "scene-light.jpg")!;
         var recorder = new PictureRecorder();
-        recorder.DrawImage(Bitmap.Load(file), RectF64.FromSize(0, 0, frame.Size.Width, frame.Size.Height));
+        var picture = Bitmap.Load(file);
+
+        // An engine shows the same height in each view, and less at the sides of a narrow one
+        var width = (double)frame.Size.Height * picture.Width / picture.Height;
+        recorder.DrawImage(picture, RectF64.FromSize((frame.Size.Width - width) / 2, 0, width, frame.Size.Height));
         var image = recorder.ToBitmap(frame.Size, new RenderOptions()).ConvertTo(BitmapFormat.Bgra8Srgb);
         using var pixels = frame.Bitmap.LockWrite();
         for (var y = 0; y < frame.Size.Height; y++)

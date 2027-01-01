@@ -12,6 +12,7 @@
     Button "Back"
     Button "Forward" (Disabled)
     Button "Up"
+    ToggleButton "Pin this folder" = off
     Navigation "Way"
       Link "Practice disk"
       Link "Code" (Selected)
@@ -27,7 +28,7 @@
         Row "kettle.cs, Code, CS, 78 B", 4 of 6
         Row "kettle.zip, Archive, ZIP, 48.1 KB", 5 of 6
         Row "readme.md, Document, MD, 58 B", 6 of 6
-        ScrollBar = 0 in 0..44
+        ScrollBar = 0 in 0..40
       Row
         ColumnHeader "Picture", 1 of 3
         ColumnHeader "Name" = "Sorted ascending", 2 of 3

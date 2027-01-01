@@ -62,7 +62,7 @@ public partial class GalleryLinkTests
     }
 
     /// <summary>Finds the file of a page. lunet gives <c>docs/buttons.md</c> the address <c>docs/buttons/</c>.</summary>
-    private static string? FindFile(Uri address)
+    internal static string? FindFile(Uri address)
     {
         if (!Website.Home.IsBaseOf(address) || !address.AbsolutePath.EndsWith('/'))
         {

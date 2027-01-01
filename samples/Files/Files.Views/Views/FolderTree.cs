@@ -25,11 +25,10 @@ internal sealed class FolderTree
         (_session, _getPane) = (session, getPane);
         Tree = new TreeView<Folder, long>(session.Places, static folder => folder.Id, static folder => folder.Children)
         {
-            ItemContent = (item, _) => new HStack(
-                Drawing.ForFolder(context, () => item.Value, 17),
-                new TextBlock(() => VisibleText.Of(item.Value.Name)) { MaxLines = 1, Trimming = TextTrimming.End }) { Spacing = 8 },
             Name = "Folders",
             ItemText = static folder => VisibleText.Of(folder.Name),
+            IconContent = (item, _) => Drawing.ForFolder(context, () => item.Value, 16, () => getPane().Current == item.Value),
+            ItemActions = [new("Open in a new tab", Icons.Plus, folder => open(folder, true))],
             VerticalAlignment = VerticalAlignment.Stretch,
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };

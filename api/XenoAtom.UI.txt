@@ -3243,6 +3243,11 @@ readonly struct TreeItems<T> : IEquatable<TreeItems<T>>
   static implicit operator TreeItems<T>(PagedItems<T>? items)
   static bool operator !=(TreeItems<T> left, TreeItems<T> right)
 
+readonly record struct TreePlace<T>
+  [MemberNotNullWhen(true, "Parent")] bool HasParent { get; }
+  int Index { get; }
+  T? Parent { get; }
+
 sealed class TreeRename<T>
   TreeRename(Func<T, string?> getName, Action<T, string> setName)
   Func<T, string?> GetName { get; }
@@ -3293,7 +3298,10 @@ sealed class TreeView<T, TKey> : ItemsView<T, TKey> where TKey : notnull
   [Bindable] TreeRename<T>? Rename { get; set; }
   [Bindable] bool ShowsLines { get; set; }
   bool BeginRename()
+  TreeView<T, TKey> CanMoveItems()
+  TreeView<T, TKey> CanMoveItems(Func<T, TreePlace<T>, bool> canMove)
   TreeView<T, TKey> DragItems(Func<IReadOnlyList<T>, DragData?> create)
+  TreeView<T, TKey> DropInTree<TData>(Action<DropEvent, TreePlace<T>, TData?> over, Action<DropEvent, TreePlace<T>, TData> drop) where TData : class
   TreeView<T, TKey> DropOnItems<TData>(Action<DropEvent, T, TData?> over, Action<DropEvent, T, TData> drop) where TData : class
   void ExpandTo(int level)
   TreeView<T, TKey> Filter(Func<Func<T, bool>?> filter)

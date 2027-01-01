@@ -1,0 +1,74 @@
+[
+  {
+    "shot": "3d-scene",
+    "name": "3D scenes",
+    "text": "Show what your engine draws, with controls around it and above it.",
+    "alt": "A 3D editor: objects on a floor, a tool bar over them, and sliders beside them",
+    "link": "docs/3d-scenes/",
+    "id": "3d-scenes"
+  },
+  {
+    "shot": "editor",
+    "name": "Docking",
+    "text": "Drag panes side by side, or into windows of their own.",
+    "alt": "The app Editor: a build has failed, and a file shows its changes",
+    "link": "samples/Editor",
+    "id": "docking"
+  },
+  {
+    "shot": "screen-tree",
+    "name": "Trees",
+    "text": "Each row has its badges, its buttons and its menu.",
+    "alt": "A side bar with projects and their tasks. The pointer is over one row, which shows its buttons",
+    "link": "controls/tree/",
+    "id": "trees"
+  },
+  {
+    "shot": "synthesizer",
+    "name": "Dials and meters",
+    "text": "Turn a dial, and the curves, the needles and the meters follow.",
+    "alt": "A synthesizer with dials, curves, needles and a keyboard",
+    "link": "samples/Gallery/Pages/SynthPage.cs",
+    "id": "dials-and-meters"
+  },
+  {
+    "shot": "screen-charts",
+    "name": "Charts",
+    "text": "Show a few points or millions of them, also while new ones arrive.",
+    "alt": "Requests, answer times and room on the disk, and two gauges",
+    "link": "docs/charts/",
+    "id": "charts"
+  },
+  {
+    "shot": "screen-windows",
+    "name": "Floating windows",
+    "text": "Open tools, notes and dialogs, on the screen or inside a window.",
+    "alt": "A desk with a photo, a tool window, letters and a yellow note",
+    "link": "docs/more-windows/",
+    "id": "floating-windows"
+  },
+  {
+    "shot": "screen-table",
+    "name": "Tables",
+    "text": "Sort, filter and edit, with rows that open.",
+    "alt": "The budget of a festival: a table whose rows open, with sums and states",
+    "link": "controls/tree-grid/",
+    "id": "tables"
+  },
+  {
+    "shot": "system-overview",
+    "name": "Live data",
+    "text": "Follow processes and services that change every second.",
+    "alt": "The app System: gauges and curves of the processor and the memory",
+    "link": "samples/System",
+    "id": "live-data"
+  },
+  {
+    "shot": "screen-document",
+    "name": "Documents",
+    "text": "Scroll through long texts with code, charts and tables.",
+    "alt": "An article about the sound of a string, with its code and a chart",
+    "link": "controls/document-flow/",
+    "id": "documents"
+  }
+]

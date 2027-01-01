@@ -91,3 +91,99 @@ window.Prism?.hooks.add("complete", ({ element }) => {
         show();
     }
 })();
+
+// The row of screens on the front page scrolls by itself under a finger or a trackpad. Here are its keys, its two buttons, and the name of the screen in the middle.
+(function () {
+    const row = document.querySelector(".screen-row");
+    if (!row) return;
+    const screens = [...row.children];
+    const names = [...document.querySelectorAll(".screen-names a")];
+    const less = matchMedia("(prefers-reduced-motion: reduce)");
+    const create = (kind, className) => Object.assign(document.createElement(kind), { className });
+    const place = create("span", "screen-place");
+    const heard = create("span", "visually-hidden"); // For a screen reader, which hears only where the row comes to rest
+    place.setAttribute("aria-hidden", "true");
+    heard.setAttribute("role", "status");
+
+    // The one in the middle, the one that somebody has chosen while the row is on its way to it or -1, and the one that a screen reader has heard of
+    let current = -1, wanted = -1, said = 0;
+    let isHeld = false, timer = 0;
+
+    const middle = screen => screen.offsetLeft + (screen.offsetWidth / 2) - (row.clientWidth / 2);
+    const createKey = (name, icon, step) => {
+        const key = create("button", "screen-key");
+        key.type = "button";
+        key.setAttribute("aria-label", name);
+        key.innerHTML = `<i class="bi ${icon}" aria-hidden="true"></i>`;
+        key.addEventListener("click", () => go(current + step));
+        return key;
+    };
+    const back = createKey("Previous screen", "bi-chevron-left", -1);
+    const next = createKey("Next screen", "bi-chevron-right", 1);
+    const show = index => {
+        if (index === current) return;
+        current = index;
+        names.forEach((name, i) => i === index ? name.setAttribute("aria-current", "true") : name.removeAttribute("aria-current"));
+        screens.forEach((screen, i) => screen.classList.toggle("is-aside", i !== index));
+        back.setAttribute("aria-disabled", index === 0);
+        next.setAttribute("aria-disabled", index === screens.length - 1);
+        place.textContent = `${index + 1} of ${screens.length}`;
+    };
+    const find = () => {
+        const distances = screens.map(screen => Math.abs(middle(screen) - row.scrollLeft));
+        show(distances.indexOf(Math.min(...distances)));
+    };
+
+    // The row rests when it has not moved for a moment and no finger is on it
+    const wait = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+            if (isHeld) return;
+            wanted = -1;
+            find();
+            if (current === said) return;
+            said = current;
+            heard.textContent = `${place.textContent}: ${names[current].textContent}`;
+        }, 200);
+    };
+    const go = (index, isInstant = less.matches) => {
+        wanted = Math.max(0, Math.min(screens.length - 1, index));
+        const isFar = Math.abs(middle(screens[wanted]) - row.scrollLeft) > 2.5 * screens[0].offsetWidth; // It would glide for seconds, and load all pictures between
+        show(wanted);
+        row.scrollTo({ left: middle(screens[wanted]), behavior: isInstant || isFar ? "instant" : "smooth" });
+        wait();
+    };
+
+    row.addEventListener("scroll", () => {
+        if (wanted < 0) find();
+        wait();
+    }, { passive: true });
+    for (const kind of ["pointerdown", "wheel", "touchstart"]) row.addEventListener(kind, () => wanted = -1, { passive: true }); // The hand has it now
+    row.addEventListener("touchstart", () => isHeld = true, { passive: true });
+    for (const kind of ["touchend", "touchcancel"]) row.addEventListener(kind, e => { isHeld = e.touches.length > 0; wait(); }, { passive: true });
+    row.addEventListener("keydown", e => {
+        const index = { ArrowLeft: current - 1, ArrowRight: current + 1, Home: 0, End: screens.length - 1 }[e.key];
+        if (index === undefined || e.target !== row || e.altKey || e.ctrlKey || e.metaKey) return;
+        e.preventDefault();
+        go(index);
+    });
+    names.forEach((name, i) => name.addEventListener("click", e => { e.preventDefault(); go(i); }));
+    screens.forEach((screen, i) => screen.querySelector(".window").addEventListener("click", () => go(i)));
+
+    // In another size the same screen stays in the middle
+    let size = "";
+    const sizes = new ResizeObserver(() => {
+        const before = size;
+        size = `${row.clientWidth} ${screens[0].offsetWidth}`;
+        if (before !== "" && before !== size) go(wanted < 0 ? current : wanted, true);
+    });
+    sizes.observe(row);
+    sizes.observe(screens[0]);
+
+    const keys = create("div", "screen-keys");
+    keys.append(back, place, next, heard);
+    row.closest(".screens").classList.add("has-keys");
+    row.after(keys);
+    find();
+    said = current;
+})();
