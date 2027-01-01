@@ -484,6 +484,11 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
         _columns.Update(Math.Max(0, room), ScrollPart.Offset, new PointF64(seen, seenTop), _order != OrderVersion);
         _order = OrderVersion;
         ((DataGridHeader)HeaderPart!).Update();
+        if (ShowsFooter)
+        {
+            ((DataGridFooter)FooterPart!).Update();
+        }
+
         foreach (var row in Rows.Rows)
         {
             (row as DataGridRow)?.UpdateParts();

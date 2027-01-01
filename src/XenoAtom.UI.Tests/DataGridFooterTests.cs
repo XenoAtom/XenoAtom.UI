@@ -30,6 +30,9 @@ public sealed class DataGridFooterTests
     }
 
     [TestMethod]
+    public void Footer_KeepsTheContract() => ControlContract.Verify(static probe => CreateParts().OnSelectionChanged(probe.Acted));
+
+    [TestMethod]
     public void EachKindOfTotal_IsInTheFooter()
     {
         BindableList<Part> items = [new("Screw", 7, .1, 1.25m), new("Nut", 3, .2, .8m), new("Plate", 1, 12.5, 30m)];
@@ -319,13 +322,7 @@ public sealed class DataGridFooterTests
 
     [TestMethod]
     public void Footer_LooksRight() => StateSheet.Capture(
-        static () =>
-        {
-            BindableList<Part> items = [new("Screw M4", 120, .012, .08m), new("Nut M4", 96, .004, .05m), new("Steel plate", 2, 12.5, 31.9m), new("Oak board", 1, 8.25, 46m), new("Hinge", 4, .35, 3.4m), new("Handle", 2, .2, 5.75m)];
-            var grid = Create(items, NumberSummary.Sum, NumberSummary.Maximum, NumberSummary.Average);
-            (grid.Width, grid.Height) = (420, 190);
-            return grid;
-        },
+        CreateParts,
         new StateSheetOptions
         {
             Skins = [Skin.Default, new DraftSkin()],
@@ -347,6 +344,14 @@ public sealed class DataGridFooterTests
                 ControlState.Disabled,
             ],
         }).Verify();
+
+    private static DataGrid<Part, string> CreateParts()
+    {
+        BindableList<Part> items = [new("Screw M4", 120, .012, .08m), new("Nut M4", 96, .004, .05m), new("Steel plate", 2, 12.5, 31.9m), new("Oak board", 1, 8.25, 46m), new("Hinge", 4, .35, 3.4m), new("Handle", 2, .2, 5.75m)];
+        var grid = Create(items, NumberSummary.Sum, NumberSummary.Maximum, NumberSummary.Average);
+        (grid.Name, grid.Width, grid.Height) = ("Parts", 420, 190);
+        return grid;
+    }
 
     private static DataGrid<Part, string> Create(BindableList<Part> items, NumberSummary count, NumberSummary weight, NumberSummary price) => new(items, static part => part.Name)
     {

@@ -18,14 +18,32 @@ internal readonly record struct FooterText(string Text, string? Unit, bool IsNum
 /// <summary>What the numbers of a column are together. It keeps a part for each block of items, so after a change only one block is read again.</summary>
 internal abstract class ColumnTotal<T>
 {
+    private FooterText _text;
+    private int _version;
+    private CultureInfo? _culture;
+
     /// <summary>Makes room for the parts of some blocks.</summary>
     public abstract void Reserve(int count);
 
     /// <summary>Reads the items of a block.</summary>
     public abstract void Fill(int part, ReadOnlySpan<T> items);
 
-    /// <summary>Puts the parts together.</summary>
-    public abstract FooterText GetText(ReadOnlySpan<TotalBlock> blocks);
+    /// <summary>Puts the parts together. The footer can be drawn often without another total, so the text stays until there is one.</summary>
+    /// <param name="blocks">The blocks with the parts.</param>
+    /// <param name="version">Another number when a part can be another one.</param>
+    public FooterText GetText(ReadOnlySpan<TotalBlock> blocks, int version)
+    {
+        var culture = CultureInfo.CurrentCulture;
+        if (_version != version || !ReferenceEquals(_culture, culture))
+        {
+            (_text, _version, _culture) = (CreateText(blocks, culture), version, culture);
+        }
+
+        return _text;
+    }
+
+    /// <summary>Writes the total of all parts.</summary>
+    protected abstract FooterText CreateText(ReadOnlySpan<TotalBlock> blocks, CultureInfo culture);
 }
 
 /// <summary>Some items beside each other in the list.</summary>
@@ -70,7 +88,7 @@ internal sealed class NumberTotal<T, TValue>(NumberColumn<T, TValue> column) : C
     }
 
     /// <inheritdoc/>
-    public override FooterText GetText(ReadOnlySpan<TotalBlock> blocks)
+    protected override FooterText CreateText(ReadOnlySpan<TotalBlock> blocks, CultureInfo culture)
     {
         var all = Part.Empty;
         foreach (var block in blocks)
@@ -83,7 +101,7 @@ internal sealed class NumberTotal<T, TValue>(NumberColumn<T, TValue> column) : C
             return new FooterText("\u2014", null, IsNumber: true);
         }
 
-        var (format, culture) = (column.Format, CultureInfo.CurrentCulture);
+        var format = column.Format;
         var text = column.Summary switch
         {
             NumberSummary.Minimum => all.Least.ToString(format, culture),
@@ -204,12 +222,12 @@ internal sealed class ColumnTotals<T>
     /// <summary>Gets the total of a column, or <see langword="null"/>. A run that asks hears of a change.</summary>
     public FooterText? GetText(DataGridColumn<T> column)
     {
-        _ = (_current ??= new Computed<int>(Update)).Value;
+        var version = (_current ??= new Computed<int>(Update)).Value;
         foreach (var (other, total) in _totals)
         {
             if (ReferenceEquals(other, column))
             {
-                return total.GetText(CollectionsMarshal.AsSpan(_blocks));
+                return total.GetText(CollectionsMarshal.AsSpan(_blocks), version);
             }
         }
 

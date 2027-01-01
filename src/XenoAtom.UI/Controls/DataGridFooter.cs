@@ -13,17 +13,34 @@ public sealed class DataGridFooter : Control
 {
     private readonly ItemsView _grid;
     private readonly GridColumns _columns;
-    private readonly DataGridCells _frozen;
-    private readonly DataGridCells _scrolled;
-    private readonly DataGridCells _frozenAtEnd;
+
+    // All texts in one. Who asks often what the footer says costs nothing.
+    private readonly Computed<string> _text;
+
+    // Those of the first columns, of those that are scrolled, and of the last ones. They are made when somebody wants to see the footer.
+    private (DataGridCells Start, DataGridCells Scrolled, DataGridCells End)? _parts;
 
     internal DataGridFooter(ItemsView grid, GridColumns columns)
     {
-        (_grid, _columns) = (grid, columns);
+        (_grid, _columns, _text) = (grid, columns, new Computed<string>(GetText));
         HorizontalAlignment = HorizontalAlignment.Stretch;
-        AddChild(_frozen = new DataGridFooterCells(columns, ColumnPart.Start));
-        AddChild(_scrolled = new DataGridFooterCells(columns, ColumnPart.Scrolled));
-        AddChild(_frozenAtEnd = new DataGridFooterCells(columns, ColumnPart.End));
+    }
+
+    /// <summary>Makes what shows the texts. The grid calls it in a frame in which the footer can be seen.</summary>
+    internal void Update()
+    {
+        if (_parts is null)
+        {
+            var parts = (Create(ColumnPart.Start), Create(ColumnPart.Scrolled), Create(ColumnPart.End));
+            _parts = parts;
+        }
+
+        DataGridCells Create(ColumnPart part)
+        {
+            var cells = new DataGridFooterCells(_columns, part);
+            AddChild(cells);
+            return cells;
+        }
     }
 
     /// <summary>For a renderer: measures the texts.</summary>
@@ -45,16 +62,17 @@ public sealed class DataGridFooter : Control
     /// <param name="place">The place for them, as wide as the footer.</param>
     public void ArrangeTexts(ArrangeContext context, RectF64 place)
     {
-        if (_columns.Places is not { } places)
+        _ = Children.Length;
+        if (_columns.Places is not { } places || _parts is not var (start, scrolled, end))
         {
             return;
         }
 
-        var parts = places.GetPlacesBeside(_grid, context);
-        _scrolled.SeenPart = new RectF64(parts.Seen.Left, place.Top, parts.Seen.Right, place.Bottom);
-        Arrange(context, _frozen, parts.Start);
-        Arrange(context, _scrolled, parts.Scrolled);
-        Arrange(context, _frozenAtEnd, parts.End);
+        var rooms = places.GetPlacesBeside(_grid, context);
+        scrolled.SeenPart = new RectF64(rooms.Seen.Left, place.Top, rooms.Seen.Right, place.Bottom);
+        Arrange(context, start, rooms.Start);
+        Arrange(context, scrolled, rooms.Scrolled);
+        Arrange(context, end, rooms.End);
 
         void Arrange(ArrangeContext context, Visual part, (double Left, double Width) room)
             => context.Arrange(part, RectF64.FromSize(room.Left, place.Top, room.Width, place.Height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
@@ -64,9 +82,11 @@ public sealed class DataGridFooter : Control
     /// <param name="context">The context of <see cref="ControlRenderer{TControl}.Render"/>.</param>
     public void DrawTexts(DrawContext context)
     {
-        context.Draw(_scrolled);
-        context.Draw(_frozen);
-        context.Draw(_frozenAtEnd);
+        foreach (var child in Children)
+        {
+            context.Draw(child);
+        }
+
         _columns.Places?.DrawEdges(context, Round(_grid.Rows.Padding, SystemWindow!.Scale).Left, IsRightToLeft);
     }
 
@@ -82,9 +102,14 @@ public sealed class DataGridFooter : Control
     protected internal override void Describe(ref Semantics semantics)
     {
         semantics.Role = Role.Text;
+        semantics.Name = _text.Value;
+    }
+
+    private string GetText()
+    {
         if (_columns.Places is not { } places)
         {
-            return;
+            return "";
         }
 
         var text = new StringBuilder();
@@ -97,7 +122,7 @@ public sealed class DataGridFooter : Control
             }
         }
 
-        semantics.Name = text.ToString();
+        return text.ToString();
     }
 }
 
