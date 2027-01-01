@@ -36,7 +36,7 @@ list.Order(() => order.Value switch
 
 ## Groups
 
-Items with the same text are one group, with a header that stays at the top. `Order` sorts in each group. `GroupOrder` is a `Comparison<string>` for the groups, otherwise alphabetical. `GroupHeader = group => new TextBlock(() => group.Value.Name)` makes your own header.
+Items with the same text are one group, with a header that stays at the top. `Order` sorts in each group. `GroupOrder` is a `Comparison<string>` for the groups, otherwise alphabetical. `GroupHeader = group => new TextBlock(() => group.Value.Name)` makes your own header. `ClosedGroups = new()` lets the user close groups, and has the names of the closed ones: `Add("Studio")`, `SetAll()`, `Clear()`.
 
 | | Filter | Order | GroupBy |
 | :--- | :---: | :---: | :---: |

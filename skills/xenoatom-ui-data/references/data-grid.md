@@ -23,13 +23,33 @@ It has all of a [list](lists.md): selection, `ItemActions`, `ItemMenu`, `Filter`
 | `CheckColumn<T>` | A check box |
 | `LampColumn<T>` | A lamp and a word |
 | `VisualColumn<T>` | Any visual, `(name, item => visual, item => text)`. Slower: only if no other does it |
+| `MixedColumn<T>` | For each item what another column shows and edits: `("Value", item => item.Value is bool ? check : text)`, `null` for an empty cell. Create these columns once, outside. The options of one object are a `PropertyGrid` |
 
 - A date is a `TextColumn` with a text. It then sorts as a text, so give it `Order = static (a, b) => a.Date.CompareTo(b.Date)`.
 - `Width` is a `Track`. Without it the column fits its title and its first cells. Give one column `Track.Share(1)`.
-- `Priority` above 0: this column goes first when there is too little room. `FrozenColumns = 1` keeps the first while others scroll. `IsVisible`, `CanSort`, `CanMove`, `CanResize`, `CanFilter` of a column.
+- `Priority` above 0: this column goes first when there is too little room. `FrozenColumns = 1` keeps the first while others scroll, `FrozenColumnsAtEnd` the last. `IsVisible`, `CanSort`, `CanMove`, `CanResize`, `CanFilter` of a column.
 - `grid.ShowsFilters = true` puts a filter field below each title. In numbers, `> 100` works.
 - Sort from code: `grid.Sorts.Add(new DataGridSort(grid.Columns[2], IsDescending: true))`.
-- To save for the next start: `Width` and order of `Columns`, `Sorts`, `Expanded`.
+- To save for the next start: `Width` and order of `Columns`, `Sorts`, `Expanded`, the `Keys` of `ClosedGroups`.
+
+## Totals, titles above columns, colors of rows
+
+```csharp
+new DataGrid<Cost, int>(budget, static c => c.Id)
+{
+    Name = "Budget",
+    ShowsFooter = true,
+    RowFill = static c => c.Price > 1_000 ? ThemeColor.CautionSoft : null,       // say why in a cell too
+    Columns =
+    {
+        new TextColumn<Cost>("Part", static c => c.Name) { Width = Track.Share(1), Footer = static () => "Together" },
+        new NumberColumn<Cost, decimal>("Price", static c => c.Price) { Group = "Money", Format = "N2", Summary = NumberSummary.Sum },
+        new NumberColumn<Cost, decimal>("Tax", static c => c.Price * .2m) { Group = "Money", Format = "N2", Summary = NumberSummary.Sum },
+    },
+};
+```
+
+`Summary` counts what the filters leave: `Sum`, `Average`, `Minimum`, `Maximum`. Columns beside each other with the same `Group` have one title above them.
 
 ## Edit
 
@@ -43,7 +63,7 @@ new NumberColumn<Setting, int>("Value", static s => s.Value)
 };
 ```
 
-F2 opens the cell of the current column, or else of the first that can be edited. Enter and a double-click open it only in a column that can be edited, and not with `EditsWithEnter = false`: then they activate the row. Tab goes to the next one that can be edited. A `CheckColumn` with `Write` is not opened: a click or Space changes it.
+F2 opens the cell of the current column, or else of the first that can be edited. Enter and a double-click open it only in a column that can be edited, and not with `EditsWithEnter = false`: then they activate the row. Tab goes to the next one that can be edited. A `CheckColumn` with `Write` is not opened: a click or Space changes it. `CanWrite = static s => !s.IsLocked` allows it only for some items.
 
 `Editor` of a `TextColumn` gives the cell another control. With a `Select` or `ComboBox`, end the edit when the user has chosen. Without that a `Select` opens its list again at Enter, and the value does not arrive:
 
@@ -80,3 +100,5 @@ new DataGrid<Cost, int>(budget, static c => c.Id, static c => c.Parts)
 The third function is that of a [tree](trees.md). `Expanded`, `ExpandTo`, `RevealAsync`, `FilterMode` work too. `TreeColumn` chooses the column with the arrows. No groups here.
 
 Values that change often: items with `[Bindable]` properties, and the grid draws only the rows that changed. So a function of a column runs also when another cell of its row has changed: keep it cheap. More: <https://xenoatom.github.io/ui/docs/grids.md>
+
+Whole code, in the folder of this skill: `samples/DataGridSample.cs`, `samples/TreeGridSample.cs`.

@@ -50,7 +50,16 @@ sealed class MonthTitles(CellAxis columns) : CellSource(new CellAxis(1, 26), col
 }
 ```
 
-Without code the titles are `A`, `B` and `1`, `2`. To keep the sizes as they are, override `ResizeLines` and return `false`. Merged cells: override `Merges` with a `CellMerges(Rows, Columns)`, and `Add(new CellRange(row, column, rowCount, columnCount))`. The first cell has the content.
+Without code the titles are `A`, `B` and `1`, `2`. To keep the sizes as they are, override `ResizeLines` and return `false`. Merged cells: override `Merges` with a `CellMerges(Rows, Columns)`, and `Add(new CellRange(row, column, rowCount, columnCount))`. The first cell has the content. The user drags titles of rows or columns to another place when you override `CanMoveLines`, and change your data and the axis in `MoveLines`.
+
+Groups that close, with the sum in the row after them, up to 8 in each other:
+
+```csharp
+var groups = source.Rows.Outlines;              // or Columns
+groups.Group(first: 0, count: 3);               // row 3 has the sum. IsSummaryFirst when it is before
+groups.Group(first: 4, count: 2);               // without a row between them they are one group
+groups.Close(index: 4, level: 1);
+```
 
 ## Selection and places
 
@@ -71,6 +80,9 @@ foreach (var selected in grid.Selection.Ranges)
 - `SelectionMode` of type `CellSelectionMode` allows less. `.OnActivated(e => …)` has the cell of a double-click.
 - `ScrollTo(range)`, `VisibleRanges`, `GetBounds(range)`, `HitTest(point)`. `GetView()` and `SetView(view)` keep the place when `Source` changes to another sheet.
 - `Marks.Add(new CellMark(source, range, ThemeColor.Ok))` draws a frame that stays with its cells.
+- `grid.Pins.Add(new CellPin(source, range, chart))` puts a control above the cells. It scrolls with them.
 - A large sheet with few cells: override `UsedRange` and `FindEdge`.
 
 To write: [cell-editing](cell-editing.md). More: <https://xenoatom.github.io/ui/docs/cell-grids.md>
+
+Whole code, in the folder of this skill: `samples/CellGridSample.cs`.
