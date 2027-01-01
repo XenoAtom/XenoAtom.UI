@@ -13,6 +13,7 @@ public sealed class Folder
     private readonly State<string> _name;
     private readonly State<FolderColor?> _color = new(null);
     private readonly State<DiskSpace?> _space = new(null);
+    private readonly State<bool> _isLink = new(false);
 
     internal Folder(Folder? parent, string name, string root, PlaceKind? place, Func<Folder, CancellationToken, Task<IReadOnlyList<Folder>>> read)
     {
@@ -59,7 +60,11 @@ public sealed class Folder
     }
 
     /// <summary>Gets whether it is a link to a folder.</summary>
-    public bool IsLink { get; internal set; }
+    public bool IsLink
+    {
+        get => _isLink.Value;
+        internal set => _isLink.Value = value;
+    }
 
     /// <summary>Gets whether it is shown only when somebody asks for it.</summary>
     public bool IsHidden { get; internal set; }
@@ -92,6 +97,44 @@ public sealed class Folder
 
     /// <summary>Gets the folders in it that the app knows, also those that the tree does not show.</summary>
     internal Dictionary<string, Folder> Known { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Gets the folder that the app knows and that is the nearest one to a place: what has a name in a folder, one that is around it, or this one. It is <see langword="null"/> when the place is not in this folder.</summary>
+    /// <param name="path">The path of a folder, which can be some folders deeper than this one.</param>
+    /// <param name="name">The name in it.</param>
+    internal Folder? FindNearest(ReadOnlySpan<char> path, ReadOnlySpan<char> name)
+    {
+        var start = path;
+        while (!IsAt(start))
+        {
+            start = System.IO.Path.GetDirectoryName(start);
+            if (start.IsEmpty)
+            {
+                return null;
+            }
+        }
+
+        var folder = this;
+        for (var rest = path[start.Length..]; !rest.IsEmpty;)
+        {
+            if (System.IO.Path.EndsInDirectorySeparator(rest[..1]))
+            {
+                rest = rest[1..];
+                continue;
+            }
+
+            var end = rest.IndexOfAny(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar);
+            var part = end < 0 ? rest : rest[..end];
+            if (!folder.Known.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(part, out var next))
+            {
+                return folder;
+            }
+
+            folder = next;
+            rest = rest[part.Length..];
+        }
+
+        return folder.Known.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(name, out var last) ? last : folder;
+    }
 
     /// <summary>Gets whether this is a folder, or around it.</summary>
     internal bool IsAround(Folder? folder)

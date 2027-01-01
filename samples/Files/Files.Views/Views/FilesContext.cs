@@ -48,11 +48,11 @@ internal sealed class FilesContext
         }
     }
 
-    /// <summary>Gets the color of a folder in a list. One without a color of its own has the one of the folder around it, and <see langword="null"/> when that has none either.</summary>
+    /// <summary>Gets the color of a folder in a list, or in what a search has found. One without a color of its own has the one of the folder around it, and <see langword="null"/> when that has none either.</summary>
     public ThemeColor? GetColor(FileEntry entry, Folder? around)
     {
         _ = Session.Version;
-        return FileHues.Get((entry.IsFolder && around is not null && around.IsAt(entry.Folder) && around.Known.TryGetValue(entry.Name, out var folder) ? folder : around));
+        return FileHues.Get(entry.IsFolder ? around?.FindNearest(entry.Folder, entry.Name) ?? around : around);
     }
 
     /// <summary>

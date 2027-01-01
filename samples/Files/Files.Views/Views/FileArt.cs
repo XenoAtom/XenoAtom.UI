@@ -28,6 +28,7 @@ internal static class FileArt
     private const double FolderWidth = 112;
     private const double PageWidth = 78;
     private const double Band = 22;
+    private const double SlimBand = 11;
     private const double FilmShape = 1.5;
 
     // The ending is only there when its letters have room in the band.
@@ -40,7 +41,8 @@ internal static class FileArt
     private static readonly SizeF64 s_corner = new(7, 7);
     private static readonly GeometryPath s_folder = CreateFolder();
     private static readonly GeometryPath s_page = CreatePage();
-    private static readonly GeometryPath s_band = CreateBand();
+    private static readonly GeometryPath s_band = CreateBand(Band);
+    private static readonly GeometryPath s_slimBand = CreateBand(SlimBand);
     private static readonly GeometryPath s_ear = new PathBuilder().AddPolygon(new(PageWidth - 22, 0), new(PageWidth, 22), new(PageWidth - 22, 22)).Build();
     private static readonly ConcurrentDictionary<(Color Color, Color Plate), FolderPaints> s_paints = new();
 
@@ -77,7 +79,7 @@ internal static class FileArt
     /// <summary>The ground of a tile or a preview without a picture, on which a white sheet can be seen.</summary>
     public static ThemeColor GetGround(this Theme theme) => theme.Mode == ThemeMode.Light ? ThemeColor.Well : ThemeColor.PlateLow;
 
-    /// <summary>Draws the page of a file: a sheet with the sign of its type and a band in the color of the type, with the ending of its name when there is room. A film is a piece of film.</summary>
+    /// <summary>Draws the page of a file: a sheet with the sign of its type and a band in the color of the type, with the ending of its name when there is room, and otherwise a slim one. A film is a piece of film.</summary>
     public static void DrawPage(this DrawContext context, RectF64 place, FileType type, ReadOnlySpan<char> name)
     {
         if (type == FileType.Film)
@@ -88,19 +90,19 @@ internal static class FileArt
 
         var (box, scale) = Fit(place, PageWidth);
         var transform = GetTransform(context, box, scale);
-        var line = context.GetColor(context.Theme.Mode == ThemeMode.Light ? ThemeColor.Line : ThemeColor.LineStrong);
-        var stroke = new Stroke(1 / scale) { Join = LineJoin.Round };
-        context.Recorder.Fill(s_page, context.GetColor(ThemeColor.Key), transform);
-        context.Recorder.Fill(s_ear, context.GetColor(ThemeColor.PlateLow), transform);
-        context.Recorder.Stroke(s_ear, stroke, line, transform);
-        context.Recorder.Stroke(s_page, stroke, line, transform);
-        context.Recorder.Fill(s_band, context.GetColor(FileHues.Get(type)), transform);
-
+        var (line, stroke) = (context.GetColor(ThemeColor.LineStrong), new Stroke(1 / scale) { Join = LineJoin.Round });
         Span<char> ending = stackalloc char[LongestEnding];
         var letters = context.Sizes.GetText(TextKind.Overline);
         var count = Band * scale >= letters.Size * LettersInBand ? WriteEnding(name, ending) : 0;
-        var side = 36 * scale;
-        context.Icon(FileHues.GetIcon(type), RectF64.FromSize(box.Left + ((box.Width - side) / 2), box.Top + (32 * scale), side, side), FileHues.Get(type));
+        context.Recorder.Fill(s_page, context.GetColor(ThemeColor.Key), transform);
+        context.Recorder.Fill(s_ear, context.GetColor(context.Theme.Mode == ThemeMode.Light ? ThemeColor.Plate : ThemeColor.KeyHover), transform);
+        context.Recorder.Fill(count > 0 ? s_band : s_slimBand, context.GetColor(FileHues.Get(type)), transform);
+        context.Recorder.Stroke(s_ear, stroke, line, transform);
+        context.Recorder.Stroke(s_page, stroke, line, transform);
+
+        // Without letters the sign has more room
+        var side = (count > 0 ? 36 : 44) * scale;
+        context.Icon(FileHues.GetIcon(type), RectF64.FromSize(box.Left + ((box.Width - side) / 2), box.Top + (50 * scale) - (side / 2), side, side), FileHues.Get(type));
         if (count > 0)
         {
             context.Text(ending[..count], new RectF64(box.Left, box.Bottom - (Band * scale / 2) - (letters.LineHeight / 2), box.Right, box.Bottom), TextKind.Overline, GetInk(context.GetColor(FileHues.Get(type))), TextAlign.Center);
@@ -115,7 +117,7 @@ internal static class FileArt
         var (height, isLight) = (width / FilmShape, context.Theme.Mode == ThemeMode.Light);
         var box = RectF64.FromSize(place.Left + ((place.Width - width) / 2), place.Top + ((place.Height - height) / 2), width, height);
         var (band, step) = (height * .17, width / Holes);
-        context.Fill(box, Math.Min(6, height * .09), isLight ? ThemeColor.Ink : ThemeColor.Key);
+        context.Fill(box, Math.Min(6, height * .09), isLight ? Mix(context.GetColor(ThemeColor.Plate), context.GetColor(ThemeColor.Ink), .68) : ThemeColor.Key);
         if (!isLight)
         {
             context.Outline(box, Math.Min(6, height * .09), 1, ThemeColor.LineStrong);
@@ -131,14 +133,16 @@ internal static class FileArt
         var (disc, side) = (height * .44, height * .25);
         var hue = FileHues.Get(FileType.Film);
         context.Fill(RectF64.FromSize(box.Center.X - (disc / 2), box.Center.Y - (disc / 2), disc, disc), disc / 2, hue);
-        context.Icon(Icons.Play, RectF64.FromSize(box.Center.X - (side / 2), box.Center.Y - (side / 2), side, side), GetMark(context.GetColor(hue)));
+        context.Icon(Icons.Play, RectF64.FromSize(box.Center.X - (side * .43), box.Center.Y - (side / 2), side, side), GetMark(context.GetColor(hue)));
     }
 
     /// <summary>Writes the ending of a name in capitals. One that is long, or that is more than letters and digits, says nothing.</summary>
-    private static int WriteEnding(ReadOnlySpan<char> name, Span<char> ending)
+    internal static int WriteEnding(ReadOnlySpan<char> name, Span<char> ending)
     {
-        var text = name[(name.LastIndexOf('.') + 1)..];
-        if (text.Length == name.Length || text.Length > ending.Length)
+        // .gitignore is a name and no ending
+        var dot = name.LastIndexOf('.');
+        var text = name[(dot + 1)..];
+        if (dot <= 0 || text.Length > ending.Length)
         {
             return 0;
         }
@@ -242,9 +246,12 @@ internal static class FileArt
     private static Matrix3x2F64 GetTransform(DrawContext context, RectF64 box, double scale)
         => Matrix3x2F64.CreateScale(scale, scale) * Matrix3x2F64.CreateTranslation(box.Left, box.Top) * context.Transform;
 
+    /// <summary>Gets the color of a folder to which nobody has given one. It is a quiet one that follows the accent.</summary>
+    public static ThemeColor GetFolderColor(this DrawContext context) => Mix(context.GetColor(ThemeColor.InkFaint), context.GetColor(ThemeColor.Accent), .66);
+
     private static FolderPaints GetPaints(DrawContext context, ThemeColor? hue)
     {
-        var color = hue is { } own ? context.GetColor(own) : Color.Lerp(context.GetColor(ThemeColor.InkFaint), context.GetColor(ThemeColor.Accent), .66, ColorSpace.Oklab);
+        var color = context.GetColor(hue ?? context.GetFolderColor());
         var key = (color, context.GetColor(ThemeColor.Plate));
         if (!s_paints.TryGetValue(key, out var paints))
         {
@@ -271,10 +278,10 @@ internal static class FileArt
             .LineTo(new(6, 100)).ArcTo(corner, 0, ArcSize.Small, SweepDirection.Clockwise, new(0, 94)).LineTo(new(0, 6)).ArcTo(corner, 0, ArcSize.Small, SweepDirection.Clockwise, new(6, 0)).Close().Build();
     }
 
-    private static GeometryPath CreateBand()
+    private static GeometryPath CreateBand(double height)
     {
         var corner = new SizeF64(6, 6);
-        return new PathBuilder().MoveTo(new(0, Box - Band)).LineTo(new(PageWidth, Box - Band)).LineTo(new(PageWidth, 94)).ArcTo(corner, 0, ArcSize.Small, SweepDirection.Clockwise, new(PageWidth - 6, 100))
+        return new PathBuilder().MoveTo(new(0, Box - height)).LineTo(new(PageWidth, Box - height)).LineTo(new(PageWidth, 94)).ArcTo(corner, 0, ArcSize.Small, SweepDirection.Clockwise, new(PageWidth - 6, 100))
             .LineTo(new(6, 100)).ArcTo(corner, 0, ArcSize.Small, SweepDirection.Clockwise, new(0, 94)).Close().Build();
     }
 
@@ -301,7 +308,7 @@ internal static class FileArt
             var front = Mix(color, plate, isDark ? .26 : .3);
             Front = front;
             Edge = Mix(front, Colors.White, isDark ? .22 : .4);
-            Back = Mix(front, Colors.Black, isDark ? .36 : .2);
+            Back = Mix(front, Colors.Black, isDark ? .24 : .2);
             Sheet = Mix(front, Colors.White, isDark ? .55 : .8);
             Mark = GetMark(front);
         }
