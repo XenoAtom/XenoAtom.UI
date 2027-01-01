@@ -16,6 +16,7 @@ internal sealed class FileTile : Visual
 {
     private const double Shape = .66;
     private const double LabelGap = 6;
+    private const double Radius = 5;
 
     // In a narrower tile the size would take the place of the name.
     private const double RoomForSize = 150;
@@ -111,7 +112,7 @@ internal sealed class FileTile : Visual
                 return;
             }
 
-            context.Recorder.FillRect(context.Bounds, context.Theme.GetTint(item.IsFolder ? color : FileHues.Get(FileTypes.Get(item))), context.Transform);
+            context.Fill(context.Bounds, context.Theme.GetGround());
             context.DrawEntry(Inset(new RectF64(0, 0, context.Bounds.Width, Math.Max(0, context.Bounds.Height - _caption!.Size.Height - 6))), item, content, color, 0);
             context.Draw(_caption);
             return;
@@ -121,13 +122,17 @@ internal sealed class FileTile : Visual
         if (item.IsFolder || content?.Picture is null)
         {
             // Something quiet behind the shape, so that all tiles have the same size.
-            var hue = context.GetColor(item.IsFolder ? color : FileHues.Get(FileTypes.Get(item)));
-            context.Recorder.FillRoundedRect(new RoundedRectF64(place, 7), Color.Lerp(context.GetColor(ThemeColor.Plate), hue, .13, ColorSpace.Oklab), context.Transform);
+            context.Fill(place, Radius, context.Theme.GetGround());
+            if (context.Theme.Mode == ThemeMode.HighContrast)
+            {
+                context.Outline(place, Radius, 1, ThemeColor.Line);
+            }
+
             context.DrawEntry(Inset(place), item, content, color, 0);
         }
         else
         {
-            context.DrawEntry(place, item, content, color, 7);
+            context.DrawEntry(place, item, content, color, Radius);
         }
 
         context.Draw(_label);
@@ -135,7 +140,7 @@ internal sealed class FileTile : Visual
 
     private static RectF64 Inset(RectF64 place)
     {
-        var gap = place.Height * .11;
+        var gap = place.Height * .15;
         return new RectF64(place.Left + gap, place.Top + gap, place.Right - gap, place.Bottom - gap);
     }
 }

@@ -13,11 +13,10 @@ namespace Files.Views;
 /// <summary>An open folder with its head, its files, and what somebody can do with the selected ones.</summary>
 internal sealed class PaneView : IDisposable
 {
-    // Below, the head is small from the start. In units with texts of 100 %.
+    // Below, the head leaves out what the files need more. In units with texts of 100 %.
     private const double LowHeight = 520;
 
     private readonly Action<FileEntry, bool> _open;
-    private readonly State<bool> _isScrolled = new(false);
 
     /// <summary>Initializes a new instance of the <see cref="PaneView"/> class.</summary>
     /// <param name="context">What the window shares.</param>
@@ -26,13 +25,12 @@ internal sealed class PaneView : IDisposable
     /// <param name="open">Opens a file or a folder, and says whether apart from what is open.</param>
     /// <param name="activate">Says that the keys work here from now on.</param>
     /// <param name="hasPreview">Whether the preview is there, which has the actions for one file.</param>
-    /// <param name="isJoined">Whether the open tab is just above the first corner.</param>
     /// <param name="isActive">Whether this is the one of two panes in which the keys work, or <see langword="null"/> when there is only one.</param>
-    public PaneView(FilesContext context, FolderPane pane, FileActions actions, Action<FileEntry, bool> open, Action activate, Func<bool> hasPreview, Func<bool> isJoined, Func<bool?> isActive)
+    public PaneView(FilesContext context, FolderPane pane, FileActions actions, Action<FileEntry, bool> open, Action activate, Func<bool> hasPreview, Func<bool?> isActive)
     {
         (Pane, _open) = (pane, open);
         List = new FilesList(context, pane, open, (entry, name) => actions.RenameFile(pane.View, entry, name), () => Visual!.Size.Width >= 700 * context.TextScale) { TryAgain = context.Session.RefreshAll, NewFolder = actions.NewFolder };
-        Head = new FolderHead(context, pane, actions.NewFolder, () => Visual!.Size.Width, () => _isScrolled.Value || Visual!.Size.Height < LowHeight * context.TextScale, isJoined, isActive);
+        Head = new FolderHead(context, pane, actions.NewFolder, () => Visual!.Size.Width, () => Visual!.Size.Height < LowHeight * context.TextScale, isActive);
         var selected = new Computed<int>(() => pane.View.GetSelected().Count);
         var hasBar = new Computed<bool>(() => selected.Value > 1 || (selected.Value == 1 && !hasPreview()));
         Visual = new Plate(new Grid { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }.Columns(Track.Share(1)).Rows(Track.Auto, Track.Share(1), Track.Auto)
@@ -43,8 +41,7 @@ internal sealed class PaneView : IDisposable
         Visual.PreviewKeyDown += (Visual _, ref KeyEvent _) => activate();
         actions.Attach(this);
         Visual.Watch(() => List.Current, list => Head.Search.Results = list)
-            .Watch(() => hasBar.Value, _ => ShowCurrent())
-            .Watch(() => (Offset: List.Current.ScrollPart.Offset.Y, Title: Head.TitleRoom), state => FollowScroll(state.Offset, state.Title));
+            .Watch(() => hasBar.Value, _ => ShowCurrent());
     }
 
     /// <summary>Gets the folder.</summary>
@@ -70,21 +67,6 @@ internal sealed class PaneView : IDisposable
 
     /// <summary>Opens a file as somebody does who presses it twice.</summary>
     public void Open(FileEntry entry, bool isApart) => _open(entry, isApart);
-
-    /// <summary>While somebody reads further down, the head gives its room to the files. The list goes back by the same way, so no file moves on the screen.</summary>
-    private void FollowScroll(double offset, double title)
-    {
-        if (offset <= 0)
-        {
-            _isScrolled.Value = false;
-        }
-        else if (!_isScrolled.Peek() && title > 0 && offset > title)
-        {
-            _isScrolled.Value = true;
-            var scroll = List.Current.ScrollPart;
-            scroll.Offset = new PointF64(scroll.Offset.X, offset - title);
-        }
-    }
 
     /// <summary>The bar takes room from the list, often just where somebody has pressed a file.</summary>
     private void ShowCurrent()

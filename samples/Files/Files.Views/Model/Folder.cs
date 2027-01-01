@@ -74,16 +74,8 @@ public sealed class Folder
         internal set => _color.Value = value;
     }
 
-    /// <summary>Gets its color. A folder without one of its own has that of the place around it, so all in Pictures is violet.</summary>
-    public FolderColor Color => OwnColor ?? Place switch
-    {
-        PlaceKind.Pictures => FolderColor.Violet,
-        PlaceKind.Films => FolderColor.Rose,
-        PlaceKind.Music => FolderColor.Orange,
-        PlaceKind.Downloads or PlaceKind.Desktop => FolderColor.Green,
-        null when Parent is { } parent => parent.Color,
-        _ => FolderColor.Blue,
-    };
+    /// <summary>Gets its color, or <see langword="null"/> when nobody has given one to it or to a folder around it.</summary>
+    public FolderColor? Color => OwnColor ?? Parent?.Color;
 
     /// <summary>Gets how much room is on this disk, or <see langword="null"/> when nobody knows.</summary>
     public DiskSpace? Space

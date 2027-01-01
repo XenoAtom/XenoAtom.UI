@@ -30,11 +30,10 @@
     Button "Back"
     Button "Forward" (Disabled)
     Button "Up"
+    Text "19 items   512 MB   newest: Today 12:07"
     Navigation "Way"
       Link "Ada"
       Link "Pictures" (Selected)
-    Text "Pictures"
-    Text "19 items   512 MB   newest: Today 12:07"
     Button "New folder" help "New folder"
     Button "Sort: Newest first"
     SearchBox "Search" = ""
@@ -66,7 +65,7 @@
         Heading "This week 2"
         ListItem "Steel bridge.jpg", 13 of 19
         ListItem "Winter pass.jpg", 14 of 19
-        ScrollBar = 5 in 0..1014
+        ScrollBar = 0 in 0..941
   ScrollArea "Preview"
     Image "A sunlit ridge winds between the deep shadows of red sand dunes."
     Text "Red dunes.jpg"
@@ -82,6 +81,6 @@
     Text "Pictures"
     Text "COLORS IN IT"
     Button "Open"
-    Button "Copy" help "Copy"
-    Button "Copy path" help "Copy path"
-    Button "Move to trash" help "Move to trash"
+    Button "Copy"
+    Button "Copy path"
+    Button "Move to trash"

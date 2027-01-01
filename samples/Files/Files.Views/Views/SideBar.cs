@@ -30,7 +30,7 @@ internal sealed class SideBar
         var session = context.Session;
         Places = new ListView<SidePlace, long>(_places, static place => place.Folder.Id)
         {
-            ItemContent = (item, _) => new PlaceRow(context, item, isRail),
+            ItemContent = (item, _) => new PlaceRow(context, item, getPane, isRail),
             Name = "Places",
             ItemText = static place => VisibleText.Of(place.Folder.Name),
             HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -123,18 +123,21 @@ internal sealed class SideBar
 
     private sealed class PlaceRow : Component
     {
-        private static readonly MeterLook s_diskLook = new() { Breadth = 6 };
+        private static readonly MeterLook s_diskLook = new() { Breadth = 4 };
 
         private readonly FilesContext _context;
         private readonly State<SidePlace> _item;
+        private readonly Func<FolderPane> _getPane;
         private readonly Func<bool> _isRail;
 
-        public PlaceRow(FilesContext context, State<SidePlace> item, Func<bool> isRail)
+        public PlaceRow(FilesContext context, State<SidePlace> item, Func<FolderPane> getPane, Func<bool> isRail)
         {
-            (_context, _item, _isRail) = (context, item, isRail);
+            (_context, _item, _getPane, _isRail) = (context, item, getPane, isRail);
             HorizontalAlignment = HorizontalAlignment.Stretch;
             this.Tooltip(GetHint);
         }
+
+        private bool IsOpen() => _getPane().Current == _item.Value.Folder;
 
         /// <summary>What a rail leaves out, and for a disk what is on it, as far as somebody has counted.</summary>
         private string? GetHint()
@@ -159,11 +162,11 @@ internal sealed class SideBar
 
         protected override Visual Build()
         {
-            var sign = Drawing.ForFolder(_context, () => _item.Value.Folder, 23);
+            var sign = Drawing.ForFolder(_context, () => _item.Value.Folder, 17, IsOpen);
             var isDisk = new Computed<bool>(() => _item.Value.Group == SideGroup.Disk && _item.Value.Folder.Space is not null);
             var free = new TextBlock(() => $"{(_item.Value.Folder.Space is { } space ? FileTexts.GetSize(space.Free) : "")} free") { Kind = TextKind.Caption, MaxLines = 1, Margin = new InsetsF64(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }.Color(() => _item.Value.Folder.Space is { IsNearlyFull: true } ? ThemeColor.Fault : ThemeColor.InkFaint);
             var row = new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
-                .Left(sign.Margin(new InsetsF64(0, 0, 10, 0)))
+                .Left(sign.Margin(new InsetsF64(0, 0, 11, 0)))
                 .Right(free.IsVisible(() => isDisk.Value))
                 .Center(new TextBlock(() => VisibleText.Of(_item.Value.Folder.Name)) { MaxLines = 1, Trimming = TextTrimming.End, VerticalAlignment = VerticalAlignment.Center });
             // It is quiet until the disk is nearly full.
@@ -172,8 +175,8 @@ internal sealed class SideBar
                 .Color(() => _item.Value.Folder.Space is { IsNearlyFull: true } ? ThemeColor.Fault : ThemeColor.InkFaint);
             return new ZStack(
                 new VStack(row, used.IsVisible(() => isDisk.Value))
-                { Spacing = 7, Padding = new InsetsF64(4, 5), HorizontalAlignment = HorizontalAlignment.Stretch }.IsVisible(() => !_isRail()),
-                new If(_isRail, () => Drawing.ForFolder(_context, () => _item.Value.Folder, 25)) { HorizontalAlignment = HorizontalAlignment.Center, Margin = new InsetsF64(0, 5) })
+                { Spacing = 7, Padding = new InsetsF64(4, 3), HorizontalAlignment = HorizontalAlignment.Stretch }.IsVisible(() => !_isRail()),
+                new If(_isRail, () => Drawing.ForFolder(_context, () => _item.Value.Folder, 19, IsOpen)) { HorizontalAlignment = HorizontalAlignment.Center, Margin = new InsetsF64(0, 5) })
             { HorizontalAlignment = HorizontalAlignment.Stretch };
         }
     }

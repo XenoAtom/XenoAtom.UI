@@ -42,6 +42,20 @@ public class ViewTests
         bench.App.Verify($"{width}");
     }
 
+    /// <summary>Files without a picture: each has a page with its sign and its ending, in the color of its type.</summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void PagesAsTiles(bool isDark)
+    {
+        using var bench = Create(1200, 760, isDark ? Theme.Nocturne : Theme.Aubade);
+        bench.Open("Downloads");
+        bench.Show(FilesView.Tiles);
+        bench.Row("Kettle 2.1.dmg").Click();
+        Settle(bench);
+        bench.App.Verify(isDark ? "Nocturne" : "Aubade");
+    }
+
     [TestMethod]
     public void AWall()
     {

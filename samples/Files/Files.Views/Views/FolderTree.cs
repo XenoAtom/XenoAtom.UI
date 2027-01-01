@@ -27,7 +27,7 @@ internal sealed class FolderTree
         {
             Name = "Folders",
             ItemText = static folder => VisibleText.Of(folder.Name),
-            IconContent = (item, _) => Drawing.ForFolder(context, () => item.Value, 15),
+            IconContent = (item, _) => Drawing.ForFolder(context, () => item.Value, 16, () => getPane().Current == item.Value),
             ItemActions = [new("Open in a new tab", Icons.Plus, folder => open(folder, true))],
             VerticalAlignment = VerticalAlignment.Stretch,
             HorizontalAlignment = HorizontalAlignment.Stretch,

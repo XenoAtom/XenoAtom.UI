@@ -25,6 +25,7 @@
     Button "Back"
     Button "Forward" (Disabled)
     Button "Up"
+    Text "9 items   1.2 GB   newest: Today 09:12"
     Navigation "Way"
       Link "Ada"
       Link "Downloads" (Selected)
@@ -52,7 +53,7 @@
         Heading "This week 1"
         Row "Talk on type.mp4, Film, MP4, 734 MB, July 05", 5 of 9
         Heading "This month 1"
-        ScrollBar = 0 in 0..774
+        ScrollBar = 0 in 0..763
       Row
         ColumnHeader "Picture", 1 of 4
         ColumnHeader "Name", 2 of 4
