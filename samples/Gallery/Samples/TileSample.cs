@@ -20,10 +20,11 @@ internal static class TileSample
             photos,
             static p => p.Path)
         {
-            ItemContent = static (p, _) => new Image()
-                    .Fit(ImageFit.Cover)
-                    .Path(() => p.Value.Path)
-                    .Name(() => p.Value.Description),
+            ItemContent = static (p, _) =>
+                new Image()
+                .Fit(ImageFit.Cover)
+                .Path(() => p.Value.Path)
+                .Name(() => p.Value.Description),
             Name = "Photo wall",
             ItemText = static p => p.Name,
             ItemShape = static p => p.Shape,

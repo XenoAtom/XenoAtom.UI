@@ -12,6 +12,9 @@ namespace Gallery.Pages;
 /// <summary>The recordings of a small studio: an album, its songs and their takes. Each property of a tree can be turned on and off with it.</summary>
 internal sealed partial class Recording(string name, string length, string? detail = null, params Recording[] parts)
 {
+    // A number is the same after hot reload, where each item is a new one.
+    private int _id;
+
     private bool IsTake => Parts.Count == 0;
 
     private BindableList<Recording> Parts { get; } = new(parts);
@@ -30,7 +33,7 @@ internal sealed partial class Recording(string name, string length, string? deta
     public static Stage CreateStage()
     {
         var albums = Create();
-        var tree = new TreeView<Recording, Recording>(albums, static item => item, static item => item.Parts)
+        var tree = new TreeView<Recording, int>(albums, static item => item._id, static item => item.Parts)
         {
             Name = "Recordings",
             ItemText = static item => item.Name,
@@ -65,7 +68,7 @@ internal sealed partial class Recording(string name, string length, string? deta
     private static BindableList<Recording> Create()
     {
         var best = new Recording("Take 3", "3:42") { IsBest = true };
-        return new BindableList<Recording>(
+        var albums = new BindableList<Recording>(
         [
             new("Low Tide", "11:20", null,
                 new("Harbor Lights", "3:42", "Piano, double bass",
@@ -80,5 +83,17 @@ internal sealed partial class Recording(string name, string length, string? deta
                 new("Waltz without a name", "1:26", "Piano",
                     new Recording("Take 1", "1:26"))),
         ]);
+        var count = 0;
+        GiveNumbers(albums);
+        return albums;
+
+        void GiveNumbers(BindableList<Recording> items)
+        {
+            foreach (var item in items)
+            {
+                item._id = count++;
+                GiveNumbers(item.Parts);
+            }
+        }
     }
 }

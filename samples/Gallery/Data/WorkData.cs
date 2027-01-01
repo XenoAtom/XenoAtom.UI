@@ -116,7 +116,7 @@ internal static class WorkData
                         new Work("Labels that do not overlap", Icons.Tag, ThemeColor.Chart2) { Time = "1 h", Changes = 4, Text = "A label moves up when the one before it is nearer than 40 pixels." },
                     ],
                 },
-                new Work("Harbors near me", Icons.Compass, ThemeColor.Chart3) { Detail = "Jon Aske \u203a near-me", Time = "2 h", Changes = 4, Steps = [new("Find the way on the water", isDone: true), new("Show harbors that are closed in winter"), new("Ask before the place of the boat is used")], Text = "The list is sorted by the way on the water, and not by the one of a bird." },
+                new Work("Harbor map", Icons.Compass, ThemeColor.Chart3) { Detail = "Jon Aske \u203a harbor-map", Time = "2 h", Changes = 4, Steps = [new("Find the way on the water", isDone: true), new("Show harbors that are closed in winter"), new("Ask before the place of the boat is used")], Text = "The list is sorted by the way on the water, and not by the one of a bird." },
                 new Work("Warn before a storm surge", Icons.Warning, ThemeColor.Chart6) { Time = "yesterday", IsStarred = true, Text = "A message comes six hours before, and once more when the forecast changes by more than 20 cm." },
                 new Work("The numbers of Cuxhaven are 12 minutes late", Icons.Bug, ThemeColor.Chart6) { Time = "yesterday", Steps = [new("Read the table of 2026", isDone: true), new("Compare ten days with the gauge")], Text = "The table of the harbor was for the old lock. The new one is in the file of 2026." },
                 new Work("Show more\u2026 (3)", Icons.More, ThemeColor.InkFaint)
