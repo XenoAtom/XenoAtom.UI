@@ -974,6 +974,8 @@
   "screen-windows-light": {"width":950,"height":608,"files":[1000,1920],"moves":false},
   "scrolling-dark": {"width":268,"height":226,"files":[536],"moves":false},
   "scrolling-light": {"width":268,"height":226,"files":[536],"moves":false},
+  "sheets-dark": {"width":1180,"height":755,"files":[1000,1920],"moves":false},
+  "sheets-light": {"width":1180,"height":755,"files":[1000,1920],"moves":false},
   "small-app-dark": {"width":420,"height":560,"files":[840],"moves":false},
   "small-app-light": {"width":420,"height":560,"files":[840],"moves":false},
   "synthesizer-dark": {"width":1084,"height":694,"files":[1000,1920],"moves":false},

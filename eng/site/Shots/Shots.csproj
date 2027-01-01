@@ -17,6 +17,7 @@
     <PackageReference Include="XenoAtom.Reactive" GeneratePathProperty="true" />
     <ProjectReference Include="..\..\..\samples\Editor\Editor.Views\Editor.Views.csproj" />
     <ProjectReference Include="..\..\..\samples\Files\Files.Views\Files.Views.csproj" />
+    <ProjectReference Include="..\..\..\samples\Sheets\Sheets.Views\Sheets.Views.csproj" />
     <EmbeddedResource Include="Scene\*.jpg" LogicalName="%(Filename)%(Extension)" />
     <ProjectReference Include="..\..\..\samples\Studio\Studio.csproj" />
     <ProjectReference Include="..\..\..\samples\System\SystemApp.Views\SystemApp.Views.csproj" />
