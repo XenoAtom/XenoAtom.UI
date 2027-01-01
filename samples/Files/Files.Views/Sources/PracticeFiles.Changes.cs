@@ -34,7 +34,7 @@ public sealed partial class PracticeFiles
     /// <returns>What it can do.</returns>
     internal PracticeDisk AddDisk(string path, bool isCaseSensitive = true)
     {
-        AddFolder(Path.GetDirectoryName(GetFull(path))!);
+        AddFolder(GetFolder(path) ?? throw new DirectoryNotFoundException(path));
         lock (_lock)
         {
             var parent = FindParent(path);
@@ -338,7 +338,7 @@ public sealed partial class PracticeFiles
         return (parent.Marks & FileMarks.ReadOnly) == 0 ? parent : throw new UnauthorizedAccessException($"You may not write into {parent.Name}.");
     }
 
-    private Node? FindParentOrLink(string path) => Find(GetFolder(path));
+    private Node? FindParentOrLink(string path) => GetFolder(path) is { } folder ? Find(folder) : null;
 
     private Node Add(string path, FileKind kind)
     {
