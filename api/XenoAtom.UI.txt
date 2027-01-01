@@ -2874,6 +2874,11 @@ sealed class Rule : Control
 enum SceneDepth { None, Depth, DepthAndStencil }
 
 abstract class SceneEngine
+  protected void Load<T>(Func<CancellationToken, T> work, Action<T> loaded)
+  protected void Load<T>(Func<CancellationToken, Task<T>> work, Action<T> loaded)
+  protected bool Post(Action action)
+  protected void Redraw()
+  protected virtual void Release()
 
 abstract class SceneEngine<TState> : SceneEngine
   protected SceneEngine()
@@ -3007,7 +3012,6 @@ class Slider : RangeControl
   [Bindable] ThemeColor Color { get; set; }
   [Bindable] bool IsVertical { get; set; }
   double GetPlace(double value)
-  protected override void VisitProperties(PropertyVisitor visitor)
 
 sealed class Sparkline : Control
   Sparkline()
@@ -3164,10 +3168,8 @@ class TextBox : TextField
   TextBox()
   [Bindable] TextInputKind InputKind { get; set; }
   [Bindable] [DefaultValue("")] string Text { get; set; }
-  protected override void Describe(ref Semantics semantics)
   static TextBox<T> For<T>() where T : struct, IParsable<T>, IFormattable
   TextBox Validate(Func<string, string?> check)
-  protected override void VisitProperties(PropertyVisitor visitor)
 
 sealed class TextBox<T> : ValueField<T>
   TextBox(TextParser<T> parse, Func<T, string> format, T value)
@@ -3859,6 +3861,8 @@ sealed class SceneDrawing // only the library creates one
   TimeSpan Time { get; }
   void Fail(Exception exception)
   TEngine? FindEngine<TEngine>() where TEngine : class
+  void Postpone()
+  void Present()
   void Show(ImageSource image)
   void Use(SceneSurface surface)
 
@@ -3868,13 +3872,16 @@ abstract class SceneSurface
   SceneEngine Engine { get; }
   protected virtual bool IsLost { get; }
   protected long LastFrame { get; }
+  protected void AbandonFrame()
   protected void BeginFrame()
   protected virtual Bitmap? Capture()
   void DisposeLater(IDisposable resource)
+  protected virtual bool HasFailed(long frame)
   protected abstract bool IsCompleted(long frame)
   protected virtual bool IsLoss(Exception exception)
   void Release()
   protected abstract void ReleaseTargets()
+  protected void Report(Exception exception)
   protected abstract void Wait()
   void WhenCompleted(Action action)
 

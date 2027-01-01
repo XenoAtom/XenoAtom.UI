@@ -94,13 +94,13 @@ internal sealed class SceneBoard(WindowLoop windows) : SceneHost
             }
         }
 
-        if (result == PresentResult.Shown)
+        if (result is PresentResult.Shown or PresentResult.Hidden)
         {
             foreach (var drawing in _all)
             {
                 if (ReferenceEquals(drawing.View, view))
                 {
-                    drawing.IsInFrame = drawing.SeenFrame == FrameNumber;
+                    drawing.IsInFrame = result == PresentResult.Shown && drawing.SeenFrame == FrameNumber;
                 }
             }
         }

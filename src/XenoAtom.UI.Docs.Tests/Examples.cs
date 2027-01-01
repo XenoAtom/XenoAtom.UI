@@ -42,6 +42,15 @@ static class Cubes
     public static Pomme.Metal.MTLRenderPipelineStateProtocol CreatePipeline(Pomme.Metal.MTLDeviceProtocol device, Pomme.Metal.MTLPixelFormat color, Pomme.Metal.MTLPixelFormat depth, int samples) => default;
 }
 
+// only for: src/XenoAtom.UI.Metal/MetalSceneFeed.cs
+readonly record struct Camera(double Turn, double Zoom);
+sealed class RenderThread
+{
+    public Pomme.Metal.MTLTextureProtocol CreateTexture(Size32 size) => default;
+    public void Draw(Camera camera, Pomme.Metal.MTLTextureProtocol texture, Action finished) { }
+    public void Stop() { }
+}
+
 // only for: src/XenoAtom.UI.Sdl/Desktop.cs
 sealed class NotesView : Component { public void Open(FileList files) { } protected override Visual Build() => "Notes"; }
 
@@ -74,6 +83,15 @@ TestApplication app = null!;
 // only for: src/XenoAtom.UI.Vulkan/VulkanSceneEngine.cs
 readonly record struct Camera(double Turn, double Zoom);
 static class Cubes { public static XenoAtom.Graphics.Pipeline CreatePipeline(XenoAtom.Graphics.GraphicsDevice device, XenoAtom.Graphics.OutputDescription output) => null!; }
+
+// only for: src/XenoAtom.UI.Vulkan/VulkanSceneFeed.cs
+readonly record struct Camera(double Turn, double Zoom);
+sealed class RenderThread
+{
+    public XenoAtom.Graphics.TextureImportDescription Share(Size32 size) => default;
+    public void Draw(Camera camera, XenoAtom.UI.Vulkan.VulkanSceneImage image, Action finished) { }
+    public void Stop() { }
+}
 
 // only for: src/XenoAtom.UI/Application.cs
 NotesView notes = null!;

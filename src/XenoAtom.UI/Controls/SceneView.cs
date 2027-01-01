@@ -112,7 +112,7 @@ public abstract partial class SceneView : Control
     {
         if (place is { Width: > 0, Height: > 0 })
         {
-            context.Scene(GetRequest(Math.Max(0, radius)), place);
+            context.Scene(GetRequest(radius > 0 ? radius : 0), place);
         }
     }
 
@@ -145,14 +145,18 @@ public abstract partial class SceneView : Control
             throw new ArgumentException("A view needs an engine.", nameof(engines));
         }
 
+        for (var i = 0; i < engines.Length; i++)
+        {
+            ArgumentNullException.ThrowIfNull(engines[i], nameof(engines));
+            if (engines[i].Owner is not null || Array.IndexOf(engines, engines[i]) != i)
+            {
+                throw new ArgumentException($"{engines[i].GetType().Name} belongs to another view, or stands here twice. Each view needs an engine of its own.", nameof(engines));
+            }
+        }
+
+        // Only now, because an engine whose view was never made can be used for another one.
         foreach (var engine in engines)
         {
-            ArgumentNullException.ThrowIfNull(engine, nameof(engines));
-            if (engine.Owner is not null)
-            {
-                throw new ArgumentException($"{engine.GetType().Name} belongs to another view already. Each view needs an engine of its own.", nameof(engines));
-            }
-
             engine.Owner = this;
         }
 

@@ -25,6 +25,7 @@ public sealed class SceneDrawing
 
     private readonly Lock _lock = new();
     private readonly Action _redraw;
+    private readonly Action _present;
 
     // Nothing of the application while the view is in no window. The last scenes of a window can still have this object then.
     private SceneView? _view;
@@ -38,6 +39,7 @@ public sealed class SceneDrawing
     private long _version = -1;
     private bool _isRetiring;
     private bool _isAwaited;
+    private bool _isPostponed;
     private bool _wasRunning;
     private TimeSpan _lastTime;
     private TimeSpan _shownTime;
@@ -46,13 +48,18 @@ public sealed class SceneDrawing
     private volatile bool _hasFailed;
     private volatile bool _isNotSupported;
     private volatile WritableBitmap? _readable;
+    private long _readableVersion;
     private List<Reading>? _readings;
 
-    internal SceneDrawing() => _redraw = () =>
+    internal SceneDrawing()
     {
-        NeedsFrame = true;
-        View?.DrawEngine();
-    };
+        _present = () => View?.DrawEngine();
+        _redraw = () =>
+        {
+            NeedsFrame = true;
+            _present();
+        };
+    }
 
     /// <summary>Gets how many pixels the image has to have.</summary>
     public Size32 Size { get; private set; }
@@ -71,9 +78,6 @@ public sealed class SceneDrawing
 
     /// <summary>Gets what draws the engine, or <see langword="null"/> while nobody has taken it.</summary>
     public SceneSurface? Surface { get; private set; }
-
-    /// <summary>Gets the image that a tool can read, or <see langword="null"/>. Any thread can ask.</summary>
-    internal ImageSource? Snapshot => _readable?.Snapshot();
 
     /// <summary>Gets or sets the window that shows the view.</summary>
     internal WindowView? View { get; set; }
@@ -133,9 +137,23 @@ public sealed class SceneDrawing
     {
         ArgumentNullException.ThrowIfNull(image);
         _slot?.SetContent(image);
-        (NeedsFrame, _shownTime) = (false, Time);
+        if (!_isPostponed)
+        {
+            (NeedsFrame, _shownTime) = (false, Time);
+        }
+
+        _isPostponed = false;
         Tell(SceneStatus.Shown, null);
     }
+
+    /// <summary>
+    /// Says that the engine has begun an image, and that <see cref="Show"/> comes with a later frame. Until then the last image stays. <see cref="NeedsFrame"/> is off after it, and on again as soon as the
+    /// image that was begun is not the right one any more.
+    /// </summary>
+    public void Postpone() => (_isPostponed, NeedsFrame, _shownTime) = (true, false, Time);
+
+    /// <summary>Lets the window draw a frame, because an image has come that was <see cref="Postpone">postponed</see>. Any thread can call it.</summary>
+    public void Present() => _board?.Windows.Post(_present);
 
     /// <summary>Says that the code of an engine has thrown. The view says it in its place, and the engine is released.</summary>
     /// <param name="exception">What it has thrown.</param>
@@ -176,6 +194,10 @@ public sealed class SceneDrawing
 
     /// <summary>Lets the window thread look after what has waited for another one.</summary>
     internal void Wake() => _board?.Wake();
+
+    /// <summary>Gets the image that a tool can read at once, or <see langword="null"/>. Any thread can ask.</summary>
+    /// <param name="version">The state that it has to show, or a later one.</param>
+    internal ImageSource? GetSnapshot(long version) => Volatile.Read(ref _readableVersion) >= version ? _readable?.Snapshot() : null;
 
     /// <summary>Gets a slot into which the image comes that belongs to a picture, for a tool on the UI thread.</summary>
     /// <param name="request">What the picture says.</param>
@@ -232,7 +254,7 @@ public sealed class SceneDrawing
 
         if (request.Attempt != _attempt)
         {
-            (_attempt, _hasFailed) = (request.Attempt, false);
+            (_attempt, _hasFailed, _status) = (request.Attempt, false, SceneStatus.Waiting);
         }
 
         if (_hasFailed || _isNotSupported)
@@ -242,10 +264,11 @@ public sealed class SceneDrawing
 
         if (_slot?.Size != size)
         {
-            // Another picture can still have the old one, whose texture goes soon.
+            // Another picture can still have the old one, whose texture goes soon. The last image fills the new place until the next one is there.
+            var (last, slot) = (_slot?.GetContent(out _), new ImageSlot(size));
+            slot.SetContent(last);
             Empty();
-            _slot = new ImageSlot(size);
-            NeedsFrame = true;
+            (_slot, NeedsFrame) = (slot, true);
         }
 
         var resolution = request.ResolutionScale;
@@ -261,7 +284,8 @@ public sealed class SceneDrawing
             }
         }
 
-        if (request.IsRunning && _wasRunning && time > _lastTime)
+        // Nobody has seen it meanwhile when the last frame did not have it.
+        if (request.IsRunning && _wasRunning && IsInFrame && time > _lastTime)
         {
             var step = time - _lastTime;
             Time += step < s_longestStep ? step : s_longestStep;
@@ -331,14 +355,14 @@ public sealed class SceneDrawing
         {
             var reading = _readings[i];
             var isGone = _isRetiring || _hasFailed || _isNotSupported || reading.Visit <= _closedVisit;
-            if (!isGone && (NeedsFrame || reading.Visit != _visit || reading.Version > _version) && Environment.TickCount64 < reading.End)
+            if (!isGone && (NeedsFrame || _isPostponed || reading.Visit != _visit || reading.Version > _version) && Environment.TickCount64 < reading.End)
             {
                 continue;
             }
 
             try
             {
-                reading.Slot.SetContent(isGone ? null : Snapshot ?? Surface?.Capture());
+                reading.Slot.SetContent(isGone ? null : _readable?.Snapshot() ?? Surface?.Capture());
             }
             catch (Exception) when (Surface is not null)
             {
@@ -361,7 +385,8 @@ public sealed class SceneDrawing
 
         if (!_isRetiring)
         {
-            return Surface?.RunCompleted() == true;
+            // What has waited can have failed. Then the engine is released without another frame.
+            return Surface?.RunCompleted() == true || _isRetiring;
         }
 
         if (Surface?.TryRelease() == false)
@@ -369,12 +394,18 @@ public sealed class SceneDrawing
             return true;
         }
 
+        var view = View;
         _isRetiring = false;
         if (IsClosed)
         {
             Empty();
-            _slot = null;
-            _board!.Remove(this);
+            (_slot, View, IsInFrame) = (null, null, false);
+            if (_readings is not { Count: > 0 })
+            {
+                // Otherwise a tool waits for a view that no frame has had yet.
+                _board!.Remove(this);
+            }
+
             lock (_lock)
             {
                 if (_connectedVisit <= _closedVisit)
@@ -387,7 +418,7 @@ public sealed class SceneDrawing
         if (_isAwaited)
         {
             _isAwaited = false;
-            View?.DrawEngine();
+            view?.DrawEngine();
         }
 
         return false;
@@ -397,11 +428,15 @@ public sealed class SceneDrawing
     internal void OnReleased()
     {
         Empty();
-        (Surface, NeedsFrame) = (null, true);
+        (Surface, NeedsFrame, _isPostponed) = (null, true, false);
     }
 
     /// <summary>Sets what a tool reads.</summary>
-    internal void SetReadable(WritableBitmap? image) => _readable = image;
+    internal void SetReadable(WritableBitmap image)
+    {
+        _readable = image;
+        Volatile.Write(ref _readableVersion, _version);
+    }
 
     /// <summary>Lets an engine draw that draws into memory.</summary>
     /// <returns>Whether nothing went wrong.</returns>

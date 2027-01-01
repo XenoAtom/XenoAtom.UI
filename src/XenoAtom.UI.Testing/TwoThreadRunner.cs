@@ -98,7 +98,11 @@ internal sealed class TwoThreadRunner : ITestRunner
 
     public void WaitForWork(TimeSpan timeout)
     {
-        if (_ui.WaitForSignal(timeout))
+        // Tests that run in parallel can hold all threads of the pool, and wait here for work that needs one. For a thread that waits for a task, the pool begins another one at once.
+        var isSignaled = Thread.CurrentThread.IsThreadPoolThread
+            ? Task.Factory.StartNew(() => _ui.WaitForSignal(timeout), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default).GetAwaiter().GetResult()
+            : _ui.WaitForSignal(timeout);
+        if (isSignaled)
         {
             _ui.SignalWork();
         }

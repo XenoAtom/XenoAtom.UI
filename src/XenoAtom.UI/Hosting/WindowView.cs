@@ -1180,6 +1180,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
         // The driver can send another event while it shows the frame.
         _isDrawing = true;
+        SceneHost? openScenes = null;
         try
         {
             var scene = Scenes.Front;
@@ -1205,6 +1206,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             var isMoving = MoveTo(scene, frameTime);
             var scenes = windows.Scenes;
             scenes?.BeginFrame(this, _clock.Time);
+            openScenes = scenes;
             scene.Collector = scenes;
             scene.DrawTo(_frame);
             scene.Collector = null;
@@ -1245,6 +1247,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
                 Parts = GetParts(scene),
                 Scenes = scenes is null ? default : scenes.Frame,
             });
+            openScenes = null;
             scenes?.EndFrame(this, result);
             if (frames?.EndFrame(result) == true && result == PresentResult.Shown)
             {
@@ -1297,6 +1300,8 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
         finally
         {
+            // An exception costs this window, and the scenes of the others go on.
+            openScenes?.EndFrame(this, PresentResult.Again);
             _isDrawing = false;
             HandleWaiting();
         }

@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Diagnostics;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Input;
@@ -264,6 +265,47 @@ public sealed class TestingActionTests
         var message = Assert.ThrowsExactly<TestFailedException>(() => app.WaitUntil(() => app.Exists(Role.Dialog), TimeSpan.FromMilliseconds(20))).Message;
         Assert.Contains("app.Exists(Role.Dialog)", message);
         Assert.Contains("Text \"3\"", message);
+    }
+
+    [TestMethod]
+    [DoNotParallelize]
+    public void WaitUntil_GivesItsThreadToTheWorkThatItWaitsFor()
+    {
+        if (Environment.ProcessorCount < 4)
+        {
+            Assert.Inconclusive("With so few processors, the pool begins another thread only after a while in any case.");
+        }
+
+        // More tests than the pool has threads, and each waits for work that needs another one. Without help, the pool begins one after half a second. Something else can use the computer too.
+        var times = new List<double>();
+        do
+        {
+            ThreadPool.GetMinThreads(out var least, out _);
+            var count = Math.Max(least, ThreadPool.ThreadCount) + 1;
+            using var barrier = new Barrier(count);
+            var tests = Enumerable.Range(0, count).Select(i => Task.Run(() =>
+            {
+                var isDone = new State<bool>(false);
+                using var app = TestApplication.Show(new TextBlock(() => isDone.Value ? "Done" : "Works"));
+                var dispatcher = app.Application.Dispatcher;
+                barrier.SignalAndWait();
+                var start = Stopwatch.GetTimestamp();
+                _ = Task.Run(() => dispatcher.Post(() => isDone.Value = true));
+                app.WaitUntil(() => app.Exists(Role.Text, "Done"));
+                return Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            })).ToArray();
+
+            // To wait for a task here would help the pool too.
+            while (!tests.All(static test => test.IsCompleted))
+            {
+                Thread.Sleep(5);
+            }
+
+            times.Add(tests.Max(static test => test.Result));
+        }
+        while (times[^1] > 250 && times.Count < 5);
+
+        Assert.IsLessThan(250, times[^1], $"The tests waited {string.Join(", ", times.Select(static time => $"{time:0}"))} ms.");
     }
 
     [TestMethod]
