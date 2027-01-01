@@ -1993,7 +1993,9 @@ sealed class DataGrid<T, TKey> : ItemsView<T, TKey> where TKey : notnull
   [Bindable] ItemSelection<TKey> Expanded { get; set; }
   [Bindable] TreeFilterMode FilterMode { get; set; }
   [Bindable] int FrozenColumns { get; set; }
+  [Bindable] int FrozenColumnsAtEnd { get; set; }
   [Bindable] bool IsEditing { get; }
+  [Bindable] Func<T, ThemeColor?>? RowFill { get; set; }
   [Bindable] bool ShowsFilters { get; set; }
   BindableList<DataGridSort> Sorts { get; }
   [Bindable] bool SortsItems { get; set; }
@@ -2016,6 +2018,12 @@ sealed class DataGrid<T, TKey> : ItemsView<T, TKey> where TKey : notnull
   Task<bool> RevealAsync(IReadOnlyList<TKey> path)
   Task<bool> RevealAtAsync(IReadOnlyList<TreeStep<TKey>> path)
 
+abstract class DataGridCellEditor<T>
+  protected DataGridCellEditor(Visual visual)
+  virtual string? Error { get; }
+  Visual Visual { get; }
+  abstract void Write(T item)
+
 abstract class DataGridCells : CellStrip
   bool IsFrozen { get; }
   DataGridRow Row { get; }
@@ -2036,8 +2044,12 @@ abstract class DataGridColumn
 abstract class DataGridColumn<T> : DataGridColumn
   protected DataGridColumn(string name)
   Comparison<T>? Order { get; init; }
+  protected virtual bool CanEdit(T item)
+  protected virtual bool CanToggle(T item)
+  protected virtual DataGridCellEditor<T> CreateEditor(T item)
   protected abstract string GetText(T item)
   protected abstract void Show(T item, in CellWriter cell)
+  protected virtual void Toggle(T item)
 
 sealed class DataGridHeader : Control // only the library creates one
   void ArrangeTitles(ArrangeContext context)
@@ -2045,6 +2057,8 @@ sealed class DataGridHeader : Control // only the library creates one
   SizeHints MeasureTitles(MeasureContext context)
 
 sealed class DataGridRow : ItemRow // only the library creates one
+  ThemeColor? Fill { get; }
+  DataGridCells? FrozenAtEndPart { get; }
   DataGridCells? FrozenPart { get; }
   bool HasChildren { get; }
   bool IsExpanded { get; }
@@ -2686,6 +2700,9 @@ readonly record struct MeterPart(string Name, double Value, ThemeColor Color)
   MeterPart(string name, double value)
 
 readonly record struct MeterPeak(double Value, TimeSpan Until)
+
+sealed class MixedColumn<T> : DataGridColumn<T>
+  MixedColumn(string name, Func<T, DataGridColumn<T>?> choose)
 
 sealed class NavigationList<T> : ItemsView<T, T> where T : notnull
   NavigationList(Source<T> value, BindableList<T> places)
@@ -3455,6 +3472,7 @@ sealed class VStack : Panel
   [Bindable] double Spacing { get; set; }
 
 abstract class ValueColumn<T, TValue> : DataGridColumn<T>
+  Func<T, bool>? CanWrite { get; init; }
   Func<TValue, string?>? Validate { get; init; }
   Action<T, TValue>? Write { get; init; }
 

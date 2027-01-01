@@ -4147,6 +4147,10 @@
         "text": "How many of the first columns stay while the others are scrolled to the side."
       },
       {
+        "name": "FrozenColumnsAtEnd",
+        "text": "How many of the last columns stay at the end while the others are scrolled to the side, such as one with a sum."
+      },
+      {
         "name": "ShowsFilters",
         "text": "Whether there is a field below each title in which the user filters the column."
       },
@@ -4175,12 +4179,8 @@
         "text": "What the <code>ItemsView.ItemFilter</code> does in a tree."
       },
       {
-        "name": "Selection",
-        "text": "Which items are selected."
-      },
-      {
-        "name": "ItemText",
-        "text": "What gets the text by which somebody finds an item with the first letters of it."
+        "name": "RowFill",
+        "text": "What gets the ground of a row, such as <code>ThemeColor.FaultSoft</code> for an item that needs somebody, or <code>null</code> for all without one."
       },
       {
         "name": "SelectionMode",
@@ -4268,6 +4268,10 @@
         "text": "How many of the first columns stay while the others are scrolled to the side."
       },
       {
+        "name": "FrozenColumnsAtEnd",
+        "text": "How many of the last columns stay at the end while the others are scrolled to the side, such as one with a sum."
+      },
+      {
         "name": "ShowsFilters",
         "text": "Whether there is a field below each title in which the user filters the column."
       },
@@ -4296,20 +4300,16 @@
         "text": "What the <code>ItemsView.ItemFilter</code> does in a tree."
       },
       {
+        "name": "RowFill",
+        "text": "What gets the ground of a row, such as <code>ThemeColor.FaultSoft</code> for an item that needs somebody, or <code>null</code> for all without one."
+      },
+      {
         "name": "Selection",
         "text": "Which items are selected."
       },
       {
         "name": "ItemText",
         "text": "What gets the text by which somebody finds an item with the first letters of it."
-      },
-      {
-        "name": "ItemFilter",
-        "text": "What says whether the list shows an item, or <code>null</code> for all."
-      },
-      {
-        "name": "ItemOrder",
-        "text": "What compares two items for the order of the rows, or <code>null</code> for the order of the items."
       }
     ],
     "hasMoreProperties": true,
