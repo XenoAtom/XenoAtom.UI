@@ -318,44 +318,43 @@ public partial class Window
     }
 
     /// <summary>Does what a key does that nobody has used.</summary>
-    private void NavigateWith(in InputEvent input)
+    /// <returns><see langword="true"/> when the key caused navigation or dismissed a layer.</returns>
+    private bool NavigateWith(in InputEvent input)
     {
         switch (input.Key)
         {
             case Key.Tab when input.Modifiers is KeyModifiers.None or KeyModifiers.Shift:
-                MoveFocus(isBackwards: input.Modifiers == KeyModifiers.Shift);
-                break;
+                return MoveFocus(isBackwards: input.Modifiers == KeyModifiers.Shift);
             case Key.F6 when input.Modifiers is KeyModifiers.None or KeyModifiers.Shift:
-                MovePane(isBackwards: input.Modifiers == KeyModifiers.Shift);
-                break;
+                return MovePane(isBackwards: input.Modifiers == KeyModifiers.Shift);
             case Key.Menu when input.Modifiers == KeyModifiers.None:
             case Key.F10 when input.Modifiers == KeyModifiers.Shift:
-                KeySource.RequestContext(position: null);
-                break;
+                return KeySource.RequestContext(position: null);
             case Key.Left or Key.Right or Key.Up or Key.Down or Key.Home or Key.End when input.Modifiers == KeyModifiers.None:
-                MoveInGroup(input.Key);
-                break;
+                return MoveInGroup(input.Key);
             case Key.Escape when input.Modifiers == KeyModifiers.None:
                 if (FindDismissed() is { } layer)
                 {
                     layer.Close();
+                    return true;
                 }
-                else if (_focused is { IsTextTarget: true, PlaceParent: { } parent } field)
+
+                if (_focused is { IsTextTarget: true, PlaceParent: { } parent } field)
                 {
                     // Tab goes on after the field, and Shift+Tab goes back into it.
                     _focusPlace = (parent, parent.UntrackedChildren.IndexOf(field) + 1);
                     SetFocus(null);
+                    return true;
                 }
 
-                break;
+                return false;
             default:
-                Inner?.Navigate(input);
-                break;
+                return Inner?.Navigate(input) == true;
         }
     }
 
     /// <summary>Gives the keyboard to the next stop in the order of the tree. After the last one comes the first one.</summary>
-    private void MoveFocus(bool isBackwards)
+    private bool MoveFocus(bool isBackwards)
     {
         var root = GetFocusRoot();
         var (visual, isStart) = (root, true);
@@ -393,7 +392,7 @@ public partial class Window
                 }
 
                 stop.ScrollIntoView();
-                return;
+                return true;
             }
 
             isStart = false;
@@ -406,6 +405,8 @@ public partial class Window
 
             visual = next;
         }
+
+        return false;
     }
 
     /// <summary>Finds the control in a scope to which the keyboard comes back, or the first one.</summary>
@@ -452,11 +453,11 @@ public partial class Window
     }
 
     /// <summary>Goes to the next control of a group in the direction of an arrow, as the user sees it. After the last one of a line comes the first one.</summary>
-    private void MoveInGroup(Key key)
+    private bool MoveInGroup(Key key)
     {
         if (_focused is not { IsTextTarget: false } focused)
         {
-            return;
+            return false;
         }
 
         var group = focused;
@@ -467,7 +468,7 @@ public partial class Window
 
         if (group is null)
         {
-            return;
+            return false;
         }
 
         var from = GetBounds(focused);
@@ -495,7 +496,10 @@ public partial class Window
         {
             SetFocus(best);
             best.ScrollIntoView();
+            return true;
         }
+
+        return false;
 
         static RectF64 GetBounds(Visual visual) => new(visual.GetPositionInWindow(), visual.Bind.Size.Peek());
 
@@ -532,7 +536,7 @@ public partial class Window
     }
 
     /// <summary>Goes to the next pane of the window, and of what lies above it, such as a message.</summary>
-    private void MovePane(bool isBackwards)
+    private bool MovePane(bool isBackwards)
     {
         Visual? current = null;
         for (var visual = KeySource; visual is not null && current is null; visual = visual.PlaceParent)
@@ -555,14 +559,17 @@ public partial class Window
         var pane = isBackwards ? before ?? last : after ?? first;
         if (pane is null && current is not null && GetLayer(current) is { IsPassive: true } passive && passive.GiveKeyboardBack())
         {
-            return;
+            return true;
         }
 
         if (pane is not null && FindIn(pane) is { } target)
         {
             SetFocus(target);
             target.ScrollIntoView();
+            return true;
         }
+
+        return false;
 
         void Search(Visual root)
         {

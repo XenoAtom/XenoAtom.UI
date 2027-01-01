@@ -268,7 +268,7 @@ public partial class Window
     }
 
     /// <summary>Handles what the window of a layer tells.</summary>
-    internal void HandlePopup(Layer layer, in UIMessage message)
+    internal bool HandlePopup(Layer layer, in UIMessage message)
     {
         switch (message.Kind)
         {
@@ -279,8 +279,7 @@ public partial class Window
 
                 // Where nothing in the popup takes the pointer, the layer does, as in the window.
                 var target = message.Input.Target == 0 ? GetNumber(layer) : message.Input.Target;
-                HandleInput(message.View, message.Input with { Position = new PointF64(place.Left + position.X, place.Top + position.Y), Target = target });
-                break;
+                return HandleInput(message.View, message.Input with { Position = new PointF64(place.Left + position.X, place.Top + position.Y), Target = target });
             case UIMessageKind.Drag:
                 var origin = layer.WindowPlace ?? default;
                 HandleDrag(message.Input with { Position = new PointF64(origin.Left + message.Input.Position.X, origin.Top + message.Input.Position.Y) }, message.Dropped);
@@ -302,6 +301,8 @@ public partial class Window
                 layer.Close(CloseReason.Dismissed);
                 break;
         }
+
+        return false;
     }
 
     /// <summary>Opens and changes the windows of the layers, after the layout.</summary>

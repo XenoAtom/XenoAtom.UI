@@ -47,10 +47,10 @@ public partial class Window
     }
 
     /// <summary>Gets whether the application draws the title and the edges, and the window system can leave them to it.</summary>
-    internal bool HasOwnFrame => _place is not null ? FrameKind != WindowFrameKind.None : FrameKind == WindowFrameKind.Content && ((Application?.Features ?? 0) & PlatformFeatures.WindowParts) != 0;
+    internal bool HasOwnFrame => NativeParent is null && (_place is not null ? FrameKind != WindowFrameKind.None : FrameKind == WindowFrameKind.Content && ((Application?.Features ?? 0) & PlatformFeatures.WindowParts) != 0);
 
     /// <summary>Gets whether the system draws the title of this window.</summary>
-    internal bool HasSystemTitle => _place is null && (FrameKind == WindowFrameKind.System || (FrameKind == WindowFrameKind.Content && !HasOwnFrame));
+    internal bool HasSystemTitle => NativeParent is null && _place is null && (FrameKind == WindowFrameKind.System || (FrameKind == WindowFrameKind.Content && !HasOwnFrame));
 
     /// <summary>Gets whether the user can put the window away. One that belongs to another one goes with it.</summary>
     internal bool CanMinimize => _owner is null && !IsTool;

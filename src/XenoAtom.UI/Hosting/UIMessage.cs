@@ -23,6 +23,9 @@ internal readonly record struct UIMessage(WindowView View, UIMessageKind Kind)
     /// <summary>Gets the number of an input in its window, or 0.</summary>
     public long InputNumber { get; init; }
 
+    /// <summary>Gets whether the window thread waits synchronously for whether this input was used.</summary>
+    public bool IsSyncInput { get; init; }
+
     public WindowState State { get; init; }
 
     public CloseReason CloseReason { get; init; }

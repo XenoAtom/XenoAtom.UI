@@ -397,3 +397,26 @@ A model of the loop of Windows (`ResizeTests`) has a layout of 2 ms and a drawin
 #### What a platform tells
 
 A frame with `WantsShown` is always handed over. `FrameShown` tells when it was on the display, on a platform with the feature `FrameShown`. The windows of SDL do not have the feature, because not each driver knows it. Where one does, they call `FrameShown` all the same, for the [numbers of the frames](diagnostics.md).
+
+### Embedded windows and a loop of your own
+
+A host such as an audio plug-in (VST3) owns the event loop of the main thread and gives each editor a parent handle (`HWND`, `NSView`, X11 window or `wl_surface`). `ApplicationRunner` runs on that thread without blocking it:
+
+```csharp
+using var runner = new ApplicationRunner(CreatePlatform());
+var editor = new Window("Gain")
+{
+    NativeParent = new NativeWindow(NativeWindowKind.Windows, 1),
+    Width = 400,
+    Height = 240,
+    Content = new Plate("Gain"),
+};
+runner.Application.Show(editor);
+runner.Turn();
+```
+
+- **Lifetime and thread:** an `ApplicationRunner` started without a first window stays alive when all windows close, so the host can open and close editor views on one shared `Application` and GPU device, and ends with `Application.Shutdown` or `Dispose`. While the runner is alive, its reactive `Dispatcher` and synchronization context own the calling thread; dispose it to restore the previous context and culture.
+- **Embedding:** `Window.NativeParent` passes the parent handle to the platform in `WindowRequest.Parent` (with `NativeWindowKind.MacOSView` for an `NSView`). An embedded window has `WindowFrameKind.None` and no title bar of its own, and cannot also have an `Owner` or be shown in a `WindowArea`. `Desktop` (SDL) does not embed windows and throws a `NotSupportedException`.
+- **Waking the host:** changing a reactive value or opening a window between turns calls `IWindowPlatform.Wake`, so the host can schedule the next `Turn` on its own loop. Same-thread wakes inside `Turn` are coalesced and only fire when `HasWork` is still `true` at the end, and a recursive `Turn` from `Wait`, a synchronous input handler, or a native callback during window work returns without re-entering.
+- **Host keyboard and wheel:** `IWindowSink.HandleInput` delivers an event synchronously and returns whether something in the window used or claimed it, so unused keys (such as Space for a DAW's transport) pass back to the host without double-handling. In two-thread mode a timed-out query is skipped before dispatch when it returns `false`, or conservatively claimed as `true` if dispatch already started.
+- **Hit testing:** `Window.HitTest` finds the topmost visual at a point in units (including interactive popups and inner windows, excluding blocked modal targets), for host queries such as VST3 `IParameterFinder`. In single-thread mode it queries the last shown scene; in two-thread mode it queries the last arranged layout on the UI thread.

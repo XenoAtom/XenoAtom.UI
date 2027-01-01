@@ -183,6 +183,8 @@ public abstract partial class TextField : Control, IHasError, ICanBeEmpty, ISele
     /// <inheritdoc/>
     protected internal override bool IsTextTarget => true;
 
+    internal override bool CanAcceptText => CanEdit;
+
     /// <inheritdoc/>
     /// <remarks>A finger selects.</remarks>
     protected internal override DragDirections TouchDrag => DragDirections.Horizontal;

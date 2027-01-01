@@ -19,6 +19,8 @@ internal sealed class WindowLoop(IWindowPlatform platform, ApplicationInfo info)
     private readonly List<(WindowView View, Action Tell)> _awaited = [];
     private List<Action> _posted = [];
     private List<Action> _running = [];
+    private volatile bool _hasPosted;
+    private volatile int _singleThreadTurnThreadId;
     private bool _isResponding = true;
     private bool _isStarted;
     private volatile bool _isDone;
@@ -44,6 +46,48 @@ internal sealed class WindowLoop(IWindowPlatform platform, ApplicationInfo info)
 
     /// <summary>Gets or sets the UI thread's work, when it is done on the window thread too.</summary>
     public UILoop? SingleThreadLoop { get; set; }
+
+    /// <summary>Gets whether the calling thread is currently running a single-threaded turn.</summary>
+    public bool IsInSingleThreadTurn => _singleThreadTurnThreadId != 0 && _singleThreadTurnThreadId == Environment.CurrentManagedThreadId;
+
+    /// <summary>Wakes the platform, unless the calling thread is in the middle of a single-threaded turn that will check for remaining work at its end.</summary>
+    public void WakePlatform()
+    {
+        if (!IsInSingleThreadTurn)
+        {
+            platform.Wake();
+        }
+    }
+
+    /// <summary>Runs one single-threaded turn: window work, UI work, and window work again, waking the platform only if more work remains.</summary>
+    /// <returns>Whether more work remains for the next turn.</returns>
+    public bool RunSingleThreadTurn()
+    {
+        if (IsInSingleThreadTurn || SingleThreadLoop!.IsInTurn)
+        {
+            return false;
+        }
+
+        _singleThreadTurnThreadId = Environment.CurrentManagedThreadId;
+        try
+        {
+            Turn();
+            SingleThreadLoop.Turn();
+            Turn();
+        }
+        finally
+        {
+            _singleThreadTurnThreadId = 0;
+        }
+
+        var hasWork = SingleThreadLoop.HasWork() || HasWork();
+        if (hasWork)
+        {
+            platform.Wake();
+        }
+
+        return hasWork;
+    }
 
     /// <summary>Gets or sets the window that keeps a move of the pointer until its next frame, or <see langword="null"/>. Whatever else the user does comes after this move.</summary>
     public WindowView? Holder { get; set; }
@@ -88,9 +132,10 @@ internal sealed class WindowLoop(IWindowPlatform platform, ApplicationInfo info)
         lock (_lock)
         {
             _posted.Add(action);
+            _hasPosted = true;
         }
 
-        platform.Wake();
+        WakePlatform();
     }
 
     /// <summary>Makes <see cref="Run"/> return. Any thread can call it.</summary>
@@ -140,6 +185,11 @@ internal sealed class WindowLoop(IWindowPlatform platform, ApplicationInfo info)
     /// <summary>Gets whether a window has to be drawn although nothing happens.</summary>
     public bool HasWork()
     {
+        if (_hasPosted)
+        {
+            return true;
+        }
+
         foreach (var view in _views)
         {
             if (view.NeedsFrame)
@@ -274,15 +324,13 @@ internal sealed class WindowLoop(IWindowPlatform platform, ApplicationInfo info)
 
     bool IPlatformSink.Turn()
     {
-        Turn();
-        if (SingleThreadLoop is not { } loop)
+        if (SingleThreadLoop is not null)
         {
-            return HasWork();
+            return RunSingleThreadTurn();
         }
 
-        loop.Turn();
         Turn();
-        return loop.HasWork() || HasWork();
+        return HasWork();
     }
 
     private void CheckResponding()
@@ -301,6 +349,7 @@ internal sealed class WindowLoop(IWindowPlatform platform, ApplicationInfo info)
     {
         lock (_lock)
         {
+            _hasPosted = false;
             if (_posted.Count == 0)
             {
                 return;

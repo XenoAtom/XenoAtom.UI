@@ -147,6 +147,8 @@ public abstract partial class DocumentEditor : Control, ISelectsText
     /// <inheritdoc/>
     protected internal override bool IsTextTarget => true;
 
+    internal override bool CanAcceptText => CanEditNow;
+
     /// <summary>Gets a caret.</summary>
     /// <param name="index">Its place among the others, in the order of the text.</param>
     /// <returns>The caret with its selection.</returns>

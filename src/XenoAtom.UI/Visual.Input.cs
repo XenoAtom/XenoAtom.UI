@@ -105,6 +105,9 @@ public partial class Visual
     /// </summary>
     protected internal virtual bool IsTextTarget => false;
 
+    /// <summary>Gets whether this visual currently accepts typed text characters (for example, <see langword="false"/> for a read-only text field).</summary>
+    internal virtual bool CanAcceptText => IsTextTarget;
+
     /// <summary>Says where a text goes that the user writes. The visual with the keyboard is asked after each frame.</summary>
     /// <returns>The place in the window and what the text is, or <see langword="null"/> when this visual takes no text now.</returns>
     /// <remarks>By default a visual takes no text, and the system shows no keyboard and no input method for it.</remarks>

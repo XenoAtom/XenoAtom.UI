@@ -34,6 +34,24 @@ public interface IWindowSink
     void Input(in InputEvent input);
 
     /// <summary>
+    /// Gives an event of the pointer or a key to the window and returns whether something in it has used it, for a host that passes unused events on to itself,
+    /// such as a plug-in view.
+    /// </summary>
+    /// <param name="input">What it was. A key that writes something while the window takes no text has it in <see cref="InputEvent.MissedCharacter"/>, and no <see cref="TextInput"/> follows.</param>
+    /// <returns>
+    /// <see langword="true"/> when something in the window has used or claimed the event; <see langword="false"/> when the host can safely use it without double-handling.
+    /// </returns>
+    /// <remarks>
+    /// In single-thread mode (<see cref="ApplicationRunner"/>), an unhandled exception from application code propagates unless <see cref="Application.Failed"/> handles it (in which case
+    /// the event is conservatively reported as handled). The default implementation falls back to <see cref="Input"/> and returns <see langword="false"/> for test doubles that do not implement it.
+    /// </remarks>
+    bool HandleInput(in InputEvent input)
+    {
+        Input(input);
+        return false;
+    }
+
+    /// <summary>
     /// The user drags something from another application over the window. It comes with <see cref="PlatformFeatures.DragAndDrop"/>, for a window with <see cref="WindowRequest.TakesDrops"/>.
     /// </summary>
     /// <param name="input">
