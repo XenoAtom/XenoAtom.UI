@@ -10,45 +10,25 @@ using XenoAtom.UI.Hosting;
 namespace XenoAtom.UI.Metal;
 
 /// <summary>The textures of an engine with Metal, and the commands of its frames.</summary>
-internal sealed class MetalSceneSurface : GpuSceneSurface
+internal sealed class MetalSceneSurface : MetalEngineSurface
 {
     private const MTLPixelFormat ColorFormat = MTLPixelFormat.MTLPixelFormatBGRA8Unorm_sRGB;
 
-    // macOS stops commands that run for some seconds. So this is the end of a device that answers nothing any more.
-    private static readonly TimeSpan s_patience = TimeSpan.FromSeconds(10);
-
     private readonly IMetalSceneEngine _engine;
-    private readonly MTLCommandBufferHandler _handler;
-    private readonly Lock _lock = new();
-    private readonly ManualResetEventSlim _isIdle = new(true);
-    private long _committed;
-    private long _completed;
-    private long _committedFrame;
     private SceneTargetOptions? _options;
     private MTLPixelFormat _depthFormat;
     private int _samples;
-    private int _failureCount;
     private bool _isCreated;
-    private bool _isLost;
     private Textures? _textures;
 
     // Only while the engine draws
     private MTLCommandBufferProtocol _commands;
     private MTLRenderCommandEncoderProtocol _encoder;
 
-    public MetalSceneSurface(MetalGraphics graphics, SceneDrawing drawing, SceneEngine engine) : base(graphics, drawing, engine)
-    {
-        _engine = (IMetalSceneEngine)engine;
-        _failureCount = graphics.Frames.FailureCount;
-        _handler = new MTLCommandBufferHandler(_ => OnCompleted());
-        graphics.Scenes.Add(this);
-    }
-
-    /// <summary>Gets whether the view needs a new image, also because the GPU could not draw the last one. It tells that only later.</summary>
-    public override bool NeedsImage => Drawing.NeedsFrame || _failureCount != Graphics.Frames.FailureCount;
+    public MetalSceneSurface(MetalGraphics graphics, SceneDrawing drawing, SceneEngine engine) : base(graphics, drawing, engine) => _engine = (IMetalSceneEngine)engine;
 
     /// <inheritdoc/>
-    protected override bool IsLost => _isLost;
+    public override bool NeedsImage => Drawing.NeedsFrame || HasLostImage;
 
     /// <inheritdoc/>
     public override void Draw()
@@ -102,7 +82,7 @@ internal sealed class MetalSceneSurface : GpuSceneSurface
             _engine.Create(new MetalSceneDevice(renderer.CommandQueue, renderer.Device, ColorFormat, _depthFormat, stencil, _samples));
         }
 
-        _failureCount = Graphics.Frames.FailureCount;
+        ResetFailures();
         _commands = MetalGraphics.CreateCommands(renderer);
         try
         {
@@ -114,16 +94,7 @@ internal sealed class MetalSceneSurface : GpuSceneSurface
             }
 
             EndPass();
-            Graphics.Frames.Watch(_commands);
-            _commands.AddCompletedHandler(_handler);
-            lock (_lock)
-            {
-                _committed++;
-                _committedFrame = LastFrame;
-                _isIdle.Reset();
-            }
-
-            _commands.Commit();
+            Commit(_commands);
         }
         finally
         {
@@ -160,83 +131,20 @@ internal sealed class MetalSceneSurface : GpuSceneSurface
         return options;
     }
 
-    // On a thread of Metal. The commands of a queue complete in their order, also those that have failed.
-    private void OnCompleted()
-    {
-        lock (_lock)
-        {
-            if (++_completed == _committed)
-            {
-                _isIdle.Set();
-            }
-        }
-    }
-
     /// <inheritdoc/>
-    protected override bool IsCompleted(long frame)
-    {
-        lock (_lock)
-        {
-            return _completed == _committed || _committedFrame - (_committed - _completed) >= frame;
-        }
-    }
-
-    /// <inheritdoc/>
-    protected override void Wait() => _isLost = !_isIdle.Wait(s_patience) || Graphics.Frames.IsBroken;
-
-    /// <inheritdoc/>
-    protected override bool IsLoss(Exception exception) => exception is MetalDeviceLostException;
-
-    /// <inheritdoc/>
-    protected override unsafe Bitmap? Capture()
-    {
-        if (_textures is not { } textures)
-        {
-            return null;
-        }
-
-        using var pool = new AutoreleasePool();
-        var renderer = Graphics.Renderer;
-        var (width, height) = (textures.Size.Width, textures.Size.Height);
-        var pixels = renderer.Device.NewBufferWithLengthOptions((nuint)(width * height * 4), MTLResourceOptions.MTLResourceStorageModeShared);
-        if (pixels.Handle == 0)
-        {
-            return null;
-        }
-
-        try
-        {
-            var commands = MetalGraphics.CreateCommands(renderer);
-            var copy = commands.BlitCommandEncoder();
-            copy.CopyFromTextureSourceSliceSourceLevelSourceOriginSourceSizeToBufferDestinationOffsetDestinationBytesPerRowDestinationBytesPerImage(
-                textures.Color, 0, 0, default, new MTLSize { width = (nuint)width, height = (nuint)height, depth = 1 }, pixels, 0, (nuint)width * 4, (nuint)(width * height * 4));
-            copy.AsMTLCommandEncoderProtocol.EndEncoding();
-            commands.Commit();
-            commands.WaitUntilCompleted();
-            return new Bitmap(textures.Size, BitmapFormat.Bgra8Srgb, textures.Image.Alpha, new ReadOnlySpan<byte>(pixels.Contents(), width * height * 4));
-        }
-        finally
-        {
-            objc_release(pixels);
-        }
-    }
+    protected override Bitmap? Capture() => _textures is { } textures ? Capture(textures.Color, ColorFormat, textures.Size, textures.Image.Alpha) : null;
 
     /// <inheritdoc/>
     protected override void ReleaseTargets()
     {
-        Graphics.Scenes.Remove(this);
-        _handler.Dispose();
         _textures?.Dispose();
         _textures = null;
+        base.ReleaseTargets();
     }
 
     /// <summary>What an image of one size needs.</summary>
     private sealed class Textures : IDisposable
     {
-        // What a renderer without this device draws, such as the one for the picture of a tool.
-        private static readonly Bitmap s_gray = new(new Size32(1, 1), BitmapFormat.Rgba8Srgb, BitmapAlpha.Opaque, [0x80, 0x80, 0x80, 0xFF]);
-        private static readonly Bitmap s_nothing = new(new Size32(1, 1), BitmapFormat.Rgba8Srgb, BitmapAlpha.Straight, new byte[4]);
-
         private readonly MTLTextureProtocol _color;
         private readonly MTLTextureProtocol _samples;
         private readonly MTLTextureProtocol _depth;
@@ -274,11 +182,7 @@ internal sealed class MetalSceneSurface : GpuSceneSurface
                     }
                 }
 
-                Image = new TextureImage(_color, isOpaque ? BitmapAlpha.Opaque : BitmapAlpha.PremultipliedLinear)
-                {
-                    UsesExplicitInvalidation = true,
-                    Fallback = isOpaque ? s_gray : s_nothing,
-                };
+                Image = CreateImage(_color, isOpaque);
             }
             catch
             {
@@ -332,18 +236,10 @@ internal sealed class MetalSceneSurface : GpuSceneSurface
         public void Dispose()
         {
             Image?.Dispose();
-            Release(_pass.Handle);
-            Release(_color.Handle);
-            Release(_samples.Handle);
-            Release(_depth.Handle);
-
-            static void Release(nint handle)
-            {
-                if (handle != 0)
-                {
-                    objc_release(new ObjCObject(handle));
-                }
-            }
+            ReleaseObject(_pass.Handle);
+            ReleaseObject(_color.Handle);
+            ReleaseObject(_samples.Handle);
+            ReleaseObject(_depth.Handle);
         }
     }
 }

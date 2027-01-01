@@ -3529,6 +3529,8 @@ sealed class SceneDrawing // only the library creates one
   TimeSpan Time { get; }
   void Fail(Exception exception)
   TEngine? FindEngine<TEngine>() where TEngine : class
+  void Postpone()
+  void Present()
   void Show(ImageSource image)
   void Use(SceneSurface surface)
 

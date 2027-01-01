@@ -259,7 +259,35 @@ public sealed partial class VulkanTests
 
     /// <summary>The layers of Vulkan look at what the engine and the window do together: a resize, a release and a frame after the other.</summary>
     [TestMethod]
-    public void TheValidationOfVulkan_FindsNothing()
+    public void TheValidationOfVulkan_FindsNothing() => RunWithLayers(static screen =>
+    {
+        var engine = new Square();
+        RunThroughChanges(engine, screen, static () => { });
+        Assert.IsGreaterThan(30, engine.Count);
+        Assert.IsGreaterThan(1, engine.Released);
+    });
+
+    /// <summary>Shows a view in another size and with another state in each frame, and takes it away now and then.</summary>
+    private static void RunThroughChanges(SceneEngine<(int, int, int)> engine, Screen screen, Action finish)
+    {
+        var isShown = new State<bool>(true);
+        var view = new SceneView<(int, int, int)>(engine) { State = s_sceneRed, Width = 100, Height = 100, IsRunning = true };
+        using var app = TestApplication.Show(new VStack(new ComputedVisual(() => isShown.Value ? view : new TextBlock("Gone"))), screen.Options);
+        for (var i = 0; i < 40; i++)
+        {
+            app.Advance(TimeSpan.FromSeconds(1) / 60);
+            finish();
+            app.Run(() =>
+            {
+                view.Width = 100 + (i % 7);
+                view.State = i % 2 == 0 ? s_sceneGreen : s_sceneRed;
+                isShown.Value = i % 10 != 9;
+            });
+        }
+    }
+
+    /// <summary>Runs something with a device that the layers of Vulkan look at, and fails when they say something.</summary>
+    private static void RunWithLayers(Action<Screen> run)
     {
         var messages = new ConcurrentQueue<string>();
         GraphicsManager manager;
@@ -285,25 +313,7 @@ public sealed partial class VulkanTests
 
             using var device = manager.GetBestAdapter().CreateDevice(new GraphicsDeviceOptions());
             using var screen = new Screen(new VulkanGraphics(device));
-            var engine = new Square();
-            var isShown = new State<bool>(true);
-            var view = new SceneView<(int, int, int)>(engine) { State = s_sceneRed, Width = 100, Height = 100, IsRunning = true };
-            using (var app = TestApplication.Show(new VStack(new ComputedVisual(() => isShown.Value ? view : new TextBlock("Gone"))), screen.Options))
-            {
-                for (var i = 0; i < 40; i++)
-                {
-                    app.Advance(TimeSpan.FromSeconds(1) / 60);
-                    app.Run(() =>
-                    {
-                        view.Width = 100 + (i % 7);
-                        view.State = i % 2 == 0 ? s_sceneGreen : s_sceneRed;
-                        isShown.Value = i % 10 != 9;
-                    });
-                }
-
-                Assert.IsGreaterThan(30, engine.Count);
-                Assert.IsGreaterThan(1, engine.Released);
-            }
+            run(screen);
         }
 
         Assert.IsTrue(messages.IsEmpty, string.Join("\n", messages));

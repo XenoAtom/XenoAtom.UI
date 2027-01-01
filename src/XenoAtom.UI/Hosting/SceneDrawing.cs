@@ -25,6 +25,7 @@ public sealed class SceneDrawing
 
     private readonly Lock _lock = new();
     private readonly Action _redraw;
+    private readonly Action _present;
 
     // Nothing of the application while the view is in no window. The last scenes of a window can still have this object then.
     private SceneView? _view;
@@ -38,6 +39,7 @@ public sealed class SceneDrawing
     private long _version = -1;
     private bool _isRetiring;
     private bool _isAwaited;
+    private bool _isPostponed;
     private bool _wasRunning;
     private TimeSpan _lastTime;
     private TimeSpan _shownTime;
@@ -48,11 +50,15 @@ public sealed class SceneDrawing
     private volatile WritableBitmap? _readable;
     private List<Reading>? _readings;
 
-    internal SceneDrawing() => _redraw = () =>
+    internal SceneDrawing()
     {
-        NeedsFrame = true;
-        View?.DrawEngine();
-    };
+        _present = () => View?.DrawEngine();
+        _redraw = () =>
+        {
+            NeedsFrame = true;
+            _present();
+        };
+    }
 
     /// <summary>Gets how many pixels the image has to have.</summary>
     public Size32 Size { get; private set; }
@@ -133,9 +139,23 @@ public sealed class SceneDrawing
     {
         ArgumentNullException.ThrowIfNull(image);
         _slot?.SetContent(image);
-        (NeedsFrame, _shownTime) = (false, Time);
+        if (!_isPostponed)
+        {
+            (NeedsFrame, _shownTime) = (false, Time);
+        }
+
+        _isPostponed = false;
         Tell(SceneStatus.Shown, null);
     }
+
+    /// <summary>
+    /// Says that the engine has begun an image, and that <see cref="Show"/> comes with a later frame. Until then the last image stays. <see cref="NeedsFrame"/> is off after it, and on again as soon as the
+    /// image that was begun is not the right one any more.
+    /// </summary>
+    public void Postpone() => (_isPostponed, NeedsFrame, _shownTime) = (true, false, Time);
+
+    /// <summary>Lets the window draw a frame, because an image has come that was <see cref="Postpone">postponed</see>. Any thread can call it.</summary>
+    public void Present() => _board?.Windows.Post(_present);
 
     /// <summary>Says that the code of an engine has thrown. The view says it in its place, and the engine is released.</summary>
     /// <param name="exception">What it has thrown.</param>
@@ -331,7 +351,7 @@ public sealed class SceneDrawing
         {
             var reading = _readings[i];
             var isGone = _isRetiring || _hasFailed || _isNotSupported || reading.Visit <= _closedVisit;
-            if (!isGone && (NeedsFrame || reading.Visit != _visit || reading.Version > _version) && Environment.TickCount64 < reading.End)
+            if (!isGone && (NeedsFrame || _isPostponed || reading.Visit != _visit || reading.Version > _version) && Environment.TickCount64 < reading.End)
             {
                 continue;
             }
@@ -397,7 +417,7 @@ public sealed class SceneDrawing
     internal void OnReleased()
     {
         Empty();
-        (Surface, NeedsFrame) = (null, true);
+        (Surface, NeedsFrame, _isPostponed) = (null, true, false);
     }
 
     /// <summary>Sets what a tool reads.</summary>

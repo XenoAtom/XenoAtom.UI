@@ -1,0 +1,152 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using XenoAtom.Graphics;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Vulkan;
+
+namespace XenoAtom.UI.Sdl.Tests;
+
+/// <summary>An engine with a device of its own, whose textures a window shows that Vulkan draws.</summary>
+public sealed partial class VulkanTests
+{
+    [TestMethod]
+    public void AFeed_ShowsWhatIsFinished()
+    {
+        using var screen = new Screen();
+        using var feed = new PlayedFeed();
+        FeedChecks.ShowsWhatIsFinished(feed, screen.Options, screen.Read, () => screen.FrameCount);
+    }
+
+    [TestMethod]
+    public void AFeed_FollowsTheSize()
+    {
+        using var screen = new Screen();
+        using var feed = new PlayedFeed();
+        FeedChecks.FollowsTheSize(feed, screen.Options, screen.Read);
+    }
+
+    [TestMethod]
+    public void AFeedThatNeverFinishes_StopsNobody()
+    {
+        using var screen = new Screen();
+        using var feed = new PlayedFeed();
+        FeedChecks.ALostImage_StopsNobody(feed, screen.Options);
+    }
+
+    [TestMethod]
+    public void AnErrorInTheThreadOfAFeed_CostsItsView()
+    {
+        using var screen = new Screen();
+        using var feed = new PlayedFeed();
+        FeedChecks.AnErrorOfItsThread_CostsTheView(feed, screen.Options, screen.Read);
+    }
+
+    [TestMethod]
+    public void AToolGetsTheImageOfAFeed()
+    {
+        using var screen = new Screen();
+        using var feed = new PlayedFeed();
+        FeedChecks.AToolGetsTheImage(feed, screen.Options);
+    }
+
+    [TestMethod]
+    [DoNotParallelize]
+    public void AFeedThatRuns_AllocatesNothing()
+    {
+        using var screen = new Screen();
+        using var feed = new PlayedFeed();
+        FeedChecks.WhileItRuns_NothingIsAllocated(feed, screen.Options, () => screen.Allocated);
+    }
+
+    [TestMethod]
+    public void TheValidationOfVulkan_FindsNothingInAFeed() => RunWithLayers(static screen =>
+    {
+        using var feed = new PlayedFeed();
+        RunThroughChanges(feed.Engine, screen, () =>
+        {
+            if (feed.IsBegun)
+            {
+                feed.Finish();
+            }
+        });
+        Assert.IsGreaterThan(20, feed.Asked);
+        Assert.AreEqual(feed.Images.Created, feed.Images.Released);
+    });
+
+    private sealed class PlayedFeed : VulkanSceneFeed<(int Red, int Green, int Blue), VulkanSceneImage>, IPlayedFeed, IDisposable
+    {
+        private readonly OtherVulkan _other = new();
+        private int _asked;
+        private int _images;
+        private int _releasedImages;
+        private int _created;
+        private int _released;
+        private Image? _begun;
+
+        public SceneEngine<(int, int, int)> Engine => this;
+
+        public int Asked => _asked;
+
+        public ((int, int, int) Color, Size32 Size) Last { get; private set; }
+
+        public (int Created, int Released) Images => (_images, _releasedImages);
+
+        public (int Created, int Released) Lives => (_created, _released);
+
+        public bool IsBegun { get; private set; }
+
+        public bool IsQuick { get; set; }
+
+        public void Break(Exception exception) => Fail(exception);
+
+        public bool Finish()
+        {
+            var image = _begun!;
+            IsBegun = false;
+            if (Lives.Created > Lives.Released)
+            {
+                _other.Fill(image.Theirs.Texture, image.Theirs.Framebuffer, Last.Color);
+            }
+
+            return EndRender(image);
+        }
+
+        public void Dispose() => _other.Dispose();
+
+        protected override void Create(GraphicsDevice device) => _created++;
+
+        protected override VulkanSceneImage CreateImage(Size32 size)
+        {
+            _images++;
+            return new Image(this, _other.CreateTexture(size), size);
+        }
+
+        protected override void BeginRender(VulkanSceneImage image)
+        {
+            _asked++;
+            (_begun, Last, IsBegun) = ((Image)image, (State, image.Size), true);
+            if (IsQuick)
+            {
+                Finish();
+            }
+        }
+
+        protected override void Release() => _released++;
+
+        private sealed class Image(PlayedFeed feed, (Texture Texture, Framebuffer Framebuffer, nint Handle, TextureImportDescription Memory) theirs, Size32 size)
+            : VulkanSceneImage(OtherVulkan.Describe(size), theirs.Memory)
+        {
+            public (Texture Texture, Framebuffer Framebuffer, nint Handle, TextureImportDescription Memory) Theirs => theirs;
+
+            protected override void Release()
+            {
+                feed._releasedImages++;
+                theirs.Framebuffer.Dispose();
+                theirs.Texture.Dispose();
+                feed._other.Close(theirs.Handle);
+            }
+        }
+    }
+}
