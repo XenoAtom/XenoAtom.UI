@@ -3,9 +3,12 @@
 // See license.txt file in the project root for full license information.
 
 using Gallery.Code;
+using Tint.Grammars;
+using Tint.Themes;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Text;
+using XenoAtom.UI.Tint;
 
 namespace Gallery.Samples;
 
@@ -30,6 +33,15 @@ internal static class CodeEditorSample
         Console.WriteLine($"{count} samples");
         """;
 
+    // The Gallery lets you change the colorizer without replacing the editor or losing your edits.
+    public static (string Name, ITextColorizer? Colorizer)[] Colorizers { get; } =
+    [
+        ("Fast", CSharpColorizer.Default),
+        ("Tint", new TintColorizer(TintGrammars.CSharp)),
+        ("Dark+", new TintColorizer(TintGrammars.CSharp, TintThemes.DarkPlus)),
+        ("Light+", new TintColorizer(TintGrammars.CSharp, TintThemes.LightPlus)),
+    ];
+
     public static Visual Create()
     {
         var script = new TextDocument(Code);
@@ -37,7 +49,7 @@ internal static class CodeEditorSample
         {
             Name = "Script",
             Height = 300,
-            Colorizer = CSharpColorizer.Default,
+            Colorizer = Colorizers[0].Colorizer,
             LineComment = "//",
             FoldFinder = IndentFoldFinder.Default,
             Completer = new ScriptCompleter(),
