@@ -56,8 +56,20 @@ internal sealed partial class RowDrag<T, TKey>
         /// <summary>Gets whether somebody drags an item around the one of a row.</summary>
         public abstract bool IsInLifted(int index, List<int> lifted);
 
-        /// <summary>Gets whether the edges of a row are for a place beside it.</summary>
-        public abstract bool HasBetween(DropEvent e, DragData? data);
+        /// <inheritdoc cref="RowDrag{T, TKey}.HasBetween"/>
+        public abstract bool HasBetween(DropEvent e, DragData? data, int index, bool isBelow);
+
+        /// <summary>Counts the rows that are not in the item of another one of them.</summary>
+        public int CountApart(List<int> rows)
+        {
+            var count = 0;
+            for (var i = 0; i < rows.Count; i++)
+            {
+                count += IsInLifted(rows[i], rows) ? 0 : 1;
+            }
+
+            return count;
+        }
     }
 
     /// <param name="Parent">The row of the item in which it is, or -1.</param>
@@ -78,6 +90,8 @@ internal sealed partial class RowDrag<T, TKey>
         public Func<T, TreePlace<T>, bool>? CanMoveTo { get; set; }
 
         public List<DropTarget> Targets { get; } = [];
+
+        public int Current => List.CurrentIndex;
 
         /// <inheritdoc/>
         /// <remarks>While the tree shows only some items, or in another order, a place between two of them says nothing.</remarks>
@@ -108,8 +122,13 @@ internal sealed partial class RowDrag<T, TKey>
         }
 
         /// <inheritdoc/>
-        public override bool HasBetween(DropEvent e, DragData? data)
+        public override bool HasBetween(DropEvent e, DragData? data, int index, bool isBelow)
         {
+            if (!HasPlacesIn(tree.GetParent(index), out _) && !(isBelow && HasPlacesIn(index, out _)))
+            {
+                return false;
+            }
+
             if (owner.IsOwn(data) && CanMove && WouldMove(e))
             {
                 return true;
@@ -131,9 +150,8 @@ internal sealed partial class RowDrag<T, TKey>
 
         /// <summary>Finds the place of a drop, and shows it.</summary>
         /// <param name="e">The drop.</param>
-        /// <param name="isBeside">Whether a paste goes after the current item, and not into it.</param>
         /// <returns>The place, or <see langword="null"/>.</returns>
-        public Spot? Find(DropEvent e, bool isBeside = false)
+        public Spot? Find(DropEvent e)
         {
             var index = owner.Find(e, out var depth, out _);
             if (index < 0)
@@ -141,7 +159,7 @@ internal sealed partial class RowDrag<T, TKey>
                 return null;
             }
 
-            var found = index >= List.RowCount ? GetEnd() : e.IsPaste ? FindPaste(index, isBeside) : FindAt(index, depth, e.GetPosition(List.Rows).X);
+            var found = index >= List.RowCount ? GetEnd() : e.IsPaste ? FindPaste(index) : FindAt(index, depth, e.GetPosition(List.Rows).X);
             if (found is { } spot)
             {
                 e.Mark = owner.ToMark(e, GetMark(spot));
@@ -154,8 +172,8 @@ internal sealed partial class RowDrag<T, TKey>
         private Spot? GetEnd() => HasPlacesIn(-1, out var count) ? new Spot(-1, count, 0, List.RowCount) : null;
 
         /// <summary>A paste goes into the current item, when others can be in it, and otherwise after it.</summary>
-        private Spot? FindPaste(int index, bool isBeside)
-            => !isBeside && GetItemsIn(index) is { IsNone: false } items ? GetInside(index, items) : GetAfter(index, tree.GetEnd(index));
+        private Spot? FindPaste(int index)
+            => GetItemsIn(index) is { IsNone: false } items ? GetInside(index, items) : GetAfter(index, tree.GetEnd(index));
 
         private Spot? FindAt(int index, double depth, double x)
         {
@@ -363,7 +381,7 @@ internal sealed partial class RowDrag<T, TKey>
 
         public override void Over(DropEvent e, DragData? data, object? content)
         {
-            if (!WouldMove(e) || Find(e, owner.FindAgain((Dragged)content!)) is null)
+            if (!WouldMove(e) || Find(e, (Dragged)content!, owner.FindAgain((Dragged)content!)) is null)
             {
                 e.Effect = DropEffect.None;
             }
@@ -376,7 +394,7 @@ internal sealed partial class RowDrag<T, TKey>
         public override void Drop(DropEvent e, DragData data, object content)
         {
             var rows = owner.List.FindRows(((Dragged)content).Keys);
-            var spot = places.CanMove ? Find(e, rows) : null;
+            var spot = places.CanMove ? Find(e, (Dragged)content, rows) : null;
 
             // Nobody else has taken it, so the source of the drag has nothing to do.
             e.Effect = DropEffect.None;
@@ -386,15 +404,16 @@ internal sealed partial class RowDrag<T, TKey>
             }
         }
 
-        private Spot? Find(DropEvent e, List<int> rows)
+        private Spot? Find(DropEvent e, Dragged dragged, List<int> rows)
         {
-            if (places.Find(e) is { } spot && places.CanGo(rows, spot))
+            // One that is in a closed item now, or has gone, is not found. Somebody who moves several items means all of them.
+            if (places.CountApart(rows) != dragged.Apart)
             {
-                return spot;
+                return null;
             }
 
-            // What was cut is mostly the current item still, and nothing goes into itself.
-            return e.IsPaste && places.Find(e, isBeside: true) is { } beside && places.CanGo(rows, beside) ? beside : null;
+            // What was cut is mostly the current item still. Nothing goes into itself or beside itself, and it stays cut.
+            return places.Find(e) is { } spot && places.CanGo(rows, spot) && !(e.IsPaste && places.IsIn(places.Current, rows)) ? spot : null;
         }
     }
 

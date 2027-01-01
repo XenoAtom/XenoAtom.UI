@@ -21,7 +21,8 @@ public readonly record struct TreePlace<T>
     public T? Parent { get; }
 
     /// <summary>
-    /// Gets before which item of the list it is, counted from 0. The end of the list has the number of its items. As long as nobody has read what is in the <see cref="Parent"/>, it is 0.
+    /// Gets before which item of the list it is, counted from 0. The end of the list has the number of its items. It counts all items, also those that the user moves. As long as nobody
+    /// has read what is in the <see cref="Parent"/>, it is 0.
     /// </summary>
     public int Index { get; }
 }

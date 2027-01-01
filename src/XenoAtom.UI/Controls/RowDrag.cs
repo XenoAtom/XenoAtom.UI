@@ -213,7 +213,7 @@ internal sealed partial class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDra
         var data = _create is null ? new DragData(this) { Allowed = DropEffect.Move } : _create(items);
         if (data is not null)
         {
-            data.Rows = new Dragged(this, [.. items.Select(list.GetKey)], list.GetKey(index));
+            data.Rows = new Dragged(this, [.. items.Select(list.GetKey)], list.GetKey(index)) { Apart = _tree?.CountApart(rows) ?? items.Length };
             data.DefaultText = (items.Length == 1 ? list.GetText(index) : null)
                 ?? UIText.FillCount(UIStrings.Of(list).GetItemCount(items.Length), items.Length);
         }
@@ -358,30 +358,13 @@ internal sealed partial class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDra
         }
     }
 
-    /// <summary>Finds the rows that somebody drags, and keeps them for the next move.</summary>
+    /// <summary>Gets the rows that somebody drags. It is asked for each move, and they are only looked for after a change of the list.</summary>
     private List<int> FindAgain(Dragged rows)
     {
-        if (ReferenceEquals(rows, _lifted))
-        {
-            return IsRight(_places, rows.Keys) ? _places! : _places = list.FindRows(rows.Keys);
-        }
+        list.UpdateNow();
 
         // Nobody holds what was cut.
-        return list.FindRows(rows.Keys);
-    }
-
-    /// <summary>Gets whether rows are still where they were found. It is asked for each move, so it makes no list.</summary>
-    private bool IsRight(List<int>? places, TKey[] keys)
-    {
-        for (var i = 0; i < keys.Length; i++)
-        {
-            if (places?.Count != keys.Length || list.GetKeyAt(places[i]) is not (true, { } key) || !EqualityComparer<TKey>.Default.Equals(key, keys[i]))
-            {
-                return false;
-            }
-        }
-
-        return true;
+        return ReferenceEquals(rows, _lifted) ? _places! : list.FindRows(rows.Keys);
     }
 
     /// <summary>Gets whether a drop onto a row is possible.</summary>
@@ -441,14 +424,18 @@ internal sealed partial class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDra
     }
 
     /// <summary>Gets whether a drop between two rows is possible, so that the edges of a row are for that.</summary>
-    private bool HasBetween(DropEvent e, DragData? data)
+    /// <param name="e">The drop.</param>
+    /// <param name="data">What somebody drags.</param>
+    /// <param name="index">The row.</param>
+    /// <param name="isBelow">Whether it is the lower edge.</param>
+    private bool HasBetween(DropEvent e, DragData? data, int index, bool isBelow)
     {
         if (IsOwn(data) && CanMove && WouldMove(e))
         {
             return true;
         }
 
-        if (_tree?.HasBetween(e, data) == true)
+        if (_tree?.HasBetween(e, data, index, isBelow) == true)
         {
             return true;
         }
@@ -477,6 +464,9 @@ internal sealed partial class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDra
         public RowDrag<T, TKey> Source => source;
 
         public TKey[] Keys => keys;
+
+        /// <summary>Gets how many of them are not in another one of them.</summary>
+        public int Apart { get; init; }
 
         public override Visual View => source.List;
 
@@ -602,7 +592,7 @@ internal sealed partial class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDra
         private int Find(DropEvent e, DragData? data)
         {
             var index = owner.Find(e, out var depth, out var isOn);
-            return isOn && owner.List.GetKeyAt(index).IsHere && !(depth is < .25 or > .75 && owner.HasBetween(e, data)) ? index : -1;
+            return isOn && owner.List.GetKeyAt(index).IsHere && !(depth is < .25 or > .75 && owner.HasBetween(e, data, index, depth > .5)) ? index : -1;
         }
     }
 

@@ -185,6 +185,115 @@ public sealed class TreeDragTests
     }
 
     [TestMethod]
+    public void Paste_GoesNowhere_WhenTheItemDoesNotTakeIt()
+    {
+        var items = Node.Parse(Start);
+        var tree = Create(items).CanMoveItems(static (_, place) => place.Parent?.Name != "f");
+        using var app = Show(tree);
+        Cut(app, tree, "b");
+        app.Run(() => tree.GoTo(FindRow(tree, "f")));
+        app.PressKey(Key.V, KeyModifiers.Control);
+        Assert.AreEqual(Start, Node.ToString(items), "Nobody has asked for the place beside it.");
+    }
+
+    [TestMethod]
+    public void Paste_MovesAllThatWasCut_OrNothing()
+    {
+        var items = Node.Parse(Start);
+        var tree = Create(items).CanMoveItems();
+        using var app = Show(tree);
+        Cut(app, tree, "e", "d", "e");
+        app.Run(() => tree.Expanded.Remove("c"));
+        app.Run(() => tree.GoTo(FindRow(tree, "f")));
+        app.PressKey(Key.V, KeyModifiers.Control);
+        Assert.AreEqual(Start, Node.ToString(items), "One of them is in a closed item.");
+        app.Run(() => tree.Expanded.Add("c"));
+        app.Run(() => tree.GoTo(FindRow(tree, "f")));
+        app.PressKey(Key.V, KeyModifiers.Control);
+        Assert.AreEqual("a[b c[]] f[d e]", Node.ToString(items));
+    }
+
+    [TestMethod]
+    public void TheArrowAndTheCheckBox_DragNothing()
+    {
+        var items = Node.Parse(Start);
+        var tree = Create(items).CanMoveItems();
+        tree.Checks = new TreeChecks<Node>(static _ => false, static (_, _) => { });
+        using var app = Show(tree);
+        var row = app.Find<TreeRow>(static row => row.Index == 0);
+        Drag(app, new PointF64(row.Bounds.Left + row.Visual.ArrowPlace.Center.X, row.Bounds.Center.Y), Place(tree, 5));
+        Assert.AreEqual(Start, Node.ToString(items));
+        app.Run(() => tree.Expanded.Add("a"));
+        var check = app.Find<TreeRow>(static row => row.Index == 1).Visual.CheckPart!;
+        var place = GetOrigin(check);
+        Drag(app, new PointF64(place.X + 8, place.Y + 14), Place(tree, 5));
+        Assert.AreEqual(Start, Node.ToString(items));
+    }
+
+    [TestMethod]
+    public void WhatWasCut_StaysCut_WhenNobodyTakesIt()
+    {
+        var items = Node.Parse(Start);
+        var tree = Create(items).CanMoveItems(static (_, place) => place.Parent?.Name != "c");
+        using var app = Show(tree);
+        Cut(app, tree, "b");
+        foreach (var place in (string[])["b", "c"])
+        {
+            app.Run(() => tree.GoTo(FindRow(tree, place)));
+            app.PressKey(Key.V, KeyModifiers.Control);
+            Assert.AreEqual(Start, Node.ToString(items));
+        }
+
+        app.Run(() => tree.GoTo(FindRow(tree, "f")));
+        app.PressKey(Key.V, KeyModifiers.Control);
+        Assert.AreEqual("a[c[d]] e f[b]", Node.ToString(items));
+    }
+
+    [TestMethod]
+    [DataRow(4.1)]
+    [DataRow(4.5)]
+    [DataRow(4.9)]
+    public void WhereNothingGoesBesideAnItem_ItTakesADropOnAllOfIt(double row)
+    {
+        var items = Node.Parse(Start);
+        var log = new List<string>();
+        var tree = Create(items);
+        tree.ItemOrder = static (x, y) => string.CompareOrdinal(x.Name, y.Name);
+        tree.DropOnItems<string>(static (e, _, _) => e.Effect = DropEffect.Copy, (_, item, text) => log.Add($"{text} on {item.Name}"));
+        tree.DropInTree<string>(static (e, _, _) => e.Effect = DropEffect.Copy, (_, place, text) => log.Add($"{text} in {place.Parent?.Name}"));
+        using var app = Show(tree);
+        Drop(app, Place(tree, row));
+        Assert.AreEqual("text on e", string.Join(' ', log));
+    }
+
+    [TestMethod]
+    [DoNotParallelize]
+    public void ADrag_AllocatesNothingMore_AfterOneOfItsItemsHasGone()
+    {
+        var items = Node.Parse("a b c d e f g h");
+        var tree = Create(items).CanMoveItems();
+        using var app = Show(tree);
+        app.Run(() => tree.Selection.Add(["b", "d"]));
+        Press(app, Place(tree, 1));
+        var step = 0;
+        Run();
+        var before = app.Allocations(Step);
+        app.Run(() => items.RemoveAt(3));
+        Run();
+        Assert.IsLessThanOrEqualTo(before, app.Allocations(Step));
+
+        void Run()
+        {
+            for (var i = 0; i < 20; i++)
+            {
+                Step();
+            }
+        }
+
+        void Step() => Move(app, Place(tree, ++step % 2 == 0 ? 2.8 : 4.8));
+    }
+
+    [TestMethod]
     public void WhileTheTreeIsSortedOrFiltered_NothingMoves()
     {
         var items = Node.Parse(Start);
@@ -308,6 +417,17 @@ public sealed class TreeDragTests
         };
         tree.Expanded.Add(["a", "c", "f"]);
         return tree;
+    }
+
+    private static void Cut(TestApplication app, TreeView<Node, string> tree, string key, params string[] others)
+    {
+        app.Run(() =>
+        {
+            tree.Focus();
+            tree.GoTo(FindRow(tree, key));
+            tree.Selection.Add(others);
+        });
+        app.PressKey(Key.X, KeyModifiers.Control);
     }
 
     private static int FindRow(TreeView<Node, string> tree, string key) => Enumerable.Range(0, tree.RowCount).Single(i => tree.GetItem(i).Name == key);

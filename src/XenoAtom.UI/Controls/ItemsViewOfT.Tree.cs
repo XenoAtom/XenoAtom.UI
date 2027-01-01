@@ -324,7 +324,9 @@ public abstract partial class ItemsView<T, TKey>
                 return false;
             }
 
+            // Nobody drags the item from its arrow.
             e.IsHandled = true;
+            _list.RowDrag?.Press(-1);
             if (e.Kind == PointerKind.Touch)
             {
                 _pressed = row;
