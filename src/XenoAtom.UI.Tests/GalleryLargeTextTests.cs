@@ -17,7 +17,7 @@ namespace XenoAtom.UI.Tests;
 public sealed class GalleryLargeTextTests
 {
     // High enough for each page, so only the sides cut something off.
-    private const double Height = 9000;
+    private const double Height = 11000;
 
     private static readonly double[] s_widths = [420, 1180, 2000];
 

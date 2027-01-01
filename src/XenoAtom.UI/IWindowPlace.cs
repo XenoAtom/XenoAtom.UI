@@ -59,7 +59,8 @@ internal interface IInnerWindows
     void OnPressed(Visual? found);
 
     /// <summary>Handles a key that nobody has used.</summary>
-    void Navigate(in InputEvent input);
+    /// <returns><see langword="true"/> when an inner window used the key.</returns>
+    bool Navigate(in InputEvent input);
 
     /// <summary>The window around them has got the keyboard of the system, or lost it.</summary>
     void UpdateStates();

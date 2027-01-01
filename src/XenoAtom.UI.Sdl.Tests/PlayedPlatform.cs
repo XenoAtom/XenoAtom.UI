@@ -119,19 +119,24 @@ internal sealed class PlayedPlatform : IWindowPlatform
 
     public IPlatformWindow Create(in WindowRequest request, IWindowSink sink)
     {
+        // An exception ends the application, and then its own is the one to show.
+        var hadFailed = _hasFailed;
+        _hasFailed = true;
         var window = new PlayedWindow(this, _inner.Create(request with { Owner = (request.Owner as PlayedWindow)?.Inner }, sink));
         _played.Add(window);
         Windows = SDL_GetWindows()!;
+        _hasFailed = hadFailed;
         return window;
     }
 
     public void Wait(bool mayBlock)
     {
         // An exception ends the application, and then its own is the one to show.
+        var hadFailed = _hasFailed;
         _hasFailed = true;
         Play(mayBlock);
         _inner.Wait(mayBlock);
-        _hasFailed = false;
+        _hasFailed = hadFailed;
     }
 
     private void Play(bool mayBlock)

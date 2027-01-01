@@ -95,6 +95,11 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
     public SdlWindow(SdlPlatform platform, in WindowRequest wanted, IWindowSink sink)
     {
+        if (wanted.Parent is not null)
+        {
+            throw new NotSupportedException("Desktop windows cannot be embedded in a native parent.");
+        }
+
         var request = Remember(platform, wanted, out var placement);
         _platform = platform;
         Sink = sink;

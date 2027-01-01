@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Scenes;
 using XenoAtom.UI.Testing;
 
@@ -255,6 +256,20 @@ public sealed class SdlTests
 
         var exception = Assert.ThrowsExactly<InvalidOperationException>(static () => Task.Run(static () => Application.Run(Desktop.Software, CreateCounter)).GetAwaiter().GetResult());
         Assert.Contains("main thread", exception.Message);
+    }
+
+    [TestMethod]
+    [Timeout(Timeout)]
+    public void EmbeddedWindow_IsRejectedByDesktop()
+    {
+        var exception = Assert.ThrowsExactly<NotSupportedException>(static () => PlayedPlatform.Run(
+            static () => new Window("Embedded")
+            {
+                NativeParent = new NativeWindow(NativeWindowKind.Windows, 0x1001),
+                Content = new TextBlock("Hello"),
+            },
+            static _ => []));
+        Assert.Contains("embedded", exception.Message);
     }
 
     /// <summary>Waits for something that the UI thread does, which does not have to wake the window thread.</summary>

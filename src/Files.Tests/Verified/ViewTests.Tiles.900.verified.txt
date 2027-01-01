@@ -30,6 +30,7 @@
     Button "Back"
     Button "Forward" (Disabled)
     Button "Up"
+    Text "19 items   512 MB   newest: Today 12:07"
     Navigation "Way"
       Link "Ada"
       Link "Pictures" (Selected)
@@ -57,7 +58,7 @@
         ListItem "Harbor at dusk.jpg 245 KB", 7 of 19
         ListItem "Fog in the forest.jpg 237 KB", 8 of 19
         ListItem "Northern light.jpg 243 KB", 9 of 19
-        ScrollBar = 35 in 0..1382
+        ScrollBar = 0 in 0..1341
     Group "Selected"
       ToggleButton "Show preview" = off
       Button "Copy" help "Copy"

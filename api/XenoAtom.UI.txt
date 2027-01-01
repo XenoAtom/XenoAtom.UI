@@ -1157,6 +1157,7 @@ sealed class Window : Visual
   [Bindable] bool IsMovedByContent { get; set; }
   bool IsTool { get; set; }
   bool IsTransparent { get; set; }
+  NativeWindow? NativeParent { get; set; }
   Window? Owner { get; set; }
   string? PlacementKey { get; set; }
   [Bindable] double Scale { get; }
@@ -1174,6 +1175,7 @@ sealed class Window : Visual
   void Close()
   IReadOnlyList<Command> GetCommands()
   UISnapshot GetSemanticTree()
+  Visual? HitTest(PointF64 position)
   void RequestClose()
   void Resize(SizeF64 size)
   SeenWatch WatchSeen()
@@ -3336,6 +3338,11 @@ readonly struct TreeItems<T> : IEquatable<TreeItems<T>>
   static implicit operator TreeItems<T>(PagedItems<T>? items)
   static bool operator !=(TreeItems<T> left, TreeItems<T> right)
 
+readonly record struct TreePlace<T>
+  [MemberNotNullWhen(true, "Parent")] bool HasParent { get; }
+  int Index { get; }
+  T? Parent { get; }
+
 sealed class TreeRename<T>
   TreeRename(Func<T, string?> getName, Action<T, string> setName)
   Func<T, string?> GetName { get; }
@@ -3386,7 +3393,10 @@ sealed class TreeView<T, TKey> : ItemsView<T, TKey> where TKey : notnull
   [Bindable] TreeRename<T>? Rename { get; set; }
   [Bindable] bool ShowsLines { get; set; }
   bool BeginRename()
+  TreeView<T, TKey> CanMoveItems()
+  TreeView<T, TKey> CanMoveItems(Func<T, TreePlace<T>, bool> canMove)
   TreeView<T, TKey> DragItems(Func<IReadOnlyList<T>, DragData?> create)
+  TreeView<T, TKey> DropInTree<TData>(Action<DropEvent, TreePlace<T>, TData?> over, Action<DropEvent, TreePlace<T>, TData> drop) where TData : class
   TreeView<T, TKey> DropOnItems<TData>(Action<DropEvent, T, TData?> over, Action<DropEvent, T, TData> drop) where TData : class
   void ExpandTo(int level)
   TreeView<T, TKey> Filter(Func<Func<T, bool>?> filter)
@@ -3683,8 +3693,11 @@ sealed record ApplicationInfo
   static TimeSpan GetTime(TimeProvider provider)
 
 sealed class ApplicationRunner : IDisposable
+  ApplicationRunner(IWindowPlatform platform)
+  ApplicationRunner(IWindowPlatform platform, ApplicationInfo info)
   ApplicationRunner(IWindowPlatform platform, ApplicationInfo info, Func<Window> create)
   ApplicationRunner(IWindowPlatform platform, Func<Window> create)
+  Application Application { get; }
   bool HasWork { get; }
   bool IsRunning { get; }
   void Dispose()
@@ -3813,6 +3826,7 @@ interface IWindowSink
   virtual void Failed(Exception exception)
   void FrameDue(in FrameTiming timing)
   void FrameShown(long frameId, in FrameTiming timing)
+  virtual bool HandleInput(in InputEvent input)
   void Input(in InputEvent input)
   virtual void MenuChosen(SystemMenuItem item)
   void Resized(in WindowMetrics metrics)
@@ -3821,7 +3835,7 @@ interface IWindowSink
 
 readonly record struct NativeWindow(NativeWindowKind Kind, nint Handle)
 
-enum NativeWindowKind { Other, Windows, MacOS, X11, Wayland }
+enum NativeWindowKind { Other, Windows, MacOS, X11, Wayland, MacOSView }
 
 [Flags] enum PlatformFeatures
   None
@@ -3957,6 +3971,7 @@ readonly record struct WindowRequest(string Title, SizeF64 Size)
   SizeF64 MaxSize { get; init; }
   SizeF64 MinSize { get; init; }
   IPlatformWindow? Owner { get; init; }
+  NativeWindow? Parent { get; init; }
   IPlatformWindow? PlacedIn { get; init; }
   PopupPlacement Placement { get; init; }
   bool SizeToContent { get; init; }

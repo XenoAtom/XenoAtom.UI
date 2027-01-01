@@ -41,6 +41,9 @@ public readonly struct TreeItems<T> : IEquatable<TreeItems<T>>
     /// <summary>Gets the list with all items, or <see langword="null"/> when they come in pages or there are none.</summary>
     internal BindableList<T>? List => _items as BindableList<T> ?? Lazy?.Items;
 
+    /// <summary>Gets the list of the app, which holds the items whether the item is open or not, or <see langword="null"/> when they are read from somewhere.</summary>
+    internal BindableList<T>? OwnList => _items as BindableList<T>;
+
     /// <summary>Gets whether there is something, or whether nobody knows yet. A run that asks hears of a change.</summary>
     internal bool HasAny => _items switch
     {

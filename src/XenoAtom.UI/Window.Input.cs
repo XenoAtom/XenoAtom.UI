@@ -16,7 +16,8 @@ public partial class Window
     private UnsafeList<(Key Key, PhysicalKey PhysicalKey)> _keysOfProgram = new();
 
     /// <summary>Handles an event of the window system, and tells the logs which event it is.</summary>
-    internal void HandleInput(WindowView view, in InputEvent input)
+    /// <returns><see langword="true"/> when something in the window used the event.</returns>
+    internal bool HandleInput(WindowView view, in InputEvent input)
     {
         // A handler can close this window.
         var application = Application!;
@@ -26,7 +27,7 @@ public partial class Window
             // The logs ask who gets the key, and leave it out when this is a secret. So the focus moves before they do, and not again after it.
             if (!SettleFocus())
             {
-                return;
+                return false;
             }
         }
 
@@ -35,9 +36,10 @@ public partial class Window
         Frames?.BeginInput(input.Kind, input.FirstTime ?? input.Time, input.Time);
         var actedAt = PersonActedAt;
         PersonActedAt = isFromProgram ? null : input.Time;
+        var isHandled = false;
         try
         {
-            Dispatch(view, isFromProgram == input.IsFromProgram ? input : input with { IsFromProgram = isFromProgram });
+            isHandled = Dispatch(view, isFromProgram == input.IsFromProgram ? input : input with { IsFromProgram = isFromProgram });
         }
         finally
         {
@@ -51,8 +53,13 @@ public partial class Window
         {
             // As the text that comes after a key. The key that has moved the keyboard itself writes nothing.
             var text = input.MissedCharacter.ToString();
-            HandleText(new TextInputEvent { Kind = TextInputEventKind.Commit, Text = text, Caret = text.Length, Time = input.Time, IsFromProgram = isFromProgram }, own.TextSession, writer);
+            if (HandleText(new TextInputEvent { Kind = TextInputEventKind.Commit, Text = text, Caret = text.Length, Time = input.Time, IsFromProgram = isFromProgram }, own.TextSession, writer))
+            {
+                isHandled = true;
+            }
         }
+
+        return isHandled;
     }
 
     /// <summary>Called for a key that no control, no handler and no command has used, also none of the application.</summary>
@@ -120,14 +127,15 @@ public partial class Window
     /// <summary>Handles an event of the window system.</summary>
     /// <param name="view">The window that tells it: this one, or the one of a popup.</param>
     /// <param name="input">The event, with a place in this window.</param>
-    internal void Dispatch(WindowView view, in InputEvent input)
+    /// <returns><see langword="true"/> when something in the window used the event.</returns>
+    internal bool Dispatch(WindowView view, in InputEvent input)
     {
         if (input.IsPointer)
         {
             if (input.Kind is InputEventKind.PointerLeft && !ReferenceEquals(view, _pointerView))
             {
                 // The pointer has gone into a popup, or back, and the other window says so later.
-                return;
+                return false;
             }
 
             _pointerView = view;
@@ -140,7 +148,7 @@ public partial class Window
                 UpdateCursor();
             }
 
-            return;
+            return true;
         }
 
         // It can have been hidden since the last frame. For a key, this was done before.
@@ -157,13 +165,13 @@ public partial class Window
                 modal.Activate();
             }
 
-            return;
+            return true;
         }
 
         if (_captured is not null && input.IsPointer && !_press.IsOf(input))
         {
             // Another finger does nothing while a visual has the first one.
-            return;
+            return true;
         }
 
         if (input is { IsPointer: true, PointerKind: PointerKind.Mouse })
@@ -181,7 +189,7 @@ public partial class Window
         {
             // Its text is for nobody either.
             _isKeyUsed = input.Kind == InputEventKind.KeyDown;
-            return;
+            return true;
         }
 
         if (input.Kind is InputEventKind.PointerPressed or InputEventKind.PointerScrolled or InputEventKind.KeyDown)
@@ -189,13 +197,14 @@ public partial class Window
             HideTooltip();
         }
 
+        var isHandled = false;
         switch (input.Kind)
         {
             case InputEventKind.PointerMoved:
             case InputEventKind.PointerPressed:
             case InputEventKind.PointerReleased:
             case InputEventKind.PointerScrolled:
-                DispatchPointer(input);
+                isHandled = DispatchPointer(input);
                 break;
             case InputEventKind.PointerLeft:
                 SetHovered(null);
@@ -205,7 +214,7 @@ public partial class Window
                 break;
             case InputEventKind.KeyDown:
             case InputEventKind.KeyUp:
-                DispatchKey(input);
+                isHandled = DispatchKey(input);
                 break;
         }
 
@@ -214,6 +223,8 @@ public partial class Window
             UpdateCursor();
             UpdateTooltip(input);
         }
+
+        return isHandled;
     }
 
     /// <summary>Gets whether a person ends what a program has begun: lets go or repeats a key that it has pressed, or types the second key of a sequence. Both together are not an act of the person.</summary>
@@ -269,7 +280,7 @@ public partial class Window
         }
     }
 
-    private void DispatchKey(in InputEvent input)
+    private bool DispatchKey(in InputEvent input)
     {
         var e = new KeyEvent(input);
         if (input.Kind != InputEventKind.KeyDown)
@@ -285,25 +296,25 @@ public partial class Window
             }
 
             SendKey(KeySource, isDown: false, ref e);
-            return;
+            return e.IsHandled;
         }
 
         if (input.Target != 0 && input.Target != _focused?.Number)
         {
-            return;
+            return false;
         }
 
         if (_isComposing)
         {
             // It is for the input method: Enter confirms its text, and an arrow chooses a candidate. Not each system keeps it away itself.
             _isKeyUsed = false;
-            return;
+            return true;
         }
 
         if (IsModifier(input.PhysicalKey))
         {
             SendKey(KeySource, isDown: true, ref e);
-            return;
+            return e.IsHandled;
         }
 
         EndResults(isDown: true);
@@ -311,7 +322,7 @@ public partial class Window
         if (_firstKey is { } first)
         {
             EndSequence(first, e);
-            return;
+            return true;
         }
 
         if ((input.Modifiers & (KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.System)) == 0)
@@ -326,16 +337,23 @@ public partial class Window
             held.OnKeyDown(ref e);
             if (e.IsHandled)
             {
-                return;
+                return true;
             }
         }
 
         SendKey(KeySource, isDown: true, ref e);
-        if (!e.IsHandled && Application is not null)
+        if (e.IsHandled)
+        {
+            return true;
+        }
+
+        if (Application is not null)
         {
             _isKeyUsed = false;
-            NavigateWith(input);
+            return NavigateWith(input);
         }
+
+        return false;
 
         static bool IsModifier(PhysicalKey key) => key is >= PhysicalKey.ShiftLeft and <= PhysicalKey.SystemRight;
     }

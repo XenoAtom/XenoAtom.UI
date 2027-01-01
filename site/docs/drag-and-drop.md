@@ -77,6 +77,8 @@ var list = new ListView<Note, string>(notes, static note => note.Name)
 
 The rows make room while the user drags, and the list changes your `BindableList` at the drop. With the keyboard, <kbd>Alt</kbd> and an arrow key move the row.
 
+A tree has `CanMoveItems` too. Its items also go [into each other](trees.md#let-the-user-move-items).
+
 `DragItems` lets the user drag rows to somewhere else, and `DropBetweenItems` takes something at a place in the list.
 
 ## Cut, copy and paste come with it

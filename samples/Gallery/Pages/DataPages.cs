@@ -132,13 +132,13 @@ internal static class DataPages
             ],
             Guide = s_guide,
         },
-        new("Tree", Group, Icons.Folder, "Items with other items inside. Open one to see them. The app can wait until then to load them.")
+        new("Tree", Group, Icons.Folder, "Items with others in them, such as projects, files or layers. Each row can have a second line, signs, a time, and buttons that appear when you point at it.")
         {
             Stage = Recording.CreateStage,
             Examples =
             [
                 .. TreePage.Examples,
-                new("Very deep", "The levels are nearer to each other, so that there is room for the names.", static () =>
+                new("Very deep", "With many levels they move closer together, so that there is always room for the names.", static () =>
                 {
                     Entry? inner = null;
                     for (var i = 30; i > 0; i--)
@@ -147,20 +147,24 @@ internal static class DataPages
                     }
 
                     var tree = CreateTree("Levels", new BindableList<Entry>([inner!]));
-                    tree.Height = 150;
+                    tree.Height = 28 * 9;
+                    tree.RowHeight = 28;
+                    tree.ShowsLines = true;
                     tree.Expanded.SetAll();
                     return tree;
                 }),
-                new("Millions of rows from a server", "Ten weather stations with a measurement for each hour of 40 years. The tree asks for a page when somebody looks at it, and forgets it later.", StationArchive.Create),
+                new("Millions of rows from a server", "Ten weather stations with a measurement for each hour of 40 years. The tree loads the page that you look at, and forgets it later.", StationArchive.Create),
             ],
             Sample = ("TreeWorkSample.cs", TreeWorkSample.Create),
             StartsWithSample = true,
             Keys =
             [
                 ("Right", "Opens the item, or goes to the first one in it"),
-                ("Left", "Closes the item, or goes to the one around it"),
+                ("Left", "Closes the item, or goes to its parent"),
                 ("Alt with Right or Left", "Opens or closes all in it, too"),
-                ("F2", "Writes another name, when it can have one"),
+                ("F2", "Renames the item, when it can have another name"),
+                ("Space", "Checks the item, when it has a check box"),
+                ("Tab", "Goes to the buttons of the current row"),
                 ("Enter", "Opens what the item stands for"),
             ],
             Guide = Guide.Trees,

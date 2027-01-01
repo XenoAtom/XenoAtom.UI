@@ -30,11 +30,10 @@
     Button "Back"
     Button "Forward" (Disabled)
     Button "Up"
+    Text "19 items   512 MB   newest: Today 12:07"
     Navigation "Way"
       Link "Ada"
       Link "Pictures" (Selected)
-    Text "Pictures"
-    Text "19 items   512 MB   newest: Today 12:07"
     Button "New folder" help "New folder"
     Button "Sort: Newest first"
     SearchBox "Search" = "" help "Search Pictures"
@@ -67,7 +66,7 @@
         ListItem "Machine hall.jpg 239 KB", 10 of 19
         ListItem "Poppy.jpg 239 KB", 11 of 19
         ListItem "Sails at noon.jpg 241 KB", 12 of 19
-        ScrollBar = 0 in 0..998
+        ScrollBar = 0 in 0..925
     Group "Selected"
       Button "Copy" help "Copy"
       Button "Rename" help "Rename"

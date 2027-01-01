@@ -50,6 +50,13 @@ The same app in four looks. One line at its start changes:
 | ![Dark](https://raw.githubusercontent.com/XenoAtom/XenoAtom.UI/main/site/img/shots/files-dark-800.webp) | ![Light](https://raw.githubusercontent.com/XenoAtom/XenoAtom.UI/main/site/img/shots/files-light-800.webp) |
 | ![High contrast](https://raw.githubusercontent.com/XenoAtom/XenoAtom.UI/main/site/img/shots/look-marcato-800.webp) | ![Another skin](https://raw.githubusercontent.com/XenoAtom/XenoAtom.UI/main/site/img/shots/look-draft-800.webp) |
 
+More from the samples and the Gallery. The [website](https://xenoatom.github.io/ui/) has all of them:
+
+| | |
+| :---: | :---: |
+| ![Docking, in the sample Editor](https://raw.githubusercontent.com/XenoAtom/XenoAtom.UI/main/site/img/shots/editor-light-1000.webp) | ![A 3D scene with controls beside it](https://raw.githubusercontent.com/XenoAtom/XenoAtom.UI/main/site/img/shots/3d-scene-light-1000.webp) |
+| ![A tree with badges and buttons in its rows](https://raw.githubusercontent.com/XenoAtom/XenoAtom.UI/main/site/img/shots/screen-tree-light-1000.webp) | ![Charts and gauges](https://raw.githubusercontent.com/XenoAtom/XenoAtom.UI/main/site/img/shots/screen-charts-light-1000.webp) |
+
 ## 📐 Requirements
 
 XenoAtom.UI targets `net11.0`.

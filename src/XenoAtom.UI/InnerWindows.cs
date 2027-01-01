@@ -367,33 +367,36 @@ internal sealed class InnerWindows(Window system) : IInnerWindows
         return system.FocusFirst(system);
     }
 
-    public void Navigate(in InputEvent input)
+    public bool Navigate(in InputEvent input)
     {
         switch (input.Key)
         {
             case Key.F6 when (input.Modifiers & ~KeyModifiers.Shift) == KeyModifiers.Control:
-                GoToNext(isBackwards: (input.Modifiers & KeyModifiers.Shift) != 0);
-                break;
-            case Key.F4 when input.Modifiers == KeyModifiers.Control:
+                return GoToNext(isBackwards: (input.Modifiers & KeyModifiers.Shift) != 0);
+            case Key.F4 when input.Modifiers == KeyModifiers.Control && Active is { } closing:
                 // One that waits for a modal window comes to the front with this one, as when its button closes it.
-                Active?.RequestCloseBySystem(CloseReason.User);
-                break;
+                closing.RequestCloseBySystem(CloseReason.User);
+                return true;
 
             // On a Mac Option+- writes a dash.
-            case Key.Minus when input.Modifiers == (system.Application!.KeyboardStyle == KeyboardStyle.Mac ? KeyModifiers.Control : KeyModifiers.Alt) && Active is { } active:
-                (active.InnerPlace as WindowBorder)?.OpenMenu(position: null);
-                break;
+            case Key.Minus when input.Modifiers == (system.Application!.KeyboardStyle == KeyboardStyle.Mac ? KeyModifiers.Control : KeyModifiers.Alt) && Active is { InnerPlace: WindowBorder border }:
+                border.OpenMenu(position: null);
+                return true;
+            default:
+                return false;
         }
     }
 
     /// <summary>Goes to the next window in the order in which they were opened. After the last one comes what is outside of them.</summary>
-    public void GoToNext(bool isBackwards)
+    /// <returns><see langword="true"/> when focus moved or a layer was dismissed.</returns>
+    public bool GoToNext(bool isBackwards)
     {
+        var hadDismissed = system.HasDismissed;
         system.DismissLayers();
         if (system.Application is not { OpenWindows: var windows } || system.FindModalLayer(inner: null) is not null)
         {
             // A menu that closes can close the window, and a dialog over all of them comes first.
-            return;
+            return hadDismissed;
         }
 
         var index = Active is { } active ? IndexOf(windows, active) : isBackwards ? windows.Count : -1;
@@ -403,7 +406,7 @@ internal sealed class InnerWindows(Window system) : IInnerWindows
             {
                 Activate(next);
                 system.ShowFocus();
-                return;
+                return true;
             }
         }
 
@@ -424,7 +427,11 @@ internal sealed class InnerWindows(Window system) : IInnerWindows
             {
                 system.ShowFocus();
             }
+
+            return true;
         }
+
+        return hadDismissed;
 
         static int IndexOf(IReadOnlyList<Window> windows, Window window)
         {

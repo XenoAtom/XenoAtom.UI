@@ -23,6 +23,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     // How long a window that is resized waits for its content. This is the time of a frame at 60 Hz.
     private static readonly TimeSpan s_resizePatience = TimeSpan.FromMilliseconds(16);
 
+    // How long a synchronous input query waits for the UI thread in two-thread mode.
+    private static readonly TimeSpan s_syncInputPatience = TimeSpan.FromMilliseconds(200);
+
     // For how many frames nobody waits for an application that was too slow for the last one.
     private const int FramesWithoutWait = 15;
 
@@ -122,7 +125,20 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private long _sentInput;
     private long _handledInput;
     private long _answeredInput;
+
+    // Two-thread synchronous input query state: 0 = None, 1 = Pending, 2 = Running, 3 = DoneFalse, 4 = DoneTrue, 5 = TimedOut.
+    private const int SyncNone = 0;
+    private const int SyncPending = 1;
+    private const int SyncRunning = 2;
+    private const int SyncDoneFalse = 3;
+    private const int SyncDoneTrue = 4;
+    private const int SyncTimedOut = 5;
+    private readonly Lock _syncInputLock = new();
+    private long _syncInputNumber;
+    private long _canceledSyncInput;
+    private int _syncInputState;
     private Func<bool>? _isAnswered;
+    private Func<bool>? _isSyncInputDone;
     private Func<bool>? _hasNewestSize;
     private int _framesWithoutWait;
 
@@ -340,7 +356,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     {
         Scenes.Publish();
         OnAnswered();
-        windows.Platform.Wake();
+        windows.WakePlatform();
     }
 
     /// <summary>Called on the UI thread, when the application wants another title, icon or limit of the size.</summary>
@@ -609,6 +625,138 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         TakeInput(input);
     }
 
+    public bool HandleInput(in InputEvent input)
+    {
+        if (ui.IsDone || _platformWindow is null || !(double.IsFinite(input.Position.X) && double.IsFinite(input.Position.Y) && double.IsFinite(input.Scroll.X) && double.IsFinite(input.Scroll.Y)))
+        {
+            return false;
+        }
+
+        if (!input.IsFromProgram && windows.Tool?.Keeps(this, input) == true)
+        {
+            return true;
+        }
+
+        if (input.IsPointer && !IsPointerFrom(hint: null, input.Kind))
+        {
+            return false;
+        }
+
+        if (input.IsPointer && popup is { IsPassive: true })
+        {
+            if (_platformWindow?.Metrics?.PlaceInOwner is { } place && owner!.IsPointerFrom(this, input.Kind))
+            {
+                return owner.HandleInput(input with { Position = new PointF64(place.X + input.Position.X, place.Y + input.Position.Y) });
+            }
+
+            return false;
+        }
+
+        windows.Holder?.ReleaseMove();
+        if (_isDrawing)
+        {
+            // Conservatively claim the event while deferring it, so the host never double-handles it.
+            _waiting.Add(new UIMessage(this, UIMessageKind.Input) { Input = input });
+            return true;
+        }
+
+        if (!TryPrepareInput(input, out var resolved, out var handledOnWindowThread))
+        {
+            return handledOnWindowThread;
+        }
+
+        var number = ++_sentInput;
+        _awaitsAnswer = true;
+        var message = new UIMessage(this, UIMessageKind.Input) { Input = resolved, InputNumber = number, IsSyncInput = true };
+        if (windows.SingleThreadLoop is { } loop)
+        {
+            return loop.HandleInputNow(message);
+        }
+
+        lock (_syncInputLock)
+        {
+            _syncInputNumber = number;
+            _syncInputState = SyncPending;
+        }
+
+        ui.Post(message);
+        _isSyncInputDone ??= () =>
+        {
+            lock (_syncInputLock)
+            {
+                return _syncInputState is SyncDoneFalse or SyncDoneTrue;
+            }
+        };
+        WaitUntil(_isSyncInputDone, s_syncInputPatience);
+        lock (_syncInputLock)
+        {
+            if (_syncInputState == SyncPending)
+            {
+                // Beat the UI thread before dispatch started: record the canceled high-water mark so even overlapping timeouts never double-deliver.
+                _syncInputState = SyncTimedOut;
+                _canceledSyncInput = number;
+                _syncInputNumber = 0;
+                return false;
+            }
+
+            // If Running (timed out mid-handler) or DoneTrue, conservatively report handled to prevent double-handling.
+            var isHandled = _syncInputState != SyncDoneFalse;
+            if (_syncInputState is SyncDoneFalse or SyncDoneTrue)
+            {
+                _syncInputNumber = 0;
+            }
+
+            return isHandled;
+        }
+    }
+
+    /// <summary>Claims a pending synchronous input query on the UI thread before dispatching it.</summary>
+    /// <returns><see langword="true"/> when dispatch should run; <see langword="false"/> when the caller already timed out and gave the event to the host.</returns>
+    public bool TryBeginSyncInput(long number)
+    {
+        lock (_syncInputLock)
+        {
+            if (number <= _canceledSyncInput)
+            {
+                return false;
+            }
+
+            if (_syncInputNumber == number)
+            {
+                if (_syncInputState != SyncPending)
+                {
+                    return false;
+                }
+
+                _syncInputState = SyncRunning;
+            }
+
+            return true;
+        }
+    }
+
+    /// <summary>Records the answer of a synchronous input query on the UI thread.</summary>
+    public void CompleteSyncInput(long number, bool isHandled)
+    {
+        lock (_syncInputLock)
+        {
+            if (_syncInputNumber != number || _syncInputState != SyncRunning)
+            {
+                return;
+            }
+
+            _syncInputState = isHandled ? SyncDoneTrue : SyncDoneFalse;
+        }
+
+        try
+        {
+            _published.Set();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
     /// <summary>
     /// Gets or sets whether the user drags something of the application, and the button went down in this window. Then each event says which window is below the pointer, and nothing scrolls with a
     /// finger. The UI thread sets it.
@@ -689,7 +837,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         }
 
         windows.Holder = null;
-        HandleInput(newest);
+        ProcessInput(newest);
     }
 
     /// <summary>
@@ -705,7 +853,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         if (ReferenceEquals(windows.Holder, this))
         {
             windows.Holder = null;
-            HandleInput(_heldMove);
+            ProcessInput(_heldMove);
         }
     }
 
@@ -808,7 +956,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         return true;
     }
 
-    private void HandleInput(in InputEvent input)
+    private void ProcessInput(in InputEvent input)
     {
         if (_isDrawing)
         {
@@ -816,10 +964,21 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             return;
         }
 
+        if (TryPrepareInput(input, out var resolved, out _))
+        {
+            PostInput(new UIMessage(this, UIMessageKind.Input) { Input = resolved });
+        }
+    }
+
+    /// <summary>Prepares an input event on the window thread: resolves pointer targets and soft scrolling.</summary>
+    /// <returns><see langword="true"/> when the event must be sent to the UI thread; <see langword="false"/> when it ended on the window thread.</returns>
+    private bool TryPrepareInput(in InputEvent input, out InputEvent resolved, out bool handledOnWindowThread)
+    {
+        handledOnWindowThread = false;
         if (!input.IsPointer)
         {
-            PostInput(new UIMessage(this, UIMessageKind.Input) { Input = input });
-            return;
+            resolved = input;
+            return true;
         }
 
         if (input is { PointerKind: PointerKind.Mouse, Kind: InputEventKind.PointerPressed or InputEventKind.PointerReleased })
@@ -845,21 +1004,27 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
         else if (_scrollInput?.Handle(input, ApplicationInfo.GetTime(windows.TimeProvider)) == true)
         {
             _scrollCause = !_isScrolled ? null : _scrollCause is { } cause ? cause with { Newest = input.Time } : new FrameInput(input.Kind, input.FirstTime ?? input.Time, input.Time);
-            return;
+            resolved = default;
+            handledOnWindowThread = true;
+            return false;
         }
 
         var isOver = input.Kind is not (InputEventKind.PointerLeft or InputEventKind.PointerCanceled);
         var pointer = !isOver ? input with { Target = 0 } : IsDragging ? FindDropTarget(input) : input with { Target = FindTarget(input) };
         if (pointer is { TargetWindow: -1, Kind: InputEventKind.PointerMoved, PointerKind: PointerKind.Mouse, HeldButtons: not 0, IsFromProgram: false } && IsDragging && DragOutContent is { } request && TryDragOut(request))
         {
-            return;
+            resolved = default;
+            handledOnWindowThread = true;
+            return false;
         }
 
-        PostInput(new UIMessage(this, UIMessageKind.Input) { Input = pointer });
         if (input.PointerKind == PointerKind.Mouse)
         {
             (_hasPointer, _pointer) = (isOver, pointer);
         }
+
+        resolved = pointer;
+        return true;
     }
 
     /// <summary>
@@ -993,7 +1158,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             if (message.Kind == UIMessageKind.Input)
             {
                 // From which window it comes was clear when it came.
-                HandleInput(message.Input);
+                ProcessInput(message.Input);
             }
             else if (message.Kind == UIMessageKind.Drag)
             {
@@ -1058,7 +1223,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
     public void DrawNow()
     {
-        if (_isDrawing || _isHidden || _platformWindow is null)
+        if (_isDrawing || _isHidden || _platformWindow is null || (windows.SingleThreadLoop is not null && ui.IsInTurn))
         {
             return;
         }
