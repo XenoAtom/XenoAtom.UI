@@ -144,8 +144,8 @@ internal static class GuideShots
 
         // Lists, data and charts
         Part("lists", new Example("lists", 0), 420, steps: static app => app.Find(Role.ListItem, static row => row.Name!.StartsWith("audio.mixer", StringComparison.Ordinal)).Click()),
-        Part("lists-tiles", new Example("lists", 4, s_photos), 520, 300),
-        Part("lists-check-boxes", new Example("lists", 5), 420, steps: static app =>
+        Part("lists-tiles", new Example("lists", 5, s_photos), 520, 300),
+        Part("lists-check-boxes", new Example("lists", 6), 420, steps: static app =>
         {
             app.Find(Role.ListItem, "audio.mixer").Click();
             app.Find(Role.ListItem, "storage").Click();
@@ -226,7 +226,7 @@ internal static class GuideShots
 
         // Background work and errors
         Part("threads", new Example("threads", 2, ("new Report(path, 1));", "new Report(path, 1204));"))),
-        After("long-work", static () => new Window("Photos") { Content = new Example("lists", 4, s_photos).Create().Margin(new InsetsF64(16)).Stretch() }, new Example("long-work", 0,
+        After("long-work", static () => new Window("Photos") { Content = new Example("lists", 5, s_photos).Create().Margin(new InsetsF64(16)).Stretch() }, new Example("long-work", 0,
             ("Visual view = new TextBlock(\"Photos\");", $"Visual view = {MainWindow}.Content!;"),
             ("string[] photos = [\"beach.jpg\", \"forest.jpg\"];", "string[] photos = [\"beach.jpg\", \"forest.jpg\", \"harbor.jpg\", \"lake.jpg\", \"dunes.jpg\"];"),
             s_slowCopy, s_waitFirst), 520, 280, CopyPhotos),
