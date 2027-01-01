@@ -11,6 +11,7 @@ namespace XenoAtom.UI.Controls;
 /// <remarks>
 /// <para>For plain data <see cref="Create(int, int, Func{CellPosition, string})"/> is enough. A document with styles derives from this class.</para>
 /// <para>A source can also show what another one has, such as a part of it or the same cells in another order: it asks the other one in its own methods.</para>
+/// <para>Cells that come late, such as those of a server, say so with <see cref="IsLoaded"/>, and <see cref="LoadAsync"/> gets them. <see cref="CellPages{T}"/> keeps what has come.</para>
 /// <para>All calls come on the thread of the user interface.</para>
 /// </remarks>
 /// <example>
@@ -60,6 +61,24 @@ public abstract class CellSource
     /// <summary>Gets the ranges that are one cell, or <see langword="null"/>. The first cell of a range has the content.</summary>
     public virtual CellMerges? Merges => null;
 
+    /// <summary>
+    /// Gets whether a cell is here. By default all are. While one is not, the grid shows a quiet bar in its place, asks <see cref="LoadAsync"/> for it when it comes near the view, and calls no other method for
+    /// its content. Nobody can write into it, and it is not taken for an empty one.
+    /// </summary>
+    /// <param name="cell">The cell.</param>
+    /// <returns>Whether its content is known.</returns>
+    public virtual bool IsLoaded(CellPosition cell) => true;
+
+    /// <summary>Gets cells that are not here yet. When the task has ended, the grid shows them.</summary>
+    /// <param name="range">The cells. Some of them can be here already.</param>
+    /// <param name="cancellationToken">Ends the request when nobody needs it any more, for example because the user has scrolled on.</param>
+    /// <returns>A task that ends when the cells are here. When it fails, the cells have a sign for it, and <see cref="CellGrid.LoadError"/> tells why. A press on one of them asks again.</returns>
+    /// <remarks>
+    /// A grid has a few such requests at the same time, never one for each cell. When cells are still not here after it, nobody asks again until <see cref="Invalidate(CellRange)"/> names them. So a source that
+    /// gets its cells by itself does not need this method: it calls <see cref="Invalidate(CellRange)"/> when some have come.
+    /// </remarks>
+    public virtual ValueTask LoadAsync(CellRange range, CancellationToken cancellationToken) => default;
+
     /// <summary>Shows a cell. The grid calls it for the cells near the view, and again when something has changed that it reads.</summary>
     /// <param name="cell">The cell.</param>
     /// <param name="writer">Takes what is in it. What is empty writes nothing.</param>
@@ -84,7 +103,10 @@ public abstract class CellSource
     /// <param name="direction">The way.</param>
     /// <param name="toFilled">Whether to find the next cell with something in it, and otherwise the next empty one.</param>
     /// <returns>The cell, or <see langword="null"/> when there is none up to the end.</returns>
-    /// <remarks>The base class goes from cell to cell and asks <see cref="IsEmpty"/>. A source with many rows that knows where its cells are overrides this.</remarks>
+    /// <remarks>
+    /// The base class goes from cell to cell and asks <see cref="IsEmpty"/>. A source with many rows that knows where its cells are overrides this. The way ends at a cell that is not loaded, because nobody knows
+    /// what is in it.
+    /// </remarks>
     public virtual CellPosition? FindEdge(CellPosition start, CellDirection direction, bool toFilled)
     {
         var isVertical = direction is CellDirection.Up or CellDirection.Down;
@@ -92,7 +114,7 @@ public abstract class CellSource
         for (var line = (isVertical ? start.Row : start.Column) + step; line >= 0 && line < count; line += step)
         {
             var cell = isVertical ? start with { Row = line } : start with { Column = line };
-            if (IsEmpty(cell) != toFilled)
+            if (!IsLoaded(cell) || IsEmpty(cell) != toFilled)
             {
                 return cell;
             }
@@ -321,6 +343,26 @@ public abstract class CellSource
         ArgumentNullException.ThrowIfNull(getText);
         ArgumentNullException.ThrowIfNull(setText);
         return new TextSource(rows, columns, getText) { Setter = setText };
+    }
+
+    /// <summary>Gets whether a cell is here, and nothing is in it.</summary>
+    internal bool IsKnownEmpty(CellPosition cell) => IsLoaded(cell) && IsEmpty(cell);
+
+    /// <summary>Finds the first cell of a range that is not here.</summary>
+    internal CellPosition? FindMissing(CellRange range)
+    {
+        for (var row = range.Row; row < range.RowEnd; row++)
+        {
+            for (var column = range.Column; column < range.ColumnEnd; column++)
+            {
+                if (new CellPosition(row, column) is var cell && !IsLoaded(cell))
+                {
+                    return cell;
+                }
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Lets the current run hear of each change.</summary>

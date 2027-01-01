@@ -110,6 +110,15 @@ public partial class CellGrid : Control, ICellTexts
     [Bindable, DefaultValue(true)]
     public partial bool ShowsLines { get; set; } = true;
 
+    /// <summary>Gets whether cells in view or near it are on their way from <see cref="CellSource.LoadAsync"/>.</summary>
+    [Bindable]
+    public partial bool IsLoading { get; internal set; }
+
+    /// <summary>Gets why cells in view or near it could not be loaded, or <see langword="null"/>.</summary>
+    /// <remarks>Each of these cells has a sign. A press on one of them, Enter, and <see cref="CellSource.Invalidate(CellRange)"/> ask again.</remarks>
+    [Bindable]
+    public partial Exception? LoadError { get; internal set; }
+
     /// <summary>Gets the scroll viewer with the cells. A renderer gives it its place.</summary>
     public ScrollViewer ScrollPart { get; }
 
@@ -289,7 +298,7 @@ public partial class CellGrid : Control, ICellTexts
                         var other = block.GetLine(i);
                         var cell = isColumn ? new CellPosition(other, line) : new CellPosition(line, other);
                         var isMerged = (ReferenceEquals(asked, source) ? merges : asked!.Merges)?.Find(cell) is not null;
-                        if (!isMerged)
+                        if (!isMerged && asked!.IsLoaded(cell))
                         {
                             var size = tile.Measure(asked!, cell, isColumn ? double.PositiveInfinity : block.GetEdge(i + 1) - block.GetEdge(i));
                             needed = Math.Max(needed, isColumn ? size.Width : size.Height);
@@ -394,12 +403,12 @@ public partial class CellGrid : Control, ICellTexts
 
     string ICellTexts.GetColumnTitle(int column) => GetColumnTitle(column);
 
-    string ICellTexts.GetCellText(int row, int column)
+    string? ICellTexts.GetCellText(int row, int column)
     {
         var cell = new CellPosition(row, column);
 
         // Only the first of merged cells has a content.
-        return Source.Merges?.Find(cell) is { } merged && merged.Start != cell ? "" : Source.GetText(cell) ?? "";
+        return Source.Merges?.Find(cell) is { } merged && merged.Start != cell ? "" : Source.IsLoaded(cell) ? Source.GetText(cell) ?? "" : null;
     }
 
     /// <summary>Gets the title of a row in the line next to its cells.</summary>
@@ -420,7 +429,7 @@ public partial class CellGrid : Control, ICellTexts
     private static string GetTitle(CellSource titles, CellPosition cell)
     {
         titles.Watch();
-        return cell is { Row: >= 0, Column: >= 0 } ? titles.GetText(titles.Merges?.Find(cell)?.Start ?? cell) ?? "" : "";
+        return cell is { Row: >= 0, Column: >= 0 } && (titles.Merges?.Find(cell)?.Start ?? cell) is var first && titles.IsLoaded(first) ? titles.GetText(first) ?? "" : "";
     }
 
     /// <summary>Takes the source and the sizes as they are now. It runs before the layout of a frame.</summary>

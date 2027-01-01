@@ -98,8 +98,14 @@ internal sealed class CellReader : Visual
             var source = grid.Source;
             source.Watch();
             (semantics.Role, semantics.Position) = (Role.Cell, new SemanticPosition(active.Column, source.Columns.Count));
-            (semantics.Name, semantics.Value) = (grid.GetCellName(active), source.GetText(active));
-            if (source.CanWrite(active))
+            (semantics.Name, semantics.Value) = (grid.GetCellName(active), source.IsLoaded(active) ? source.GetText(active) : null);
+            if (semantics.Value is null && !source.IsLoaded(active))
+            {
+                var hasFailed = grid.LoadError is not null && _reader._surface.Loader.HasFailed(source, active);
+                semantics.Value = hasFailed ? UIStrings.Of(this).ItemHasFailed : UIStrings.Of(this).ItemIsLoading;
+                semantics.States |= hasFailed ? SemanticStates.None : SemanticStates.Busy;
+            }
+            else if (source.CanWrite(active))
             {
                 semantics.Actions |= SemanticActions.SetValue;
             }

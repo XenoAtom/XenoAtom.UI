@@ -49,6 +49,27 @@ public abstract class ValueColumn<T, TValue> : DataGridColumn<T>
 
     private protected abstract Visual CreateEditor(State<TValue> value);
 
+    /// <summary>Reads a value from a text, or says why it is none.</summary>
+    private protected abstract bool TryRead(string text, UIStrings words, out TValue value, out string? error);
+
+    /// <inheritdoc/>
+    protected internal sealed override Action<T>? ReadText(T item, string text, UIStrings words, out string? error)
+    {
+        error = null;
+        if (Write is null || CanWrite?.Invoke(item) == false || !TryRead(text, words, out var value, out error) || (error = Validate?.Invoke(value)) is not null)
+        {
+            return null;
+        }
+
+        return current =>
+        {
+            if (CanWrite?.Invoke(current) != false)
+            {
+                TryWrite(current, value);
+            }
+        };
+    }
+
     /// <summary>Gives a value to the app when it is another one.</summary>
     private protected void TryWrite(T item, TValue value)
     {

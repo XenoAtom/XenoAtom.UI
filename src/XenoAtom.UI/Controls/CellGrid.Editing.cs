@@ -13,10 +13,10 @@ namespace XenoAtom.UI.Controls;
 
 public partial class CellGrid : IEditBarOwner
 {
-    private static readonly TimeSpan s_refusalTime = TimeSpan.FromSeconds(5);
 
     private CellEditHost? _host;
     private TextArea? _editBar;
+    private EventHandler<RoutedEventArgs>? _onEditorFinished;
     private List<Visual>? _editParts;
 
     // Where somebody points while a formula takes cells: from a cell to another one, and the text that the formula got for it. After another letter it begins again.
@@ -28,8 +28,7 @@ public partial class CellGrid : IEditBarOwner
     // The column where a row of Tab has begun. Enter goes below it.
     private (CellPosition At, int Column)? _tabbed;
 
-    private Layer? _refusal;
-    private UITimer? _refusalTimer;
+    private CellHint? _hint;
 
     /// <summary>Somebody wants something that is not possible, such as a value that the source refuses. Without a handler that sets <see cref="RoutedEventArgs.IsHandled"/>, a hint at the cell says why.</summary>
     [RoutedEvent]
@@ -233,7 +232,7 @@ public partial class CellGrid : IEditBarOwner
 
     /// <summary>Gets whether the keys are in a cell in which somebody can write.</summary>
     private bool CanEditActive()
-        => Bind.SelectionMode.Peek() != CellSelectionMode.None && Selection.Active is { } active && Source.CanWrite(active);
+        => Bind.SelectionMode.Peek() != CellSelectionMode.None && Selection.Active is { } active && Source.IsLoaded(active) && Source.CanWrite(active);
 
     private bool Begin(CellEditStart start, bool handsOver)
     {
@@ -269,6 +268,7 @@ public partial class CellGrid : IEditBarOwner
         };
         _host ??= _surface.AddHost();
         _host.SetEditor(editor.Visual);
+        editor.Visual.AddHandler(CellEditing.FinishedEvent, _onEditorFinished ??= OnEditorFinished);
         Edit = edit;
         FieldHelper.Clear(ref _point);
         _host.Update();
@@ -339,6 +339,7 @@ public partial class CellGrid : IEditBarOwner
     private void Close(CellEdit edit, bool takesKeyboard)
     {
         edit.Window.KeyboardMoved -= OnKeyboardMoved;
+        edit.Editor.Visual.RemoveHandler(CellEditing.FinishedEvent, _onEditorFinished!);
         Edit = null;
         FieldHelper.Clear(ref _point);
         CloseRefusal();
@@ -366,8 +367,8 @@ public partial class CellGrid : IEditBarOwner
             return;
         }
 
-        // A list that belongs to the editor can have it now, or the menu of a field.
-        if (next is not null && IsPart(next))
+        // A list that belongs to the editor can have it now, or the menu of a field. When it closes, nobody has the keyboard until the editor has it again.
+        if (next is not null ? IsPart(next) : Window.GetLayer(old) is { } layer && Edit.Editor.Visual.IsSelfOrAround(layer))
         {
             return;
         }
@@ -436,11 +437,34 @@ public partial class CellGrid : IEditBarOwner
         }
     }
 
+    private void OnEditorFinished(object? sender, RoutedEventArgs e)
+    {
+        if (ReferenceEquals(e.Source, sender))
+        {
+            e.IsHandled = true;
+            _ = EndEdit(keeps: true);
+        }
+    }
+
+    /// <summary>Gets whether a list of the editor is open, such as the one of a <see cref="Select{T}"/>. A tooltip is none.</summary>
+    private bool HasOpenList(CellEdit edit)
+    {
+        foreach (var layer in SystemWindow!.Layers)
+        {
+            if (!layer.IsPassive && edit.Editor.Visual.IsSelfOrAround(layer))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private void OnEditKey(ref KeyEvent e, CellEdit edit)
     {
-        if (edit.Editor is CellTextEditor { ActiveField.Completions.IsOpen: true })
+        if (edit.Editor is CellTextEditor { ActiveField.Completions.IsOpen: true } || HasOpenList(edit))
         {
-            // Enter takes what is offered, and the arrows go through the list.
+            // Enter takes what is offered, the arrows go through the list, and Escape closes it.
             return;
         }
 
@@ -604,24 +628,12 @@ public partial class CellGrid : IEditBarOwner
             return;
         }
 
-        window.Announce(message, isUrgent: true);
         var place = ReferenceEquals(cell.Source, Source) ? GetBounds(Source.Merges?.Find(cell.Cell) ?? new CellRange(cell.Cell)) : null;
-        var point = place is { } bounds ? new PointF64(Math.Clamp(bounds.Left, 0, Bounds.Width), Math.Clamp(bounds.Bottom, 0, Bounds.Height)) : default;
-        var text = new TextBlock { Text = message, MaxWidth = 320 };
-        var plate = new FloatPlate(text) { IsSmall = true, IsHitTestVisible = false, Padding = new InsetsF64(8, 5) };
-        Layer.OpenFloat(FloatKind.Tooltip, plate, this, new FloatPlace(this, PopupSide.Bottom, new InsetsF64(0, 4)) { Point = point }, isDismissedOutside: false, layer =>
-        {
-            _refusal = layer;
-            layer.Closed += _ => _refusal = null;
-        });
-        (_refusalTimer ??= new UITimer(s_refusalTime, CloseRefusal)).Start();
+        _hint ??= new CellHint(this);
+        _hint.Show(window, message, place);
     }
 
-    private void CloseRefusal()
-    {
-        _refusalTimer?.Stop();
-        _refusal?.Close();
-    }
+    private void CloseRefusal() => _hint?.Close();
 
     /// <summary>A cell in which somebody writes.</summary>
     private sealed class CellEdit(CellPlace place, CellEditor editor, object? before, Window window)

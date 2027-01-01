@@ -82,6 +82,7 @@ foreach (var selected in grid.Selection.Ranges)
 - `Marks.Add(new CellMark(source, range, ThemeColor.Ok))` draws a frame that stays with its cells.
 - `grid.Pins.Add(new CellPin(source, range, chart))` puts a control above the cells. It scrolls with them.
 - A large sheet with few cells: override `UsedRange` and `FindEdge`.
+- Cells on a server or in a large file: keep them in a `CellPages<T>`, and override `IsLoaded` and `LoadAsync` with its methods of the same name. Its function gets a `CellRange` and returns the values, row after row.
 
 To write: [cell-editing](cell-editing.md). More: <https://xenoatom.github.io/ui/docs/cell-grids.md>
 

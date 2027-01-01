@@ -107,7 +107,8 @@ public sealed class DataGridFooter : Control
 
     private string GetText()
     {
-        if (_columns.Places is not { } places)
+        // The totals of very many items take time, and nobody wants them before the footer is shown.
+        if (!IsVisible || _columns.Places is not { } places)
         {
             return "";
         }

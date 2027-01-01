@@ -834,6 +834,8 @@ class UIStrings
   virtual string Brightness { get; }
   virtual string Cancel { get; }
   virtual string CascadeWindows { get; }
+  virtual string CellsAreLoading { get; }
+  virtual string CellsNotLoaded { get; }
   virtual string ChooseFiles { get; }
   virtual string ChooseHint { get; }
   virtual string Chroma { get; }
@@ -875,6 +877,7 @@ class UIStrings
   virtual string Incomplete { get; }
   virtual string InsertLineAbove { get; }
   virtual string InsertLineBelow { get; }
+  virtual string InvalidCheck { get; }
   virtual string InvalidColor { get; }
   virtual string InvalidNumber { get; }
   virtual string InvalidValue { get; }
@@ -1529,6 +1532,9 @@ enum CellEditMode { Enter, Edit }
 readonly record struct CellEditStart(CellEditMode Mode, string? Text)
   CellEditStart(CellEditMode mode)
 
+static class CellEditing
+  static RoutedEvent<EventHandler<RoutedEventArgs>> FinishedEvent { get; }
+
 abstract class CellEditor
   protected CellEditor(Visual visual)
   virtual string? Error { get; }
@@ -1549,6 +1555,8 @@ class CellGrid : Control
   [Bindable] CellPanes Frozen { get; set; }
   [Bindable] CellHistory? History { get; set; }
   bool IsEditing { get; }
+  [Bindable] bool IsLoading { get; }
+  [Bindable] Exception? LoadError { get; }
   BindableList<CellMark> Marks { get; }
   BindableList<CellPin> Pins { get; }
   [Bindable] CellSource? RowTitles { get; set; }
@@ -1633,6 +1641,19 @@ sealed class CellOutlines // only the library creates one
   void ShowLevels(int count)
   void Ungroup(int first, int count)
 
+delegate Task<IReadOnlyList<T>> CellPageLoader<T>(CellRange range, CancellationToken cancellationToken)
+
+sealed class CellPages<T>
+  CellPages(CellAxis rows, CellAxis columns, CellPageLoader<T> loader)
+  int KeptPages { get; init; }
+  int PageColumns { get; init; }
+  int PageRows { get; init; }
+  void Clear()
+  bool IsLoaded(CellPosition cell)
+  ValueTask LoadAsync(CellRange range, CancellationToken cancellationToken = default)
+  bool TryGet(CellPosition cell, [MaybeNullWhen(false)] out T value)
+  bool TrySet(CellPosition cell, T value)
+
 readonly record struct CellPanes(int Rows = 0, int Columns = 0, int RowsAtEnd = 0, int ColumnsAtEnd = 0)
 
 sealed class CellPin
@@ -1709,6 +1730,8 @@ abstract class CellSource
   void Invalidate(CellPosition cell)
   void Invalidate(CellRange range)
   virtual bool IsEmpty(CellPosition cell)
+  virtual bool IsLoaded(CellPosition cell)
+  virtual ValueTask LoadAsync(CellRange range, CancellationToken cancellationToken)
   virtual string? MoveLines(CellAxis axis, int first, int count, int newIndex)
   virtual void OpenOutline(CellAxis axis, CellOutline outline, bool isOpen)
   virtual bool Press(CellPosition cell, in CellPress press)
@@ -1996,6 +2019,8 @@ sealed class DataGrid<T, TKey> : ItemsView<T, TKey> where TKey : notnull
   [Bindable] int FrozenColumnsAtEnd { get; set; }
   [Bindable] bool IsEditing { get; }
   [Bindable] Func<T, ThemeColor?>? RowFill { get; set; }
+  [Bindable] DataGridRange<TKey>? SelectedCells { get; }
+  [Bindable] DataGridSelectionUnit SelectionUnit { get; set; }
   [Bindable] bool ShowsFilters { get; set; }
   [Bindable] bool ShowsFooter { get; set; }
   BindableList<DataGridSort> Sorts { get; }
@@ -2003,9 +2028,12 @@ sealed class DataGrid<T, TKey> : ItemsView<T, TKey> where TKey : notnull
   [Bindable] DataGridColumn? TreeColumn { get; set; }
   bool BeginEdit()
   DataGrid<T, TKey> CanMoveItems()
+  DataGrid<T, TKey> CanMoveItems(Func<T, TreePlace<T>, bool> canMove)
   DataGrid<T, TKey> CanMoveItems(Func<bool> canMove)
+  Task<bool> CopyAsync(CancellationToken cancellationToken = default)
   DataGrid<T, TKey> DragItems(Func<IReadOnlyList<T>, DragData?> create)
   DataGrid<T, TKey> DropBetweenItems<TData>(Action<DropEvent, int, TData> drop) where TData : class
+  DataGrid<T, TKey> DropInTree<TData>(Action<DropEvent, TreePlace<T>, TData?> over, Action<DropEvent, TreePlace<T>, TData> drop) where TData : class
   DataGrid<T, TKey> DropOnItems<TData>(Action<DropEvent, T, TData?> over, Action<DropEvent, T, TData> drop) where TData : class
   bool EndEdit(bool keeps)
   void ExpandTo(int level)
@@ -2016,8 +2044,10 @@ sealed class DataGrid<T, TKey> : ItemsView<T, TKey> where TKey : notnull
   DataGrid<T, TKey> GroupBy(Func<T, string> group)
   DataGrid<T, TKey> Order(Comparison<T> order)
   DataGrid<T, TKey> Order(Func<Comparison<T>?> order)
+  Task<bool> PasteAsync(CancellationToken cancellationToken = default)
   Task<bool> RevealAsync(IReadOnlyList<TKey> path)
   Task<bool> RevealAtAsync(IReadOnlyList<TreeStep<TKey>> path)
+  bool SelectCells(DataGridRange<TKey> range)
 
 abstract class DataGridCellEditor<T>
   protected DataGridCellEditor(Visual visual)
@@ -2051,6 +2081,7 @@ abstract class DataGridColumn<T> : DataGridColumn
   protected virtual bool CanToggle(T item)
   protected virtual DataGridCellEditor<T> CreateEditor(T item)
   protected abstract string GetText(T item)
+  protected virtual Action<T>? ReadText(T item, string text, UIStrings words, out string? error)
   protected abstract void Show(T item, in CellWriter cell)
   protected virtual void Toggle(T item)
 
@@ -2068,6 +2099,8 @@ sealed class DataGridHeader : Control // only the library creates one
   void DrawTitles(DrawContext context)
   SizeHints MeasureTitles(MeasureContext context)
 
+readonly record struct DataGridRange<TKey>(TKey StartKey, DataGridColumn StartColumn, TKey EndKey, DataGridColumn EndColumn) where TKey : notnull
+
 sealed class DataGridRow : ItemRow // only the library creates one
   ThemeColor? Fill { get; }
   DataGridCells? FrozenAtEndPart { get; }
@@ -2081,10 +2114,13 @@ sealed class DataGridRow : ItemRow // only the library creates one
   void DrawCells(DrawContext context, ThemeColor ink)
   SizeHints MeasureCells(MeasureContext context)
 
+enum DataGridSelectionUnit { Rows, Cells }
+
 readonly record struct DataGridSort(DataGridColumn Column, bool IsDescending)
 
 sealed class DataGridTitle : Pressable // only the library creates one
   [Bindable] DataGridColumn Column { get; }
+  bool IsArranging { get; }
   bool? IsDescending { get; }
   [Bindable] bool IsMoving { get; }
   Visual Label { get; }
@@ -2449,6 +2485,7 @@ abstract class ItemsView : Control
   [Bindable] [DefaultValue(NaN)] double GroupHeaderHeight { get; set; }
   [Bindable] ListHeaderKind GroupHeaderKind { get; set; }
   Visual? HeaderPart { get; }
+  [Bindable] bool IsArranging { get; }
   [Bindable] int ItemCount { get; }
   [Bindable] int RowCount { get; }
   [Bindable] [DefaultValue(NaN)] double RowHeight { get; set; }
@@ -4925,6 +4962,7 @@ abstract class CellRenderer : ControlRenderer<CellStrip>
   protected virtual void DrawSelectedTitle(CellStrip control, DrawContext context, RectF64 place, bool isWhole)
   protected virtual void DrawSelection(CellStrip control, DrawContext context, RectF64 place)
   protected virtual void DrawSelectionFrame(CellStrip control, DrawContext context, RectF64 place, bool isActive)
+  protected virtual void DrawWaiting(CellStrip control, DrawContext context, RectF64 place, bool hasFailed)
 
 class ChannelMeterLook : MeterLook
   ChannelMeterLook()

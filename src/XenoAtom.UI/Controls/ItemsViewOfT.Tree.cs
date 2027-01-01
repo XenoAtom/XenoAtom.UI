@@ -12,6 +12,10 @@ namespace XenoAtom.UI.Controls;
 internal interface ITreeControl<T, TKey>
     where TKey : notnull
 {
+    /// <summary>Gets the part of a row that has the arrows.</summary>
+    /// <param name="row">The place of the row.</param>
+    RectF64 GetTreePlace(in RectF64 row) => row;
+
     /// <summary>Gets which items are open.</summary>
     ItemSelection<TKey> Expanded { get; }
 
@@ -93,6 +97,9 @@ internal interface ITreePart<TKey>
     /// <summary>Opens the item of a row when it is closed, and the other way round.</summary>
     void Toggle(ItemRow row);
 
+    /// <summary>Lets the user move the items to other places in the tree while a function says so.</summary>
+    void LetMove(Func<bool> canMove);
+
     /// <summary>Reads again what is in an item, after it was not possible.</summary>
     void TryAgain(TreeWaitingRow row);
 
@@ -123,6 +130,12 @@ public abstract partial class ItemsView<T, TKey>
 
         // The last call of RevealAsync.
         private int _reveal;
+
+        /// <summary>Gets the items.</summary>
+        public TreeSource<T, TKey> Items => _tree;
+
+        /// <inheritdoc/>
+        public void LetMove(Func<bool> canMove) => _list.Drags.SetMove(_tree, (_, _) => canMove());
 
         public TreePart(ItemsView<T, TKey> list, TreeSource<T, TKey> tree)
         {

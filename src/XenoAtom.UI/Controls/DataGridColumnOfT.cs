@@ -54,6 +54,13 @@ public abstract class DataGridColumn<T> : DataGridColumn
     /// <param name="language">The language of the app.</param>
     internal virtual Comparison<T>? GetOrder(CultureInfo language) => _order;
 
+    /// <summary>Makes what has the values by which <see cref="GetOrder"/> compares.</summary>
+    /// <param name="language">The language of the app.</param>
+    /// <param name="isDescending">Whether the last one comes first.</param>
+    /// <param name="keys">Takes them, the most important one first.</param>
+    /// <returns><see langword="false"/> when only the code of the app can compare the items.</returns>
+    internal virtual bool TryAddKeys(CultureInfo language, bool isDescending, List<SortKeys<T>> keys) => false;
+
     /// <summary>Gets what says whether an item has nothing in this column, or <see langword="null"/> when all have something. These are last in both directions.</summary>
     internal virtual Func<T, bool>? GetMissing() => null;
 
@@ -97,6 +104,18 @@ public abstract class DataGridColumn<T> : DataGridColumn
     /// <param name="item">The item, for which <see cref="CanToggle"/> is <see langword="true"/>.</param>
     protected internal virtual void Toggle(T item)
     {
+    }
+
+    /// <summary>Reads a text that somebody pastes into the cell of an item. This writes nothing yet: the grid first reads all texts of a paste, and then writes all or none of them.</summary>
+    /// <param name="item">The item.</param>
+    /// <param name="text">The text.</param>
+    /// <param name="words">The words of the grid, for the message.</param>
+    /// <param name="error">Why the cell cannot take the text. With <see langword="null"/> the grid says that nobody can change the cell.</param>
+    /// <returns>What writes the value into the item as it is then, which can be another object with the same key. It is <see langword="null"/> when the cell cannot take the text, and for a column that says nothing else.</returns>
+    protected internal virtual Action<T>? ReadText(T item, string text, UIStrings words, out string? error)
+    {
+        error = null;
+        return null;
     }
 
     /// <summary>Gets whether the column has a total of all items.</summary>
