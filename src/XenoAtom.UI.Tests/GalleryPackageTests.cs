@@ -25,18 +25,20 @@ public sealed class GalleryPackageTests
         => Assert.AreEqual(new GalleryOptions { Theme = ThemeChoice.Aubade, HasAgent = true, Waits = true }, GallerySettings.Combine("""{ "theme": "Aubade" }""", ["--agent", "--wait"]));
 
     [TestMethod]
-    [DataRow("--agent-")]
-    [DataRow("--wait-")]
-    [DataRow("--rtl-")]
-    [DataRow("--still-")]
-    [DataRow("--software-")]
-    [DataRow("--softscroll-")]
+    [DataRow("--agent")]
+    [DataRow("--wait")]
+    [DataRow("--right-to-left")]
+    [DataRow("--no-control-motion")]
+    [DataRow("--soft-scroll")]
     public void OptionThatIsTurnedOff_IsOff(string option)
     {
-        Assert.IsTrue(GalleryOptions.TryParse([option], out var options, out _));
-        Assert.AreEqual(new GalleryOptions(), options);
-        Assert.IsTrue(GalleryOptions.TryParse([option[..^1], option], out options, out _));
-        Assert.AreEqual(new GalleryOptions(), options);
+        foreach (var off in new[] { $"{option}-", $"{option}=false" })
+        {
+            Assert.IsTrue(GalleryOptions.TryParse([off], out var options, out _));
+            Assert.AreEqual(new GalleryOptions(), options);
+            Assert.IsTrue(GalleryOptions.TryParse([option, off], out options, out _));
+            Assert.AreEqual(new GalleryOptions(), options);
+        }
     }
 
     [TestMethod]

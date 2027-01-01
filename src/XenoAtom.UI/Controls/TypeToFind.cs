@@ -105,6 +105,12 @@ internal sealed class TypeToFind
         for (var i = 0; i < count; i++)
         {
             var index = (int)(((long)from + i) % count);
+            if (list.FindHere(index) is var here && here > index)
+            {
+                i += Math.Min(here, count) - index - 1;
+                continue;
+            }
+
             if (compare.IsPrefix(list.GetText(index), text, Options) && list.CanUse(index))
             {
                 return index;

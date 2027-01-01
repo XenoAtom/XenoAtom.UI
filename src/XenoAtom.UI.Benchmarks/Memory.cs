@@ -105,6 +105,8 @@ internal static class Memory
         }
     }
 
+    public static int KindCount => s_kinds.Length;
+
     /// <summary>Shows visuals until a key is pressed, so that a tool can look at the heap.</summary>
     public static void Wait(int kind)
     {

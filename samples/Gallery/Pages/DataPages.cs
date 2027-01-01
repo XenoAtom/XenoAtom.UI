@@ -156,6 +156,7 @@ internal static class DataPages
                     tree.Expanded.SetAll();
                     return tree;
                 }),
+                new("Millions of rows from a server", "Ten weather stations with a measurement for each hour of 40 years. The tree asks for a page when somebody looks at it, and forgets it later.", StationArchive.Create),
             ],
             Sample = ("TreeSample.cs", TreeSample.Create),
             Keys =
@@ -232,6 +233,43 @@ internal static class DataPages
             ],
             Guide = Guide.Grids,
         },
+        new("Tree grid", Group, Icons.Tree, "A data grid whose rows open and close: for items with several values and others inside, such as folders with their sizes, or a budget.")
+        {
+            Stage = static () =>
+            {
+                var grid = CreateWork();
+                grid.Height = 250;
+                return new Stage(
+                    grid,
+                    Knob.Choice("TreeColumn", grid.Bind.TreeColumn, ("First", null), ("Who", grid.Columns[1])),
+                    Knob.Switch("ShowsFilters", grid.Bind.ShowsFilters),
+                    Knob.Choice("FrozenColumns", grid.Bind.FrozenColumns, ("None", 0), ("One", 1)),
+                    Knob.Choice("SelectionMode", grid.Bind.SelectionMode),
+                    Knob.Value("Expanded", () => grid.Expanded.HasAll ? "All" : $"{grid.Expanded.Keys.Count}"),
+                    Knob.Switch("IsEnabled", grid.Bind.IsEnabled)) { FillsWidth = true };
+            },
+            Examples =
+            [
+                new("A search keeps the parents", "The filter of a column opens what is around a find. Without it, the same rows are open as before.", static () =>
+                {
+                    var grid = CreateWork();
+                    (grid.Height, grid.ShowsFilters, grid.HorizontalAlignment) = (190, true, HorizontalAlignment.Stretch);
+                    grid.Columns[0].Filter = "tiles";
+                    return grid;
+                }),
+                new("The folders of this computer", "Each one is read when somebody opens it. A click on a title sorts each folder by itself.", DiskFolders.Create),
+            ],
+            Sample = ("TreeGridSample.cs", TreeGridSample.Create),
+            Keys =
+            [
+                ("Right", "In the column with the arrows: opens the item, or goes to the next cell"),
+                ("Left", "In the column with the arrows: closes the item, or goes to the one around it"),
+                ("Alt with Right or Left", "Opens or closes all in it, too"),
+                ("Up, Down, Page Up, Page Down, Home, End", "Go to a row"),
+                ("Enter, F2", "Write in the cell"),
+            ],
+            Guide = Guide.Grids,
+        },
         new("Log", Group, Icons.File, "The output of a running program. It follows the newest line until someone scrolls away, and takes 100,000 lines a second from any thread.")
         {
             Stage = static () =>
@@ -296,6 +334,46 @@ internal static class DataPages
             new NumberColumn<AudioFile, int>("Rate", static file => file.Rate) { Unit = "kHz" },
         },
     };
+
+    private sealed record Work(int Id, string Name, string Who, int Days, decimal Price, double Done, params Work[] Parts)
+    {
+        public BindableList<Work>? Inside { get; } = Parts.Length == 0 ? null : [.. Parts];
+
+        // It is made once, and not each time that a row is drawn.
+        public string State { get; } = Done >= 1 ? "Done" : Done > 0 ? $"{Done * 100:0} %" : "Later";
+    }
+
+    /// <summary>The works in a house, with what they cost.</summary>
+    private static DataGrid<Work, int> CreateWork()
+    {
+        var grid = new DataGrid<Work, int>(
+        [
+            new(1, "Kitchen", "Ines", 34, 21_480, .62,
+                new(2, "Plumbing", "Marek", 6, 3_250, 1, new Work(3, "New pipes", "Marek", 4, 2_400, 1), new Work(4, "Sink and tap", "Marek", 2, 850, 1)),
+                new(5, "Wiring", "Aiko", 5, 2_780, .8),
+                new(6, "Floor tiles", "Tomás", 7, 4_950, .35),
+                new(7, "Cupboards", "Ines", 16, 10_500, .4)),
+            new(8, "Bathroom", "Tomás", 21, 13_900, .15,
+                new(9, "Wall tiles", "Tomás", 9, 5_600, .25),
+                new(10, "Shower", "Marek", 5, 4_100, 0),
+                new(11, "Window", "Ines", 7, 4_200, .2)),
+            new(12, "Roof", "Lena", 18, 27_300, 1),
+            new(13, "Garden", "Lena", 9, 6_450, 0, new Work(14, "Terrace", "Lena", 6, 5_200, 0), new Work(15, "Apple trees", "Ines", 3, 1_250, 0)),
+        ], static work => work.Id, static work => work.Inside)
+        {
+            Name = "Works",
+            Columns =
+            {
+                new TextColumn<Work>("Work", static work => work.Name) { Width = Track.Share(1).Min(150), Icon = static work => work.Inside is null ? Icons.Tool : Icons.Home },
+                new TextColumn<Work>("Who", static work => work.Who) { Width = Track.Fixed(110), Priority = 1 },
+                new NumberColumn<Work, int>("Days", static work => work.Days) { Width = Track.Fixed(64), Priority = 2 },
+                new NumberColumn<Work, decimal>("Price", static work => work.Price) { Format = "N0", Unit = "€" },
+                new LampColumn<Work>("State", static work => work.Done >= 1 ? LampState.Ok : work.Done > 0 ? LampState.Busy : LampState.Off, static work => work.State) { Priority = 1 },
+            },
+        };
+        grid.Expanded.Add([1, 2]);
+        return grid;
+    }
 
     private static DataGrid<Plan, string> CreatePlans(string name, double width) => new(
         new BindableList<Plan>([new("Studio A", "Ground floor", 12, 80), new("Studio B", "First floor", 6, 45.5m), new("Booth", "First floor", 1, 20)]),

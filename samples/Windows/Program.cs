@@ -10,22 +10,23 @@ using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Mcp;
 #endif
 using XenoAtom.UI.Sdl;
+using XenoAtom.UI.Tools;
 
 Desktop.UseParentConsole();
-var isSoftware = false;
+var renderer = RendererKind.Default;
 
-var commandApp = new CommandApp("Windows", "Window types and behaviors sample.")
+var commandApp = new CommandApp("Windows", "Sample with each kind of window")
 {
     new CommandUsage(),
     "",
     "Options:",
-    { "software", "Draws with the CPU.", _ => isSoftware = true },
+    { "r|renderer=", $"Draw with {{RENDERER}}: {EnumWrapper<RendererKind>.Names}", (EnumWrapper<RendererKind> v) => renderer = v },
     new HelpOption(),
     (_, _) =>
     {
         // With an id, windows come back to where they were.
         var info = new ApplicationInfo { AppId = "io.xenoatom.ui.samples.windows", Name = "Windows" };
-        Application.Run(isSoftware ? Desktop.Software : Desktop.Default, info, static () =>
+        Application.Run(renderer.CreatePlatform(), info, static () =>
         {
 #if DEBUG
             McpEndpoint.Start(Application.Current);

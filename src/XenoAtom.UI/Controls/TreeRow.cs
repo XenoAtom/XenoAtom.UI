@@ -3,13 +3,14 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Input;
 using XenoAtom.UI.Phases;
 using XenoAtom.UI.Rendering;
 
 namespace XenoAtom.UI.Controls;
 
 /// <summary>A row in a <see cref="TreeView{T, TKey}"/>: an arrow when something is in the item, its icon and its content. The tree makes it, and <see cref="Skin.GetTreeRow"/> draws it.</summary>
-public sealed partial class TreeRow : ItemRow
+public sealed partial class TreeRow : ItemRow, ITreeItemRow
 {
     private readonly ITree _tree;
     private readonly Func<IconData?>? _getIcon;
@@ -61,12 +62,20 @@ public sealed partial class TreeRow : ItemRow
     [Bindable]
     internal partial SemanticPosition Place { get; set; }
 
-    /// <summary>Gets whether a point of the row opens and closes the item.</summary>
-    internal bool HitsArrow(PointF64 point)
-        => Bind.HasChildren.Peek() && ArrowPlace.Contains(new PointF64(IsRightToLeft ? Bind.Size.Peek().Width - point.X : point.X, point.Y));
+    bool ITreeItemRow.HitsArrow(in PointerEvent e)
+    {
+        var point = e.GetPosition(this);
+        return Bind.HasChildren.Peek() && ArrowPlace.Contains(new PointF64(IsRightToLeft ? Bind.Size.Peek().Width - point.X : point.X, point.Y));
+    }
+
+    void ITreeItemRow.ShowPlace(int level, bool hasChildren, bool isExpanded, bool isLoading, SemanticPosition place)
+    {
+        (Level, HasChildren, IsExpanded, Place) = (level, hasChildren, isExpanded, place);
+        ShowLoading(isLoading);
+    }
 
     /// <summary>Has a sign that something is on its way as long as this is so.</summary>
-    internal void ShowLoading(bool isLoading)
+    private void ShowLoading(bool isLoading)
     {
         IsLoading = isLoading;
         if (isLoading && _spinner is null)
@@ -139,10 +148,10 @@ internal interface ITree
     int DeepestLevel { get; }
 
     /// <summary>Opens or closes the item of a row for a person or a program.</summary>
-    bool Open(TreeRow row, bool isOpen);
+    bool Open(ItemRow row, bool isOpen);
 
     /// <summary>Reads again what is in an item, after it was not possible.</summary>
-    void TryAgain(TreeFailureRow row);
+    void TryAgain(TreeWaitingRow row);
 
-    void OnFocusLeft(TreeRow row, Visual? next);
+    void OnFocusLeft(ItemRow row, Visual? next);
 }

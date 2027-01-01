@@ -6,6 +6,7 @@ using System.Diagnostics;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Tools;
 
 namespace XenoAtom.UI.Sdl.Checks;
 
@@ -15,8 +16,8 @@ namespace XenoAtom.UI.Sdl.Checks;
 /// </summary>
 internal static class DragOutChecks
 {
-    /// <summary>The argument with which this program is the other one, which takes the drop.</summary>
-    public const string AppArgument = "drag-out-target";
+    /// <summary>The command with which this program is the other one, which takes the drop.</summary>
+    public const string AppCommand = "drag-out-target";
 
     private const int Top = 75, Left = 50, Beside = 600;
 
@@ -29,7 +30,7 @@ internal static class DragOutChecks
         var target = new ZStack { Width = 300, Height = 200 }
             .Drop((DropEvent _, FileList files) => Say($"files {string.Join('|', files.Select(static file => file.Name))}"))
             .Drop((DropEvent _, string text) => Say($"text {text}"));
-        CheckRun.Start(new CheckOptions(AppArgument, isSoftware, null), () => new Window("Target") { Width = 300, Height = 200, Content = target }, async (run, window) =>
+        CheckRun.Start(new CheckOptions(AppCommand, isSoftware ? RendererKind.Software : RendererKind.Default, null), () => new Window("Target") { Width = 300, Height = 200, Content = target }, async (run, window) =>
         {
             await Place(run, window, Beside);
             await run.ShowsItsScene(window);
@@ -236,12 +237,9 @@ internal static class DragOutChecks
     private static Process StartOther(CheckOptions options, List<string> heard)
     {
         var start = new ProcessStartInfo(Environment.ProcessPath!) { RedirectStandardOutput = true };
-        foreach (var argument in (string[])[Path.GetFileNameWithoutExtension(Environment.ProcessPath) == "dotnet" ? typeof(DragOutChecks).Assembly.Location : "", "--app", AppArgument, .. options.IsSoftware ? ["--software"] : Array.Empty<string>()])
+        foreach (var argument in (string[])[.. CheckOptions.OwnLibrary, AppCommand, .. options.RendererArguments])
         {
-            if (argument.Length > 0)
-            {
-                start.ArgumentList.Add(argument);
-            }
+            start.ArgumentList.Add(argument);
         }
 
         var process = Process.Start(start)!;

@@ -53,7 +53,7 @@ public sealed partial class GalleryBannerTests
     [DataRow("Wide", 1100, "")]
     [DataRow("Light", 1100, "--theme Aubade")]
     [DataRow("Narrow", 420, "")]
-    [DataRow("Contrast", 1100, "--theme Marcato --rtl")]
+    [DataRow("Contrast", 1100, "--theme Marcato --right-to-left")]
     [DataRow("Draft", 900, "--skin Draft --accent Rose")]
     public void Banner_LooksRight(string name, double width, string args)
     {

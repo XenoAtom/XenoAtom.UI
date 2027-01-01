@@ -31,6 +31,9 @@ public abstract partial class DataGridCells : Control
 
     private readonly LeavingParts _leaving;
 
+    // What shows in the place of the arrow that something is on its way.
+    private Spinner? _spinner;
+
     // The lines of each text, by the place of its column. Their memory is used again for another item.
     private TextLines?[] _lines = [];
 
@@ -129,6 +132,22 @@ public abstract partial class DataGridCells : Control
                 VisualsVersion = Bind.VisualsVersion.Peek() + 1;
             }
         }
+
+        var isLoading = Row.Tree is { IsLoading: true } && Columns.TreeColumn is { } treeColumn && places.IndexOf(treeColumn) is var place && place >= first && place < end;
+        if (isLoading != _spinner is not null)
+        {
+            if (_spinner is { } old)
+            {
+                _spinner = null;
+                RemoveChild(old);
+            }
+            else
+            {
+                AddChild(_spinner = new Spinner());
+            }
+
+            VisualsVersion = Bind.VisualsVersion.Peek() + 1;
+        }
     }
 
     /// <summary>Puts what somebody writes with into a cell.</summary>
@@ -171,6 +190,20 @@ public abstract partial class DataGridCells : Control
         return (-1, 0);
     }
 
+    /// <summary>Gets whether a press at a place in this strip opens and closes the item.</summary>
+    internal bool HitsArrow(double x)
+    {
+        using var untracked = Run.Untracked();
+        return FindCell(x) is (>= 0 and var index, var inside) && Columns.Places!.Items[index] is var place && GetTreeStart(place) is { } start && Row.Tree!.HasChildren
+            && TreeShape.GetArrowTarget(start, 0, Sizes) is var target && inside >= target.Left && inside < Math.Min(target.Right, place.Width);
+    }
+
+    /// <summary>Gets where the arrow begins in a cell, or <see langword="null"/> when this is not the column with the arrows.</summary>
+    private double? GetTreeStart(in ColumnPlace place) => Row.Tree is { } tree && ReferenceEquals(Columns.TreeColumn, place.Column) ? tree.GetStart(place.Width, Sizes) : null;
+
+    /// <summary>Gets the room that the arrow and the depth of the item take from a cell.</summary>
+    private double GetInset(in ColumnPlace place) => GetTreeStart(place) is { } start ? TreeShape.GetIconStart(start, Sizes) - Side : 0;
+
     /// <summary>Gets whether a cell shows nothing at a place in this strip, such as beside a short text, or whether no column is there.</summary>
     internal bool IsFree(double x)
     {
@@ -181,6 +214,8 @@ public abstract partial class DataGridCells : Control
         }
 
         var (column, _, width) = Columns.Bind.Places.Peek()!.Items[index];
+        using var untracked = Run.Untracked();
+        var inset = GetInset(Columns.Bind.Places.Peek()!.Items[index]);
         if (Find(column) is { } visual)
         {
             var place = visual.Bind.Position.Peek().X;
@@ -188,12 +223,11 @@ public abstract partial class DataGridCells : Control
         }
 
         // It is asked how wide it is, as for a column that is as wide as its content.
-        using var untracked = Run.Untracked();
         Begin(index, 0, double.PositiveInfinity);
         ShowCell(column, new DataGridCell(this));
-        var room = Math.Max(0, width - (2 * Side));
+        var room = Math.Max(0, width - inset - (2 * Side));
         var needed = Math.Min(_needed, room);
-        var start = Side + ((room - needed) * column.ShownAlign switch
+        var start = inset + Side + ((room - needed) * column.ShownAlign switch
         {
             TextAlign.End => 1,
             TextAlign.Center => .5,
@@ -217,10 +251,11 @@ public abstract partial class DataGridCells : Control
         for (var i = first; i < end; i++)
         {
             var (column, _, width) = places.Items[i];
+            var inset = GetInset(places.Items[i]);
             if (Find(column) is { } visual)
             {
                 // What it wants to have, and then what it does with less.
-                var (natural, room) = (context.Measure(visual, LayoutConstraints.Unbounded).Natural, Math.Max(0, width - (2 * Side)));
+                var (natural, room) = (context.Measure(visual, LayoutConstraints.Unbounded).Natural, Math.Max(0, width - inset - (2 * Side)));
                 _needed = natural.Width;
                 natural = natural.Width > room ? context.Measure(visual, new LayoutConstraints(room, double.PositiveInfinity)).Natural : natural;
                 height = Math.Max(height, natural.Height + (ReferenceEquals(column, Edited) ? 0 : 2 * Above));
@@ -237,7 +272,9 @@ public abstract partial class DataGridCells : Control
 
             if (column.Width.Kind == TrackKind.Auto && !ReferenceEquals(column, Edited))
             {
-                Columns.Tell(column, _needed + (2 * Side));
+                // The levels have all the room that they want then.
+                inset = inset > 0 ? TreeShape.GetIconStart(Row.Tree!.GetStart(double.PositiveInfinity, Sizes), Sizes) - Side : 0;
+                Columns.Tell(column, _needed + inset + (2 * Side));
             }
         }
 
@@ -254,6 +291,14 @@ public abstract partial class DataGridCells : Control
         }
 
         var start = IsFrozen ? 0 : places.FrozenWidth;
+        if (_spinner is not null)
+        {
+            // It is wider than the arrow.
+            var index = places.IndexOf(Columns.TreeColumn);
+            var target = index >= 0 ? TreeShape.GetArrowTarget(GetTreeStart(places.Items[index])!.Value, context.Bounds.Height, Sizes) : default;
+            context.Arrange(_spinner, index >= 0 ? RectF64.FromSize(places.Items[index].Left - start + target.Left, 0, target.Width, target.Height) : default, HorizontalAlignment.Center, VerticalAlignment.Center);
+        }
+
         foreach (var (column, visual) in _visuals)
         {
             var index = places.IndexOf(column);
@@ -265,8 +310,12 @@ public abstract partial class DataGridCells : Control
 
             var place = places.Items[index];
             var isEdited = ReferenceEquals(column, Edited);
+            var inset = GetInset(place);
             var side = isEdited ? 1 : Side;
-            var room = RectF64.FromSize(place.Left - start + side, 0, Math.Max(0, place.Width - (2 * side)), context.Bounds.Height);
+
+            // The text of a field begins where the one of the cell has begun, and the arrow stays beside it.
+            var before = inset > 0 && isEdited ? inset + Side - 2 : inset + side;
+            var room = RectF64.FromSize(place.Left - start + before, 0, Math.Max(0, place.Width - before - side), context.Bounds.Height);
             context.Arrange(visual, room, isEdited ? HorizontalAlignment.Stretch : column.ShownAlign switch
             {
                 TextAlign.Center => HorizontalAlignment.Center,
@@ -290,13 +339,27 @@ public abstract partial class DataGridCells : Control
         for (var i = first; i < end; i++)
         {
             var (column, left, width) = places.Items[i];
+            var inset = 0d;
+            if (GetTreeStart(places.Items[i]) is { } arrow)
+            {
+                inset = TreeShape.GetIconStart(arrow, Sizes) - Side;
+                if (_spinner is { IsShown: true })
+                {
+                    context.Draw(_spinner);
+                }
+                else if (Row.Tree!.HasChildren && inset <= width)
+                {
+                    renderer.DrawArrow(this, context, Mirror(TreeShape.GetArrowPlace(arrow, context.Bounds.Height, Sizes).Offset(new SizeF64(left - start, 0))), Row.Tree.IsExpanded);
+                }
+            }
+
             if (Find(column) is { } visual)
             {
                 context.Draw(visual);
             }
             else
             {
-                Begin(i, left - start + Side, left - start + width - Side);
+                Begin(i, left - start + inset + Side, left - start + width - Side);
                 ShowCell(column, new DataGridCell(this, renderer, context));
             }
 

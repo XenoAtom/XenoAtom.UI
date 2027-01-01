@@ -235,6 +235,10 @@ internal sealed class InspectorWindow
         return GetFree().Session.ConnectAsync(app);
     }
 
+    /// <summary>Gets whether a name or a number of the command line means this app.</summary>
+    internal static bool IsWanted(RunningApp app, string wanted)
+        => app.Name.Equals(wanted, StringComparison.OrdinalIgnoreCase) || app.ProcessId.ToString(CultureInfo.InvariantCulture) == wanted;
+
     // Like a handler of an event: nobody waits for the end, and an exception goes to the application.
     private async void Start(string? wanted)
     {
@@ -245,7 +249,7 @@ internal sealed class InspectorWindow
         }
 
         await Session.FindAppsAsync();
-        var apps = Session.Apps.Where(app => wanted is null || app.Name.Equals(wanted, StringComparison.OrdinalIgnoreCase) || app.ProcessId.ToString(CultureInfo.InvariantCulture) == wanted).ToArray();
+        var apps = Session.Apps.Where(app => wanted is null || IsWanted(app, wanted)).ToArray();
         if (apps is [var only])
         {
             await Session.ConnectAsync(only);

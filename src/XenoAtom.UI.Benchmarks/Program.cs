@@ -20,38 +20,48 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 
 var heapKind = 0;
 
-var commandApp = new CommandApp("XenoAtom.UI.Benchmarks", "Runs XenoAtom.UI micro-benchmarks.")
+var commandApp = new CommandApp("XenoAtom.UI.Benchmarks", "Measure what changes cost")
 {
-    new CommandUsage(),
+    new CommandUsage("Usage: {NAME} [options] [<command>]"),
+    "Without a command it runs memory and form, and measures changes in a window with 10,000 visuals.",
     "",
     "Options:",
     new HelpOption(),
     "",
     "Commands:",
-    new CliCommand("heap", "Waits with a populated heap for memory inspection.")
+    new CliCommand("heap", "Fill a window with one kind of visual and wait, for a tool that looks at the heap")
     {
-        { "<kind>", "Heap scenario number.", (int v) => heapKind = v },
+        new CommandUsage(),
+        new HelpOption(),
+        { "<kind>", "Number of the kind, in the order of the command memory", (int v) => heapKind = v, Validate.Range(0, Memory.KindCount - 1) },
         (_, _) => RunHeader(() => Memory.Wait(heapKind))
     },
-    new CliCommand("memory", "Measures memory usage.") { (_, _) => RunHeader(Memory.Run) },
-    new CliCommand("form", "Measures form opening time.") { (_, _) => RunHeader(Opening.Run) },
-    new CliCommand("log", "Measures change-log overhead.") { (_, _) => RunHeader(Log.Run) },
-    new CliCommand("lists", "Measures virtualized list scrolling.")
+    new CliCommand("memory", "Measure memory usage") { new CommandUsage(), new HelpOption(), (_, _) => RunHeader(Memory.Run) },
+    new CliCommand("form", "Measure form opening time") { new CommandUsage(), new HelpOption(), (_, _) => RunHeader(Opening.Run) },
+    new CliCommand("log", "Measure change-log overhead") { new CommandUsage(), new HelpOption(), (_, _) => RunHeader(Log.Run) },
+    new CliCommand("lists", "Measure virtualized list scrolling")
     {
-        new CliCommand("pixels", "Measures list scrolling with pixel rendering.") { (_, _) => RunHeader(Lists.RunPixels) },
+        new CommandUsage(),
+        new HelpOption(),
+        new CliCommand("pixels", "Measure list scrolling with pixel rendering") { new CommandUsage(), new HelpOption(), (_, _) => RunHeader(Lists.RunPixels) },
         (_, _) => RunHeader(Lists.Run)
     },
-    new CliCommand("texts", "Measures text layout and rendering.") { (_, _) => RunHeader(Texts.Run) },
-    new CliCommand("editor", "Measures document editor operations.") { (_, _) => RunHeader(Editors.Run) },
-    new CliCommand("trees", "Measures tree view operations.") { (_, _) => RunHeader(Trees.Run) },
-    new CliCommand("colors", "Measures color panel operations.") { (_, _) => RunHeader(ColorPanels.Run) },
-    new CliCommand("charts", "Measures chart operations.") { (_, _) => RunHeader(Charts.Run) },
-    new CliCommand("docks", "Measures dock layout operations.")
+    new CliCommand("grids", "Measure a grid with a million rows and a thousand columns") { new CommandUsage(), new HelpOption(), (_, _) => RunHeader(Grids.Run) },
+    new CliCommand("arranging", "Measure a grid that sorts and filters a million rows, and changes of sorted rows") { new CommandUsage(), new HelpOption(), (_, _) => RunHeader(Grids.RunArranging) },
+    new CliCommand("open-trees", "Measure a tree with up to a million open rows") { new CommandUsage(), new HelpOption(), (_, _) => RunHeader(OpenTrees.Run) },
+    new CliCommand("texts", "Measure text layout and rendering") { new CommandUsage(), new HelpOption(), (_, _) => RunHeader(Texts.Run) },
+    new CliCommand("editor", "Measure document editor operations") { new CommandUsage(), new HelpOption(), (_, _) => RunHeader(Editors.Run) },
+    new CliCommand("trees", "Measure tree view operations") { new CommandUsage(), new HelpOption(), (_, _) => RunHeader(Trees.Run) },
+    new CliCommand("colors", "Measure color panel operations") { new CommandUsage(), new HelpOption(), (_, _) => RunHeader(ColorPanels.Run) },
+    new CliCommand("charts", "Measure chart operations") { new CommandUsage(), new HelpOption(), (_, _) => RunHeader(Charts.Run) },
+    new CliCommand("docks", "Measure dock layout operations")
     {
-        new CliCommand("drag", "Measures dock dragging.") { (_, _) => RunHeader(Docks.RunDrag) },
+        new CommandUsage(),
+        new HelpOption(),
+        new CliCommand("drag", "Measure dock dragging") { new CommandUsage(), new HelpOption(), (_, _) => RunHeader(Docks.RunDrag) },
         (_, _) => RunHeader(Docks.Run)
     },
-    new CliCommand("pages", "Measures page switching.") { (_, _) => RunHeader(Pages.Run) },
+    new CliCommand("pages", "Measure page switching") { new CommandUsage(), new HelpOption(), (_, _) => RunHeader(Pages.Run) },
     (_, _) => RunHeader(RunDefaultSuite)
 };
 

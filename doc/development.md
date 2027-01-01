@@ -53,12 +53,12 @@ A new panel, structure or property belongs into `RandomWorld.cs`.
 `XenoAtom.UI.LongRuns` plays random actions for hours: all controls, the gallery, the apps Editor, Files, Settings and System with their played data, and an editor with 100,000 lines. Windows open and close, and the theme, the scale, the size of the letters and the displays change. No CI job runs it. Run it before a release, and after a change of windows, popups or memory:
 
 ```sh
-dotnet run --project XenoAtom.UI.LongRuns -c Release -- --offline --minutes 180 --seed 1 --file numbers.csv
+dotnet run --project XenoAtom.UI.LongRuns -c Release -- --minutes 180 --seed 1 --numbers numbers.csv
 ```
 
 - **It fails** when a window that has closed stays in memory, when the memory, the handles or the threads still grow after the first quarter, when an exception comes, and when the app hangs or never comes to rest. The exit code is 1 then, and 3 when it hangs. The last actions are in the output.
-- **The numbers** of each minute are in the file. Growth needs at least 12 of them. What only begins to grow in the last minutes, or grows by less than 16 MB outside of .NET, does not make the run fail, so look at the file too. Two caches have a limit of 64 MB and take hours to come there, so the run empties them before each measurement: the images of files, and with `--software` the pictures of letters. On Linux it also lets `malloc` give back what is free: about 100 MB after an hour, most of it left by the compiler of .NET. The code that it has compiled stays, so the memory still grows a little.
-- **`--software`, `--vulkan` and `--metal`** open real windows, which take the keyboard. Use them where nobody works, such as in the container of [Real windows](#real-windows).
+- **The numbers** of each minute are in the file. Growth needs at least 12 of them. What only begins to grow in the last minutes, or grows by less than 16 MB outside of .NET, does not make the run fail, so look at the file too. Two caches have a limit of 64 MB and take hours to come there, so the run empties them before each measurement: the images of files, and with `--renderer software` the pictures of letters. On Linux it also lets `malloc` give back what is free: about 100 MB after an hour, most of it left by the compiler of .NET. The code that it has compiled stays, so the memory still grows a little.
+- **`--renderer`** opens real windows, which take the keyboard, and draws them with `metal`, `vulkan` or `software`. Use it where nobody works, such as in the container of [Real windows](#real-windows).
 - **`--world Files`** plays only one of the apps.
 - **`--hold`** keeps the process after a failure. In Linux, `dotnet-dump collect -p <id>` and its command `gcroot` say who holds the window.
 - **The same seed plays the same actions.** Editor, Files, Settings and the large text also work on real threads, so after a while two runs of them can differ.
@@ -355,15 +355,15 @@ No test needs a display. `XenoAtom.UI.Sdl.Checks` is a program that needs one. I
 ```sh
 eng/windows/install.sh   # on Ubuntu
 dotnet build src/XenoAtom.UI.Sdl.Checks -c Release
-eng/windows/check-x11.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll --pictures pictures
+eng/windows/check-x11.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll run --pictures pictures
 ```
 
 With Wayland, only some compositors let a program play the user. Those of wlroots do, so this script starts labwc without a screen, or sway for the check whose pointer comes and goes. Nobody there knows where a window is, so the checks about a place say why they are left out. It needs the labwc of Ubuntu 26.04, because an older one draws the pointer into the pictures:
 
 ```sh
-eng/windows/check-wayland-user.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll --software
-CHECK_COMPOSITOR=sway eng/windows/check-wayland-user.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll --software title-pointers
-eng/windows/check-wayland-user.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll inspector covered-window
+eng/windows/check-wayland-user.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll run --renderer software
+CHECK_COMPOSITOR=sway eng/windows/check-wayland-user.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll run --renderer software title-pointers
+eng/windows/check-wayland-user.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll run inspector covered-window
 ```
 
 The last line is with Vulkan: a driver can wait for a compositor that asks a covered window for no more frames, and this must not hold up the other windows.
@@ -371,19 +371,19 @@ The last line is with Vulkan: a driver can wait for a compositor that asks a cov
 Weston runs the list with Vulkan, and nobody plays the user there. `wayland-screen` and `wayland-popup` find the window in a picture of the whole screen that Weston takes, and `CHECK_SCALE=2` makes the desktop larger:
 
 ```sh
-CHECK_SCALE=2 eng/windows/check-wayland.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll --software wayland-screen wayland-popup --pictures pictures
+CHECK_SCALE=2 eng/windows/check-wayland.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll run --renderer software wayland-screen wayland-popup --pictures pictures
 ```
 
 The check `input-method` types Chinese with a real input method, IBus with Pinyin:
 
 ```sh
-eng/windows/check-x11.sh eng/windows/with-ibus.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll input-method
+eng/windows/check-x11.sh eng/windows/with-ibus.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll run input-method
 ```
 
 The check `settings` changes the settings of a desktop while an app runs, with a real portal. The script gives it settings of its own, and does not touch those of the user:
 
 ```sh
-eng/windows/check-x11.sh eng/windows/with-portal.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll settings
+eng/windows/check-x11.sh eng/windows/with-portal.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll run settings
 ```
 
 The check `pipette` takes a color of the screen from a portal. `eng/windows/portal.py` plays it, because the one of a real desktop needs a person. It runs in the same way, with the bus of `with-portal.sh`.
@@ -391,10 +391,10 @@ The check `pipette` takes a color of the screen from a portal. `eng/windows/port
 The checks `reader`, `reader-popup` and `reader-windows` read and use a window as a [screen reader](screen-readers.md) does. On Linux another process does it through AT-SPI, on macOS the program asks its own window:
 
 ```sh
-eng/windows/check-x11.sh eng/windows/with-reader.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll reader reader-popup reader-windows
+eng/windows/check-x11.sh eng/windows/with-reader.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll run reader reader-popup reader-windows
 ```
 
-On macOS and on a computer with a display, start the program itself. `--software` draws with the CPU, and the name of a check runs only this one. On macOS the screen must not be locked, and nobody should use the computer meanwhile, because each window becomes active. The program sends its input only to its own windows, and does not move the pointer. It answers itself when SDL asks the system where the pointer is.
+On macOS and on a computer with a display, start the program itself. `list` names the checks, `run` with the names of some runs only these, and `--renderer software` draws with the CPU. On macOS the screen must not be locked, and nobody should use the computer meanwhile, because each window becomes active. The program sends its input only to its own windows, and does not move the pointer. It answers itself when SDL asks the system where the pointer is.
 
 ## The contract with the tools
 

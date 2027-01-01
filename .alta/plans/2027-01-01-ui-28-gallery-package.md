@@ -1,6 +1,6 @@
 ---
 title: "UI 28: the Gallery as a package"
-status: in-progress
+status: done
 created: 2027-01-01
 summary: Everybody tries the controls with one command, dnx XenoAtom.UI.Gallery. Each page of the gallery leads to the website, and an app with a window gives the terminal back.
 ---
@@ -94,4 +94,46 @@ By astra, on 2027-01-01. It reproduced most of its 11 findings. All are repaired
 - [x] `--` at the end of the command line broke the second start, and a variable of the environment reached the browser. Neither is used now.
 - [x] `ParentConsole` also gives back the handle of the standard input, and a second call of `Desktop.UseParentConsole()` does nothing. Its docs say that it replaces a writer of `Console.SetOut`, and that Ctrl+C in the moment of a write ends the app. Nobody can prevent this on Windows. Read only, not run there.
 - [x] `--agent=false` turned the option on, because XenoAtom.CommandLine ignores the value of an option that has none. `Program.cs` of the package refuses a value now. No other package opens an endpoint: the inspector has one only in a Debug build.
-- [ ] **Open, for the user to decide:** the repair in XenoAtom.CommandLine is the commit `4646f4d` of its branch `alta/flag-values`. It refuses a value for each such option, so `--verbose=true`, which worked by chance, becomes an error for others who use the library. It also repairs `--page-`, which ends here with an unhandled exception. With a version that has it, the lines in `Program.cs` go.
+- [x] The repair of this mistake is in XenoAtom.CommandLine, and so is the one of `--page-`, which ended with an unhandled exception. Since [section 5](#5-the-command-lines) the gallery has no guard of its own any more.
+
+## 5. The command lines
+
+The user on 2027-01-01: "We don't need to be compatible with what we have for command line, change the code to fit the best practices with XenoArom.CommandLine", and "use the best practices for commands/options with CommandLine". Old names did not have to stay.
+
+- [x] **One option for the renderer** in all programs with a window: `-r`, `--renderer` with `default`, `metal`, `vulkan` or `software`. The enum and what makes a window system of it stand once in `src/Renderers/`.
+- [x] **What a program opens is an argument**, as in `gallery button` or `settings practice.network`. What is not there is an error that names it, with exit code 1.
+- [x] **Different things are commands:** `run` and `list` of the window checks, `take` and `data` of the pictures for the website. The apps that a check starts are hidden commands.
+- [x] **The library does the work:** `EnumWrapper`, `OneOf`, typed flags and constraints replace the code of our own in `GalleryOptions`. Its version 2.2.0, made for this with the permission of the user, lists the values that are possible, and takes `--agent=false` as off.
+- [x] **One style of help:** short sentences that say what to do, without a full stop, like those of the library. Examples stand where the call is not obvious.
+- **No completions for the shell.** `dnx` has none for the arguments of a tool, and nobody types these commands often.
+
+| Program | Before | Now |
+| :--- | :--- | :--- |
+| Gallery, samples with a window, inspector | `--software` | `--renderer software` |
+| Gallery | `--page Button` | `button` |
+| Gallery | `--text`, `--still`, `--softscroll`, `--rtl` | `--text-size`, `--no-control-motion`, `--soft-scroll`, `--right-to-left` |
+| Settings | `--page`, `--folder` | an argument, `--settings-folder` |
+| `XenoAtom.UI.LongRuns` | `--software`, `--vulkan`, `--metal` | `--renderer software`, `vulkan`, `metal` |
+| `XenoAtom.UI.LongRuns` | `--offline` | nothing: without `--renderer` there is no window |
+| `XenoAtom.UI.LongRuns` | `--file` | `--numbers` |
+| `XenoAtom.UI.Sdl.Checks` | names of checks | `run` with the names, and `list` |
+| `XenoAtom.UI.Sdl.Checks` | `--software`, `--vulkan` | `run --renderer software`, `run --renderer vulkan` |
+| `eng/site/Shots` | names of shots, `--data` | `take` with the names, `data` |
+
+### The review of the command lines
+
+By astra, on 2027-01-01, without a critical finding. Repaired:
+
+- [x] `--renderer metal` on a computer without Metal is an error of the option with exit code 1, in all programs. Before, it was an unhandled exception.
+- [x] Three checks start this program once more, and could not do it from `XenoAtom.UI.Sdl.Checks` itself, only through `dotnet`.
+- [x] The apps of the checks draw with the renderer that the check has. With `--renderer vulkan` on a Mac, the gallery and the settings took Metal.
+- [x] The inspector gives its second process the values that it has read, and not the words of the command line: a file with the name `software` changed `--renderer software` too.
+- [x] `inspect` with a name that no app and no file has is an error. Before, the window opened with the list.
+- [x] A text in the file of settings that is no Unicode ended the gallery. It does not count now.
+- [x] Wrong values that ended with an exception or wrote wrong code: `--minutes Infinity` of `LongRuns`, `heap 9999` of the benchmarks, a scene of `Editor.Tests` that is not there, and names and files of `generate.cs`.
+- [x] Each command of the benchmarks has `--help`, and the help of `XenoAtom.UI.Mcp.Tool` and of the benchmarks says what they do without a command.
+
+Not taken:
+
+- `--theme 1` counts, because XenoAtom.CommandLine takes the number of an item too. It does no harm, also not in the file of settings, which only a person could write so.
+- `XenoAtom.UI.Mcp.TestApp` has no `--help` for each command. Only our tests start it.

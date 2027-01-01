@@ -5,6 +5,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="..\..\src\Renderers\*.cs" Link="%(Filename)%(Extension)" />
     <PackageReference Include="XenoAtom.CommandLine" />
     <ProjectReference Include="..\..\src\XenoAtom.UI.Sdl\XenoAtom.UI.Sdl.csproj" />
   </ItemGroup>

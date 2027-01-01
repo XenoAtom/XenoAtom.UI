@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <Using Include="XenoAtom.Drawing" />
+    <Compile Include="..\..\..\src\Renderers\*.cs" Link="%(Filename)%(Extension)" />
     <PackageReference Include="XenoAtom.CommandLine" />
     <ProjectReference Include="..\SystemApp.Views\SystemApp.Views.csproj" />
     <ProjectReference Include="..\..\..\src\XenoAtom.UI.AccessKit\XenoAtom.UI.AccessKit.csproj" />

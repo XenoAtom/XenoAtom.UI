@@ -7,7 +7,7 @@ using XenoAtom.UI;
 namespace Gallery.Shell;
 
 /// <summary>One page. It is data, so that the window and the tests make the same controls from it.</summary>
-/// <param name="Name">Its name, and the value of <c>--page</c>.</param>
+/// <param name="Name">Its name, and the argument with which the gallery begins there.</param>
 /// <param name="Group">The heading in the list.</param>
 /// <param name="Icon">Its icon in the list.</param>
 /// <param name="Summary">One or two sentences: what it is for.</param>

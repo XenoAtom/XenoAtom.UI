@@ -45,6 +45,17 @@ public abstract class CellRenderer : ControlRenderer<DataGridCells>
     /// <param name="canChange">Whether the user can press it.</param>
     protected internal abstract void DrawCheck(DataGridCells control, DrawContext context, RectF64 place, bool isOn, bool canChange);
 
+    /// <summary>Draws the arrow of an item in a tree that has others in it: down for an open one, and otherwise to where the text goes.</summary>
+    /// <param name="control">The cells.</param>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="place">The square of the arrow.</param>
+    /// <param name="isExpanded">Whether the item is open.</param>
+    protected internal virtual void DrawArrow(DataGridCells control, DrawContext context, RectF64 place, bool isExpanded)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        context.Icon(isExpanded ? Icons.ChevronDown : Icons.ChevronRight, place, !control.IsEffectivelyEnabled ? ThemeColor.InkOff : control.Row.IsSelected ? ThemeColor.InkSoft : ThemeColor.InkFaint);
+    }
+
     /// <summary>Draws a mark around the cell to which the keys have gone.</summary>
     /// <param name="control">The cells.</param>
     /// <param name="context">What it draws with.</param>
