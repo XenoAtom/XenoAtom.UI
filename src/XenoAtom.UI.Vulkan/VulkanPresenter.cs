@@ -248,7 +248,7 @@ public sealed class VulkanPresenter : IDisposable
 
         var size = new Size32((int)swapchain.Width, (int)swapchain.Height);
         var options = new RenderOptions { Background = frame.Background, Transform = Matrix3x2F64.CreateScale(metrics.Scale) };
-        var drawsScenes = TakeScenes(frame.Scenes);
+        var drawsScenes = _graphics.Scenes.Take(frame.Scenes);
         if (!drawsScenes)
         {
             _history.Update(frame.Picture, options);
@@ -274,7 +274,7 @@ public sealed class VulkanPresenter : IDisposable
             if (drawsScenes)
             {
                 // The window is compared only now, with the images that are finished.
-                DrawScenes(frame.Scenes);
+                GpuScenes.Draw(frame.Scenes);
                 _history.Update(frame.Picture, options);
             }
 
@@ -329,41 +329,6 @@ public sealed class VulkanPresenter : IDisposable
 
         _size = default;
         return PresentResult.Again;
-    }
-
-    /// <summary>Takes the views of engines that this device can draw.</summary>
-    /// <returns>Whether one of them needs a new image.</returns>
-    private bool TakeScenes(ReadOnlySpan<SceneDrawing> scenes)
-    {
-        var hasWork = false;
-        foreach (var scene in scenes)
-        {
-            if (scene.Surface is VulkanSceneSurface { Graphics: var graphics } other && !ReferenceEquals(graphics, _graphics))
-            {
-                // The view comes from a window with another device.
-                other.Release();
-            }
-
-            if (scene.Surface is null && scene.FindEngine<IVulkanSceneEngine>() is { } engine)
-            {
-                scene.Use(engine.CreateSurface(_graphics, scene));
-            }
-
-            hasWork |= scene is { NeedsFrame: true, Surface: VulkanSceneSurface };
-        }
-
-        return hasWork;
-    }
-
-    private static void DrawScenes(ReadOnlySpan<SceneDrawing> scenes)
-    {
-        foreach (var scene in scenes)
-        {
-            if (scene is { NeedsFrame: true, Surface: VulkanSceneSurface surface })
-            {
-                surface.Draw();
-            }
-        }
     }
 
     /// <summary>Notes the number of the last frame in the swapchain, and lets the thread for the display note when it is shown.</summary>

@@ -21,7 +21,6 @@ public sealed class VulkanGraphics : IDisposable
     private readonly bool _ownsDevice;
     private readonly PipelineCache? _pipelineCache;
     private readonly List<VulkanPresenter> _presenters = [];
-    private readonly List<VulkanSceneSurface> _scenes = [];
     private GraphicsManager? _manager;
     private GraphicsDevice? _device;
     private VulkanRenderer? _renderer;
@@ -114,6 +113,9 @@ public sealed class VulkanGraphics : IDisposable
     /// <summary>Gets what measures the frames of all windows. It is made when somebody asks for the first time.</summary>
     internal GpuMeter Meter => field ??= new GpuMeter();
 
+    /// <summary>Gets the engines that draw with the device.</summary>
+    internal GpuScenes Scenes => field ??= new GpuScenes(this);
+
     internal VulkanRenderer Renderer
     {
         get
@@ -161,7 +163,7 @@ public sealed class VulkanGraphics : IDisposable
                 _pipelineCache?.Save(_device);
             }
 
-            ReleaseScenes();
+            Scenes.Release();
             Release();
         }
     }
@@ -169,19 +171,6 @@ public sealed class VulkanGraphics : IDisposable
     internal void Add(VulkanPresenter presenter) => _presenters.Add(presenter);
 
     internal void Remove(VulkanPresenter presenter) => _presenters.Remove(presenter);
-
-    internal void Add(VulkanSceneSurface scene) => _scenes.Add(scene);
-
-    internal void Remove(VulkanSceneSurface scene) => _scenes.Remove(scene);
-
-    // The engines free what they have while there is a device.
-    private void ReleaseScenes()
-    {
-        for (var i = _scenes.Count - 1; i >= 0; i--)
-        {
-            _scenes[i].Release();
-        }
-    }
 
     /// <summary>The device is lost. The next use makes another one.</summary>
     /// <returns>Whether this is possible: the device is ours.</returns>
@@ -192,7 +181,7 @@ public sealed class VulkanGraphics : IDisposable
             return false;
         }
 
-        ReleaseScenes();
+        Scenes.Release();
         foreach (var presenter in _presenters)
         {
             try

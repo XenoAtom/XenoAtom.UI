@@ -5,22 +5,13 @@
 using XenoAtom.Drawing.Vulkan;
 using XenoAtom.Graphics;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Gpu;
 using XenoAtom.UI.Hosting;
 
 namespace XenoAtom.UI.Vulkan;
 
-/// <summary>What draws an engine with Vulkan, as the presenter knows it.</summary>
-internal abstract class VulkanSceneSurface(VulkanGraphics graphics, SceneDrawing drawing, SceneEngine engine) : SceneSurface(drawing, engine)
-{
-    /// <summary>Gets whose device it uses.</summary>
-    public VulkanGraphics Graphics => graphics;
-
-    /// <summary>Lets the engine draw, and shows the image. An exception of the engine is one of its view, except when the device is lost.</summary>
-    public abstract void Draw();
-}
-
 /// <summary>The textures of an engine with Vulkan, and the commands of its frames.</summary>
-internal sealed class VulkanSceneTarget : VulkanSceneSurface
+internal sealed class VulkanSceneSurface : GpuSceneSurface
 {
     private const PixelFormat ColorFormat = PixelFormat.B8_G8_R8_A8_UNorm_SRgb;
 
@@ -36,10 +27,10 @@ internal sealed class VulkanSceneTarget : VulkanSceneSurface
     private bool _isLost;
     private Textures? _textures;
 
-    public VulkanSceneTarget(VulkanGraphics graphics, SceneDrawing drawing, SceneEngine engine) : base(graphics, drawing, engine)
+    public VulkanSceneSurface(VulkanGraphics graphics, SceneDrawing drawing, SceneEngine engine) : base(graphics, drawing, engine)
     {
         _engine = (IVulkanSceneEngine)engine;
-        graphics.Add(this);
+        graphics.Scenes.Add(this);
     }
 
     /// <inheritdoc/>
@@ -179,7 +170,7 @@ internal sealed class VulkanSceneTarget : VulkanSceneSurface
     /// <inheritdoc/>
     protected override void ReleaseTargets()
     {
-        Graphics.Remove(this);
+        Graphics.Scenes.Remove(this);
         _submitted.Clear();
         _commands?.Dispose();
         _textures?.Dispose();

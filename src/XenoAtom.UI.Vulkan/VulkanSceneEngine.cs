@@ -4,6 +4,7 @@
 
 using XenoAtom.Graphics;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Gpu;
 using XenoAtom.UI.Hosting;
 
 namespace XenoAtom.UI.Vulkan;
@@ -52,7 +53,7 @@ public abstract class VulkanSceneEngine<TState> : SceneEngine<TState>, IVulkanSc
 
     void IVulkanSceneEngine.Render(VulkanSceneFrame frame) => Render(frame);
 
-    VulkanSceneSurface IVulkanSceneEngine.CreateSurface(VulkanGraphics graphics, SceneDrawing drawing) => new VulkanSceneTarget(graphics, drawing, this);
+    GpuSceneSurface IGpuSceneEngine.CreateSurface(VulkanGraphics graphics, SceneDrawing drawing) => new VulkanSceneSurface(graphics, drawing, this);
 }
 
 /// <summary>The device of an engine, and what its pipelines have to fit. Any thread can use it until <see cref="SceneEngine.Release"/> returns.</summary>
@@ -102,12 +103,10 @@ public readonly ref struct VulkanSceneFrame
     public void DisposeLater(IDisposable resource) => _surface.DisposeLater(resource);
 }
 
-/// <summary>A <see cref="VulkanSceneEngine{TState}"/> without the type of its state. The presenter names nothing behind it, so a program without an engine has no code of it.</summary>
-internal interface IVulkanSceneEngine
+/// <summary>A <see cref="VulkanSceneEngine{TState}"/> without the type of its state.</summary>
+internal interface IVulkanSceneEngine : IGpuSceneEngine
 {
     SceneTargetOptions Target { get; }
-
-    VulkanSceneSurface CreateSurface(VulkanGraphics graphics, SceneDrawing drawing);
 
     void Create(VulkanSceneDevice device);
 

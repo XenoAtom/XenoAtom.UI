@@ -134,7 +134,7 @@ internal sealed class SceneBoard(WindowLoop windows) : SceneCollector
 
         if (waits)
         {
-            _timer ??= new Timer(static board => ((SceneBoard)board!).Wake());
+            _timer ??= new Timer(static board => ((SceneBoard)board!).Wake(), this, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
             _timer.Change(s_patience, Timeout.InfiniteTimeSpan);
         }
     }
