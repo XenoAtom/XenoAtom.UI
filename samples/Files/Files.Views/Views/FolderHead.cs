@@ -20,6 +20,10 @@ internal sealed class FolderHead
     private const double RoomForSegments = 790;
     private const double RoomForTexts = 500;
 
+    // In a lower pane the files need the height of a line.
+    private const double HeightForFacts = 520;
+    private const double HeightForChips = 360;
+
     private readonly FilesContext _context;
     private readonly FolderPane _pane;
     private readonly Computed<double> _room;
@@ -29,12 +33,14 @@ internal sealed class FolderHead
     /// <param name="pane">The folder.</param>
     /// <param name="newFolder">Makes a folder.</param>
     /// <param name="width">How wide the pane is.</param>
-    /// <param name="isLow">Whether the window is so low that the files need the room.</param>
+    /// <param name="height">How high the pane is.</param>
     /// <param name="isActive">Whether it is the one of two panes in which the keys work, or <see langword="null"/> when there is only one.</param>
-    public FolderHead(FilesContext context, FolderPane pane, Command newFolder, Func<double> width, Func<bool> isLow, Func<bool?> isActive)
+    public FolderHead(FilesContext context, FolderPane pane, Command newFolder, Func<double> width, Func<double> height, Func<bool?> isActive)
     {
         (_context, _pane) = (context, pane);
         _room = new Computed<double>(() => width() / context.TextScale);
+        var hasFactsBelow = new Computed<bool>(() => _room.Value < RoomForFacts && height() >= HeightForFacts * context.TextScale);
+        var hasChips = new Computed<bool>(() => _room.Value >= RoomForChips && height() >= HeightForChips * context.TextScale);
         var back = new Command("Back", pane.GoBack) { Icon = Icons.Left, Gesture = new KeyGesture(Key.Left, KeyModifiers.Alt), CanExecute = () => pane.CanGoBack };
         var forward = new Command("Forward", pane.GoForward) { Icon = Icons.Right, Gesture = new KeyGesture(Key.Right, KeyModifiers.Alt), CanExecute = () => pane.CanGoForward };
         var up = new Command("Up", _ => pane.GoUpAsync()) { Icon = Icons.Up, Gesture = new KeyGesture(Key.Up, KeyModifiers.Alt), CanExecute = () => pane.CanGoUp };
@@ -52,7 +58,7 @@ internal sealed class FolderHead
         Search.ResultCount(() => Search.Term.Length > 0 && !pane.View.IsSearching ? pane.View.Items.Count : null);
         Search.Watch(() => pane.Current, _ => Search.Text = "").Watch(() => Search.Term, term => pane.View.Filter = pane.View.Filter with { Term = term });
 
-        var options = new ViewOptions(context, pane, () => _room.Value < RoomForChips);
+        var options = new ViewOptions(context, pane, () => !hasChips.Value);
         var pin = new Command("Pin this folder", TogglePin) { Icon = Icons.Pin, CheckedWhen = () => pane.Current is { } folder && context.Session.Pins.Contains(folder) };
         var way = new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Start }
             .Right(Button.IconOnly(pin).Kind(ButtonKind.Quiet).IsVisible(() => pane.Current is { Place: null }).Margin(new InsetsF64(4, 0, 0, 0)))
@@ -68,13 +74,13 @@ internal sealed class FolderHead
             .Cell(0, 2, new HStack(
                 new If(() => _room.Value >= RoomForSegments, options.CreateSegments),
                 options.CreateButton(() => _room.Value >= RoomForSegments)) { Spacing = 6, Margin = new InsetsF64(8, 0, 0, 0) });
-        var chips = new If(() => _room.Value >= RoomForChips && (pane.View.Summary.Count > 0 || pane.View.Filter.HasChoice), () => FilterChip.CreateRow(pane.View)) { HorizontalAlignment = HorizontalAlignment.Stretch };
+        var chips = new If(() => hasChips.Value && (pane.View.Summary.Count > 0 || pane.View.Filter.HasChoice), () => FilterChip.CreateRow(pane.View)) { HorizontalAlignment = HorizontalAlignment.Stretch };
         var content = new VStack(
             top,
-            CreateFacts().Margin(new InsetsF64(4, 0, 0, 0)).IsVisible(() => _room.Value < RoomForFacts && !isLow()),
+            CreateFacts().Margin(new InsetsF64(4, 0, 0, 0)).IsVisible(() => hasFactsBelow.Value),
             tools,
             chips) { Spacing = 9, HorizontalAlignment = HorizontalAlignment.Stretch, Padding = new InsetsF64(14, 8, 12, 9) };
-        Visual = new Ground(content, isActive);
+        Visual = new Ground(content, isActive, () => pane.Look.View != FilesView.List);
     }
 
     /// <summary>Gets the visual.</summary>
@@ -121,16 +127,17 @@ internal sealed class FolderHead
         return summary.Newest is { } newest ? $"{what}   {FileTexts.GetSize(summary.Size)}   newest: {FileTexts.GetDate(newest, _context.Session.Dates, _context.Session.Zone)}" : $"{what}";
     }
 
-    /// <summary>What is behind the texts and buttons: nothing, or a line in the one of two panes that has the keys.</summary>
+    /// <summary>What is behind the texts and buttons: a line in the one of two panes that has the keys, and one above files that scroll without a head of their own.</summary>
     private sealed class Ground : Visual
     {
         private const double SmallestWidth = 240;
 
         private readonly Func<bool?> _isActive;
+        private readonly Func<bool> _hasEnd;
 
-        public Ground(Visual content, Func<bool?> isActive)
+        public Ground(Visual content, Func<bool?> isActive, Func<bool> hasEnd)
         {
-            _isActive = isActive;
+            (_isActive, _hasEnd) = (isActive, hasEnd);
             HorizontalAlignment = HorizontalAlignment.Stretch;
             AddChild(content);
         }
@@ -146,8 +153,14 @@ internal sealed class FolderHead
         {
             if (_isActive() == true)
             {
-                var radius = context.Theme.Sizes.PlateRadius;
-                context.Fill(new RectF64(radius, 0, context.Bounds.Width - radius, 2), 1, ThemeColor.Accent);
+                // A plate with an outline has it below this line
+                var (radius, top) = (context.Theme.Sizes.PlateRadius, context.Theme.Mode == ThemeMode.HighContrast ? 1.5 : 0);
+                context.Fill(new RectF64(radius, top, context.Bounds.Width - radius, top + 2), 1, ThemeColor.Accent);
+            }
+
+            if (_hasEnd())
+            {
+                context.Fill(new RectF64(0, context.Bounds.Height - 1, context.Bounds.Width, context.Bounds.Height), 0, ThemeColor.Line);
             }
 
             base.OnRender(context);

@@ -62,6 +62,7 @@
         ToggleButton "Kind" = off
         ToggleButton "Date" = on
         Text "Color"
+        RadioButton "No color of its own" (Selected)
         RadioButton "Blue"
         RadioButton "Green"
         RadioButton "Yellow"

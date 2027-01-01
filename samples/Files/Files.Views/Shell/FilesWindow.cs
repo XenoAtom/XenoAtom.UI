@@ -141,9 +141,26 @@ public sealed class FilesWindow
     internal TreeView<Folder, long> Tree => _tree.Tree;
 
     /// <summary>Gets the pane in which the keys work.</summary>
-    internal PaneView Active => (_open.FirstOrDefault(static tab => tab.Tab.IsSelected) ?? _open[0]).Active;
+    internal PaneView Active => (Selected ?? _open[0]).Active;
 
-    private bool HasTwo => _open.Any(static tab => tab.Tab.IsSelected && tab.Second is not null);
+    /// <summary>Gets the tab in front. The signs of all folders ask for it when they are drawn, so it is found without an allocation.</summary>
+    private OpenTab? Selected
+    {
+        get
+        {
+            for (var i = 0; i < _open.Count; i++)
+            {
+                if (_open[i].Tab.IsSelected)
+                {
+                    return _open[i];
+                }
+            }
+
+            return null;
+        }
+    }
+
+    private bool HasTwo => Selected?.Second is not null;
 
     private bool HasNames => _room.Value >= (HasTwo ? RoomForNamesBesideTwo : RoomForNames);
 

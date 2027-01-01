@@ -113,6 +113,11 @@ internal sealed class FileTile : Visual
             }
 
             context.Fill(context.Bounds, context.Theme.GetGround());
+            if (context.Theme.Mode != ThemeMode.Light)
+            {
+                context.Outline(context.Bounds, 0, 1, ThemeColor.Line);
+            }
+
             context.DrawEntry(Inset(new RectF64(0, 0, context.Bounds.Width, Math.Max(0, context.Bounds.Height - _caption!.Size.Height - 6))), item, content, color, 0);
             context.Draw(_caption);
             return;

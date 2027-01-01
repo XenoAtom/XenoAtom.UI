@@ -72,6 +72,6 @@
     Text "Place"
     Text "Night train"
     Button "Open"
-    Button "Copy"
+    Button "Copy" help "Copy"
     Button "Copy path"
     Button "Move to trash"

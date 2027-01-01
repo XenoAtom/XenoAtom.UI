@@ -137,7 +137,7 @@ internal sealed class ViewOptions
     private HStack CreateColors()
     {
         var row = new HStack { Spacing = 4 };
-        foreach (var color in Enum.GetValues<FolderColor>())
+        foreach (var color in (ReadOnlySpan<FolderColor?>)[null, .. Enum.GetValues<FolderColor>()])
         {
             row.Add(new Swatch(color, () => _pane.Current?.Color == color, () =>
             {
@@ -251,10 +251,10 @@ internal sealed class ViewOptions
         }
     }
 
-    /// <summary>A color that a folder can have.</summary>
-    private sealed class Swatch(FolderColor color, Func<bool> isOn, Action press) : Pressable
+    /// <summary>A color that a folder can have, or the quiet one of a folder without a color of its own.</summary>
+    private sealed class Swatch(FolderColor? color, Func<bool> isOn, Action press) : Pressable
     {
-        public FolderColor Color => color;
+        public FolderColor? Color => color;
 
         public bool IsOn => isOn();
 
@@ -270,7 +270,7 @@ internal sealed class ViewOptions
         protected override void Describe(ref Semantics semantics)
         {
             base.Describe(ref semantics);
-            (semantics.Role, semantics.Name) = (Role.RadioButton, $"{color}");
+            (semantics.Role, semantics.Name) = (Role.RadioButton, color is { } own ? $"{own}" : "No color of its own");
             semantics.Actions |= SemanticActions.Press | SemanticActions.Select;
             semantics.States |= IsOn ? SemanticStates.Selected : SemanticStates.None;
         }
@@ -292,13 +292,14 @@ internal sealed class ViewOptions
         {
             var center = context.Bounds.Center;
             var place = RectF64.FromSize(center.X - (Size / 2), center.Y - (Size / 2), Size, Size);
+            var color = control.Color is { } own ? FileHues.Get(own) : context.GetFolderColor();
             if (control.IsOn)
             {
-                context.DrawChip(place, FileHues.Get(control.Color), Icons.Check);
+                context.DrawChip(place, color, Icons.Check);
             }
             else
             {
-                context.Fill(place, 6, FileHues.Get(control.Color));
+                context.Fill(place, 6, color);
             }
 
             if (control.IsHovered || control.IsOn)

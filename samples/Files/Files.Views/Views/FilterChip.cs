@@ -27,7 +27,9 @@ internal sealed class FilterChip : Pressable
     public FilterChip(string text, FileType? type, Func<int> count, Func<bool> isOn, Action press)
     {
         (_text, Type, _count, _isOn, _press) = (text, type, count, isOn, press);
-        AddChild(Label = new TextBlock(() => $"{text}  {count():N0}") { MaxLines = 1 });
+        AddChild(Label = new HStack(
+            new TextBlock(text) { MaxLines = 1, VerticalAlignment = VerticalAlignment.Center },
+            new TextBlock(() => $"{count():N0}") { Kind = TextKind.Caption, MaxLines = 1, VerticalAlignment = VerticalAlignment.Center }.Color(() => isOn() ? ThemeColor.InkSoft : ThemeColor.InkFaint)) { Spacing = 6 });
     }
 
     /// <summary>Gets whether it is chosen.</summary>
@@ -105,14 +107,14 @@ internal sealed class FilterChip : Pressable
             var isOn = control.IsOn;
             if (isOn || control.IsHovered)
             {
-                context.Fill(bounds, radius, !isOn ? ThemeColor.Hover : control.LeavesAll ? ThemeColor.Choice : ThemeColor.AccentSoft);
+                context.Fill(bounds, radius, !isOn ? ThemeColor.Hover : control.LeavesAll ? ThemeColor.Key : ThemeColor.AccentSoft);
             }
 
             context.Outline(bounds, radius, 1, isOn && !control.LeavesAll ? ThemeColor.Accent : isOn || control.IsHovered || context.Theme.Mode == ThemeMode.HighContrast ? ThemeColor.LineStrong : ThemeColor.Line);
             if (control.Type is { } type)
             {
                 var sign = context.Sizes.SmallIcon;
-                context.Icon(FileHues.GetIcon(type), RectF64.FromSize(control.IsRightToLeft ? bounds.Width - Side - sign : Side, (bounds.Height - sign) / 2, sign, sign), FileHues.Get(type));
+                context.Icon(FileHues.GetIcon(type), RectF64.FromSize(control.IsRightToLeft ? bounds.Width - Side - sign : Side, (bounds.Height - sign) / 2, sign, sign), type == FileType.Folder ? context.GetFolderColor() : FileHues.Get(type));
             }
 
             context.Draw(control.Label, isOn ? ThemeColor.Ink : ThemeColor.InkSoft);

@@ -60,6 +60,7 @@
           RadioButton "Date", 2 of 3 (Selected)
           RadioButton "Kind", 3 of 3
         Text "Color"
+        RadioButton "No color of its own" (Selected)
         RadioButton "Blue"
         RadioButton "Green"
         RadioButton "Yellow"
