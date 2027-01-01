@@ -14,6 +14,9 @@ namespace XenoAtom.UI.Controls;
 /// </summary>
 internal sealed partial class CellSurface : Visual
 {
+    // So little is missing between two parts of a text that nobody sees it.
+    private const double Joined = 4;
+
     private readonly CellPane?[] _panes = new CellPane?[16];
 
     // What one of the four kinds of parts shows, and how far its changes are known.
@@ -38,6 +41,10 @@ internal sealed partial class CellSurface : Visual
 
     /// <summary>Gets a list for the tile that is drawn now.</summary>
     public List<CellRange> Merges { get; } = [];
+
+    /// <summary>Gets whether the columns that are scrolled are at their start and at their end, so that they go on beside the ones that stay.</summary>
+    [Bindable]
+    internal partial (bool AtStart, bool AtEnd) Joins { get; private set; }
 
     /// <summary>Gets a number that changes when a part or a tile has another place.</summary>
     [Bindable]
@@ -125,6 +132,7 @@ internal sealed partial class CellSurface : Visual
                 window.Application!.FrameClock.Follow();
             }
 
+            Joins = (seen.X < Joined, max.X - seen.X < Joined);
             hasOtherBlocks |= SetSources(parts);
             var near = (Rows.Scrolled.Near, Columns.Scrolled.Near);
             (isElsewhere, _near) = (isElsewhere || near != _near, near);

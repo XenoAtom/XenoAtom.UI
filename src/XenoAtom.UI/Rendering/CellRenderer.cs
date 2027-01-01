@@ -202,13 +202,9 @@ public abstract class CellRenderer : ControlRenderer<CellStrip>
     protected internal virtual void DrawSelectedTitle(CellStrip control, DrawContext context, RectF64 place, bool isWhole)
     {
         ArgumentNullException.ThrowIfNull(control);
-        const double Mark = 2;
-        var color = control.HasKeyboard ? ThemeColor.Accent : ThemeColor.InkSoft;
-        context.Fill(place, GetTint(context, color, isWhole ? .32f : .13f));
-        context.Fill(
-            control.Area == CellArea.ColumnTitles ? RectF64.FromSize(place.Left, place.Bottom - Mark, place.Width, Mark)
-                : RectF64.FromSize(control.IsRightToLeft ? place.Left : place.Right - Mark, place.Top, Mark, place.Height),
-            color);
+
+        // The frame of the selection often begins right beside the titles, so they have no line of their own.
+        context.Fill(place, GetTint(context, control.HasKeyboard ? ThemeColor.Accent : ThemeColor.InkSoft, isWhole ? .36f : .2f));
     }
 
     /// <summary>Draws the ground of a cell, and above it what belongs to its row. Both can be told.</summary>

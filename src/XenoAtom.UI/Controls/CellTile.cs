@@ -34,6 +34,9 @@ internal sealed partial class CellTile(CellPane pane, CellBlock rows, CellBlock 
     private CellRenderer? _renderer;
     private bool _isTooLong;
 
+    // A bit for each row whose text goes over the line at the columns that stay.
+    private int _openRows;
+
     // What the merged cells were that are in it, and where.
     private int _mergedCells;
 
@@ -105,6 +108,7 @@ internal sealed partial class CellTile(CellPane pane, CellBlock rows, CellBlock 
         }
 
         _renderer = renderer;
+        _openRows = 0;
         _readColumns = (columns.GetLine(0), columns.GetLine(columns.Count - 1));
         var bounds = RectF64.FromSize(0, 0, columns.Length, rows.Length);
         renderer.DrawGround(this, context, bounds);
@@ -169,7 +173,22 @@ internal sealed partial class CellTile(CellPane pane, CellBlock rows, CellBlock 
 
         if (pane.ColumnPart.GetEdge(columns) is { } across)
         {
-            renderer.DrawGridLine(this, context, Mirror(new RectF64(across, 0, across + 1, bounds.Height)), isEdge: true);
+            // A text goes on over the line, but not into columns that were scrolled there.
+            var open = _openRows != 0 && pane.GoesOnBeyondEdge ? _openRows : 0;
+            for (var (y, start) = (0, 0); y <= rows.Count; y++)
+            {
+                if (y < rows.Count && (open & (1 << y)) == 0)
+                {
+                    continue;
+                }
+
+                if (y > start)
+                {
+                    renderer.DrawGridLine(this, context, Mirror(new RectF64(across, rows.GetEdge(start), across + 1, rows.GetEdge(y))), isEdge: true);
+                }
+
+                start = y + 1;
+            }
         }
     }
 
@@ -507,6 +526,11 @@ internal sealed partial class CellTile(CellPane pane, CellBlock rows, CellBlock 
         if (seen.Width <= 0 || left >= seen.Right || left + lines.Width <= seen.Left)
         {
             return;
+        }
+
+        if (part.GetEdge(columns) is { } across && seen.Left <= across && seen.Right > across && left <= across && left + lines.Width > across)
+        {
+            _openRows |= 1 << _row;
         }
 
         using var clip = context.Recorder.Clip(Mirror(seen), context.Transform);
