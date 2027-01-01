@@ -36,11 +36,11 @@ internal static class AppShots
             app.Type("res");
         }) { Size = new SizeF64(700, 560), Scale = 2, Quality = 84, Part = static _ => RectF64.FromSize(70, 85, 560, 327) },
 
-        new Shot<bool>("3d-scene", static () =>
+        // The view is as high as the window, and not as in the page of the gallery
+        new Shot<bool>("3d-scene", static () => (new Window("3D scene") { Content = new ZStack(ScenePage.CreateStudio(new StudioModel(), 572, new TakenScene())) { Padding = new InsetsF64(20) } }, true), static (_, _) => { })
         {
-            var model = new StudioModel();
-            return (new Window("3D scene") { Width = 1000, Height = 660, Content = new ZStack(ScenePage.CreateStudio(model, new TakenScene())) { Padding = new InsetsF64(20) } }, true);
-        }, static (_, _) => { }) { Size = new SizeF64(1000, 660), Widths = [800, 1500] },
+            Size = new SizeF64(1012, 648), Widths = ScreenShots.Widths,
+        },
 
         // The same app again and again: beside each picture, the front page has the one line of code that makes it.
         new Shot<FilesWindow>("look", CreateFiles, ShowPictures)
@@ -66,13 +66,13 @@ internal static class AppShots
             app.FindAll(Role.ListItem).First(static item => item.Name?.StartsWith("changed TideTable.cs", StringComparison.Ordinal) == true).Click();
             app.WaitUntil(() => editor.Documents.ActiveChanges is not null);
             app.WaitUntil(() => app.FindAll(Role.ListItem, "Tideline").Any(static item => item.IsSelected)); // The outline follows a moment later
-        }) { Size = new SizeF64(1200, 760) },
+        }) { Size = new SizeF64(1200, 768), Widths = ScreenShots.Widths },
         new Shot<SystemWindow>("system-overview", static () => (SystemWindow.Create(new StudioSource(Application.Current.TimeProvider), out var system), system), static (app, system) =>
         {
             app.WaitUntil(() => system.Session.Snapshot is not null);
             Pass(app, 66);
             app.PressKey(Key.D1, KeyModifiers.Control);
-        }) { Size = new SizeF64(1000, 560), Widths = [800, 1500, 2000] },
+        }) { Size = new SizeF64(1000, 640), Widths = ScreenShots.Widths },
         // An agent finds the service that has failed, and starts it.
         new Shot<SystemWindow>("agent", static () => (SystemWindow.Create(new StudioSource(Application.Current.TimeProvider), out var system), system), static (app, system) =>
         {
@@ -92,13 +92,13 @@ internal static class AppShots
             },
         },
         new Shot<bool>("gallery", static () => (MainWindow.Create(new GalleryOptions { Theme = IsDark ? ThemeChoice.Nocturne : ThemeChoice.Aubade }), true), static (_, _) => { }) { Size = new SizeF64(1180, 780), Widths = [800, 1500, 2360] },
-        new Shot<bool>("synthesizer", static () => (new Window("Synthesizer") { Content = SynthPage.Create().Margin(new InsetsF64(20, 12, 20, 20)) }, true), static (app, _) =>
+        new Shot<bool>("synthesizer", static () => (new Window("Synthesizer") { Content = SynthPage.Create().Margin(new InsetsF64(20, 12, 20, 0)).VerticalAlignment(VerticalAlignment.Top) }, true), static (app, _) =>
         {
             for (var i = 0; i < 40; i++)
             {
                 app.Advance(TimeSpan.FromMilliseconds(50));
             }
-        }) { Size = new SizeF64(980, 740), Widths = [800, 1500, 1960] },
+        }) { Size = new SizeF64(1084, 694), Widths = ScreenShots.Widths },
     ];
 
     private static readonly SizeF64 s_agentRoom = new(1040, 620);

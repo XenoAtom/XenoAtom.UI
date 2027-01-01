@@ -18,6 +18,7 @@ The public website, <https://xenoatom.github.io/ui>, built with [lunet](https://
 | `fonts/` | Recursive, the font of the framework, from `../artifacts/timbre`, and Outfit, the font of the logo, for headings |
 | `.lunet/layouts`, `.lunet/css`, `.lunet/js` | The look, over the [template of XenoAtom](https://github.com/XenoAtom/lunet_template). The page is white, or dark, with one accent from [Timbre](../artifacts/timbre/DESIGN.md) for links and buttons. Other colors come from the pictures and from the bands of the logo |
 | `.lunet/includes/bill.sbn-html`, `looks.sbn-html` | The code on the front page. `eng/site/Shots` writes them from `HomeShots.cs`, which also makes the pictures |
+| `.lunet/includes/screens.sbn-html`, `.lunet/data/screens.json` | The row of screens on the front page, and its texts. `eng/site/Shots` writes the texts from `ScreenShots.cs` |
 | `.lunet/includes/bands-*.html` | The bands on the front page. `node ../eng/site/bands.mjs` writes them |
 | `config.scriban` | The name, the address, and the packages of the API reference with a line about each |
 
@@ -56,6 +57,16 @@ dotnet test src/XenoAtom.UI.Site.Tests -c Release    # fails for a picture that 
 ```
 
 When a control changes how it looks, the test names the pictures to take again, with the command. Look at them before you commit them. The test compares the colors in `../eng/site/Shots/colors.json`, which the same command writes: the average of each small block, with a tolerance for the rounding of a new version of XenoAtom.Drawing.
+
+### The screens of the front page
+
+`../eng/site/Shots/ScreenShots.cs` has the row of screens. For a new one, or another order:
+
+1. Add an entry to `Screens`: the name of a shot, a name, a sentence, what the picture shows, and where to read more. The words of the link come from its address.
+2. When no shot has its picture yet, add a line to `All` in the same file. The window has the shape of the others, as small as its content allows, so that its texts can be read on the page.
+3. Run `take <name of the shot>`, then `data`.
+
+Keep to ten or so, and begin with a light one: the first two load with the page.
 
 ## The controls
 
