@@ -66,6 +66,7 @@
   <Project Path="XenoAtom.UI.Testing/XenoAtom.UI.Testing.csproj" />
   <Project Path="XenoAtom.UI.Site.Tests/XenoAtom.UI.Site.Tests.csproj" />
   <Project Path="XenoAtom.UI.Tests/XenoAtom.UI.Tests.csproj" />
+  <Project Path="XenoAtom.UI.Tint/XenoAtom.UI.Tint.csproj" />
   <Project Path="XenoAtom.UI.Vulkan/XenoAtom.UI.Vulkan.csproj" />
   <Project Path="XenoAtom.UI/XenoAtom.UI.csproj" />
 </Solution>

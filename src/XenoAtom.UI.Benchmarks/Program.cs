@@ -52,6 +52,7 @@ var commandApp = new CommandApp("XenoAtom.UI.Benchmarks", "Measure what changes 
     new CliCommand("arranging", "Measure a grid that sorts and filters a million rows, and changes of sorted rows") { new CommandUsage(), new HelpOption(), (_, _) => RunHeader(Grids.RunArranging) },
     new CliCommand("open-trees", "Measure a tree with up to a million open rows") { new CommandUsage(), new HelpOption(), (_, _) => RunHeader(OpenTrees.Run) },
     new CliCommand("texts", "Measure text layout and rendering") { new CommandUsage(), new HelpOption(), (_, _) => RunHeader(Texts.Run) },
+    new CliCommand("highlighting", "Measure code coloring and edits with Tint") { new CommandUsage(), new HelpOption(), (_, _) => RunHeader(Highlighting.Run) },
     new CliCommand("editor", "Measure document editor operations") { new CommandUsage(), new HelpOption(), (_, _) => RunHeader(Editors.Run) },
     new CliCommand("trees", "Measure tree view operations") { new CommandUsage(), new HelpOption(), (_, _) => RunHeader(Trees.Run) },
     new CliCommand("colors", "Measure color panel operations") { new CommandUsage(), new HelpOption(), (_, _) => RunHeader(ColorPanels.Run) },

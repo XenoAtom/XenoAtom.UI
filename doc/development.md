@@ -158,6 +158,10 @@ eng/templates/check.sh              # or with a new folder, which keeps the apps
 dotnet run --project XenoAtom.UI.Benchmarks -c Release
 ```
 
+**Syntax highlighting.** Run `dotnet run --project XenoAtom.UI.Benchmarks -c Release -- highlighting` for the first line and repeated C# scans, with and without spans. The first Tint run includes initialization that later palettes share. The second table measures the UI thread while typing and jumping in up to a million lines. It does not wait for background coloring or include the worker's allocations.
+
+`XenoAtom.UI.Tint` is optional. Its colorizers lend each caller a tokenizer and return its borrowed tokens as line-relative spans. Only immutable stacks survive as `TextColorState.Context` at line boundaries; the editor keeps sparse checkpoints and compares states by value after changes. To update an integer colorizer, change the parameter and result of `ColorLine` to `TextColorState`, read `state.Value` and return `new TextColorState(value)`. The [guide](../site/docs/code-editor.md) has both paths.
+
 *Update* is the UI thread while it measures, arranges and records. *Frame* is the window thread until the frame would go to the GPU. Times are medians on an Apple M4 Pro with .NET 11.0.0, on 2026-12-30, while other programs were busy.
 
 | Change in a window with 10,000 visuals | Update | Frame | All | Allocated |

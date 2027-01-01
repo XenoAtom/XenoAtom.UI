@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\Library.props" />
+
+  <PropertyGroup>
+    <Description>Incremental TextMate syntax highlighting for XenoAtom.UI editors, with Tint grammars and optional TextMate themes.</Description>
+    <PackageTags>ui;gui;desktop;editor;syntax-highlighting;textmate;tint</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Tint" />
+    <ProjectReference Include="..\XenoAtom.UI\XenoAtom.UI.csproj" />
+  </ItemGroup>
+</Project>

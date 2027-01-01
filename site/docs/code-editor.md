@@ -44,7 +44,7 @@ On a Mac, use <kbd>⌘</kbd> instead of <kbd>Ctrl</kbd>, and <kbd>⌥⌘F</kbd> 
 
 ## Colors
 
-The framework knows no programming language. You write a small class that looks at one line at a time and says what each part is:
+Use a [TextMate grammar](#textmate-grammars) or write a small class that looks at one line at a time and says what each part is:
 
 ```csharp
 sealed class IniColorizer : ITextColorizer
@@ -108,6 +108,61 @@ Set it as `Completer`. The list opens while the user types, after a character of
 editor.GoTo(line: 1, column: 5);
 editor.Edit([new TextEdit(0, 0, "// "), new TextEdit(12, 1, "2")]);     // one step of undo
 ```
+
+## TextMate grammars
+
+Use `XenoAtom.UI.Tint` with `Tint.Grammars` to color code without writing a scanner. The core library needs neither package.
+
+```csharp
+using Tint.Grammars;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Text;
+using XenoAtom.UI.Tint;
+
+var view = new CodeEditor(new TextDocument("print(42)"))
+    .SyntaxHighlighting(TintGrammars.Python);
+```
+
+For several languages, register the ones you want. Include languages used inside others: here a Markdown fence can contain C# or Python.
+
+```csharp
+using Tint.Grammars;
+using XenoAtom.UI.Tint;
+
+var languages = new TintLanguages()
+    .Add(TintGrammars.CSharp)
+    .Add(TintGrammars.Python)
+    .Add(TintGrammars.Markdown)
+    .Add(TintGrammars.Makefile, "Makefile");
+
+editor.SyntaxHighlighting(languages, "notes.md");
+```
+
+Register everything before the first lookup. The file name takes priority over extensions, and the longest extension wins. A file without a match gets plain text. If a file can change its name, bind `Colorizer` to `languages.Find(name)`. You can reuse the set across editors. A grammar you leave out, such as a language of another fence, is not loaded. To see which ones a grammar uses but cannot find, call `GetMissingGrammars()` on its colorizer.
+
+By default the renderer picks colors for the current theme. For a TextMate palette, add `Tint.Themes`:
+
+```csharp
+using Tint.Grammars;
+using Tint.Themes;
+using XenoAtom.UI.Tint;
+
+editor.SyntaxHighlighting(TintGrammars.CSharp, TintThemes.DarkPlus);
+```
+
+The editor keeps its own surface, selection and marks. It adjusts foregrounds for contrast on the plate and uses the renderer's colors in high contrast. Bold, underline and strike-through are supported. Italics use Timbre's emphasis weight. Try **Colorizer** on the **Code editor** page of the Gallery.
+
+The editor colors visible lines first on a worker. Distant lines can show approximate colors until the scanner catches up. Bracket matching stops at a candidate on a line whose colors are not available. It skips lines longer than 20,000 UTF-16 units. Tint also leaves a line plain if it twice runs out of its time budget between searches. Both cases keep the previous state, so a skipped delimiter can affect the following lines. Use trusted grammars: a single search can outlast the budget.
+
+To supply your own grammar, reference `Tint` directly for its generator. Include the file in your project and pass `MyGrammar.Instance` instead of a bundled grammar:
+
+```xml
+<ItemGroup>
+  <TintGrammar Include="My.tmLanguage.json" Name="MyGrammar" FileExtensions=".my" />
+</ItemGroup>
+```
+
+Name individual grammars instead of using `TintGrammars.All` to let NativeAOT drop the rest. Check the [Tint notices](https://github.com/sebastienros/tint/blob/v0.3.0/THIRD-PARTY-NOTICES.txt) before distributing grammars and themes.
 
 ## Next step
 
