@@ -42,6 +42,7 @@ var commandApp = new CommandApp("XenoAtom.UI.Benchmarks", "Runs XenoAtom.UI micr
         (_, _) => RunHeader(Lists.Run)
     },
     new CliCommand("grids", "Measures a grid with a million rows and a thousand columns.") { (_, _) => RunHeader(Grids.Run) },
+    new CliCommand("arranging", "Measures a grid that sorts and filters a million rows, and changes of sorted rows.") { (_, _) => RunHeader(Grids.RunArranging) },
     new CliCommand("texts", "Measures text layout and rendering.") { (_, _) => RunHeader(Texts.Run) },
     new CliCommand("editor", "Measures document editor operations.") { (_, _) => RunHeader(Editors.Run) },
     new CliCommand("trees", "Measures tree view operations.") { (_, _) => RunHeader(Trees.Run) },
