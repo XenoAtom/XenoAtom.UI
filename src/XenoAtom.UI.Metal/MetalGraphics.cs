@@ -102,6 +102,9 @@ public sealed class MetalGraphics : IDisposable
     /// <summary>Gets what measures the frames of all windows. It is made when somebody asks for the first time.</summary>
     internal GpuMeter Meter => field ??= new GpuMeter();
 
+    /// <summary>Gets the engines that draw with the device.</summary>
+    internal GpuScenes Scenes => field ??= new GpuScenes(this);
+
     internal MetalRenderer Renderer
     {
         get
@@ -142,12 +145,13 @@ public sealed class MetalGraphics : IDisposable
         }
     }
 
-    /// <summary>Frees the memory on the GPU. Dispose each <see cref="MetalPresenter"/> before.</summary>
+    /// <summary>Releases the engines that draw with this device, and frees the memory on the GPU. Dispose each <see cref="MetalPresenter"/> before.</summary>
     public void Dispose()
     {
         if (!_isDisposed)
         {
             _isDisposed = true;
+            Scenes.Release();
             Release();
             _frames.Dispose();
         }
@@ -166,6 +170,7 @@ public sealed class MetalGraphics : IDisposable
             return false;
         }
 
+        Scenes.Release();
         foreach (var presenter in _presenters)
         {
             presenter.Release();

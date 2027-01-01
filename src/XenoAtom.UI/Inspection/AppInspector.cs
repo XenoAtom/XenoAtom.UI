@@ -392,7 +392,8 @@ public sealed class AppInspector
     /// <returns>The picture, or why there is none.</returns>
     /// <remarks>
     /// It draws on the UI thread, and a large picture takes a while. <see cref="RenderAsync"/> does not hold it up. The same request gives the same pixels.
-    /// A part has those of the whole window, but single ones can be rounded in another way, by one step of 255.
+    /// A part has those of the whole window, but single ones can be rounded in another way, by one step of 255. A <see cref="Controls.SceneView{TState}"/> that a GPU draws is empty: only
+    /// <see cref="RenderAsync"/> waits for a copy of its image.
     /// </remarks>
     /// <exception cref="ArgumentException">
     /// A number of the request makes no sense, the picture would have more than <see cref="PictureRequest.MaxPixels"/>, or the request names no window and
@@ -403,7 +404,7 @@ public sealed class AppInspector
     {
         _application.Dispatcher.VerifyAccess();
         PictureDrawing.Verify(request);
-        return CreateDrawing(request).Draw();
+        return CreateDrawing(request, scenes: null).Draw();
     }
 
     /// <summary>Draws a window as it is after everything that has changed until now. Any thread can call it.</summary>
@@ -424,6 +425,11 @@ public sealed class AppInspector
         var completion = new TaskCompletionSource<PictureDrawing>(TaskCreationOptions.RunContinuationsAsynchronously);
         await _application.Dispatcher.InvokeAsync(() => Wait(new WaitingPicture(request, completion, cancellationToken))).WaitAsync(cancellationToken).ConfigureAwait(false);
         var drawing = await completion.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        if (drawing.Wait is { } wait)
+        {
+            await wait.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         return await Task.Run(drawing.Draw, cancellationToken).ConfigureAwait(false);
     }
 
@@ -653,7 +659,7 @@ public sealed class AppInspector
             {
                 // A window that nobody can see was left out in the turn.
                 FindTarget(request)?.SystemWindow?.FrameUnseen();
-                completion.TrySetResult(CreateDrawing(request));
+                completion.TrySetResult(CreateDrawing(request, new SceneReading()));
             }
             catch (Exception exception)
             {
@@ -682,7 +688,7 @@ public sealed class AppInspector
         return waiting;
     }
 
-    private PictureDrawing CreateDrawing(in PictureRequest request)
+    private PictureDrawing CreateDrawing(in PictureRequest request, SceneReading? scenes)
     {
         var target = FindTarget(request);
         if (target?.SystemWindow is { LastScene: null } window)
@@ -697,7 +703,7 @@ public sealed class AppInspector
             _application.SceneIsMade += KeepScene;
         }
 
-        return PictureDrawing.Create(target, request);
+        return PictureDrawing.Create(target, request, scenes);
     }
 
     /// <summary>Keeps a scene that was just made.</summary>

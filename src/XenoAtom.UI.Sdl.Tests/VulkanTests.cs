@@ -393,6 +393,9 @@ public sealed partial class VulkanTests
         /// <summary>Gets or sets what gets a copy of each frame, so that a test can read it.</summary>
         public Texture? Copy { get; set; }
 
+        /// <summary>Gets whether the swapchain makes this copy itself, with the size of its images.</summary>
+        public bool HasCopy { get; init; }
+
         public TimeSpan LastTimeout { get; private set; }
 
         public int Presents { get; private set; }
@@ -435,8 +438,20 @@ public sealed partial class VulkanTests
             var texture = Device.CreateTexture(TextureDescription.Texture2D(width, height, 1, 1, PixelFormat.R8_G8_B8_A8_UNorm_SRgb, TextureUsage.RenderTarget | TextureUsage.TransferSource));
             Device.Flush().Wait();
             SetImages([new SwapchainImage(texture)], PixelFormat.R32_Float, null);
+            if (HasCopy)
+            {
+                Copy?.Dispose();
+                Copy = Device.CreateTexture(TextureDescription.Texture2D(width, height, 1, 1, PixelFormat.R8_G8_B8_A8_UNorm_SRgb, TextureUsage.Staging));
+            }
         }
 
-        protected override void DisposeCore() => Retiring?.Invoke();
+        protected override void DisposeCore()
+        {
+            Retiring?.Invoke();
+            if (HasCopy)
+            {
+                Copy?.Dispose();
+            }
+        }
     }
 }

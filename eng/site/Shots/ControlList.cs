@@ -10,7 +10,9 @@ using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Docking;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Metal;
 using XenoAtom.UI.Testing;
+using XenoAtom.UI.Vulkan;
 
 namespace Shots;
 
@@ -122,6 +124,7 @@ internal static class ControlList
         new("Line chart", typeof(LineChart)) { Parts = [typeof(LinePlot), typeof(LineCursor), typeof(ChartKey), typeof(ChartTable)], Card = ControlCards.Chart },
         new("Bar chart", typeof(BarChart<>)) { Parts = [typeof(BarPlot), typeof(BarCursor)] },
         new("Canvas", typeof(Canvas)) { Card = ControlCards.Keys },
+        new("3D scene", typeof(SceneView<>), typeof(VulkanSceneEngine<>), typeof(MetalSceneEngine<>), typeof(BitmapSceneEngine<>)),
         new("Document flow", typeof(DocumentFlow)) { Parts = [typeof(FlowRow)] },
 
         new("List", typeof(ListView<,>)) { Moves = Scroll, Parts = [typeof(ListRow), typeof(ListHeader), typeof(WaitingRow)] },

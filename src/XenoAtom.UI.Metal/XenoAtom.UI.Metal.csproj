@@ -5,6 +5,7 @@
   <PropertyGroup>
     <Description>Shows the frames of XenoAtom.UI in a window with Metal, on a Mac with Apple silicon and macOS 26. A window system uses it, such as XenoAtom.UI.Sdl.</Description>
     <PackageTags>ui;gui;desktop;metal;gpu;macos</PackageTags>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>

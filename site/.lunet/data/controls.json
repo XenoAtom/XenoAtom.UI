@@ -3239,6 +3239,75 @@
     "tree": "Group \"Plan of the release\" = \"Eight steps. Each one says what it waits for.\"\n  Button \"Interviews\" = \"Done.\" help \"Alt and the arrows move it\"\n  Button \"Prices\" = \"40 %. Waits for Interviews.\" help \"Alt and the arrows move it\"\n  Button \"Design\" = \"Done. Waits for Interviews.\" help \"Alt and the arrows move it\"\n  Button \"Payments\" = \"10 %. Waits for Prices and Design.\" help \"Alt and the arrows move it\"\n  Button \"App\" = \"65 %. Waits for Design.\" help \"Alt and the arrows move it\"\n  Button \"Help pages\" = \"Not started. Waits for Design.\" help \"Alt and the arrows move it\"\n  Button \"Test\" = \"Not started. Waits for Payments and App.\" help \"Alt and the arrows move it\"\n  Button \"Release\" = \"Not started. Waits for Test and Help pages.\" help \"Alt and the arrows move it\"\nText \"Press a step, or move it\"\nButton \"Smaller\"\nText \"100 %\"\nButton \"Larger\"\nButton \"Show all\""
   },
   {
+    "name": "3D scene",
+    "slug": "3d-scene",
+    "group": "Show",
+    "summary": "The scene of a 3D engine, in the frame of the window. Turn it with the mouse, click an object, and change it with the controls beside it.",
+    "classes": [
+      {
+        "name": "SceneView<TState>",
+        "address": "XenoAtom.UI.Controls.SceneView-1"
+      },
+      {
+        "name": "VulkanSceneEngine<TState>",
+        "address": "XenoAtom.UI.Vulkan.VulkanSceneEngine-1"
+      },
+      {
+        "name": "MetalSceneEngine<TState>",
+        "address": "XenoAtom.UI.Metal.MetalSceneEngine-1"
+      },
+      {
+        "name": "BitmapSceneEngine<TState>",
+        "address": "XenoAtom.UI.Controls.BitmapSceneEngine-1"
+      }
+    ],
+    "code": "internal static class SceneSample\n{\n    public static Visual Create()\n    {\n        var angle = new State<double>(40);\n        return new VStack(\n            new SceneView<double>(() => angle.Value, new Moon()) { Name = \"Moon\",\n                Description = \"The light comes from the side\", Height = 220,\n                CornerRadius = 8 },\n            new Slider(angle) { Name = \"Light\", Minimum = -180, Maximum = 180,\n                HorizontalAlignment = HorizontalAlignment.Stretch }) { Spacing = 12,\n                HorizontalAlignment = HorizontalAlignment.Stretch };\n    }\n\n    private sealed class Moon : BitmapSceneEngine<double>\n    {\n        // It runs only when the angle or the size has changed.\n        protected override void Render(BitmapSceneFrame frame)\n        {\n            var (lightX, lightZ) = Math.SinCos(double.DegreesToRadians(State));\n            var (width, height) = (frame.Size.Width, frame.Size.Height);\n            var radius = height * .4;\n            using var pixels = frame.Bitmap.LockWrite();\n            for (var y = 0; y < height; y++)\n            {\n                var row = pixels.GetRow(y);\n                for (var x = 0; x < width; x++)\n                {\n                    var (ballX, ballY) = ((x + .5 - (width * .5)) / radius,\n                        (y + .5 - (height * .5)) / radius);\n                    var inside = 1 - (ballX * ballX) - (ballY * ballY);\n                    var light = inside <= 0 ? 0\n                        : .05 + (.95 * Math.Max(0,\n                        (ballX * lightX) + (Math.Sqrt(inside) * lightZ)));\n                    var level = Math.Sqrt(light) * Math.Clamp(inside * radius * .5, 0, 1);\n                    (row[x * 4], row[(x * 4) + 1], row[(x * 4) + 2],\n                        row[(x * 4) + 3]) = ((byte)(44 + (150 * level)),\n                        (byte)(26 + (194 * level)), (byte)(22 + (226 * level)), 255);\n                }\n            }\n        }\n    }\n}",
+    "states": [],
+    "examples": [],
+    "properties": [
+      {
+        "name": "State",
+        "text": "What the engine shows."
+      },
+      {
+        "name": "IsRunning",
+        "text": "Whether the engine draws an image for each refresh of the display, with the <code>Time</code> of its frame."
+      },
+      {
+        "name": "ResolutionScale",
+        "text": "How many pixels the engine draws for one of the screen, in each direction."
+      },
+      {
+        "name": "CornerRadius",
+        "text": "The radius of the corners, in units."
+      },
+      {
+        "name": "Description",
+        "text": "What a person who does not see it has to know: what is there, and what it says."
+      }
+    ],
+    "hasMoreProperties": false,
+    "keys": [
+      {
+        "keys": "Arrows",
+        "text": "Turns the camera around the scene"
+      },
+      {
+        "keys": "+, -",
+        "text": "Closer, and further away"
+      },
+      {
+        "keys": "Wheel",
+        "text": "The same, after a click on the scene"
+      },
+      {
+        "keys": "Right button, Shift",
+        "text": "Moves the camera to the side"
+      }
+    ],
+    "tree": "Image \"Moon\" = \"The light comes from the side\"\nSlider \"Light\" = 40 in -180..180"
+  },
+  {
     "name": "Document flow",
     "slug": "document-flow",
     "group": "Show",

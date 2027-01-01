@@ -15,5 +15,6 @@ internal sealed class TestPlatform(TestOptions options, TestClock clock) : Playe
         SystemSettings = options.SystemSettings,
         ScreenReaders = options.ScreenReaders,
         Presenting = options.Presenting,
+        CreatePresenter = options.CreatePresenter,
         HasOwnThread = options.Threads != TestThreads.One,
     }, clock);

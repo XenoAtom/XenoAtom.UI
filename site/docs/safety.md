@@ -38,7 +38,7 @@ When a program is stopped while it writes a file, the file is broken. `FileGrant
 
 ## Tools and agents
 
-An app can only be controlled from outside after it has called `McpEndpoint.Start`. Do this in Debug builds only. Every program of the same user can connect then.
+An app can only be controlled from outside after it has called `McpEndpoint.Start`. Do this in Debug builds only. Every program of the same user can connect then. The [gallery](templates.md#try-the-gallery) calls it only when you start it with `--agent`.
 
 An agent also reads the texts in your app, and somebody could have written an order for it there. The tools mark all texts as data, but that is no guarantee. Do not let an agent work alone with texts from strangers if it can do damage.
 
