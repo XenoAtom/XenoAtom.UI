@@ -241,7 +241,7 @@ When the driver loses the GPU, all windows get their last frame again on a new d
 
 `XenoAtom.UI.Metal` has what a window system needs for this: `MetalGraphics` for all windows, and `MetalPresenter` for the `CAMetalLayer` of one window. It says with `ImageReady` when an image is free after the answer `Later`, and with `Rest` it gives back what only the next frame needs. The GPU tells only later that it could not draw a frame. Then `MetalGraphics.FrameFailed` comes, and you present the last frame of each window again.
 
-**The size:** the native [Counter](../samples/Counter) has 7.1 MB with `Desktop.Metal`, and 9.9 MB with `Desktop.Default`, which also has Vulkan and the CPU. A native or trimmed app for Windows or Linux has nothing of Metal, and one for a Mac keeps only what it uses. An app that is neither native nor trimmed has the assemblies of this package and of Pomme on each system, which is about 6 MB, and only a Mac loads them.
+**The size:** the native [Counter](../samples/Counter) has 7.1 MB with `Desktop.Metal`, and 9.9 MB with `Desktop.Default`, which also has Vulkan and the CPU. A native or trimmed app for Windows or Linux has nothing of Metal, and one for a Mac keeps only what it uses. An app that is neither native nor trimmed has the assemblies of this package and of Pomme on each system, which is about 4.4 MB, and only a Mac loads them.
 
 ## Your own
 

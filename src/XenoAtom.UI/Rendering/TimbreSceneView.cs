@@ -33,10 +33,11 @@ public class TimbreSceneView : ControlRenderer<SceneView>
         ArgumentNullException.ThrowIfNull(control);
         if (control.Notice is { } notice)
         {
-            // In a low scene the button needs the room more than the edge does.
-            var least = context.Measure(notice, new LayoutConstraints(Math.Max(0, context.Bounds.Width - (2 * Room)), double.PositiveInfinity)).Min.Height;
+            // In a low or narrow scene the button needs the room more than the edge does.
+            var side = context.Round(Math.Min(context.Bounds.Width / 8, Room));
+            var least = context.Measure(notice, new LayoutConstraints(Math.Max(0, context.Bounds.Width - (2 * side)), double.PositiveInfinity)).Min.Height;
             var above = context.Round(Math.Clamp((context.Bounds.Height - least) / 2, 0, Room));
-            context.Arrange(notice, context.Bounds.Deflate(new InsetsF64(Room, above, Room, above)), HorizontalAlignment.Center, VerticalAlignment.Center);
+            context.Arrange(notice, context.Bounds.Deflate(new InsetsF64(side, above, side, above)), HorizontalAlignment.Center, VerticalAlignment.Center);
         }
     }
 

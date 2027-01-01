@@ -213,7 +213,24 @@ public sealed class CellMerges : IEnumerable<CellRange>, ICellAxisFollower
         Follow();
     }
 
-    private void Changed() => _version.Value = _version.Peek() + 1;
+    private void Changed()
+    {
+        _version.Value = _version.Peek() + 1;
+
+        // The selection of each grid takes merged cells along now, so that it does not depend on when somebody asks it.
+        _rows.TellFollowers();
+    }
+
+    /// <summary>Gets the first cell of a merged range that can be seen, or the first one when none can. The content of the range is shown there.</summary>
+    internal CellPosition FindShown(CellRange merged)
+    {
+        var (row, column) = (_rows.GetVisible(_rows.CountVisibleBefore(merged.Row)), _columns.GetVisible(_columns.CountVisibleBefore(merged.Column)));
+        return row >= merged.Row && row < merged.RowEnd && column >= merged.Column && column < merged.ColumnEnd ? new CellPosition(row, column) : merged.Start;
+    }
+
+    /// <summary>Gets the cell whose content a visible cell shows, or <see langword="null"/> when it is covered by merged ones.</summary>
+    internal CellPosition? FindContent(CellPosition cell)
+        => Find(cell) is not { } merged ? cell : FindShown(merged) == cell ? merged.Start : null;
 
     /// <summary>Takes over what has happened to the rows and the columns. Nobody has to hear of it: who reads the ranges reads the axes here too.</summary>
     private void Follow()

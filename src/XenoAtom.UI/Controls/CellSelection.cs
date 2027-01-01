@@ -227,7 +227,14 @@ public sealed class CellSelection : ICellAxisFollower
         return count;
     }
 
-    void ICellAxisFollower.Follow() => Follow();
+    void ICellAxisFollower.Follow()
+    {
+        Follow();
+        if (_source is not null)
+        {
+            FollowMerges();
+        }
+    }
 
     /// <summary>Counts the cells of a range that are not hidden.</summary>
     internal static long CountVisible(CellRange range, CellAxis rows, CellAxis columns)
@@ -319,7 +326,7 @@ public sealed class CellSelection : ICellAxisFollower
             at++;
         }
 
-        // Of merged cells only the first one counts, and there can be many of them without another cell.
+        // Of merged cells only the first one that can be seen counts, and there can be many of them without another cell.
         var most = 0L;
         foreach (var range in _ranges)
         {
@@ -358,14 +365,14 @@ public sealed class CellSelection : ICellAxisFollower
             }
 
             cell = new CellPosition(rows.GetVisible(row), columns.GetVisible(column));
-            if (FindFirst(cell) == cell)
+            if ((_source.Merges is { } merges ? merges.FindContent(cell) : cell) is { } content)
             {
-                if (cell == _active)
+                if (content == _active)
                 {
                     return false;
                 }
 
-                (_active, _lane, _from, _end) = (cell, cell, new CellRange(cell), cell);
+                (_active, _lane, _from, _end) = (content, cell, new CellRange(cell), cell);
                 _version.Value = _version.Peek() + 1;
                 return true;
             }
@@ -777,12 +784,12 @@ public sealed class CellSelection : ICellAxisFollower
                 Fold();
             }
 
-            Map(_others, change, isRows);
+            Map(_others, change, isRows, out var isCut);
             _from = change.Map(_from, isRows);
             (_active, _end, _lane) = (Map(active, change, isRows), Map(_end, change, isRows), Map(_lane, change, isRows));
             if (change.Kind == CellAxisChangeKind.Move)
             {
-                Join(_others);
+                Join(_others, isCut!, change, isRows);
             }
             else if (change.Kind == CellAxisChangeKind.Remove)
             {
@@ -835,9 +842,15 @@ public sealed class CellSelection : ICellAxisFollower
         CellPosition Clamp(CellPosition cell) => isRows ? cell with { Row = Math.Min(cell.Row, count - 1) } : cell with { Column = Math.Min(cell.Column, count - 1) };
     }
 
-    /// <summary>Makes one range of those that are one rectangle together, for example after a row was moved away and back.</summary>
-    private static void Join(List<CellRange> ranges)
+    /// <summary>Makes one range of those that have become one rectangle together, for example after a row was moved away and back. Two that were beside each other before the move stay two.</summary>
+    /// <param name="ranges">The ranges after the move.</param>
+    /// <param name="isCut">Whether each of them is a part of a range that was cut by the move.</param>
+    /// <param name="change">The move.</param>
+    /// <param name="isRows">Whether it is one of the rows.</param>
+    private static void Join(List<CellRange> ranges, List<bool> isCut, in CellAxisChange change, bool isRows)
     {
+        // Another length or width can make a range fit to one that has been its neighbor before.
+        var (back, isWider) = (new CellAxisChange(CellAxisChangeKind.Move, change.NewIndex, change.Count, change.First), new bool[ranges.Count].ToList());
         for (var i = 0; i < ranges.Count; i++)
         {
             for (var j = ranges.Count - 1; j > i; j--)
@@ -845,10 +858,20 @@ public sealed class CellSelection : ICellAxisFollower
                 var (a, b) = (ranges[i], ranges[j]);
                 var isBelow = (a.Column, a.ColumnEnd) == (b.Column, b.ColumnEnd) && (a.RowEnd == b.Row || b.RowEnd == a.Row);
                 var isBeside = (a.Row, a.RowEnd) == (b.Row, b.RowEnd) && (a.ColumnEnd == b.Column || b.ColumnEnd == a.Column);
-                if (isBelow || isBeside)
+                if (!isBelow && !isBeside)
+                {
+                    continue;
+                }
+
+                var isAlong = isBelow == isRows;
+                var line = isRows ? Math.Max(a.Row, b.Row) : Math.Max(a.Column, b.Column);
+                if (isAlong ? back.Map(line) != back.Map(line - 1) + 1 || isWider[i] || isWider[j] : isCut[i] || isCut[j])
                 {
                     ranges[i] = CellRange.FromEnds(Math.Min(a.Row, b.Row), Math.Min(a.Column, b.Column), Math.Max(a.RowEnd, b.RowEnd), Math.Max(a.ColumnEnd, b.ColumnEnd));
+                    (isCut[i], isWider[i]) = (isCut[i] || isCut[j] || isAlong, isWider[i] || isWider[j] || !isAlong);
                     ranges.RemoveAt(j);
+                    isCut.RemoveAt(j);
+                    isWider.RemoveAt(j);
 
                     // The larger one can fit to one that was no neighbor before.
                     j = ranges.Count;
@@ -904,8 +927,14 @@ public sealed class CellSelection : ICellAxisFollower
         }
     }
 
-    private static void Map(List<CellRange> ranges, in CellAxisChange change, bool isRows)
+    /// <summary>Takes ranges along with a change.</summary>
+    /// <param name="ranges">The ranges. One can become several, and one whose lines have all gone is left out.</param>
+    /// <param name="change">The change.</param>
+    /// <param name="isRows">Whether it is one of the rows.</param>
+    /// <param name="isCut">For a move, whether each of the new ranges is a part of one that was cut. Otherwise <see langword="null"/>.</param>
+    internal static void Map(List<CellRange> ranges, in CellAxisChange change, bool isRows, out List<bool>? isCut)
     {
+        isCut = change.Kind == CellAxisChangeKind.Move ? [] : null;
         Span<(int First, int End)> parts = stackalloc (int, int)[4];
         var count = ranges.Count;
         for (var i = 0; i < count; i++)
@@ -915,6 +944,7 @@ public sealed class CellSelection : ICellAxisFollower
             foreach (var (first, end) in parts[..found])
             {
                 ranges.Add(isRows ? CellRange.FromEnds(first, range.Column, end, range.ColumnEnd) : CellRange.FromEnds(range.Row, first, range.RowEnd, end));
+                isCut?.Add(found > 1);
             }
         }
 

@@ -50,6 +50,21 @@ public sealed class DataGridCellsTests
     }
 
     [TestMethod]
+    public void TheHeadOfAGroup_ShowsThatTheKeysAreThere()
+    {
+        var (grid, _) = Create();
+        grid.GroupBy(static cost => cost.Group).ClosedGroups(new ItemSelection<string>());
+        using var app = Show(grid);
+        app.PressKey(Key.Tab);
+        app.Run(() => grid.GoTo(0));
+        var head = app.FindAll<ListHeader>().First(static found => found.Visual.IsCurrent).Visual;
+        Assert.IsTrue(head.ShowsCurrent, "It has no cells that could show it.");
+        app.PressKey(Key.Down);
+        Assert.IsFalse(head.ShowsCurrent);
+        Assert.IsFalse(app.FindAll<DataGridRow>().Any(static found => found.Visual.ShowsCurrent), "The cell shows it, and not the row.");
+    }
+
+    [TestMethod]
     public void RightToLeft_TheArrowsGoWhereTheyPoint()
     {
         var (grid, _) = Create();

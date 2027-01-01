@@ -39,7 +39,6 @@
     <!-- For the files of XenoAtom.UI.Gpu -->
     <Using Include="XenoAtom.UI.Metal.MetalGraphics" Alias="GpuGraphics" />
     <Using Include="XenoAtom.Drawing.Metal.MetalRenderer" Alias="GpuRenderer" />
-    <Using Include="XenoAtom.Drawing.Metal.GpuFrameTime" Alias="GpuFrameTime" />
     <Using Include="XenoAtom.Drawing.Metal.MetalDeviceLostException" Alias="GpuLostException" />
   </ItemGroup>
 </Project>

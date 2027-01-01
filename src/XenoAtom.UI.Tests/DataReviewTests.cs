@@ -104,7 +104,7 @@ public sealed class DataReviewTests
             grid.Selection.SetAll();
         });
         app.PressKey(Key.C, KeyModifiers.Control);
-        Assert.AreEqual("\nb\n", app.System.Clipboard.Text);
+        Assert.AreEqual("\nb\n\n", app.System.Clipboard.Text);
     }
 
     [TestMethod]

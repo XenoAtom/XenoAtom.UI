@@ -56,6 +56,9 @@ internal sealed class TreeSource<T, TKey>(TreeItems<T> roots, Func<T, TreeItems<
     // So deep is no tree but one that goes in circles.
     private const int MostLevels = 1000;
 
+    // So many new items are looked at one by one, whatever else is known of them.
+    private const int FewItems = 10_000;
+
     private readonly List<ListChange> _changes = [];
     private readonly List<Branch> _touched = [];
     private readonly List<Branch> _work = [];
@@ -291,6 +294,32 @@ internal sealed class TreeSource<T, TKey>(TreeItems<T> roots, Func<T, TreeItems<
     /// <summary>Gets the list with the item of a row, and its index there, or nothing when it comes from a server.</summary>
     public (BindableList<T>? List, int Index) GetSourcePlace(int index)
         => Find(index) is { IsFailure: false } spot && spot.Branch.Items.List is { } list ? (list, spot.Branch.View is ViewedItems<T> view ? view.GetNumber(spot.Child) : spot.Child) : (null, -1);
+
+    /// <summary>Gets whether some rows have their items from a list. After an item has got another one, the old list is of no use any more.</summary>
+    /// <param name="list">The list.</param>
+    /// <param name="row">A row that probably has its item from there.</param>
+    public bool HasList(BindableList<T> list, int row)
+    {
+        return (row < Count && ReferenceEquals(Find(row).Branch.Items.List, list)) || (_root is { } root && IsIn(root));
+
+        bool IsIn(Branch branch)
+        {
+            if (ReferenceEquals(branch.Items.List, list))
+            {
+                return true;
+            }
+
+            foreach (var open in branch.Open)
+            {
+                if (IsIn(open))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
 
     /// <summary>Gets what is in an item, or for -1 those that are in no other one.</summary>
     public TreeItems<T> GetItemsIn(int parent) => parent < 0 ? roots : GetItems(parent);
@@ -665,8 +694,9 @@ internal sealed class TreeSource<T, TKey>(TreeItems<T> roots, Func<T, TreeItems<
     /// <returns>How many rows have come with them that nobody has counted yet.</returns>
     private int AddOpen(Branch branch, int first, int end, bool tells)
     {
+        // Among a few new ones, one can have the key of an item that is open and about to go, such as a folder that the app brings to another one.
         var expanded = _expanded!;
-        if (IsAllOpen(expanded))
+        if (IsAllOpen(expanded) && (end - first > FewItems || expanded.Keys.Count == 0))
         {
             return 0;
         }

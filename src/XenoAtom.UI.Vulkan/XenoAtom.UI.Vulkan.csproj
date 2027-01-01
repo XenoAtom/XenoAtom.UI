@@ -29,7 +29,6 @@
     <!-- For the files of XenoAtom.UI.Gpu -->
     <Using Include="XenoAtom.UI.Vulkan.VulkanGraphics" Alias="GpuGraphics" />
     <Using Include="XenoAtom.Drawing.Vulkan.VulkanRenderer" Alias="GpuRenderer" />
-    <Using Include="XenoAtom.Drawing.Vulkan.GpuFrameTime" Alias="GpuFrameTime" />
     <Using Include="XenoAtom.Graphics.GraphicsDeviceLostException" Alias="GpuLostException" />
   </ItemGroup>
 </Project>

@@ -41,6 +41,9 @@ public abstract class CellSource
     private readonly State<long> _version = new(0);
     private readonly List<CellRange> _changes = [];
 
+    // Who looks for cells in a range does not want the base class to go on behind it.
+    private (CellDirection Direction, int End)? _wayEnd;
+
     /// <summary>Creates a source.</summary>
     /// <param name="rows">The rows, with their sizes.</param>
     /// <param name="columns">The columns, with their sizes.</param>
@@ -114,6 +117,7 @@ public abstract class CellSource
     {
         var isVertical = direction is CellDirection.Up or CellDirection.Down;
         var (step, count) = (direction is CellDirection.Down or CellDirection.End ? 1 : -1, (isVertical ? Rows : Columns).Count);
+        count = _wayEnd is var (way, end) && way == direction ? Math.Min(count, end) : count;
         for (var line = (isVertical ? start.Row : start.Column) + step; line >= 0 && line < count; line += step)
         {
             var cell = isVertical ? start with { Row = line } : start with { Column = line };
@@ -156,24 +160,24 @@ public abstract class CellSource
     /// <param name="change">What somebody does.</param>
     /// <returns><see langword="null"/> when it is done, and otherwise what is wrong, for the user.</returns>
     /// <remarks>
-    /// The base class calls <see cref="SetText"/> for each cell, and when one is refused it writes the former texts back. A document that has more than texts, or its own steps of undo, overrides this. The
-    /// grid draws the cells again that the change names. For others that are different now, call <see cref="Invalidate(CellRange)"/>.
+    /// The base class calls <see cref="SetText"/> for each cell, and when one is refused it writes the former texts back. So <see cref="SetText"/> has to take each text that a cell has had. A document that has
+    /// more than texts, or its own steps of undo, overrides this. The grid draws the cells again that the change names. For others that are different now, call <see cref="Invalidate(CellRange)"/>.
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="change"/> is <see langword="null"/>.</exception>
     public virtual string? Write(CellChange change)
     {
         ArgumentNullException.ThrowIfNull(change);
 
-        // All is read before the first write, because a range can be moved over a part of itself.
+        // All is read before the first write, because a range can be moved over a part of itself. The origin becomes empty at the end: when a text is refused at its new place, it is still at the old one.
         var texts = new List<(CellSource Source, CellPosition Cell, string Text)>();
-        foreach (var cell in change.GetEmptied())
-        {
-            texts.Add((change.OriginSource!, cell, ""));
-        }
-
         foreach (var cell in change.Cells)
         {
             texts.Add((this, cell, change.GetText(cell)));
+        }
+
+        foreach (var cell in change.GetEmptied())
+        {
+            texts.Add((change.OriginSource!, cell, ""));
         }
 
         var before = new List<string>(texts.Count);
@@ -191,7 +195,9 @@ public abstract class CellSource
                 (source, cell, text) = texts[i];
                 if (before[i] != text)
                 {
+                    // The source can refuse a text that it has had from the start.
                     _ = source.SetText(cell, before[i]);
+                    source.Invalidate(cell);
                 }
             }
 
@@ -350,6 +356,39 @@ public abstract class CellSource
 
     /// <summary>Gets whether a cell is here, and nothing is in it.</summary>
     internal bool IsKnownEmpty(CellPosition cell) => IsLoaded(cell) && IsEmpty(cell);
+
+    /// <summary>Finds the next cell with something in it, down or to the end of a row. Behind the last line of interest it can find one or not.</summary>
+    internal CellPosition? FindFilled(CellPosition start, CellDirection direction, int end)
+    {
+        _wayEnd = (direction, end);
+        try
+        {
+            return FindEdge(start, direction, toFilled: true);
+        }
+        finally
+        {
+            _wayEnd = null;
+        }
+    }
+
+    /// <summary>Finds merged cells in a range whose first cell is not here. It is outside of the range when it is hidden, and has the content that the others show.</summary>
+    internal void FindMissingContent(CellRange range, ref List<CellRange>? results)
+    {
+        if (Merges is not { Count: > 0 } merges)
+        {
+            return;
+        }
+
+        var found = new List<CellRange>();
+        merges.FindIn(range, found);
+        foreach (var merged in found)
+        {
+            if (!range.Contains(merged.Start) && range.Contains(merges.FindShown(merged)) && !IsLoaded(merged.Start))
+            {
+                (results ??= []).Add(new CellRange(merged.Start));
+            }
+        }
+    }
 
     /// <summary>Finds the first cell of a range that is not here.</summary>
     internal CellPosition? FindMissing(CellRange range)

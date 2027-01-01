@@ -15,7 +15,7 @@ public sealed class Formula
     private readonly FormulaNode _root;
 
     private Formula(string text, FormulaNode root, FormulaParser parser)
-        => (Text, _root, References, Reads, IsVolatile) = (text, root, [.. parser.References], [.. parser.References, .. parser.OtherReads], parser.IsVolatile);
+        => (Text, _root, References, Reads, IsVolatile) = (text, root, [.. parser.References], [.. parser.References.Except(parser.NotRead), .. parser.OtherReads], parser.IsVolatile);
 
     /// <summary>Gets the text, without the equals sign.</summary>
     public string Text { get; }
@@ -23,7 +23,7 @@ public sealed class Formula
     /// <summary>Gets the cells that are written in it, from left to right.</summary>
     public IReadOnlyList<FormulaReference> References { get; }
 
-    /// <summary>Gets all cells on which its result depends. These can be more than those that are written in it.</summary>
+    /// <summary>Gets all cells on which its result depends. These can be others than those that are written in it.</summary>
     internal IReadOnlyList<FormulaReference> Reads { get; }
 
     /// <summary>Gets whether it has another result tomorrow, such as one with TODAY.</summary>
@@ -148,8 +148,11 @@ internal sealed class FormulaParser(string text)
 
     public List<FormulaReference> References { get; } = [];
 
-    /// <summary>Gets what functions read besides.</summary>
+    /// <summary>Gets what functions read in the place of <see cref="NotRead"/>.</summary>
     public List<FormulaReference> OtherReads { get; } = [];
+
+    /// <summary>Gets the references that only say where the cells begin that a function reads.</summary>
+    public List<FormulaReference> NotRead { get; } = [];
 
     public string? Error { get; private set; }
 
@@ -235,7 +238,7 @@ internal sealed class FormulaParser(string text)
                 References.Add(token.Reference!);
                 return new ReferenceNode(token.Reference!);
             case FormulaTokenKind.Lost:
-                return new ConstantNode(CellError.Reference);
+                return new LostNode();
             case FormulaTokenKind.Name:
                 return ParseName(token);
             case FormulaTokenKind.Open:
@@ -308,8 +311,9 @@ internal sealed class FormulaParser(string text)
         }
 
         IsVolatile |= function.IsVolatile;
-        if (function.FindRead(arguments) is { } read)
+        if (function.FindRead(arguments) is var (written, read))
         {
+            NotRead.Add(written);
             OtherReads.Add(read);
         }
 

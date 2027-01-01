@@ -221,6 +221,8 @@ A paste starts at the first selected cell. One copied value fills all selected c
 
 **A paste is done completely or not at all.** The grid first reads all texts and asks `Validate`. If one cell cannot take its value, nothing changes, and the grid says why next to this cell. Otherwise it calls `Write` for each cell, with the item as it is at that moment.
 
+The grid follows each item while your `Write` methods change the list, also when an item gets another key and another place. Only one case is open: a value is the key, and your app puts two new items into the list that both have it. The grid cannot tell which one is meant, so it leaves out the cells after the key, and `PasteAsync` returns `false`.
+
 - **`SelectedCells`** has the two corners: the keys of their items, and their columns. `SelectCells` selects others.
 - **`CopyAsync` and `PasteAsync`** do the same as the keys, for your own buttons and menus.
 - **A column of your own** can be pasted into when it overrides `ReadText`.
