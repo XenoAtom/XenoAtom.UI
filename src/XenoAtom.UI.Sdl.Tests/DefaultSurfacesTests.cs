@@ -211,6 +211,8 @@ public sealed class DefaultSurfacesTests
 
         public override SDL_WindowFlags WindowFlags => 0;
 
+        public override SurfaceFailure GetFailure(Exception exception) => exception is GraphicsDeviceLostException ? SurfaceFailure.Lost : exception is GraphicsException ? SurfaceFailure.Frame : SurfaceFailure.None;
+
         public override WindowSurface Create(SDL_Window window, bool isTransparent)
         {
             Created++;

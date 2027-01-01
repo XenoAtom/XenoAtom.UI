@@ -196,6 +196,8 @@ internal static class DriverChecks
 
         public override SDL_WindowFlags WindowFlags => inner.WindowFlags;
 
+        public override SurfaceFailure GetFailure(Exception exception) => inner.GetFailure(exception);
+
         public override void Start(string? cacheFolder) => inner.Start(cacheFolder);
 
         public override WindowSurface Create(SDL_Window window, bool isTransparent)

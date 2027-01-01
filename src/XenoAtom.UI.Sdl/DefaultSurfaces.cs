@@ -2,7 +2,6 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using XenoAtom.Graphics;
 using XenoAtom.UI.Hosting;
 
 namespace XenoAtom.UI.Sdl;
@@ -12,19 +11,20 @@ namespace XenoAtom.UI.Sdl;
 internal sealed class DefaultSurfaces(WindowSurfaces gpu) : WindowSurfaces
 {
     private readonly List<Surface> _surfaces = [];
+    private readonly WindowSurfaces _gpu = gpu;
     private WindowSurfaces? _cpu;
 
     /// <summary>Gets what makes the renderer for the CPU. A test has another one.</summary>
     internal Func<WindowSurfaces> CreateCpu { get; init; } = static () => new SoftwareSurfaces();
 
-    private WindowSurfaces Current => _cpu ?? gpu;
+    private WindowSurfaces Current => _cpu ?? _gpu;
 
     public override SDL_WindowFlags WindowFlags => Current.WindowFlags;
 
     public override void Start(string? cacheFolder)
     {
-        gpu.Lost += OnLost;
-        gpu.Start(cacheFolder);
+        _gpu.Lost += OnLost;
+        _gpu.Start(cacheFolder);
     }
 
     public override WindowSurface Create(SDL_Window window, bool isTransparent)
@@ -38,7 +38,7 @@ internal sealed class DefaultSurfaces(WindowSurfaces gpu) : WindowSurfaces
     {
         if (_cpu is null)
         {
-            gpu.Dispose();
+            _gpu.Dispose();
         }
         else
         {
@@ -52,14 +52,14 @@ internal sealed class DefaultSurfaces(WindowSurfaces gpu) : WindowSurfaces
         {
             try
             {
-                var surface = gpu.Create(window, isTransparent);
+                var surface = _gpu.Create(window, isTransparent);
                 TakeGraphics();
                 return surface;
             }
-            catch (Exception exception) when (exception is GraphicsException or PlatformNotSupportedException or SdlException)
+            catch (Exception exception) when (exception is PlatformNotSupportedException or SdlException || _gpu.GetFailure(exception) != SurfaceFailure.None)
             {
                 // The outer exception is for a program that has only the GPU.
-                FallBack(exception.InnerException as GraphicsException ?? exception);
+                FallBack(exception.InnerException is { } inner && _gpu.GetFailure(inner) != SurfaceFailure.None ? inner : exception);
             }
         }
 
@@ -71,7 +71,7 @@ internal sealed class DefaultSurfaces(WindowSurfaces gpu) : WindowSurfaces
     {
         if (_cpu is null)
         {
-            Graphics = gpu.Graphics;
+            Graphics = _gpu.Graphics;
         }
     }
 
@@ -84,17 +84,17 @@ internal sealed class DefaultSurfaces(WindowSurfaces gpu) : WindowSurfaces
             surface.Replace();
         }
 
-        Release(gpu);
+        Release(_gpu);
         OnLost();
     }
 
-    private static void Release(IDisposable part)
+    private void Release(IDisposable part)
     {
         try
         {
             part.Dispose();
         }
-        catch (Exception exception) when (exception is GraphicsException or SdlException)
+        catch (Exception exception) when (exception is SdlException || _gpu.GetFailure(exception) != SurfaceFailure.None)
         {
             // The driver has failed. The window still closes, or goes on with the CPU.
         }
@@ -168,10 +168,10 @@ internal sealed class DefaultSurfaces(WindowSurfaces gpu) : WindowSurfaces
                 _isTransparent &= _inner.IsTransparent != false;
                 return result;
             }
-            catch (GraphicsException exception) when (_surfaces._cpu is null)
+            catch (Exception exception) when (_surfaces._cpu is null && _surfaces._gpu.GetFailure(exception) is var failure and not SurfaceFailure.None)
             {
                 // One frame can fail and the next one work. A device that is lost was already tried a second time.
-                if (_hasFailed || exception is GraphicsDeviceLostException)
+                if (_hasFailed || failure == SurfaceFailure.Lost)
                 {
                     _surfaces.FallBack(exception);
                 }
@@ -185,7 +185,7 @@ internal sealed class DefaultSurfaces(WindowSurfaces gpu) : WindowSurfaces
         {
             var isUrgent = _inner.IsUrgent;
             _earlierFrames += _inner.FrameCount;
-            Release(_inner);
+            _surfaces.Release(_inner);
             _inner = _surfaces._cpu!.Create(_window, _isTransparent);
             _inner.IsUrgent = isUrgent;
             if (_isMeasuring)
@@ -199,7 +199,7 @@ internal sealed class DefaultSurfaces(WindowSurfaces gpu) : WindowSurfaces
         public override void Dispose()
         {
             _surfaces._surfaces.Remove(this);
-            Release(_inner);
+            _surfaces.Release(_inner);
         }
     }
 }
