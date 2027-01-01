@@ -19,12 +19,11 @@
     Button "Back"
     Button "Forward" (Disabled)
     Button "Up"
+    Text "6 items   48.3 KB   newest: Today 16:20"
+    ToggleButton "Pin this folder" = off
     Navigation "Way"
       Link "Practice disk"
       Link "Code" (Selected)
-    Text "Code"
-    ToggleButton "Pin this folder" = off
-    Text "6 items   48.3 KB   newest: Today 16:20"
     Button "New folder" help "New folder"
     Button "Sort: By name"
     SearchBox "Search" = ""

@@ -247,7 +247,11 @@ internal sealed class FileActions
             menu.Add(new MenuItem(new Command(isPinned ? "Take the pin away" : "Pin to the side bar", () => _session.SetPinned(folder, !isPinned)) { Icon = Icons.Pin }));
         }
 
-        var colors = new MenuItem("Color", [.. Enum.GetValues<FolderColor>().Select(color => new MenuItem(new Command($"{color}", () => _session.SetColor(folder, color)) { CheckedWhen = () => folder.Color == color }))]) { Icon = Icons.Palette };
+        var colors = new MenuItem("Color", [
+            .. Enum.GetValues<FolderColor>().Select(color => new MenuItem(new Command($"{color}", () => _session.SetColor(folder, color)) { CheckedWhen = () => folder.Color == color })),
+            new MenuSeparator(),
+            new MenuItem(new Command("No color of its own", () => _session.SetColor(folder, null)) { CanExecute = () => folder.OwnColor is not null }),
+        ]) { Icon = Icons.Palette };
         menu.Add(colors);
     }
 

@@ -24,7 +24,6 @@
     Text "Downloads"
     Text "COLORS IN IT"
     Button "Open" (Focused)
-    Button "Copy" help "Copy"
-    Button "Copy path" help "Copy path"
-    Button "Move to trash" help "Move to trash"
-    ScrollBar = 0 in 0..8
+    Button "Copy"
+    Button "Copy path"
+    Button "Move to trash"

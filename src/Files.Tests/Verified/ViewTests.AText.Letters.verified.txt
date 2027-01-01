@@ -30,13 +30,12 @@
     Button "Back"
     Button "Forward" (Disabled)
     Button "Up"
+    Text "3 documents   1.8 MB   newest: July 07"
+    ToggleButton "Pin this folder" = off
     Navigation "Way"
       Link "Ada"
       Link "Documents"
       Link "Letters" (Selected)
-    Text "Letters"
-    ToggleButton "Pin this folder" = off
-    Text "3 documents   1.8 MB   newest: July 07"
     Button "New folder" help "New folder"
     Button "Sort: By name"
     SearchBox "Search" = ""
@@ -68,6 +67,6 @@
     Text "Place"
     Text "Letters"
     Button "Open"
-    Button "Copy" help "Copy"
-    Button "Copy path" help "Copy path"
-    Button "Move to trash" help "Move to trash"
+    Button "Copy"
+    Button "Copy path"
+    Button "Move to trash"

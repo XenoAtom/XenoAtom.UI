@@ -19,12 +19,11 @@
     Button "Back"
     Button "Forward" (Disabled)
     Button "Up"
+    Text "Nobody can read it now"
+    ToggleButton "Pin this folder" = off
     Navigation "Way"
       Link "Practice disk"
       Link "Letters" (Selected)
-    Text "Letters"
-    ToggleButton "Pin this folder" = off
-    Text "Nobody can read it now"
     Button "New folder" (Disabled) help "New folder"
     Button "Sort: By name"
     SearchBox "Search" = ""

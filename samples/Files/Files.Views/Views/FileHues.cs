@@ -22,7 +22,10 @@ internal static class FileHues
         _ => ThemeColor.InkFaint,
     };
 
-    /// <summary>Gets the color of a folder.</summary>
+    /// <summary>Gets the color that somebody has given a folder, or <see langword="null"/>.</summary>
+    public static ThemeColor? Get(Folder? folder) => folder?.Color is { } color ? Get(color) : null;
+
+    /// <summary>Gets a color that a folder can have.</summary>
     public static ThemeColor Get(FolderColor color) => color switch
     {
         FolderColor.Orange => ThemeColor.Chart2,

@@ -15,7 +15,6 @@
     Navigation "Way"
       Link "Ada"
       Link "Downloads" (Selected)
-    Text "Downloads"
     Text "9 items   1.2 GB   newest: Today 09:12"
     Button "New folder"
     Button "Sort: Newest first"
@@ -37,7 +36,7 @@
         Row "Weather of ten years.csv, Document, CSV, 38.5 MB", 7 of 9
         Row "Map of the lake.zip, Archive, ZIP, 210 MB", 8 of 9
         Row "Setup of the printer.pkg, PKG file, 147 MB", 9 of 9
-        ScrollBar = 0 in 0..210
+        ScrollBar = 0 in 0..175
       Row
         ColumnHeader "Picture", 1 of 3
         ColumnHeader "Name", 2 of 3

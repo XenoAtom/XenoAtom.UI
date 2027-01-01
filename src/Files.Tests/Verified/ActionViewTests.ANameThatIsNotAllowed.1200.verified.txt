@@ -19,12 +19,11 @@
     Button "Back"
     Button "Forward" (Disabled)
     Button "Up"
+    Text "3 documents   184 KB   newest: March 14"
+    ToggleButton "Pin this folder" = off
     Navigation "Way"
       Link "Practice disk"
       Link "Letters" (Selected)
-    Text "Letters"
-    ToggleButton "Pin this folder" = off
-    Text "3 documents   184 KB   newest: March 14"
     Button "New folder" help "New folder"
     Button "Sort: By name"
     SearchBox "Search" = ""
@@ -55,6 +54,6 @@
     Text "Place"
     Text "Letters"
     Button "Open"
-    Button "Copy" help "Copy"
-    Button "Copy path" help "Copy path"
-    Button "Move to trash" help "Move to trash"
+    Button "Copy"
+    Button "Copy path"
+    Button "Move to trash"
