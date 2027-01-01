@@ -13,6 +13,7 @@ using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Mcp;
 #endif
 
+Desktop.UseParentConsole();
 var commandApp = GalleryOptions.CreateCommandApp(options =>
 {
     var info = new ApplicationInfo { AppId = "io.xenoatom.ui.samples.gallery", Name = "Gallery" };

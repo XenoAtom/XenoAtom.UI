@@ -16,6 +16,7 @@ using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Mcp;
 #endif
 
+Desktop.UseParentConsole();
 string? page = null, folder = null;
 var isSoftware = false;
 

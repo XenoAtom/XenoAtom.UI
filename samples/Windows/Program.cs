@@ -11,6 +11,7 @@ using XenoAtom.UI.Mcp;
 #endif
 using XenoAtom.UI.Sdl;
 
+Desktop.UseParentConsole();
 var isSoftware = false;
 
 var commandApp = new CommandApp("Windows", "Window types and behaviors sample.")

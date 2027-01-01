@@ -16,6 +16,7 @@ using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Mcp;
 #endif
 
+Desktop.UseParentConsole();
 var (isPractice, isSoftware) = (false, false);
 
 var commandApp = new CommandApp("system-app", "System monitor sample application.")

@@ -29,7 +29,7 @@ An empty app only has `Letters` and `Letters.Tests`.
 Both are ready to ship: `dotnet publish` creates a native program, screen readers work, and the window reopens where it was closed, on systems that allow it. Before you ship, change the app id in `Program.cs` and `app.manifest` to your own.
 
 > [!TIP]
-> In a Debug build, <kbd>F12</kbd> shows what each frame costs, warnings of the framework appear in the console, and a coding agent on your computer can see and use the app. A Release build contains none of this.
+> In a Debug build, <kbd>F12</kbd> shows what each frame costs, warnings of the framework appear in the terminal, and a coding agent on your computer can see and use the app. A Release build contains none of this.
 
 ## Samples
 

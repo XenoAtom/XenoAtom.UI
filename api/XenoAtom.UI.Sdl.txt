@@ -14,6 +14,7 @@ static class Desktop
   static IWindowPlatform Metal { get; }
   static IWindowPlatform Software { get; }
   static IWindowPlatform Vulkan { get; }
+  static void UseParentConsole()
   static IWindowPlatform WithSingleProcess(this IWindowPlatform platform)
 
 sealed class SdlException : Exception
