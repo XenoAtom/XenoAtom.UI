@@ -232,7 +232,7 @@ internal sealed class ScrollInput(UILoop ui, WindowView view, MotionClock clock)
                 if (Find(number, out var scroll, out var index) && scroll.IsEnabled && clock.Scrolls[index].IsMoving(clock.Time))
                 {
                     ref var stopped = ref clock.Scrolls[index];
-                    var seen = ScrollPlaces.ShowRows(clock.Scrolls.GetOffset(scroll, clock.Time, out _), scroll.Rows, scroll.Viewport.Height);
+                    var seen = ScrollPlaces.ShowMade(clock.Scrolls.GetOffset(scroll, clock.Time, out _), scroll.Rows, scroll.Columns, scroll.Viewport);
                     Tell(scroll, ref stopped, ScrollPlaces.Go(ref stopped, scroll, seen, TimeSpan.Zero, clock.Time, now));
                 }
             }

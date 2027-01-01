@@ -37,7 +37,7 @@ public abstract class DataGridColumn<T> : DataGridColumn
     /// </summary>
     /// <param name="item">The item.</param>
     /// <param name="cell">Takes what is in the cell.</param>
-    protected internal abstract void Show(T item, in DataGridCell cell);
+    protected internal abstract void Show(T item, in CellWriter cell);
 
     /// <summary>Gets a cell as a text, for a screen reader, for the clipboard, for the filter and to find an item by its first letters.</summary>
     /// <param name="item">The item.</param>

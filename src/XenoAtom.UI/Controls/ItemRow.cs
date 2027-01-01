@@ -35,6 +35,11 @@ public abstract partial class ItemRow : Control
     {
     }
 
+    /// <summary>Called when the row gets an item with another key than before.</summary>
+    internal virtual void OnOtherItem()
+    {
+    }
+
     /// <summary>Gets whether the item is selected.</summary>
     [Bindable]
     public partial bool IsSelected { get; internal set; }

@@ -96,4 +96,17 @@ public sealed class CommandCollection : IReadOnlyList<Command>, IKeyTable
 
         return KeyUse.None;
     }
+
+    bool IKeyTable.Has(KeyGesture pressed, KeyboardStyle style)
+    {
+        for (var i = 0; i < _commands.Count; i++)
+        {
+            if (_commands[i].Gesture is { IsEmpty: false } gesture && gesture.First.Matches(pressed, style))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }

@@ -5,6 +5,7 @@
 using System.Runtime.CompilerServices;
 using XenoAtom.Reactive.Inspection;
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Scenes;
@@ -142,6 +143,9 @@ public sealed class AppInspector
     /// <returns>The inspector, or <see langword="null"/> while nobody has asked for it on the UI thread.</returns>
     internal static AppInspector? Find(Application application) => (AppInspector?)application.Inspector;
 
+    /// <summary>The largest number of cells that <see cref="GetCells"/> tells at once.</summary>
+    public const int MostCells = 10_000;
+
     /// <summary>Gets the bytes that the copies of the scenes for pictures have allocated. They are none of the app.</summary>
     internal long AllocatedForScenes { get; private set; }
 
@@ -270,6 +274,33 @@ public sealed class AppInspector
         }
 
         return Read(secrets => DetailsReader.Read(visual, secrets));
+    }
+
+    /// <summary>Tells what is in some cells of a <see cref="CellGrid"/> or a <see cref="DataGrid{T, TKey}"/>, also of those that nobody sees. Nothing is scrolled for it, and nothing is loaded.</summary>
+    /// <param name="target">The grid.</param>
+    /// <param name="range">Which cells. Of a data grid these are the items in their order now, and the visible columns.</param>
+    /// <returns>The texts of at most <see cref="MostCells"/> cells, or <see langword="null"/> when the visual has left its window, is no such grid, or is a secret.</returns>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public CellTexts? GetCells(NodeRef target, CellRange range)
+    {
+        if (GetVisual(target) is not ICellTexts grid || SnapshotBuilder.IsSecret((Visual)grid))
+        {
+            return null;
+        }
+
+        using var untracked = Run.Untracked();
+        var (rows, columns) = grid.CountCells();
+        var (row, column) = (Math.Min(range.Row, rows), Math.Min(range.Column, columns));
+        var columnCount = Math.Min(Math.Min(range.ColumnCount, columns - column), MostCells);
+        var rowCount = Math.Min(Math.Min(range.RowCount, rows - row), MostCells / Math.Max(1, columnCount));
+        return new CellTexts
+        {
+            RowCount = rows,
+            ColumnCount = columns,
+            Range = new CellRange(row, column, rowCount, columnCount),
+            ColumnTitles = [.. Enumerable.Range(column, columnCount).Select(grid.GetColumnTitle)],
+            Rows = [.. Enumerable.Range(row, rowCount).Select(r => new CellRowTexts(grid.GetRowTitle(r), [.. Enumerable.Range(column, columnCount).Select(c => grid.GetCellText(r, c))]))],
+        };
     }
 
     /// <summary>

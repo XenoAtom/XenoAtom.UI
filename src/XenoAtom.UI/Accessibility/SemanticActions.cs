@@ -49,6 +49,6 @@ public enum SemanticActions
     /// <summary>Close it without an answer.</summary>
     Dismiss = 1 << 11,
 
-    /// <summary>Go to an item of a list, also to one that has no visual now. The value is its index. The item is the current one then, and can be seen.</summary>
+    /// <summary>Go to an item of a list, also to one that has no visual now. The value is its index, or in a <see cref="Controls.CellGrid"/> the row, or the row and the column of a cell with a comma between them. The item is the current one then, and can be seen.</summary>
     GoToItem = 1 << 12,
 }

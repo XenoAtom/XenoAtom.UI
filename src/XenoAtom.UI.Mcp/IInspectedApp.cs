@@ -20,7 +20,7 @@ namespace XenoAtom.UI.Mcp;
 /// sends it only when it needs it.
 /// </para>
 /// </remarks>
-[JsonRpcContract("xenoatom.ui.app", 1, Minor = 5, Json = typeof(InspectedAppJson))]
+[JsonRpcContract("xenoatom.ui.app", 1, Minor = 6, Json = typeof(InspectedAppJson))]
 public interface IInspectedApp
 {
     /// <summary>Tells which application it is. It answers also when the UI thread hangs.</summary>
@@ -148,7 +148,38 @@ public interface IInspectedApp
     /// <returns>The readers, in the order in which they came.</returns>
     [Idempotent]
     Task<AgentList> GetAgentsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Gets what is in some cells of a grid, also of those that nobody sees. Nothing is scrolled for it, and nothing is loaded.</summary>
+    /// <param name="query">Which cells.</param>
+    /// <param name="cancellationToken">Ends the call.</param>
+    /// <returns>The rows from the first one on that fit into a message. It is at least one.</returns>
+    /// <exception cref="JsonRpcException">There is no such node, or it is no grid with texts.</exception>
+    [Idempotent]
+    Task<CellPage> GetCellsAsync(CellQuery query, CancellationToken cancellationToken = default);
 }
+
+/// <summary>The cells that <see cref="IInspectedApp.GetCellsAsync"/> reads. All numbers begin at 0.</summary>
+/// <param name="Node">The grid.</param>
+/// <param name="Row">The first row, or in a data grid the index of the first item.</param>
+/// <param name="Column">The first column. In a data grid only the visible ones count.</param>
+/// <param name="RowCount">The number of rows.</param>
+/// <param name="ColumnCount">The number of columns.</param>
+public sealed record CellQuery(string Node, int Row = 0, int Column = 0, int RowCount = 50, int ColumnCount = 20);
+
+/// <summary>What is in some cells of a grid, the answer of <see cref="IInspectedApp.GetCellsAsync"/>.</summary>
+/// <param name="Node">The grid.</param>
+/// <param name="TotalRows">The number of rows of the whole grid.</param>
+/// <param name="TotalColumns">The number of its columns.</param>
+/// <param name="Row">The first row of this page.</param>
+/// <param name="Column">The first column of this page.</param>
+/// <param name="ColumnTitles">The title of each column of this page.</param>
+/// <param name="Rows">The rows.</param>
+public sealed record CellPage(NodeInfo Node, int TotalRows, int TotalColumns, int Row, int Column, IReadOnlyList<string> ColumnTitles, IReadOnlyList<CellRowInfo> Rows);
+
+/// <summary>A row of a <see cref="CellPage"/>.</summary>
+/// <param name="Title">Its title, or an empty text.</param>
+/// <param name="Texts">A text for each column of the page, or <see langword="null"/> for a cell that the app has not loaded. A very long one is cut.</param>
+public sealed record CellRowInfo(string Title, IReadOnlyList<string?> Texts);
 
 /// <summary>The name with which a reader introduces itself, for <see cref="IInspectedApp.IntroduceAsync"/>.</summary>
 /// <param name="Name">Its name, such as <c>Claude: tests of the dialog</c>. It is cut to one line with at most 40 characters.</param>
@@ -1078,6 +1109,8 @@ public sealed record ChangeInfo(
 [JsonSerializable(typeof(AgentRequest))]
 [JsonSerializable(typeof(AgentInfo))]
 [JsonSerializable(typeof(AgentList))]
+[JsonSerializable(typeof(CellQuery))]
+[JsonSerializable(typeof(CellPage))]
 [JsonSerializable(typeof(PropertyRequest))]
 [JsonSerializable(typeof(InputRequest))]
 [JsonSerializable(typeof(WaitQuery))]

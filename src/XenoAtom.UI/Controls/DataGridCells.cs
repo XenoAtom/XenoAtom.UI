@@ -3,7 +3,6 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.Drawing.Text;
-using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Text;
 
@@ -13,13 +12,10 @@ namespace XenoAtom.UI.Controls;
 /// The cells of one row of a grid that go together: those of the columns that stay, or those that are scrolled to the side. It draws all of them itself. Only a cell with a visual of the app and the
 /// one in which somebody writes have a visual. The grid makes it.
 /// </summary>
-public abstract partial class DataGridCells : Control
+public abstract partial class DataGridCells : CellStrip
 {
     /// <summary>The space at both sides of a cell.</summary>
     internal const double Side = RowShape.Side;
-
-    /// <summary>The space after a lamp.</summary>
-    internal const double LampGap = 9;
 
     private const double UnitGap = 3;
 
@@ -34,12 +30,12 @@ public abstract partial class DataGridCells : Control
     // What shows in the place of the arrow that something is on its way.
     private Spinner? _spinner;
 
-    // The lines of each text, by the place of its column. Their memory is used again for another item.
-    private TextLines?[] _lines = [];
-
-    // The second lines, only for the columns that have some.
-    private TextLines?[] _details = [];
+    // What is kept for a cell. Columns that are scrolled away leave their place to those that come, so there are never more than near the viewport.
+    private Cell[] _cells = [];
     private int _version;
+
+    // Whether the row has got another item since the last time that the cells were measured.
+    private bool _hasOtherItem = true;
 
     // The cell that is measured or drawn now: the index of its column, and the room in it that is left.
     private int _index;
@@ -51,8 +47,6 @@ public abstract partial class DataGridCells : Control
     private protected DataGridCells(DataGridRow row, GridColumns columns, bool isFrozen)
     {
         (Row, Columns, IsFrozen, _leaving) = (row, columns, isFrozen, new LeavingParts(this, RemoveChild));
-        HorizontalAlignment = HorizontalAlignment.Stretch;
-        VerticalAlignment = VerticalAlignment.Stretch;
     }
 
     /// <summary>Gets the row.</summary>
@@ -60,6 +54,26 @@ public abstract partial class DataGridCells : Control
 
     /// <summary>Gets whether these are the cells that stay while the others are scrolled to the side.</summary>
     public bool IsFrozen { get; }
+
+    /// <inheritdoc/>
+    public override bool IsSelected => Row.IsSelected;
+
+    /// <inheritdoc/>
+    public override bool IsPointed => Row.IsHovered;
+
+    /// <inheritdoc/>
+    public override bool HasKeyboard => Row.IsListFocused;
+
+    /// <inheritdoc/>
+    internal override RectF64 CellPlace
+    {
+        get
+        {
+            var places = Columns.Bind.Places.Peek()!;
+            var (_, left, width) = places.Items[_index];
+            return Mirror(RectF64.FromSize(left - (IsFrozen ? 0 : places.FrozenWidth), 0, width, Bounds.Height));
+        }
+    }
 
     internal GridColumns Columns { get; }
 
@@ -79,28 +93,14 @@ public abstract partial class DataGridCells : Control
     internal override ScrollLink? FollowedScroll
         => !IsFrozen && Row.Owner.ScrollPart.Scroller is { } scroller ? new ScrollLink(scroller, new SizeF64(1, 0), SeenPart) : null;
 
-    internal ThemeSizes Sizes => Scope!.Sizes;
-
     /// <summary>Gets which of the columns have their cells here.</summary>
     private (int First, int End) Range => Columns.Places is not { } places ? default : IsFrozen ? (0, places.Frozen) : Columns.Reach;
 
     /// <summary>Shows a cell for its size or its picture.</summary>
-    private protected abstract void ShowCell(DataGridColumn column, in DataGridCell cell);
+    private protected abstract void ShowCell(DataGridColumn column, in CellWriter cell);
 
     /// <summary>Makes the visual of a cell.</summary>
     private protected abstract Visual CreateVisual(DataGridColumn column);
-
-    /// <inheritdoc/>
-    protected override ControlRenderer GetRenderer(Skin skin)
-    {
-        ArgumentNullException.ThrowIfNull(skin);
-        return skin.GetDataGridCells(this);
-    }
-
-    /// <inheritdoc/>
-    protected internal override void Describe(ref Semantics semantics)
-    {
-    }
 
     /// <summary>Makes the visuals of the cells that have one, and takes those away whose columns have gone or are far away.</summary>
     internal void UpdateVisuals()
@@ -224,7 +224,7 @@ public abstract partial class DataGridCells : Control
 
         // It is asked how wide it is, as for a column that is as wide as its content.
         Begin(index, 0, double.PositiveInfinity);
-        ShowCell(column, new DataGridCell(this));
+        ShowCell(column, new CellWriter(this));
         var room = Math.Max(0, width - inset - (2 * Side));
         var needed = Math.Min(_needed, room);
         var start = inset + Side + ((room - needed) * column.ShownAlign switch
@@ -236,8 +236,11 @@ public abstract partial class DataGridCells : Control
         return inside < start || inside >= start + needed;
     }
 
-    /// <summary>For the renderer: finds out how high the cells are, and how wide those of a column are whose width goes by its content.</summary>
-    internal SizeHints MeasureCells(MeasureContext context)
+    /// <summary>Hears that the row has another item.</summary>
+    internal void OnOtherItem() => _hasOtherItem = true;
+
+    /// <summary>Finds out how high the cells are, and how wide those of a column are whose width goes by its content.</summary>
+    internal override SizeHints MeasureCells(MeasureContext context)
     {
         (_, _) = (VisualsVersion, Columns.Fits);
         var height = context.Sizes.Row;
@@ -251,6 +254,7 @@ public abstract partial class DataGridCells : Control
         for (var i = first; i < end; i++)
         {
             var (column, _, width) = places.Items[i];
+            var isByContent = places.Items[i].IsByContent;
             var inset = GetInset(places.Items[i]);
             if (Find(column) is { } visual)
             {
@@ -260,29 +264,47 @@ public abstract partial class DataGridCells : Control
                 natural = natural.Width > room ? context.Measure(visual, new LayoutConstraints(room, double.PositiveInfinity)).Natural : natural;
                 height = Math.Max(height, natural.Height + (ReferenceEquals(column, Edited) ? 0 : 2 * Above));
             }
-            else if (column.Width.Kind == TrackKind.Auto)
+            else if (isByContent)
             {
                 Begin(i, 0, double.PositiveInfinity);
-                ShowCell(column, new DataGridCell(this));
+                ShowCell(column, new CellWriter(this));
             }
             else
             {
                 continue;
             }
 
-            if (column.Width.Kind == TrackKind.Auto && !ReferenceEquals(column, Edited))
+            if (isByContent && !ReferenceEquals(column, Edited))
             {
                 // The levels have all the room that they want then.
                 inset = inset > 0 ? TreeShape.GetIconStart(Row.Tree!.GetStart(double.PositiveInfinity, Sizes), Sizes) - Side : 0;
-                Columns.Tell(column, _needed + inset + (2 * Side));
+                Tell(i, column, _needed + inset + (2 * Side));
             }
         }
+
+        _hasOtherItem = false;
 
         return new SizeHints(context.RoundUp(new SizeF64(IsFrozen ? places.FrozenWidth : places.Total - places.FrozenWidth, height)));
     }
 
-    /// <summary>For the renderer: gives the visuals in the cells their places.</summary>
-    internal void ArrangeCells(ArrangeContext context)
+    /// <summary>Tells how wide a cell wants to be, unless it only came into view because somebody has scrolled.</summary>
+    private void Tell(int index, DataGridColumn column, double width)
+    {
+        ref var cell = ref GetCell(index);
+        var isSettled = Columns.IsSettled(column);
+        if (isSettled && !Columns.FollowsNewItems && (_hasOtherItem || double.IsNaN(cell.Ignored)))
+        {
+            cell.Ignored = width;
+        }
+        else if (width != cell.Ignored || !isSettled)
+        {
+            cell.Ignored = -1;
+            Columns.TellCell(column, width);
+        }
+    }
+
+    /// <inheritdoc/>
+    internal override void ArrangeCells(ArrangeContext context)
     {
         _ = VisualsVersion;
         if (Columns.Places is not { } places)
@@ -316,7 +338,7 @@ public abstract partial class DataGridCells : Control
             // The text of a field begins where the one of the cell has begun, and the arrow stays beside it.
             var before = inset > 0 && isEdited ? inset + Side - 2 : inset + side;
             var room = RectF64.FromSize(place.Left - start + before, 0, Math.Max(0, place.Width - before - side), context.Bounds.Height);
-            context.Arrange(visual, room, isEdited ? HorizontalAlignment.Stretch : column.ShownAlign switch
+            context.Arrange(visual, room, isEdited ? HorizontalAlignment.Stretch : place.Align switch
             {
                 TextAlign.Center => HorizontalAlignment.Center,
                 TextAlign.End => HorizontalAlignment.End,
@@ -325,8 +347,8 @@ public abstract partial class DataGridCells : Control
         }
     }
 
-    /// <summary>For the renderer: draws the cells.</summary>
-    internal void DrawCells(DrawContext context, CellRenderer renderer)
+    /// <inheritdoc/>
+    internal override void DrawCells(DrawContext context, CellRenderer renderer)
     {
         _ = VisualsVersion;
         if (Columns.Places is not { } places)
@@ -360,7 +382,7 @@ public abstract partial class DataGridCells : Control
             else
             {
                 Begin(i, left - start + inset + Side, left - start + width - Side);
-                ShowCell(column, new DataGridCell(this, renderer, context));
+                ShowCell(column, new CellWriter(this, renderer, context));
             }
 
             if (ReferenceEquals(column, Columns.Current) && Row.ShowsCurrentCell && !ReferenceEquals(column, Edited))
@@ -370,9 +392,8 @@ public abstract partial class DataGridCells : Control
         }
     }
 
-    /// <summary>Takes room for a mark.</summary>
-    /// <returns>Its place.</returns>
-    internal RectF64 Take(double width, double height, double gap)
+    /// <inheritdoc/>
+    internal override RectF64 Take(double width, double height, double gap)
     {
         if (!_isDrawn)
         {
@@ -385,7 +406,7 @@ public abstract partial class DataGridCells : Control
             // What comes after the mark stays beside it, so all of the cell is in the middle.
             var (index, (start, end)) = (_index, _room);
             Begin(index, 0, double.PositiveInfinity);
-            ShowCell(column, new DataGridCell(this));
+            ShowCell(column, new CellWriter(this));
             var needed = _needed;
             start += Math.Max(0, (end - start - needed) / 2);
             Begin(index, start, Math.Min(end, start + needed + .01));
@@ -398,15 +419,18 @@ public abstract partial class DataGridCells : Control
         return Mirror(RectF64.FromSize(Round(left, scale), Round((Bounds.Height - height) / 2, scale), width, height));
     }
 
-    /// <summary>Adds the width of a text to the one of the cell.</summary>
-    internal void AddText(ReadOnlySpan<char> text, TextKind kind, string? unit)
+    /// <inheritdoc/>
+    internal override void AddText(ReadOnlySpan<char> text, TextKind kind, string? unit)
     {
-        _needed += _needed > 0 ? LampGap : 0;
+        _needed += _needed > 0 ? CellWriter.Gap : 0;
         _needed += GetLines(text, kind, double.PositiveInfinity).Width + (unit is null ? 0 : UnitGap + GetUnit(unit).Width);
     }
 
-    /// <summary>Draws a text in the room of the cell that is left.</summary>
-    internal void DrawText(DrawContext context, ReadOnlySpan<char> text, TextKind kind, string? unit, ThemeColor color)
+    /// <inheritdoc/>
+    internal override void DrawText(DrawContext context, ReadOnlySpan<char> text, TextKind kind, string? unit, ThemeColor color)
+        => DrawText(context, text, new CellTextStyle { Kind = kind, Color = color }, unit);
+
+    private void DrawText(DrawContext context, ReadOnlySpan<char> text, in CellTextStyle style, string? unit)
     {
         var after = unit is null ? null : GetUnit(unit);
         var unitWidth = after is null ? 0 : UnitGap + after.Width;
@@ -416,9 +440,9 @@ public abstract partial class DataGridCells : Control
             return;
         }
 
-        var lines = GetLines(text, kind, room);
+        var lines = GetLines(text, style.Kind, room, style.Weight);
         var free = Math.Max(0, room - lines.Width);
-        var left = _room.Start + Columns.Bind.Places.Peek()!.Items[_index].Column.ShownAlign switch
+        var left = _room.Start + (style.Align ?? Columns.Bind.Places.Peek()!.Items[_index].Align) switch
         {
             TextAlign.End => free,
             TextAlign.Center => free / 2,
@@ -426,7 +450,7 @@ public abstract partial class DataGridCells : Control
         };
         var isOff = !IsEffectivelyEnabled;
         var top = (Bounds.Height - lines.Height) / 2;
-        DrawLines(context, lines, left, top, isOff ? ThemeColor.InkOff : color);
+        DrawLines(context, lines, left, top, isOff ? ThemeColor.InkOff : style.Color);
         if (after is not null)
         {
             // Both stand on the same line, also with styles of different sizes.
@@ -434,18 +458,18 @@ public abstract partial class DataGridCells : Control
             DrawLines(context, after, left + lines.Width + UnitGap, top + shift, isOff ? ThemeColor.InkOff : Row.IsSelected ? ThemeColor.InkSoft : ThemeColor.InkFaint);
         }
 
-        _room.Start = left + lines.Width + unitWidth + LampGap;
+        _room.Start = left + lines.Width + unitWidth + CellWriter.Gap;
     }
 
-    /// <summary>Tells how wide a text and the line below it are.</summary>
-    internal void AddText(ReadOnlySpan<char> text, TextKind kind, ReadOnlySpan<char> detail)
+    /// <inheritdoc/>
+    internal override void AddText(ReadOnlySpan<char> text, TextKind kind, ReadOnlySpan<char> detail)
     {
-        _needed += _needed > 0 ? LampGap : 0;
+        _needed += _needed > 0 ? CellWriter.Gap : 0;
         _needed += Math.Max(GetLines(text, kind, double.PositiveInfinity).Width, detail.IsEmpty ? 0 : GetDetail(detail, double.PositiveInfinity).Width);
     }
 
-    /// <summary>Draws a text and the line below it. Both together are in the middle of the row.</summary>
-    internal void DrawText(DrawContext context, ReadOnlySpan<char> text, TextKind kind, ThemeColor color, ReadOnlySpan<char> detail)
+    /// <inheritdoc/>
+    internal override void DrawText(DrawContext context, ReadOnlySpan<char> text, TextKind kind, ThemeColor color, ReadOnlySpan<char> detail)
     {
         var room = _room.End - _room.Start;
         if (detail.IsEmpty || room <= 0)
@@ -461,12 +485,12 @@ public abstract partial class DataGridCells : Control
             return;
         }
 
-        var align = Columns.Bind.Places.Peek()!.Items[_index].Column.ShownAlign;
+        var align = Columns.Bind.Places.Peek()!.Items[_index].Align;
         var top = (Bounds.Height - first.Height - second.Height) / 2;
         var isOff = !IsEffectivelyEnabled;
         DrawLines(context, first, GetLeft(first), top, isOff ? ThemeColor.InkOff : color);
         DrawLines(context, second, GetLeft(second), top + first.Height, isOff ? ThemeColor.InkOff : Row.IsSelected ? ThemeColor.InkSoft : ThemeColor.InkFaint);
-        _room.Start += Math.Max(first.Width, second.Width) + LampGap;
+        _room.Start += Math.Max(first.Width, second.Width) + CellWriter.Gap;
 
         double GetLeft(TextLines lines) => _room.Start + (Math.Max(0, room - lines.Width) * (align switch
         {
@@ -475,6 +499,16 @@ public abstract partial class DataGridCells : Control
             _ => 0,
         }));
     }
+
+    /// <inheritdoc/>
+    internal override void AddText(ReadOnlySpan<char> text, in CellTextStyle style)
+    {
+        _needed += _needed > 0 ? CellWriter.Gap : 0;
+        _needed += GetLines(text, style.Kind, double.PositiveInfinity, style.Weight).Width;
+    }
+
+    /// <inheritdoc/>
+    internal override void DrawText(DrawContext context, ReadOnlySpan<char> text, in CellTextStyle style) => DrawText(context, text, style, unit: null);
 
     private void DrawLines(DrawContext context, TextLines lines, double left, double top, ThemeColor color)
     {
@@ -501,24 +535,32 @@ public abstract partial class DataGridCells : Control
     }
 
     /// <summary>Gets the lines of the text of this cell. They are made anew only for another text or when there is too little room.</summary>
-    private TextLines GetLines(ReadOnlySpan<char> text, TextKind kind, double maxWidth)
+    private TextLines GetLines(ReadOnlySpan<char> text, TextKind kind, double maxWidth, int weight = 0) => Fill(ref GetCell(_index).Lines, text, kind, maxWidth, weight);
+
+    private TextLines GetDetail(ReadOnlySpan<char> text, double maxWidth) => Fill(ref GetCell(_index).Detail, text, TextKind.Caption, maxWidth);
+
+    /// <summary>Gets what is kept for a cell near the viewport.</summary>
+    private ref Cell GetCell(int index)
     {
-        if (_index >= _lines.Length)
+        var (first, end) = Columns.Bind.Places.Peek() is not { } places ? (index, index + 1) : IsFrozen ? (0, places.Frozen) : Columns.Bind.Reach.Peek();
+        if (_cells.Length < end - first)
         {
-            Array.Resize(ref _lines, Math.Max(_index + 1, Columns.Bind.Places.Peek()!.Items.Length));
+            // The places of all change, so nobody knows any more what was where. The texts stay.
+            var old = _cells;
+            _cells = new Cell[(int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)(end - first))];
+            for (var i = 0; i < _cells.Length; i++)
+            {
+                _cells[i] = new Cell { Index = -1, Lines = i < old.Length ? old[i].Lines : null, Detail = i < old.Length ? old[i].Detail : null };
+            }
         }
 
-        return Fill(ref _lines[_index], text, kind, maxWidth);
-    }
-
-    private TextLines GetDetail(ReadOnlySpan<char> text, double maxWidth)
-    {
-        if (_index >= _details.Length)
+        ref var cell = ref _cells[index & (_cells.Length - 1)];
+        if (cell.Index != index)
         {
-            Array.Resize(ref _details, Math.Max(_index + 1, Columns.Bind.Places.Peek()!.Items.Length));
+            (cell.Index, cell.Ignored) = (index, double.NaN);
         }
 
-        return Fill(ref _details[_index], text, TextKind.Caption, maxWidth);
+        return ref cell;
     }
 
     private TextLines GetUnit(string unit)
@@ -529,9 +571,10 @@ public abstract partial class DataGridCells : Control
         return column.UnitLines;
     }
 
-    private TextLines Fill(ref TextLines? lines, ReadOnlySpan<char> text, TextKind kind, double maxWidth)
+    private TextLines Fill(ref TextLines? lines, ReadOnlySpan<char> text, TextKind kind, double maxWidth, int weight = 0)
     {
-        var style = Sizes.GetText(kind);
+        var style = Sizes.GetText(kind == TextKind.Inherited ? TextKind.Body : kind);
+        style = weight > 0 ? style with { Weight = weight } : style;
         style = style.IsCapitals ? style with { Language = UIStrings.Of(this).Language } : style;
         var look = new TextLook(style) { Rules = new TextRules { Wrapping = TextWrapping.NoWrap, MaxLines = 1, Trimming = TextTrimming.End } };
         maxWidth += RoundingTolerance / SystemWindow!.Scale;
@@ -542,6 +585,22 @@ public abstract partial class DataGridCells : Control
         }
 
         return lines;
+    }
+
+    /// <summary>What is kept for a cell.</summary>
+    private struct Cell
+    {
+        /// <summary>The index of its column.</summary>
+        public int Index;
+
+        /// <summary>The lines of its text. Their memory is used again for another item and another column.</summary>
+        public TextLines? Lines;
+
+        /// <summary>The second line, when there was one.</summary>
+        public TextLines? Detail;
+
+        /// <summary>The width that it has wanted when nobody followed it, <see cref="double.NaN"/> when it is new, or -1.</summary>
+        public double Ignored;
     }
 }
 
@@ -557,7 +616,7 @@ internal sealed class DataGridCells<T>(DataGridRow row, GridColumns columns, boo
         return item.Value;
     }
 
-    private protected override void ShowCell(DataGridColumn column, in DataGridCell cell) => ((DataGridColumn<T>)column).Show(item.Value, cell);
+    private protected override void ShowCell(DataGridColumn column, in CellWriter cell) => ((DataGridColumn<T>)column).Show(item.Value, cell);
 
     private protected override Visual CreateVisual(DataGridColumn column) => ((DataGridColumn<T>)column).CreateVisual(item);
 }

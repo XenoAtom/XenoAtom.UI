@@ -87,6 +87,19 @@ sealed record CaptureRequest(
     bool? HasPointers = null)
   const int DefaultMaxPixels = 1500000
 
+sealed record CellPage(
+    NodeInfo Node,
+    int TotalRows,
+    int TotalColumns,
+    int Row,
+    int Column,
+    IReadOnlyList<string> ColumnTitles,
+    IReadOnlyList<CellRowInfo> Rows)
+
+sealed record CellQuery(string Node, int Row = 0, int Column = 0, int RowCount = 50, int ColumnCount = 20)
+
+sealed record CellRowInfo(string Title, IReadOnlyList<string?> Texts)
+
 sealed record ChangeInfo(
     long Number,
     long Cause,
@@ -170,11 +183,12 @@ sealed record FrameQuery(string Window, long Scenes = 0, long Frames = 0, long G
 
 sealed record FrameTime(long Frame, long Time)
 
-[JsonRpcContract("xenoatom.ui.app", 1, Minor = 5, Json = typeof(InspectedAppJson))] interface IInspectedApp
+[JsonRpcContract("xenoatom.ui.app", 1, Minor = 6, Json = typeof(InspectedAppJson))] interface IInspectedApp
   [Deadline(20)] Task<ActResult> ActAsync(ActRequest request, CancellationToken cancellationToken = default)
   [Deadline(45)] [Idempotent] IAsyncEnumerable<CapturePart> CaptureAsync(CaptureRequest request, CancellationToken cancellationToken = default)
   [Idempotent] Task<Explanation> ExplainAsync(ExplainQuery query, CancellationToken cancellationToken = default)
   [Idempotent] Task<AgentList> GetAgentsAsync(CancellationToken cancellationToken = default)
+  [Idempotent] Task<CellPage> GetCellsAsync(CellQuery query, CancellationToken cancellationToken = default)
   [Idempotent] Task<ChangePage> GetChangesAsync(ChangeQuery query, CancellationToken cancellationToken = default)
   [Idempotent] Task<DetailPage> GetDetailsAsync(DetailQuery query, CancellationToken cancellationToken = default)
   [Idempotent] Task<FramePage> GetFramesAsync(FrameQuery query, CancellationToken cancellationToken = default)

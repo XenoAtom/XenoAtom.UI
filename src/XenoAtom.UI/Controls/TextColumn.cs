@@ -57,7 +57,7 @@ public sealed class TextColumn<T> : ValueColumn<T, string>
     private protected override bool HasOrder => true;
 
     /// <inheritdoc/>
-    protected internal override void Show(T item, in DataGridCell cell)
+    protected internal override void Show(T item, in CellWriter cell)
     {
         if (Lamp is { } lamp)
         {
