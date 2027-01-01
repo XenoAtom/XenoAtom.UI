@@ -35,6 +35,7 @@ internal static class HomeShots
     [
         (Path.Join(".lunet", "includes", "bill.sbn-html"), $"<pre><code class=\"language-csharp\">{Encode(ReadBill())}</code></pre>\n"),
         (Path.Join(".lunet", "includes", "looks.sbn-html"), string.Concat(s_modes.Concat(s_looks).Select(static look => $"<pre class=\"look-line\" data-for=\"{look.Look.Ending}\"><code class=\"language-csharp\">app.Use({Encode(look.Code)});</code></pre>\n"))),
+        (ScreenShots.DataFile, ScreenShots.CreateData()),
     ];
 
     /// <summary>Writes what the front page includes.</summary>

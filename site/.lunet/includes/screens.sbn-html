@@ -1,0 +1,26 @@
+{{~
+  # The row of screens on the front page. The list with its texts is in eng/site/Shots/ScreenShots.cs, which writes site.data.screens.
+  # Without a script it is a row that scrolls, and the names below go to their screen.
+~}}
+<div class="screens" role="region" aria-roledescription="carousel" aria-labelledby="screens">
+<ul class="screen-row" tabindex="0" aria-label="Screens">
+{{~
+  for screen in site.data.screens
+    if string.starts_with screen.link "samples/"
+      address = "https://github.com/XenoAtom/XenoAtom.UI/tree/main/" + screen.link
+      words = "Get the code"
+    else
+      address = site.basepath + "/" + screen.link
+      words = (string.starts_with screen.link "docs/") ? "Read the guide" : "See the control"
+    end
+~}}
+<li class="screen" id="screen-{{ screen.name | string.handleize }}"><div class="window">{{ include "shot.sbn-html" screen.shot screen.alt "(max-width: 1200px) 88vw, 960px" }}</div>
+<div class="screen-text"><h3>{{ screen.name }}</h3><p>{{ screen.text }} <a href="{{ address }}" aria-label="{{ words }}: {{ screen.name }}">{{ words }}</a></p></div></li>
+{{~ end ~}}
+</ul>
+<nav class="screen-names" aria-label="Screens">
+{{~ for screen in site.data.screens ~}}
+<a href="#screen-{{ screen.name | string.handleize }}">{{ screen.name }}</a>
+{{~ end ~}}
+</nav>
+</div>
