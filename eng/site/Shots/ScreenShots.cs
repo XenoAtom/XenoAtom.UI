@@ -45,6 +45,7 @@ internal static class ScreenShots
         new("editor", "Docking", "Drag panes side by side, or into windows of their own.", "The app Editor: a build has failed, and a file shows its changes", "samples/Editor"),
         new("screen-tree", "Trees", "Each row has its badges, its buttons and its menu.", "A side bar with projects and their tasks. The pointer is over one row, which shows its buttons", "controls/tree/"),
         new("synthesizer", "Dials and meters", "Turn a dial, and the curves, the needles and the meters follow.", "A synthesizer with dials, curves, needles and a keyboard", "samples/Gallery/Pages/SynthPage.cs"),
+        new("sheets", "Spreadsheets", "Write formulas in a million rows, and see what the selected cells are together.", "The app Sheets: the budget of a household. Two selected rows have their sum and their chart beside them", "samples/Sheets"),
         new("screen-charts", "Charts", "Show a few points or millions of them, also while new ones arrive.", "Requests, answer times and room on the disk, and two gauges", "docs/charts/"),
         new("screen-windows", "Floating windows", "Open tools, notes and dialogs, on the screen or inside a window.", "A desk with a photo, a tool window, letters and a yellow note", "docs/more-windows/"),
         new("screen-table", "Tables", "Sort, filter and edit, with rows that open.", "The budget of a festival: a table whose rows open, with sums and states", "controls/tree-grid/"),

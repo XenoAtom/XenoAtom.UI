@@ -11,6 +11,8 @@ using Files.Sources;
 using Gallery.Pages;
 using Gallery.Samples;
 using Gallery.Shell;
+using Sheets.Model;
+using Sheets.Shell;
 using SystemApp.Shell;
 using XenoAtom.UI;
 using XenoAtom.UI.Accessibility;
@@ -73,6 +75,12 @@ internal static class AppShots
             Pass(app, 66);
             app.PressKey(Key.D1, KeyModifiers.Control);
         }) { Size = new SizeF64(1000, 640), Widths = ScreenShots.Widths },
+        // Income and spending of each month, with their sum and their chart.
+        new Shot<SheetsWindow>("sheets", static () => (SheetsWindow.Create(SampleBook.Create(Application.Current.TimeProvider), SampleBook.Name, out var sheets), sheets), static (app, sheets) =>
+        {
+            app.Run(() => sheets.View.GoTo(sheets.View.Book.Sheets[0], new CellRange(4, 0, 2, 13)));
+            app.FinishMotion();
+        }) { Size = new SizeF64(1180, 755), Widths = ScreenShots.Widths },
         // An agent finds the service that has failed, and starts it.
         new Shot<SystemWindow>("agent", static () => (SystemWindow.Create(new StudioSource(Application.Current.TimeProvider), out var system), system), static (app, system) =>
         {

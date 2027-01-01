@@ -1,0 +1,64 @@
+﻿Window "Household 2026"
+  TitleBar
+    Text "Household 2026"
+    Group "Sheets"
+      TabList
+        Tab "Budget", 1 of 3
+        Tab "Loan", 2 of 3
+        Tab "Weather", 3 of 3 (Selected)
+      Button "New sheet"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  ToolBar "Tools"
+    Button "Undo" (Disabled)
+    Button "Redo" (Disabled)
+    Separator
+    ComboBox "How numbers are written" = "General" (Collapsed)
+    Button "Fewer decimals"
+    Button "More decimals"
+    Separator
+    ToggleButton "Bold" = on
+    Button "Text color"
+    Button "Cell color"
+    Button "Lines"
+    Separator
+    ToggleButton "Align at the start" = off
+    ToggleButton "Center" = off
+    ToggleButton "Align at the end" = off
+    ToggleButton "Wrap long texts" = off
+    ToggleButton "Merge cells" = off
+    Separator
+    Button "Sum"
+    ToggleButton "Keep titles in view" = on
+    Separator
+    ToggleButton "Show sums and chart" = on
+    Button "Run a command"
+  TextBox "Name of the cells" = "A3:C185"
+  TextBox "Formula" = "Day"
+    ScrollArea
+  Grid "Cells", 1000000 items (Focused) help "Press Esc and then Tab to leave the cells"
+    ScrollArea
+      Row, 3 of 1000000
+        Cell "A3" = "Day", 1 of 1000
+      ScrollBar = 0 in 0..23999280
+      ScrollBar = 0 in 0..90797
+  ScrollArea "Selection"
+    Text "A3:C185"
+    Text "548 cells with something in them"
+    Text "Sum"
+    Text "2,798.6"
+    Text "Average"
+    Text "7.7"
+    Text "Min"
+    Text "-6.8"
+    Text "Max"
+    Text "25.4"
+    Text "Count"
+    Text "362"
+    Text "CHART"
+    Chart "Chart of the selection" = "06/30/2026, Lowest 12.9, Highest 20.4"
+      ToggleButton "Lowest" = on
+      ToggleButton "Highest" = on
+  Group
+    Status "Ready"

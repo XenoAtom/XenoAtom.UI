@@ -1,0 +1,35 @@
+﻿Window "Household 2026"
+  TitleBar
+    Text "Household 2026"
+    Group "Sheets"
+      TabList
+        Tab "Loan", 2 of 3 (Selected)
+        Button "All tabs"
+      Button "New sheet"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  ToolBar "Tools"
+    Button "Undo" (Disabled)
+    Button "Redo" (Disabled)
+    Separator
+    ComboBox "How numbers are written" = "Money" (Collapsed)
+    Button "Fewer decimals"
+    Separator
+    Button "Text color"
+    Button "Cell color"
+    Button "Lines"
+    Separator
+    Button "Sum"
+    Button "More"
+  TextBox "Name of the cells" = "B7"
+  TextBox "Formula" = "=ROUND(B4*(B5/12)/(1-(1+B5/12)^(-B6*12)),2)"
+    ScrollArea
+  Grid "Cells", 1000000 items (Focused) help "Press Esc and then Tab to leave the cells"
+    ScrollArea
+      Row, 7 of 1000000
+        Cell "B7" = "€1,292.86", 2 of 1000
+      ScrollBar = 0 in 0..23999558
+      ScrollBar = 0 in 0..91789
+  Group
+    Status "Ready"

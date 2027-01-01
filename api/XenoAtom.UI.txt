@@ -1518,6 +1518,11 @@ delegate void CellDrawing<in TState>(DrawContext context, RectF64 place, TState 
 
 [Flags] enum CellEdges { None, Start, Top, End = 4, Bottom = 8, All = 15 }
 
+sealed class CellEditEndedEventArgs : RoutedEventArgs
+  CellEditEndedEventArgs(CellAddress? cell, bool isKept)
+  CellAddress? Cell { get; }
+  bool IsKept { get; }
+
 enum CellEditMode { Enter, Edit }
 
 readonly record struct CellEditStart(CellEditMode Mode, string? Text)
@@ -1555,6 +1560,7 @@ class CellGrid : Control
   IReadOnlyList<CellRange> VisibleRanges { get; }
   [RoutedEvent] event EventHandler<ChosenEventArgs<CellPosition>> Activated
   [RoutedEvent] event EventHandler<CellCopyingEventArgs> Copying
+  [RoutedEvent] event EventHandler<CellEditEndedEventArgs> EditEnded
   [RoutedEvent] event EventHandler<CellRefusedEventArgs> Refused
   bool BeginEdit()
   bool BeginEdit(CellEditStart start)

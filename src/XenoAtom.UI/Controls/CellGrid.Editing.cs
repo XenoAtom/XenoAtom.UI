@@ -34,6 +34,11 @@ public partial class CellGrid : IEditBarOwner
     [RoutedEvent]
     public partial event EventHandler<CellRefusedEventArgs>? Refused;
 
+    /// <summary>Nobody writes in a cell any more. With Enter and Tab, this comes before the selection goes on to the next cell.</summary>
+    /// <remarks>A formula can point to cells of another sheet, so the cell can be in another one than the one that is shown. An app with several sheets shows that one again here.</remarks>
+    [RoutedEvent]
+    public partial event EventHandler<CellEditEndedEventArgs>? EditEnded;
+
     /// <summary>Gets whether somebody writes in a cell.</summary>
     public bool IsEditing => Edit is not null;
 
@@ -300,7 +305,8 @@ public partial class CellGrid : IEditBarOwner
         }
 
         var range = edit.Place.Range;
-        if (keeps && !range.IsEmpty && !edit.IsCanceled)
+        keeps &= !range.IsEmpty && !edit.IsCanceled;
+        if (keeps)
         {
             edit.IsEnding = true;
             try
@@ -323,7 +329,9 @@ public partial class CellGrid : IEditBarOwner
             }
         }
 
+        var cell = EditedCell;
         Close(edit, takesKeyboard);
+        Raise(EditEndedEvent, new CellEditEndedEventArgs(cell, keeps));
         return true;
     }
 
