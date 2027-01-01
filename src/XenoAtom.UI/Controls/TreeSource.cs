@@ -363,6 +363,59 @@ internal sealed class TreeSource<T, TKey>(TreeItems<T> roots, Func<T, TreeItems<
         return keys;
     }
 
+    /// <summary>Gets whether the items that are in no other one come in pages. Then the server looks for something, and not the tree.</summary>
+    public bool HasPagedRoots => roots.Paged is not null;
+
+    /// <summary>Looks through all items that are here. The run that calls it hears of their changes. What comes in pages is not looked at, and neither is what is in it.</summary>
+    /// <param name="search">What somebody looks for.</param>
+    /// <param name="filter">What each level shows at most.</param>
+    /// <param name="hidden">Gets the items that neither match, nor have one in them or around them that does. What is in them is not told.</param>
+    /// <param name="parents">Gets the items around those that match.</param>
+    public void Search(Func<T, bool> search, Func<T, bool>? filter, HashSet<TKey> hidden, HashSet<TKey> parents) => Search(roots, search, filter, hidden, parents, 0, isInMatch: false);
+
+    /// <returns>Whether one of the items or one in them matches.</returns>
+    private bool Search(TreeItems<T> items, Func<T, bool> search, Func<T, bool>? filter, HashSet<TKey> hidden, HashSet<TKey> parents, int level, bool isInMatch)
+    {
+        if (items.List is not { } list)
+        {
+            return false;
+        }
+
+        VerifyLevel(level);
+        var hasMatch = false;
+        for (var i = 0; i < list.Count; i++)
+        {
+            var item = list[i];
+            bool isMatch;
+            TKey key;
+            TreeItems<T> children;
+            using (Run.Untracked())
+            {
+                // This is code of the app, and what it reads of an item is no dependency.
+                if (filter is not null && !filter(item))
+                {
+                    continue;
+                }
+
+                (isMatch, key, children) = (search(item), _owner.GetKey(item), getChildren(item));
+            }
+
+            var hasMatchInside = Search(children, search, filter, hidden, parents, level + 1, isInMatch || isMatch);
+            if (hasMatchInside)
+            {
+                parents.Add(key);
+            }
+            else if (!isMatch && !isInMatch)
+            {
+                hidden.Add(key);
+            }
+
+            hasMatch |= isMatch || hasMatchInside;
+        }
+
+        return hasMatch;
+    }
+
     private void AddKeys(List<TKey> keys, T item, TreeItems<T> children, int level, int end, bool withEmpty)
     {
         if (children.IsNone || level >= end || (!withEmpty && !children.GetHere().Any()))

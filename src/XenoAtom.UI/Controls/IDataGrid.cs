@@ -19,6 +19,12 @@ internal interface IDataGrid
     /// <summary>Gets or sets the column to which the keys have gone.</summary>
     DataGridColumn? CurrentColumn { get; set; }
 
+    /// <summary>Gets whether the items can have others in them.</summary>
+    bool IsTree { get; }
+
+    /// <summary>Gets the column that the app wants for the arrows, or <see langword="null"/>.</summary>
+    DataGridColumn? TreeColumn { get; }
+
     /// <summary>Gets the title and the text of the cell to which the keys have gone, or <see langword="null"/>.</summary>
     string? GetCurrentCellText(DataGridRow row);
 

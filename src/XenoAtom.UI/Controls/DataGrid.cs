@@ -32,11 +32,18 @@ namespace XenoAtom.UI.Controls;
 /// <para>
 /// The grid draws its cells itself, so many rows with many columns stay fast. Only a <see cref="VisualColumn{T}"/> and the cell in which somebody writes have visuals.
 /// </para>
+/// <para>
+/// With a constructor that takes what is in an item, the grid is a tree with columns: one of them has the arrows, see <see cref="TreeColumn"/>. Each level is sorted by itself, so what is in an
+/// item stays with it. The filters of the columns keep the items around what they find. There are no groups.
+/// </para>
 /// </remarks>
-public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
+public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, ITree, ITreeControl<T, TKey>
     where TKey : notnull
 {
     private readonly GridColumns<T> _columns;
+
+    // Only when the items can have others in them.
+    private readonly ITreePart<TKey>? _tree;
 
     // The cell in which somebody writes.
     private CellEdit? _edit;
@@ -59,6 +66,28 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
     public DataGrid(PagedItems<T> items, Func<T, TKey> getKey) : this(new PagedSource<T>(items ?? throw new ArgumentNullException(nameof(items))), getKey)
     {
     }
+
+    /// <summary>Initializes a new instance of the <see cref="DataGrid{T, TKey}"/> class for items that have others in them, such as the folders of a disk. One column has the arrows that open them.</summary>
+    /// <param name="items">The items that are in no other one.</param>
+    /// <param name="getKey">Gets what is different for each item of the tree. A number is better than a path, which another name of a folder changes for all in it.</param>
+    /// <param name="getChildren">Gets what is in an item, the same object each time: a list, <see cref="LazyItems{T}"/>, <see cref="PagedItems{T}"/>, or <see cref="TreeItems{T}.None"/> when nothing can be in it. What it reads is no dependency: write the item again when it has another list.</param>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    public DataGrid(BindableList<T> items, Func<T, TKey> getKey, Func<T, TreeItems<T>> getChildren)
+        : this(new TreeSource<T, TKey>(items ?? throw new ArgumentNullException(nameof(items)), getChildren ?? throw new ArgumentNullException(nameof(getChildren))), getKey)
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="DataGrid{T, TKey}"/> class for items that have others in them, and are read page by page.</summary>
+    /// <param name="items">The items that are in no other one. Their function reads the <see cref="Sorts"/> and the filters of the columns, as in a grid without a tree.</param>
+    /// <param name="getKey">Gets what is different for each item of the tree. A number is better than a path, which another name of a folder changes for all in it.</param>
+    /// <param name="getChildren">Gets what is in an item, the same object each time: a list, <see cref="LazyItems{T}"/>, <see cref="PagedItems{T}"/>, or <see cref="TreeItems{T}.None"/> when nothing can be in it. What it reads is no dependency: write the item again when it has another list.</param>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    public DataGrid(PagedItems<T> items, Func<T, TKey> getKey, Func<T, TreeItems<T>> getChildren)
+        : this(new TreeSource<T, TKey>(items ?? throw new ArgumentNullException(nameof(items)), getChildren ?? throw new ArgumentNullException(nameof(getChildren))), getKey)
+    {
+    }
+
+    private DataGrid(TreeSource<T, TKey> tree, Func<T, TKey> getKey) : this((ItemsSource<T>)tree, getKey) => _tree = new TreePart(this, tree);
 
     private DataGrid(ItemsSource<T> source, Func<T, TKey> getKey) : base(source, getKey)
     {
@@ -109,39 +138,80 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
     [Bindable]
     public partial DataGridColumn? CurrentColumn { get; set; }
 
+    /// <summary>Gets or sets which items of a tree are open, by their keys. See <see cref="TreeView{T, TKey}.Expanded"/>. Without a tree it does nothing.</summary>
+    /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>
+    [Bindable]
+    public partial ItemSelection<TKey> Expanded { get; set; } = new();
+
+    /// <summary>Gets or sets the column with the arrows of a tree, or <see langword="null"/> for the first one. When it has no place, it is the first one too. Without a tree it does nothing.</summary>
+    [Bindable]
+    public partial DataGridColumn? TreeColumn { get; set; }
+
+    /// <summary>Gets or sets what the <see cref="ItemsView{T, TKey}.ItemFilter"/> does in a tree. The filters of the columns are always a search. Without a tree it does nothing.</summary>
+    [Bindable]
+    public partial TreeFilterMode FilterMode { get; set; }
+
     /// <summary>Gets whether somebody writes in a cell.</summary>
     [Bindable]
     public partial bool IsEditing { get; private set; }
 
     GridColumns IDataGrid.Columns => _columns;
 
+    bool IDataGrid.IsTree => _tree is not null;
+
+    int ITree.DeepestLevel => _tree?.DeepestLevel ?? 0;
+
+    ItemsQuery<T> ITreeControl<T, TKey>.LevelQuery
+    {
+        get
+        {
+            var query = base.Query;
+            return query with { Filter = FilterMode == TreeFilterMode.Levels ? query.Filter : null, Order = (SortsItems ? _columns.Order : null) ?? query.Order };
+        }
+    }
+
+    Func<T, bool>? ITreeControl<T, TKey>.Search => Join(FilterMode == TreeFilterMode.Levels ? null : ItemFilter, _columns.Filter);
+
     /// <inheritdoc/>
     private protected override ItemsQuery<T> Query
     {
         get
         {
+            if (_tree is not null)
+            {
+                // It filters and sorts each level itself.
+                return default;
+            }
+
             var query = base.Query;
             if (IsPaged)
             {
                 return query;
             }
 
-            var (own, filter) = (query.Filter, _columns.Filter);
-            return query with { Filter = filter is null ? own : own is null ? filter : Join(own, filter), Order = (SortsItems ? _columns.Order : null) ?? query.Order };
+            return query with { Filter = Join(query.Filter, _columns.Filter), Order = (SortsItems ? _columns.Order : null) ?? query.Order };
         }
     }
 
     // Two filters in one, which has to be the same as long as they are.
     private (Func<T, bool> Own, Func<T, bool> OfColumns, Func<T, bool> Both)? _joined;
 
-    private Func<T, bool> Join(Func<T, bool> own, Func<T, bool> ofColumns)
+    private Func<T, bool>? Join(Func<T, bool>? own, Func<T, bool>? ofColumns)
     {
+        if (own is null || ofColumns is null)
+        {
+            return own ?? ofColumns;
+        }
+
         if (_joined is not { } last || last.Own != own || last.OfColumns != ofColumns)
         {
-            _joined = last = (own, ofColumns, item => own(item) && ofColumns(item));
+            _joined = last = (own, ofColumns, Create(own, ofColumns));
         }
 
         return last.Both;
+
+        // Apart, because the object for the two is made at the begin of the method that has the function.
+        static Func<T, bool> Create(Func<T, bool> own, Func<T, bool> ofColumns) => item => own(item) && ofColumns(item);
     }
 
     /// <summary>Lets somebody write in the cell of the current item and the <see cref="CurrentColumn"/>. In a column that nobody can write in, the first one that can is taken.</summary>
@@ -182,6 +252,36 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
 
         End(edit, keeps, takesKeyboard: true);
         return true;
+    }
+
+    /// <summary>Opens all items of a tree down to a level that are here. What is on its way, or comes later, stays closed.</summary>
+    /// <param name="level">How many levels can be seen then below the items that are in no other one. With 0 nothing changes. To open everything, also what comes later, use <see cref="ItemSelection{TKey}.SetAll"/> of <see cref="Expanded"/>.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="level"/> is negative.</exception>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread, or the grid is no tree.</exception>
+    public void ExpandTo(int level) => GetTree().ExpandTo(level);
+
+    /// <summary>Opens one item of a tree after the other and goes to the last one, which is selected then. It waits for what has to be read on the way.</summary>
+    /// <param name="path">The keys of the items: first one that is in no other one, and each next one in the one before.</param>
+    /// <returns>Whether the last one was found. See <see cref="TreeView{T, TKey}.RevealAsync"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="path"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread, or the grid is no tree.</exception>
+    public Task<bool> RevealAsync(IReadOnlyList<TKey> path) => GetTree().RevealAsync(path);
+
+    /// <summary>Does the same as <see cref="RevealAsync"/>, for items whose places are known. So it finds them also in <see cref="PagedItems{T}"/>, and loads only their pages.</summary>
+    /// <param name="path">The items: first one that is in no other one, and each next one in the one before.</param>
+    /// <returns>Whether the last one was found. See <see cref="TreeView{T, TKey}.RevealAtAsync"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="path"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread, or the grid is no tree.</exception>
+    public Task<bool> RevealAtAsync(IReadOnlyList<TreeStep<TKey>> path) => GetTree().RevealAtAsync(path);
+
+    private ITreePart<TKey> GetTree() => _tree ?? throw new InvalidOperationException($"{this} is no tree. Its constructor did not get what is in an item.");
+
+    bool ITree.Open(ItemRow row, bool isOpen) => _tree?.Open(row, isOpen) == true;
+
+    void ITree.TryAgain(TreeWaitingRow row) => _tree?.TryAgain(row);
+
+    void ITree.OnFocusLeft(ItemRow row, Visual? next)
+    {
     }
 
     /// <inheritdoc cref="ListView{T, TKey}.Filter(Func{T, bool})"/>
@@ -322,6 +422,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
     /// <inheritdoc/>
     private protected override void OnRowsFound(double seen)
     {
+        _tree?.ShowPlaces();
         var room = ScrollPart.Viewport.Width - BesideColumns;
         _columns.Update(Math.Max(0, room), ScrollPart.Offset.X, seen);
         ((DataGridHeader)HeaderPart!).Update();
@@ -387,7 +488,80 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
             return true;
         }
 
-        return e.ClickCount == 2 && EditsWithEnter && column.CanEdit && row.Bind.Index.Peek() == Bind.CurrentIndex.Peek() && Begin(column);
+        if (e.ClickCount != 2 || row.Bind.Index.Peek() != Bind.CurrentIndex.Peek())
+        {
+            return false;
+        }
+
+        if (EditsWithEnter && column.CanEdit)
+        {
+            return Begin(column);
+        }
+
+        _tree?.Toggle(row);
+        return false;
+    }
+
+    /// <inheritdoc/>
+    protected internal override void OnPointerPressed(ref PointerEvent e)
+    {
+        if (_tree?.Press(ref e) != true)
+        {
+            base.OnPointerPressed(ref e);
+        }
+    }
+
+    /// <inheritdoc/>
+    protected internal override void OnPointerReleased(ref PointerEvent e)
+    {
+        if (_tree?.Release(ref e) != true)
+        {
+            base.OnPointerReleased(ref e);
+        }
+    }
+
+    /// <inheritdoc/>
+    protected internal override void OnPointerCanceled()
+    {
+        _tree?.CancelPress();
+        base.OnPointerCanceled();
+    }
+
+    /// <inheritdoc/>
+    private protected override void SelectAll()
+    {
+        if (_tree?.SelectRows() != true)
+        {
+            base.SelectAll();
+        }
+    }
+
+    /// <inheritdoc/>
+    private protected override int FindSuccessor(int index) => _tree?.FindSuccessor(index) ?? index;
+
+    /// <inheritdoc/>
+    protected override void OnAttached()
+    {
+        base.OnAttached();
+        _tree?.Live(true);
+    }
+
+    /// <inheritdoc/>
+    protected override void OnDetached()
+    {
+        base.OnDetached();
+        _tree?.Live(false);
+    }
+
+    /// <inheritdoc/>
+    protected internal override void OnReloaded(Visual old)
+    {
+        if (old is DataGrid<T, TKey> grid && !Bind.Expanded.IsBound && !ReferenceEquals(Bind.Expanded.Peek(), grid.Bind.Expanded.Peek()))
+        {
+            Bind.Expanded.Peek().CopyFrom(grid.Bind.Expanded.Peek());
+        }
+
+        base.OnReloaded(old);
     }
 
     /// <inheritdoc/>
@@ -413,6 +587,11 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
         // The keys are for the items that are there now.
         Sync();
         var (modifiers, column) = (e.Modifiers, _columns.PeekCurrent() as DataGridColumn<T>);
+        if (_tree is not null && OnTreeKey(ref e, _tree, column))
+        {
+            return;
+        }
+
         switch (e.Key)
         {
             case Key.Left or Key.Right when modifiers == KeyModifiers.None:
@@ -438,6 +617,39 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
 
                 break;
         }
+    }
+
+    /// <summary>Opens and closes items with the keys. In the other columns Left and Right only go to the next one.</summary>
+    /// <returns>Whether nothing more is to do with the key.</returns>
+    private bool OnTreeKey(ref KeyEvent e, ITreePart<TKey> tree, DataGridColumn<T>? column)
+    {
+        var current = Bind.CurrentIndex.Peek();
+        if (e.Modifiers == KeyModifiers.Alt && e.Key is Key.Up or Key.Down)
+        {
+            return false;
+        }
+
+        if (current < 0 || (tree.OnKey(ref e, current, out var isBack) && e.IsHandled))
+        {
+            return e.IsHandled;
+        }
+
+        using var untracked = Run.Untracked();
+        var treeColumn = _columns.TreeColumn;
+        if (e.Key is not (Key.Left or Key.Right) || e.Modifiers != KeyModifiers.None || GetKind(current) != RowKind.Item || (column is not null && column != treeColumn))
+        {
+            return false;
+        }
+
+        if (tree.TryTurn(current, isOpen: !isBack) || (isBack && tree.GoToParent(current)))
+        {
+            e.IsHandled = true;
+            return true;
+        }
+
+        // Nobody has been in a column yet: the keys have been for the one with the arrows.
+        CurrentColumn = treeColumn;
+        return false;
     }
 
     private void OnEditKey(ref KeyEvent e, CellEdit edit)
@@ -553,6 +765,12 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid
         if (keeps && edit.Cells.Row.Bind.Index.Peek() >= 0)
         {
             edit.Editor.Write(edit.Cells.PeekItem());
+            if (_tree is not null)
+            {
+                // The value can be the key of the item.
+                Sync();
+                _tree.KeepRenamed();
+            }
         }
     }
 

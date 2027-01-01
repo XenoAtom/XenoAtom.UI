@@ -34,6 +34,10 @@ internal abstract partial class GridColumns(ItemsView grid)
         set => Owner.CurrentColumn = value;
     }
 
+    /// <summary>Gets the column with the arrows of a tree: the one that the app wants, or the first one when this one has no place.</summary>
+    public DataGridColumn? TreeColumn
+        => !Owner.IsTree || Places is not { Items.Length: > 0 } places ? null : places.IndexOf(Owner.TreeColumn) is >= 0 and var index ? places.Items[index].Column : places.Items[0].Column;
+
     private IDataGrid Owner => (IDataGrid)grid;
 
     /// <summary>Gets where the columns are, or <see langword="null"/> before the first frame.</summary>

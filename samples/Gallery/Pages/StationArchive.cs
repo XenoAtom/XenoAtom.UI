@@ -53,7 +53,7 @@ internal sealed class StationArchive
             new WrapStack(
                 new Button("Open everything").Click(tree.Expanded.SetAll),
                 new Button("Close everything").Click(tree.Expanded.Clear),
-                new Button("Go to Lyon, August 12, 2003, 15:00").Click(async () => await tree.RevealAtAsync(
+                new Button("A hot day in Lyon").Tooltip("August 12, 2003, 15:00").Click(async () => await tree.RevealAtAsync(
                     [new(new RowKey(2, 0, -1)), new(new RowKey(2, noon.Year, -1)), new(new RowKey(2, noon.Year, hour), hour)]))) { Spacing = 8, LineSpacing = 8 },
             new TextBlock(() => $"{tree.ItemCount.ToString("N0", archive._culture)} rows").Color(ThemeColor.InkSoft)) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
     }

@@ -8,7 +8,7 @@ using XenoAtom.UI.Rendering;
 namespace XenoAtom.UI.Controls;
 
 /// <summary>A row of a <see cref="DataGrid{T, TKey}"/>. It is as wide as what can be seen, and the cells in it are scrolled to the side. The grid makes it.</summary>
-public sealed class DataGridRow : ItemRow
+public sealed class DataGridRow : ItemRow, ITreeItemRow
 {
     private readonly Func<DataGridRow, bool, DataGridCells> _create;
     private readonly Func<string> _getName;
@@ -17,6 +17,7 @@ public sealed class DataGridRow : ItemRow
     internal DataGridRow(ItemsView owner, IDataGrid grid, Func<DataGridRow, bool, DataGridCells> create, Func<string> getName) : base(owner)
     {
         (Grid, _create, _getName, _leaving) = (grid, create, getName, new LeavingParts(this, RemoveChild));
+        Tree = grid.IsTree ? new DataGridTreePlace((ITree)grid) : null;
         AddChild(ScrolledPart = create(this, false));
     }
 
@@ -28,6 +29,18 @@ public sealed class DataGridRow : ItemRow
 
     /// <summary>Gets whether the cell of the current column shows where the keys go. Then the row does not.</summary>
     public bool ShowsCurrentCell => Owner.HasKeyboard && IsCurrent && SystemWindow is { IsFocusVisible: true } && Grid.Columns.Places?.IndexOf(Grid.Columns.Current) >= 0;
+
+    /// <summary>Gets how deep the item is in others. It is 0 for those that are in no other one, and in a grid that is no tree.</summary>
+    public int Level => Tree?.Level ?? 0;
+
+    /// <summary>Gets whether there is something in the item, or whether nobody knows yet.</summary>
+    public bool HasChildren => Tree is { HasChildren: true };
+
+    /// <summary>Gets whether what is in the item has its rows below this one.</summary>
+    public bool IsExpanded => Tree is { IsExpanded: true };
+
+    /// <summary>Gets the place in the tree, or <see langword="null"/> in a grid that is none.</summary>
+    internal DataGridTreePlace? Tree { get; }
 
     internal IDataGrid Grid { get; }
 
@@ -113,6 +126,13 @@ public sealed class DataGridRow : ItemRow
     internal DataGridCells? GetPart(DataGridColumn column)
         => Grid.Columns.Bind.Places.Peek() is { } places && places.IndexOf(column) is >= 0 and var index ? index < places.Frozen ? FrozenPart : ScrolledPart : null;
 
+    /// <inheritdoc/>
+    bool ITreeItemRow.HitsArrow(in Input.PointerEvent e) => Tree is not null && FindPart(e) is var (part, x) && part.HitsArrow(x);
+
+    /// <inheritdoc/>
+    void ITreeItemRow.ShowPlace(int level, bool hasChildren, bool isExpanded, bool isLoading, SemanticPosition place)
+        => (Tree!.Level, Tree.HasChildren, Tree.IsExpanded, Tree.IsLoading) = (level, hasChildren, isExpanded, isLoading);
+
     /// <summary>Finds the column under the pointer.</summary>
     internal DataGridColumn? FindColumn(in Input.PointerEvent e) => FindPart(e) is var (part, x) ? part.FindColumn(x) : null;
 
@@ -143,5 +163,29 @@ public sealed class DataGridRow : ItemRow
         semantics.Role = Role.Row;
         semantics.Name = _getName();
         semantics.Value = IsCurrent ? Grid.GetCurrentCellText(this) : null;
+        if (Tree is not { } tree)
+        {
+            return;
+        }
+
+        semantics.Level = tree.Level;
+        if (tree.HasChildren)
+        {
+            semantics.States |= tree.IsExpanded ? SemanticStates.Expanded : SemanticStates.Collapsed;
+            semantics.Actions |= tree.IsExpanded ? SemanticActions.Collapse : SemanticActions.Expand;
+        }
+
+        if (tree.IsLoading)
+        {
+            semantics.States |= SemanticStates.Busy;
+        }
     }
+
+    /// <inheritdoc/>
+    protected internal override bool OnAction(in SemanticRequest request) => request.Action switch
+    {
+        SemanticActions.Expand when Tree is not null => ((ITree)Grid).Open(this, isOpen: true),
+        SemanticActions.Collapse when Tree is not null => ((ITree)Grid).Open(this, isOpen: false),
+        _ => base.OnAction(request),
+    };
 }

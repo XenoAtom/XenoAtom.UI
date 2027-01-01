@@ -20,7 +20,7 @@ public sealed class StationArchiveTests
         app.Advance(TimeSpan.FromSeconds(1));
         Assert.Contains("January 1, 00:00", app.FindAll(Role.TreeItem)[2].Name!);
 
-        app.Find(Role.Button, "Go to Lyon, August 12, 2003, 15:00")!.Click();
+        app.Find(Role.Button, "A hot day in Lyon")!.Click();
         app.Advance(TimeSpan.FromSeconds(1));
         app.Advance(TimeSpan.FromSeconds(1));
         var selected = app.FindAll(Role.TreeItem).Single(static row => row.IsSelected);
