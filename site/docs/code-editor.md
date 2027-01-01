@@ -153,7 +153,7 @@ using XenoAtom.UI.Tint;
 editor.SyntaxHighlighting(TintGrammars.CSharp, TintThemes.DarkPlus);
 ```
 
-The editor keeps its own surface, selection and marks. It adjusts foregrounds for contrast on the plate and uses the renderer's colors in high contrast. Text that the theme has no rule for keeps the color of the editor. Bold, underline and strike-through are supported. Italics use Timbre's emphasis weight. Try **Colorizer** on the **Code editor** page of the Gallery.
+The editor keeps its own surface, selection and marks. It adjusts fixed foregrounds for contrast on the plate. In high contrast it replaces them with the renderer's colors but keeps explicit theme roles, such as the colors of cell references. Text that the theme has no rule for keeps the color of the editor. Bold, underline and strike-through are supported. Italics use Timbre's emphasis weight. Try **Colorizer** on the **Code editor** page of the Gallery.
 
 The editor colors visible lines first on a worker. Distant lines can show approximate colors until the scanner catches up. Bracket matching stops at a candidate on a line whose colors are not available. The editor does not color lines longer than 20,000 UTF-16 units. Tint also leaves a line plain when it takes more than two seconds. Both cases keep the previous state, so a skipped delimiter can affect the following lines. Use trusted grammars: a single search can outlast this limit.
 
