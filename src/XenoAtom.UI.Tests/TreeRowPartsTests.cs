@@ -88,8 +88,10 @@ public sealed partial class TreeRowPartsTests
     [TestMethod]
     [DataRow(300, 100, 30, 40, 100, 30, 40)]
     [DataRow(200, 400, 30, 40, 110, 30, 40)]
-    [DataRow(120, 400, 30, 40, 68, 0, 40)]
-    [DataRow(90, 400, 30, 40, 52, 30, 0)]
+    [DataRow(140, 400, 30, 40, 88, 0, 40)]
+    [DataRow(120, 400, 30, 40, 120, 0, 0)]
+    [DataRow(120, 400, 30, 0, 82, 30, 0)]
+    [DataRow(110, 400, 30, 0, 110, 0, 0)]
     [DataRow(70, 400, 30, 40, 70, 0, 0)]
     [DataRow(60, 20, 30, 0, 20, 30, 0)]
     [DataRow(100, 400, 0, 0, 100, 0, 0)]
@@ -101,7 +103,7 @@ public sealed partial class TreeRowPartsTests
     [DataRow(200, 400, 30, 40, 70, 110, 0, 70, DisplayName = "The badge goes")]
     [DataRow(200, 60, 30, 40, 70, 60, 30, 70, DisplayName = "All have room")]
     [DataRow(200, 400, 0, 20, 70, 118, 0, 70, DisplayName = "The name gives some letters")]
-    [DataRow(200, 400, 30, 40, 300, 44, 0, 144, DisplayName = "Actions go into the menu")]
+    [DataRow(200, 400, 30, 40, 300, 80, 0, 108, DisplayName = "Actions go into the menu")]
     public void Name_StaysAsItIs_WhenTheActionsCome(double room, double name, double badge, double end, double actions, double forName, double forBadge, double forActions)
         => Assert.AreEqual((forName, forBadge, forActions), TreeShape.ShareWithActions(room, TreeShape.Share(room, name, badge, end), name, actions));
 

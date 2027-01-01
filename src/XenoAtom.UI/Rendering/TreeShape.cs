@@ -12,8 +12,8 @@ internal static class TreeShape
     private const double ArrowGap = 5;
     private const double IconGap = 8;
 
-    // Some letters of a name, so that somebody knows which item it is.
-    private const double Letters = 44;
+    // About ten letters of a name, so that somebody knows which item it is. A badge that leaves less room goes.
+    private const double Letters = 80;
 
     /// <summary>The space between the name and the badge.</summary>
     public const double PartGap = 8;
@@ -47,6 +47,7 @@ internal static class TreeShape
 
     /// <summary>
     /// Gives the parts behind the icon their widths. The end comes first, because it is short and is only useful as a whole. Then come some letters of the name, the badge, and the rest of the name.
+    /// A badge never comes back where the end has gone: that would be one more change while somebody pulls at the edge.
     /// </summary>
     /// <param name="room">The room for all of them.</param>
     /// <param name="name">How wide the name would like to be.</param>
@@ -56,7 +57,7 @@ internal static class TreeShape
     public static (double Name, double Badge, double End) Share(double room, double name, double badge, double end)
     {
         var least = Math.Min(name, Letters);
-        end = end <= room - least - EndGap ? end : 0;
+        (badge, end) = end <= room - least - EndGap ? (badge, end) : (end > 0 ? 0 : badge, 0);
         room -= end > 0 ? end + EndGap : 0;
         badge = badge > 0 && least + PartGap + badge <= room ? badge : 0;
         room -= badge > 0 ? badge + PartGap : 0;

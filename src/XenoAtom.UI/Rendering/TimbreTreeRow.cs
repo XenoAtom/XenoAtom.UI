@@ -73,7 +73,7 @@ public class TimbreTreeRow : ControlRenderer<TreeRow>
         control.LineCenter = above + (natural.Baseline is null ? natural.Natural.Height / 2 : baseline - context.GetBaseline(0));
         if (control.Editor is { } editor)
         {
-            // Its text begins where the name has begun, and a second line stays below it.
+            // Its text begins where the name has begun. It is higher than a line, so a second one is not drawn below it.
             var height = Math.Min(bounds.Height - 2, sizes.Row - 2);
             context.Arrange(editor, RectF64.FromSize(Math.Max(0, place.Left - 6), context.Round(Math.Clamp(control.LineCenter - (height / 2), 1, bounds.Height - 1 - height)), Math.Max(0, bounds.Right - 2 - Math.Max(0, place.Left - 6)), height),
                 HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
@@ -174,9 +174,9 @@ public class TimbreTreeRow : ControlRenderer<TreeRow>
             var quiet = !isEnabled ? ThemeColor.InkOff : control.IsSelected ? ThemeColor.InkSoft : ThemeColor.InkFaint;
             Draw(context, control.EndPart, quiet);
             Draw(context, control.ActionsPart, quiet);
+            Draw(context, control.DetailPart, quiet);
         }
 
-        Draw(context, control.DetailPart, !isEnabled ? ThemeColor.InkOff : control.IsSelected ? ThemeColor.InkSoft : ThemeColor.InkFaint);
         if (control.ShowsCurrent)
         {
             DrawCurrent(control, context);
@@ -208,10 +208,13 @@ public class TimbreTreeRow : ControlRenderer<TreeRow>
     {
         ArgumentNullException.ThrowIfNull(control);
         var (bounds, sizes) = (context.Bounds, context.Theme.Sizes);
+
+        // The edge of a selected row stays whole.
+        var inset = control.IsSelected ? 2 : 0;
         for (var level = 0; level < control.Level; level++)
         {
             var arrow = TreeShape.GetArrowPlace(TreeShape.GetStart(level, control.DeepestLevel, bounds.Width, sizes), 0, sizes);
-            context.Fill(TreeShape.Mirror(RectF64.FromSize(Math.Floor(arrow.Left + (arrow.Width / 2)), 0, 1, bounds.Height), bounds.Width, control.IsRightToLeft), ThemeColor.Line);
+            context.Fill(TreeShape.Mirror(RectF64.FromSize(Math.Floor(arrow.Left + (arrow.Width / 2)), inset, 1, bounds.Height - (2 * inset)), bounds.Width, control.IsRightToLeft), ThemeColor.Line);
         }
     }
 
