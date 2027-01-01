@@ -73,7 +73,8 @@ if !skip_api
         projects = [
             { name: "XenoAtom.UI", summary: "The tree of visuals, layout, input, the controls, themes and motion.", path: "../src/XenoAtom.UI/XenoAtom.UI.csproj", references: ["XenoAtom.Reactive"] },
             { name: "XenoAtom.UI.Sdl", summary: "Windows for Windows, macOS and Linux.", path: "../src/XenoAtom.UI.Sdl/XenoAtom.UI.Sdl.csproj" },
-            { name: "XenoAtom.UI.Vulkan", summary: "Shows the frames with the GPU.", path: "../src/XenoAtom.UI.Vulkan/XenoAtom.UI.Vulkan.csproj" },
+            { name: "XenoAtom.UI.Vulkan", summary: "Shows the frames with the GPU and Vulkan.", path: "../src/XenoAtom.UI.Vulkan/XenoAtom.UI.Vulkan.csproj" },
+            { name: "XenoAtom.UI.Metal", summary: "Shows the frames with the GPU of a Mac.", path: "../src/XenoAtom.UI.Metal/XenoAtom.UI.Metal.csproj" },
             { name: "XenoAtom.UI.AccessKit", summary: "Connects windows with the screen readers of the system.", path: "../src/XenoAtom.UI.AccessKit/XenoAtom.UI.AccessKit.csproj" },
             { name: "XenoAtom.UI.Testing", summary: "Runs an app in a test, without a window.", path: "../src/XenoAtom.UI.Testing/XenoAtom.UI.Testing.csproj" },
             { name: "XenoAtom.UI.Mcp", summary: "The endpoint in an app through which an agent sees and drives it.", path: "../src/XenoAtom.UI.Mcp/XenoAtom.UI.Mcp.csproj" },

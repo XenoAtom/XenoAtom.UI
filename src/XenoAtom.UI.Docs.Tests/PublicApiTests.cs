@@ -19,7 +19,7 @@ public sealed class PublicApiTests
         [.. ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator).Select(static path => MetadataReference.CreateFromFile(path))];
 
     public static IEnumerable<string> Packages =>
-        ["XenoAtom.UI", "XenoAtom.UI.AccessKit", "XenoAtom.UI.Mcp", "XenoAtom.UI.Mcp.Server", "XenoAtom.UI.Sdl", "XenoAtom.UI.Testing", "XenoAtom.UI.Vulkan"];
+        ["XenoAtom.UI", "XenoAtom.UI.AccessKit", "XenoAtom.UI.Mcp", "XenoAtom.UI.Mcp.Server", "XenoAtom.UI.Metal", "XenoAtom.UI.Sdl", "XenoAtom.UI.Testing", "XenoAtom.UI.Vulkan"];
 
     [TestMethod]
     [DynamicData(nameof(Packages))]

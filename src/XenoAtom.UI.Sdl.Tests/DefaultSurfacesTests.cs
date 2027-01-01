@@ -70,6 +70,24 @@ public sealed class DefaultSurfacesTests
     }
 
     [TestMethod]
+    public void WhatTheWindowWantsToHear_GoesToTheCpuToo()
+    {
+        var gpu = new PlayedGpu();
+        using var test = new Setup(gpu);
+        var cpu = new PlayedGpu();
+        using var surfaces = new DefaultSurfaces(gpu) { CreateCpu = () => cpu };
+        using var surface = surfaces.Create(((SdlWindow)test.First).NativeWindow, isTransparent: false);
+        var calls = 0;
+        surface.ImageReady = () => calls++;
+        gpu.Last!.ImageReady!();
+        gpu.Errors.Enqueue(new GraphicsDeviceLostException());
+        var frame = new WindowFrame { Picture = new PictureRecorder(), Metrics = test.First.Metrics!.Value };
+        Assert.AreEqual(PresentResult.Again, surface.Present(frame, frame.Metrics));
+        cpu.Last!.ImageReady!();
+        Assert.AreEqual(2, calls);
+    }
+
+    [TestMethod]
     public void AnotherGpuAfterALoss_IsTold()
     {
         var gpu = new PlayedGpu();
@@ -171,10 +189,10 @@ public sealed class DefaultSurfacesTests
         Assert.IsFalse(test.Platform.Graphics!.IsCpu);
     }
 
-    /// <summary>The windows of these tests are of a driver of SDL without a screen, for which Vulkan has no surface. So this is a real failure, with a driver for Vulkan and without one.</summary>
+    /// <summary>The windows of these tests are of a driver of SDL without a screen, for which neither Metal nor Vulkan has a surface. So this is a real failure, with a GPU and without one.</summary>
     [TestMethod]
     [Timeout(60_000)]
-    public void Default_DrawsWithTheCpuWhereVulkanHasNoWindow()
+    public void Default_DrawsWithTheCpuWhereTheGpuHasNoWindow()
     {
         using var test = new Setup((SdlPlatform)Desktop.Default);
         Assert.AreEqual(PresentResult.Shown, test.Present(test.First));
@@ -205,6 +223,9 @@ public sealed class DefaultSurfacesTests
 
         public int Open { get; private set; }
 
+        /// <summary>Gets the surface of the last window.</summary>
+        public WindowSurface? Last { get; private set; }
+
         public int Frames { get; private set; }
 
         public bool IsDisposed { get; private set; }
@@ -224,7 +245,7 @@ public sealed class DefaultSurfacesTests
 
             Open++;
             Graphics = new GraphicsInfo(Name, IsCpu: false);
-            return new Surface(this);
+            return Last = new Surface(this);
         }
 
         public override void Dispose()

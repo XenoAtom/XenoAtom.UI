@@ -11,6 +11,7 @@ namespace XenoAtom.UI.Sdl
 
 static class Desktop
   static IWindowPlatform Default { get; }
+  static IWindowPlatform Metal { get; }
   static IWindowPlatform Software { get; }
   static IWindowPlatform Vulkan { get; }
   static IWindowPlatform WithSingleProcess(this IWindowPlatform platform)

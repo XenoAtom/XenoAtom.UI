@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Metal;
 
 namespace XenoAtom.UI.Sdl;
 
@@ -18,14 +19,21 @@ public static class Desktop
     /// <remarks>Without a driver for Vulkan 1.3, <c>Application.Run</c> throws a <see cref="PlatformNotSupportedException"/>.</remarks>
     public static IWindowPlatform Vulkan => new SdlPlatform(new VulkanSurfaces(acceptsCpu: true));
 
+    /// <summary>Creates a window system whose frames are drawn by the GPU of a Mac, with Metal. Each use of the property creates another one.</summary>
+    /// <remarks>It needs a Mac with Apple silicon and macOS 26 or later, and no driver for Vulkan. <see cref="Default"/> takes it there by itself.</remarks>
+    /// <exception cref="PlatformNotSupportedException">This is another computer.</exception>
+    public static IWindowPlatform Metal
+        => MetalGraphics.IsSupported ? new SdlPlatform(new MetalSurfaces()) : throw new PlatformNotSupportedException("Desktop.Metal needs a Mac with Apple silicon and macOS 26. Desktop.Default runs on each computer.");
+
     /// <summary>
-    /// Creates a window system whose frames are drawn by the GPU when there is one with a driver for Vulkan 1.3, and by the CPU otherwise. Each use of the property creates another one.
+    /// Creates a window system whose frames are drawn by the GPU when there is one with Metal or with a driver for Vulkan 1.3, and by the CPU otherwise. Each use of the property creates another one.
     /// </summary>
     /// <remarks>
-    /// It also goes on with the CPU when the driver fails later. <see cref="Application.Graphics"/> tells which of them draws, and why. A driver that draws with the CPU itself does not count
-    /// as a GPU. The program contains both renderers.
+    /// On a Mac with Apple silicon and macOS 26 or later the GPU draws with Metal, and on each other computer with Vulkan. The CPU also goes on when the driver fails later, and
+    /// <see cref="Application.Graphics"/> tells which of them draws, and why. A driver that draws with the CPU itself does not count as a GPU. The program contains each renderer that its
+    /// system can use.
     /// </remarks>
-    public static IWindowPlatform Default => new SdlPlatform(new DefaultSurfaces(new VulkanSurfaces(acceptsCpu: false)));
+    public static IWindowPlatform Default => new SdlPlatform(new DefaultSurfaces(MetalGraphics.IsSupported ? new MetalSurfaces() : new VulkanSurfaces(acceptsCpu: false)));
 
     /// <summary>
     /// Creates a window system whose frames are drawn by the CPU, for a computer without a GPU. Each use of the property creates another one.

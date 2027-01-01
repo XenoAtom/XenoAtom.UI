@@ -77,6 +77,17 @@ internal abstract class WindowSurface : IDisposable
     /// <summary>Gets or sets whether a frame waits a moment for an image when none is free. The system waits for such a frame.</summary>
     public virtual bool IsUrgent { get; set; }
 
+    /// <summary>Gets how many frames the window system has got that the display has not shown yet, or <see langword="null"/> when the driver does not tell about each frame.</summary>
+    public virtual int? WaitingFrames => null;
+
+    /// <summary>Gets or sets what is called when an image is free after <see cref="PresentResult.Later"/>. It is called on any thread. A surface that does not know it never calls it.</summary>
+    public virtual Action? ImageReady { get; set; }
+
+    /// <summary>Nobody sees the window now. The surface can give back what only the next frame needs.</summary>
+    public virtual void Rest()
+    {
+    }
+
     /// <summary>Gets whether what is behind the window is seen, or <see langword="null"/> while nobody knows it.</summary>
     public abstract bool? IsTransparent { get; }
 

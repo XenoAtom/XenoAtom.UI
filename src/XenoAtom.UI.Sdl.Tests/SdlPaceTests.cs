@@ -42,6 +42,40 @@ public sealed partial class SdlPaceTests
         Assert.IsGreaterThan(0, test.CountFrames(TimeSpan.FromMilliseconds(3)), "Nothing has waited for ten seconds.");
     }
 
+    [TestMethod]
+    [Timeout(30_000)]
+    public void AnImageThatGetsFree_WakesTheWindowAtOnce()
+    {
+        using var test = new Setup();
+        test.Present(PresentResult.Later);
+        test.Time.Advance(TimeSpan.FromSeconds(2));
+        test.Present(PresentResult.Later);
+        Assert.AreEqual(0, test.CountFrames(TimeSpan.FromMilliseconds(50)), "After two seconds the window asks only now and then.");
+
+        // Without the wake this thread would sleep until the next try.
+        using var _ = new Timer(_ => test.Surface.ImageReady!(), null, TimeSpan.FromMilliseconds(20), Timeout.InfiniteTimeSpan);
+        test.Platform.Wait(true);
+        Assert.IsGreaterThan(0, test.CountFrames(TimeSpan.Zero));
+    }
+
+    [TestMethod]
+    [Timeout(30_000)]
+    public void AWindowThatNobodySees_GivesBackWhatOnlyAFrameNeeds()
+    {
+        using var test = new Setup();
+        test.Present(PresentResult.Shown);
+        Assert.AreEqual(0, test.Surface.Rests);
+        test.Push(SDL_EventType.SDL_EVENT_WINDOW_OCCLUDED);
+        test.Platform.Wait(false);
+        Assert.AreEqual(1, test.Surface.Rests);
+        test.Push(SDL_EventType.SDL_EVENT_WINDOW_EXPOSED);
+        test.Platform.Wait(false);
+        Assert.AreEqual(1, test.Surface.Rests);
+        test.Push(SDL_EventType.SDL_EVENT_WINDOW_MINIMIZED);
+        test.Platform.Wait(false);
+        Assert.AreEqual(2, test.Surface.Rests);
+    }
+
     private sealed class Setup : IPlatformSink, IWindowSink, IDisposable
     {
         private readonly PlayedSurface _surface = new();
@@ -60,6 +94,8 @@ public sealed partial class SdlPaceTests
         public SdlPlatform Platform { get; }
 
         public SdlFrameTests.ManualTime Time { get; } = new();
+
+        public PlayedSurface Surface => _surface;
 
         public SdlWindow Window => (SdlWindow)_window;
 
@@ -174,6 +210,11 @@ public sealed partial class SdlPaceTests
         public (PresentResult Result, bool IsNew) Next { get; set; }
 
         public bool Fails { get; set; }
+
+        /// <summary>Gets how often the window has told that nobody sees it.</summary>
+        public int Rests { get; private set; }
+
+        public override void Rest() => Rests++;
 
         public override long FrameCount => _frameCount;
 

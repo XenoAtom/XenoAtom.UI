@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\Library.props" />
+  <Import Project="..\XenoAtom.UI.Gpu\XenoAtom.UI.Gpu.props" />
+
+  <PropertyGroup>
+    <Description>Shows the frames of XenoAtom.UI in a window with Metal, on a Mac with Apple silicon and macOS 26. A window system uses it, such as XenoAtom.UI.Sdl.</Description>
+    <PackageTags>ui;gui;desktop;metal;gpu;macos</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="XenoAtom.Drawing.Metal" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\XenoAtom.UI\XenoAtom.UI.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="XenoAtom.UI.Sdl.Checks" />
+    <InternalsVisibleTo Include="XenoAtom.UI.Sdl.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
+      <_Parameter1>macos26.0</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="XenoAtom.Drawing" />
+    <Using Include="Pomme" />
+    <Using Include="Pomme.Metal" Static="true" />
+    <Using Include="Pomme.ObjCRuntime" Static="true" />
+    <Using Include="Pomme.QuartzCore" Static="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- For the files of XenoAtom.UI.Gpu -->
+    <Using Include="XenoAtom.UI.Metal.MetalGraphics" Alias="GpuGraphics" />
+    <Using Include="XenoAtom.Drawing.Metal.MetalRenderer" Alias="GpuRenderer" />
+    <Using Include="XenoAtom.Drawing.Metal.GpuFrameTime" Alias="GpuFrameTime" />
+    <Using Include="XenoAtom.Drawing.Metal.MetalDeviceLostException" Alias="GpuLostException" />
+  </ItemGroup>
+</Project>

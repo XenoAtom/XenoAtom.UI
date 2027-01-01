@@ -1,0 +1,44 @@
+// What others can use of XenoAtom.UI.Metal
+//
+// doc/development.md, "The public API", says how this file is written. A test compares it with the code.
+//
+// [Bindable]     Bind has the property. A visual has two fluent methods too, X(Source<T>) and X(Func<T>), when others can set it and it is no delegate. A ThemeColor has X(Color) too.
+// [RoutedEvent]  There is the field XEvent and the fluent method OnX(handler).
+// record A(...)  The parameters are properties too, and the members that the compiler writes are there.
+// Not here:      what is public without the word "public", and an override that changes nothing for a caller.
+
+namespace XenoAtom.UI.Metal
+
+sealed class MetalGraphics : IDisposable
+  MetalGraphics()
+  MetalGraphics(Metal.MTLCommandQueueProtocol queue)
+  Metal.MTLCommandQueueProtocol CommandQueue { get; }
+  Metal.MTLDeviceProtocol Device { get; }
+  [SupportedOSPlatformGuard("macos26.0")] static bool IsSupported { get; }
+  string Name { get; }
+  event Action Restarted
+  void Dispose()
+  void Prepare()
+
+sealed class MetalPresenter : IDisposable
+  MetalPresenter(MetalGraphics graphics, QuartzCore.CAMetalLayer layer)
+  MetalPresenter(MetalGraphics graphics, QuartzCore.CAMetalLayer layer, bool isTransparent)
+  long FrameCount { get; }
+  Action? ImageReady { get; set; }
+  bool IsTransparent { get; }
+  PixelArea LastChanges { get; }
+  TimeSpan LastWait { get; }
+  IFrameMeter Meter { get; }
+  TimeSpan Patience { get; set; }
+  int WaitingFrames { get; }
+  void Dispose()
+  void Invalidate()
+  PresentResult Present(in WindowFrame frame, in WindowMetrics metrics)
+  void Rest()
+  bool TryReadShown(out long frame, out long frameId, out long timestamp)
+
+// Types of other packages in this API
+//   Pomme.AppKit: QuartzCore
+//   Pomme.Metal: Metal
+//   XenoAtom.Drawing: PixelArea
+//   XenoAtom.UI: IFrameMeter, PresentResult, WindowFrame, WindowMetrics

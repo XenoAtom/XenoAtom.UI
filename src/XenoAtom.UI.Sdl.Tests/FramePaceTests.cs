@@ -32,7 +32,7 @@ public sealed partial class FramePaceTests
         }
 
         // There is no image, and then the display tells that it is slower than the system says.
-        pace.OnLate(Ms(80));
+        pace.OnLate(Ms(80), Ms(80));
         for (var i = 0; i < 4; i++)
         {
             pace.OnShown(i + 1, i, 1, Ms(i * 10), Ms((i + 1) * 20), Ms(82));
@@ -42,6 +42,71 @@ public sealed partial class FramePaceTests
         var due = pace.GetNext(Ms(82));
         Assert.IsGreaterThan(Ms(82), due, "Without this, the window asks again and again.");
         Assert.IsTrue(pace.CanPresent(due));
+    }
+
+    [TestMethod]
+    [DataRow(0)]
+    [DataRow(1)]
+    public void AnImageThatIsLate_DoesNotMoveTheRhythm_WhileNoFrameWaits(int waiting)
+    {
+        // Metal has no image for a millisecond now and then. The application needs up to 2 ms from the begin of a frame until it gives it.
+        var pace = new FramePace { Interval = s_interval };
+        var random = new Random(3);
+        var time = 0.0;
+        for (var i = 0; i < 200; i++)
+        {
+            var due = pace.GetNext(Ms(time));
+            time = Math.Max(time, due.TotalMilliseconds);
+            Assert.AreEqual(i * 10.0, time, .001, "Each refresh has a new frame.");
+            pace.Begin(due, Ms(time));
+            time += random.NextDouble() * 2;
+            if (i % 3 != 0)
+            {
+                var given = Ms(time);
+                time += 1.2;
+                pace.OnLate(given, Ms(time));
+                pace.OnImageReady(Ms(time));
+                Assert.IsTrue(pace.CanPresent(Ms(time)));
+                pace.Begin(pace.GetNext(Ms(time)), Ms(time));
+            }
+
+            pace.OnPresented(Ms(time), Ms(time), TimeSpan.Zero, waiting);
+        }
+    }
+
+    [TestMethod]
+    public void AFrameThatWaitsBehindOthers_LeavesOneOut()
+    {
+        // The same as above, but the display still has two frames to show.
+        var pace = new FramePace { Interval = s_interval };
+        for (var i = 0; i < 2; i++)
+        {
+            var time = Ms(i * 12);
+            pace.Begin(time, time);
+            pace.OnLate(time, time);
+            pace.OnPresented(time, time + Ms(1), TimeSpan.Zero, waiting: 2);
+        }
+
+        Assert.AreEqual(Ms(13 + (2 * 12)), pace.GetNext(Ms(13)));
+    }
+
+    [TestMethod]
+    public void AnImageThatIsFree_IsUsedAtOnce()
+    {
+        var pace = new FramePace { Interval = s_interval };
+        pace.Begin(Ms(0), Ms(0));
+        pace.OnPresented(Ms(0), Ms(0), TimeSpan.Zero);
+
+        // For so long no image got free that the window asks only now and then.
+        for (var time = 10; time <= 1500; time += 10)
+        {
+            pace.OnLate(Ms(time), Ms(time));
+        }
+
+        Assert.IsFalse(pace.CanPresent(Ms(1503)));
+        pace.OnImageReady(Ms(1503));
+        Assert.IsTrue(pace.CanPresent(Ms(1503)));
+        Assert.AreEqual(Ms(1503), pace.GetNext(Ms(1503)));
     }
 
     [TestMethod]

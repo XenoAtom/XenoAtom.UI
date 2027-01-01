@@ -3,8 +3,8 @@
 
   <PropertyGroup>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <Description>The windows of XenoAtom.UI on Windows, macOS and Linux, made with SDL. Frames come from the GPU with Vulkan, or from the CPU.</Description>
-    <PackageTags>ui;gui;desktop;sdl;sdl3;window;windows;macos;linux;vulkan</PackageTags>
+    <Description>The windows of XenoAtom.UI on Windows, macOS and Linux, made with SDL. Frames come from the GPU with Metal or Vulkan, or from the CPU.</Description>
+    <PackageTags>ui;gui;desktop;sdl;sdl3;window;windows;macos;linux;metal;vulkan</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>
@@ -15,6 +15,7 @@
   <ItemGroup>
     <!-- An app that names only this package gets the generators of the other ones too. -->
     <ProjectReference Include="..\XenoAtom.UI\XenoAtom.UI.csproj" PrivateAssets="none" />
+    <ProjectReference Include="..\XenoAtom.UI.Metal\XenoAtom.UI.Metal.csproj" />
     <ProjectReference Include="..\XenoAtom.UI.Vulkan\XenoAtom.UI.Vulkan.csproj" />
   </ItemGroup>
 
