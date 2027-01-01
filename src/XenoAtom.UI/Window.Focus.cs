@@ -95,6 +95,9 @@ public partial class Window
         }
     }
 
+    /// <summary>Called after a visual has lost the keyboard: with it, and with the one that has it now. Somebody who needs it only for a while listens here, and no visual pays for it.</summary>
+    internal event Action<Visual, Visual?>? KeyboardMoved;
+
     internal bool SetFocus(Visual? visual)
     {
         VerifyAccess();
@@ -139,6 +142,8 @@ public partial class Window
                 {
                     around.OnFocusLeft(visual);
                 }
+
+                KeyboardMoved?.Invoke(old, visual);
             }
         }
         finally
@@ -340,7 +345,7 @@ public partial class Window
                 {
                     layer.Close();
                 }
-                else if (_focused is { IsTextTarget: true, PlaceParent: { } parent } field)
+                else if (_focused is { IsLeftWithEscape: true, PlaceParent: { } parent } field)
                 {
                     // Tab goes on after the field, and Shift+Tab goes back into it.
                     _focusPlace = (parent, parent.UntrackedChildren.IndexOf(field) + 1);

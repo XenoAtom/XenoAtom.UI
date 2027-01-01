@@ -239,6 +239,17 @@ public partial class Visual
     {
     }
 
+    /// <summary>Gets whether the keyboard is nowhere after Escape when nobody uses this key, so that the next Tab goes on from here. It is so for a text, in which Tab can write.</summary>
+    internal virtual bool IsLeftWithEscape => IsTextTarget;
+
+    /// <summary>
+    /// Called from the outside to the inside before <see cref="OnKeyDown"/>, and after the handlers of <see cref="PreviewKeyDown"/>. A grid takes the keys here that end the edit of a cell, before the
+    /// field in the cell gets them.
+    /// </summary>
+    internal virtual void OnPreviewKey(ref KeyEvent e)
+    {
+    }
+
     /// <summary>Called when a key goes down while this visual, or one in it that has not handled the key, has the keyboard.</summary>
     /// <param name="e">The event.</param>
     protected internal virtual void OnKeyDown(ref KeyEvent e)
