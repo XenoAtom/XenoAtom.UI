@@ -54,6 +54,9 @@
     <Compile Include="..\Renderers\RendererKind.cs" Link="%(Filename)%(Extension)" />
     <PackageReference Include="XenoAtom.CommandLine" />
     <PackageReference Include="XenoAtom.Drawing.Svg" />
+    <ProjectReference Include="..\XenoAtom.UI.Tint\XenoAtom.UI.Tint.csproj" />
+    <PackageReference Include="Tint.Grammars" />
+    <PackageReference Include="Tint.Themes" />
   </ItemGroup>
 
   <ItemGroup>

@@ -14,6 +14,9 @@
     <Compile Include="..\..\..\src\Renderers\RendererKind.cs" Link="%(Filename)%(Extension)" />
     <PackageReference Include="XenoAtom.CommandLine" />
     <PackageReference Include="XenoAtom.Drawing.Svg" />
+    <ProjectReference Include="..\..\..\src\XenoAtom.UI.Tint\XenoAtom.UI.Tint.csproj" />
+    <PackageReference Include="Tint.Grammars" />
+    <PackageReference Include="Tint.Themes" />
     <PackageReference Include="XenoAtom.Reactive" GeneratePathProperty="true" />
     <ProjectReference Include="..\..\..\samples\Editor\Editor.Views\Editor.Views.csproj" />
     <ProjectReference Include="..\..\..\samples\Files\Files.Views\Files.Views.csproj" />

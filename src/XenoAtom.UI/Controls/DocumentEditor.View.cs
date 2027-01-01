@@ -141,6 +141,7 @@ public abstract partial class DocumentEditor
         var (window, viewer) = (SystemWindow!, ScrollPart);
         var (scale, sizes, viewport) = (window.Scale, Scope!.Sizes, viewer.Viewport.Size);
         var colorizer = Colorizer;
+        var theme = Surface.TextPart.Scope!.Theme;
         ReadSource();
         _ = ShownPlaceholder;
         var (wraps, tabSize, padding) = (WrapsLines, Math.Clamp(TabSize, 1, 32), Visual.Round(Surface.Padding, window.Scale));
@@ -166,7 +167,7 @@ public abstract partial class DocumentEditor
         {
             SetLook(new EditorLinesLook(window.Application.Texts, style, wraps && viewport.Width > 0 ? room : double.PositiveInfinity, scale, tabSize, IsCode) { Side = side });
             var part = Surface.TextPart;
-            Colors.Set(colorizer, part.Scope!.GetRenderer(part) as EditorPartRenderer);
+            Colors.Set(colorizer, part.Scope!.GetRenderer(part) as EditorPartRenderer, theme);
             Colors.Update();
             _folds?.Update(window.Application);
             _below?.Update();

@@ -76,6 +76,7 @@ if !skip_api
             { name: "XenoAtom.UI.Vulkan", summary: "Shows the frames with the GPU and Vulkan.", path: "../src/XenoAtom.UI.Vulkan/XenoAtom.UI.Vulkan.csproj" },
             { name: "XenoAtom.UI.Metal", summary: "Shows the frames with the GPU of a Mac.", path: "../src/XenoAtom.UI.Metal/XenoAtom.UI.Metal.csproj" },
             { name: "XenoAtom.UI.AccessKit", summary: "Connects windows with the screen readers of the system.", path: "../src/XenoAtom.UI.AccessKit/XenoAtom.UI.AccessKit.csproj" },
+            { name: "XenoAtom.UI.Tint", summary: "Colors code with TextMate grammars and themes.", path: "../src/XenoAtom.UI.Tint/XenoAtom.UI.Tint.csproj" },
             { name: "XenoAtom.UI.Testing", summary: "Runs an app in a test, without a window.", path: "../src/XenoAtom.UI.Testing/XenoAtom.UI.Testing.csproj" },
             { name: "XenoAtom.UI.Mcp", summary: "The endpoint in an app through which an agent sees and drives it.", path: "../src/XenoAtom.UI.Mcp/XenoAtom.UI.Mcp.csproj" },
             { name: "XenoAtom.UI.Mcp.Server", summary: "The tools for an MCP server that looks at apps.", path: "../src/XenoAtom.UI.Mcp.Server/XenoAtom.UI.Mcp.Server.csproj" }

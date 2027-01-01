@@ -116,7 +116,7 @@ internal static class DockViewSample
     }
 
     private static CodeEditor CreateEditor(string name, string text)
-        => new(new TextDocument(text)) { Name = name, Colorizer = CSharpColorizer.Default, LineComment = "//", HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
+        => new(new TextDocument(text.ReplaceLineEndings("\n"))) { Name = name, Colorizer = CSharpColorizer.Default, LineComment = "//", HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
 
     private static LogView CreateOutput()
     {

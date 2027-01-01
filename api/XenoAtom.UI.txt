@@ -6247,7 +6247,7 @@ ref struct DocumentLineReader
 
 interface ITextColorizer
   virtual bool IsQuick { get; }
-  int ColorLine(ReadOnlySpan<char> line, int state, TextColorSpans colors)
+  TextColorState ColorLine(ReadOnlySpan<char> line, TextColorState state, TextColorSpans colors)
 
 interface ITextFoldFinder
   virtual bool IsQuick { get; }
@@ -6270,12 +6270,19 @@ enum TextColorKind { Plain, Keyword, String, Number, Comment, CommentTag, Type, 
 
 readonly record struct TextColorSpan(int Start, int Length, TextColorKind Kind)
   ThemeColor Color { get; init; }
+  TextDecorations Decorations { get; init; }
   int End { get; }
+  int Weight { get; init; }
 
 readonly struct TextColorSpans
   TextColorSpans(List<TextColorSpan>? spans)
+  bool IsRequested { get; }
+  void Add(TextColorSpan span)
   void Add(int start, int length, TextColorKind kind)
   void Add(int start, int length, ThemeColor color)
+
+readonly record struct TextColorState(int Value)
+  object? Context { get; init; }
 
 sealed class TextContent
   TextContent(TextSnapshot snapshot, TextFormat format)

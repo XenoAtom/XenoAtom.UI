@@ -36,6 +36,7 @@ On a Mac it is <kbd>Cmd</kbd> in the place of <kbd>Ctrl</kbd>.
 - **`DockView`** has all panes, and `EditorWindow` says what each one is. There are two layouts, one for writing and one for a build. The window goes to the second one when a build starts, and back when all was right. An option turns this off.
 - **`OpenDocument`** is a tab by its number, so a file keeps its tab when it gets another name. The file is read when somebody sees it for the first time.
 - **`DotNetRun`** builds and tests with the real `dotnet`, and `DotNetReader` finds the problems in what it writes. **`GitChanges`** asks the real `git`.
+- **Syntax highlighting** uses the small C#, JSON and XML scanners in the Gallery. For other languages, such as Python, Rust, JavaScript and Markdown, `FileKind` selects a [Tint](https://github.com/sebastienros/tint) grammar by name. Both the file and its changes use the same set. A file without a grammar stays plain.
 - **`DifferenceEditor`** shows what was changed in a file, with the line numbers of both texts and the colors of the language. It is a `DocumentEditor` with a margin of its own.
 - **To open a folder starts no program,** because what is in a folder can say what a program does there. Git runs once you look at the changes, and `dotnet` when you build.
 - **`IDisk`** is all that the app knows of a disk. `ComputerDisk` is this computer, and `PracticeDisk` plays one in memory.

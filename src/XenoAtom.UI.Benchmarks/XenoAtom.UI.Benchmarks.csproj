@@ -11,6 +11,10 @@
 
   <ItemGroup>
     <PackageReference Include="XenoAtom.CommandLine" />
+    <PackageReference Include="Tint.Grammars" />
+    <PackageReference Include="Tint.Themes" />
+    <ProjectReference Include="..\XenoAtom.UI.Tint\XenoAtom.UI.Tint.csproj" />
+    <Compile Include="..\..\samples\Gallery\Code\CSharpColorizer.cs" Link="CSharpColorizer.cs" />
     <ProjectReference Include="..\XenoAtom.UI\XenoAtom.UI.csproj" />
   </ItemGroup>
 

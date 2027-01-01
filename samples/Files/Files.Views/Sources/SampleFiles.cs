@@ -236,7 +236,8 @@ internal static class SampleFiles
 
         public void Text(string path, int day, string clock, string text)
         {
-            disk.Write(Get(path), text);
+            // The sizes of the sample files and the space left on the disk must not depend on the checkout.
+            disk.Write(Get(path), text.ReplaceLineEndings("\n"));
             SetDate(path, day, clock);
         }
 

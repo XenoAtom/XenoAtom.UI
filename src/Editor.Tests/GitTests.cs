@@ -18,7 +18,8 @@ public class GitTests
         folder.Write("a b.txt", "a\nc\n");
         TempFolder.RunGit(folder.Path, "mv", "old.txt", "new.txt");
         File.Delete(Path.Join(folder.Path, "gone.txt"));
-        folder.Write("in/née \"x\".txt", "new");
+        var newWay = OperatingSystem.IsWindows() ? "in/née 'x'.txt" : "in/née \"x\".txt";
+        folder.Write(newWay, "new");
         folder.Write("added.txt", "added");
         TempFolder.RunGit(folder.Path, "add", "added.txt");
         using var bench = Open(folder);
@@ -32,7 +33,7 @@ public class GitTests
                 new("a b.txt", GitChangeKind.Modified),
                 new("added.txt", GitChangeKind.Added),
                 new("gone.txt", GitChangeKind.Deleted),
-                new("in/née \"x\".txt", GitChangeKind.New),
+                new(newWay, GitChangeKind.New),
                 new("new.txt", GitChangeKind.Renamed, "old.txt"),
             },
             changes.Status.Changes);
@@ -50,6 +51,33 @@ public class GitTests
         using var changes = Create(Path.Join(folder.Path, "in"), bench);
         bench.Wait(changes.RefreshAsync);
         Assert.AreEqual(new GitChange("one.txt", GitChangeKind.New), Assert.ContainsSingle(changes.Status!.Changes));
+    }
+
+    [TestMethod]
+    public void RemovingARepository_LeavesFilesBehindLinksAlone()
+    {
+        using var outside = new TempFolder();
+        var kept = outside.Write("kept.txt", "outside");
+        string path;
+        using (var folder = CreateRepository())
+        {
+            path = folder.Path;
+            try
+            {
+                Directory.CreateSymbolicLink(Path.Join(path, "folder"), outside.Path);
+                File.CreateSymbolicLink(Path.Join(path, "file"), kept);
+            }
+            catch (IOException) when (OperatingSystem.IsWindows())
+            {
+                Assert.Inconclusive("This user cannot make a link.");
+            }
+
+            File.SetAttributes(kept, FileAttributes.ReadOnly);
+        }
+
+        Assert.IsFalse(Directory.Exists(path));
+        Assert.AreEqual("outside", File.ReadAllText(kept));
+        Assert.IsTrue(new FileInfo(kept).IsReadOnly);
     }
 
     [TestMethod]

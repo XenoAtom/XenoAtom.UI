@@ -63,7 +63,7 @@ public sealed class ColoredPartTests
     {
         public bool IsQuick => true;
 
-        public int ColorLine(ReadOnlySpan<char> line, int state, TextColorSpans colors)
+        public TextColorState ColorLine(ReadOnlySpan<char> line, TextColorState state, TextColorSpans colors)
         {
             colors.Add(0, line.Length / 2, s_red);
             return state;

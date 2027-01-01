@@ -145,7 +145,7 @@ internal sealed class FilesList : IDisposable
             GetSelected = static (entry, name) => GetSelectedLength(entry, name),
         };
         BindWidth(Name, static scale => Track.Share(1).Min(190 * scale));
-        var place = new PlaceColumn(() => _pane.Current?.Path) { Width = Track.Share(.6).Min(80), CanSort = false, Priority = 1 };
+        var place = new PlaceColumn(session.Source, () => _pane.Current?.Path) { Width = Track.Share(.6).Min(80), CanSort = false, Priority = 1 };
         place.Bind.IsVisible.BindTo(new Computed<bool>(() => _view.Filter.Term.Length > 0));
         var wave = new WaveColumn(_context) { Width = Track.Fixed(WaveColumn.WaveWidth + 24), Priority = 5 };
         wave.Bind.IsVisible.BindTo(new Computed<bool>(() => roomForWave() && _view.Summary.GetCount(FileType.Sound) > 0));

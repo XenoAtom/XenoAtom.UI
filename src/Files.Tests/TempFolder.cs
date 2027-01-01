@@ -14,7 +14,7 @@ internal sealed class TempFolder : IDisposable
     /// <summary>Gets the full path.</summary>
     public string Path { get; }
 
-    public string Get(string name) => System.IO.Path.Join(Path, name);
+    public string Get(string name) => System.IO.Path.Join(Path, name.Replace('/', System.IO.Path.DirectorySeparatorChar));
 
     /// <summary>Writes a file, and creates the folders around it.</summary>
     public string Write(string name, string text)

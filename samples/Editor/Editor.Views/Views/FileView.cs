@@ -38,7 +38,7 @@ internal sealed class FileView : IDisposable, IOutlined
         Editor.Name(() => $"Text of {VisibleText.Of(text.Name)}");
         _isInWork = () => Editor.IsComposing;
         text.InputMethods.Add(_isInWork);
-        Editor.Colorizer(() => text.Kind.Colorizer).LineComment(() => text.Kind.LineComment).Brackets(() => text.Kind.Brackets).Quotes(() => text.Kind.Quotes);
+        Editor.Colorizer(() => text.Kind.GetColorizer(text.Name)).LineComment(() => text.Kind.LineComment).Brackets(() => text.Kind.Brackets).Quotes(() => text.Kind.Quotes);
         Editor.TabSize(() => text.Indent.Size).IndentsWithTabs(() => text.Indent.HasTabs);
         Editor.WrapsLines(() => session.Options.WrapsLines || text.Kind.IndentsAsBefore).ShowsLineNumbers(() => session.Options.ShowsNumbers).SpaceMarks(() => session.Options.ShowsSpaces ? EditorSpaceMarks.All : EditorSpaceMarks.Selected);
 

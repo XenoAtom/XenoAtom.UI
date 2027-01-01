@@ -163,7 +163,7 @@ internal sealed class ColorStates
 }
 
 /// <summary>The state at the start of a line.</summary>
-internal readonly record struct LineState(int Line, int State)
+internal readonly record struct LineState(int Line, TextColorState State)
 {
     /// <summary>Moves states with the text. Those in lines that have changed go away: only the first line still begins as before.</summary>
     public static void Move(List<LineState> items, in TextChange change)

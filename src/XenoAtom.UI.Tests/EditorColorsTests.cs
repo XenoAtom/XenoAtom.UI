@@ -18,6 +18,24 @@ namespace XenoAtom.UI.Tests;
 public sealed class EditorColorsTests
 {
     [TestMethod]
+    public void Spans_KeepTheStyleAndTheLexicalKind()
+    {
+        var spans = new List<TextColorSpan>();
+        var colors = new TextColorSpans(spans);
+        Assert.IsTrue(colors.IsRequested);
+        Assert.IsFalse(default(TextColorSpans).IsRequested);
+        var literal = new TextColorSpan(1, 2, TextColorKind.String) { Color = ThemeColor.CodeName, Weight = 700 };
+        colors.Add(literal);
+        colors.Add(literal with { Start = 3 });
+        colors.Add(literal with { Start = 5, Weight = 0 });
+        colors.Add(literal with { Start = 7, Kind = TextColorKind.Plain });
+        Assert.HasCount(3, spans);
+        Assert.AreEqual(literal with { Length = 4 }, spans[0]);
+        Assert.AreEqual(0, spans[1].Weight);
+        Assert.AreEqual(TextColorKind.Plain, spans[2].Kind);
+    }
+
+    [TestMethod]
     public void ALetter_HasItsColorInTheSameFrame()
     {
         var editor = new CodeEditor(new TextDocument("one\ntwo\nthree")) { Colorizer = new CommentColorizer(isQuick: true) };
@@ -197,6 +215,103 @@ public sealed class EditorColorsTests
                 }
             }
         }
+    }
+
+    [TestMethod]
+    public void Brackets_DoNotUseUnclassifiedTextWhileAWorkerRuns()
+    {
+        var colorizer = new CommentColorizer(isQuick: false);
+        var editor = new CodeEditor(new TextDocument("{}")) { Colorizer = colorizer };
+        using var app = DocumentEditorTests.Start(editor);
+        app.WaitUntil(() => editor.Colors.IsDone);
+        Assert.AreEqual((0, 1), editor.FindPair(1));
+        using (colorizer.Hold())
+        {
+            app.Type("#");
+            Assert.IsNull(editor.FindPair(2));
+        }
+
+        app.WaitUntil(() => editor.Colors.IsDone);
+        Assert.IsNull(editor.FindPair(2));
+    }
+
+    [TestMethod]
+    public void APaletteOfAColorizer_CanBeRead()
+    {
+        foreach (var theme in new[] { Theme.Aubade, Theme.Nocturne })
+        {
+            foreach (var wanted in new[] { "#000000", "#FFFFFF", "#D4D4D4", "#569CD6", "#AE81FFA0", "#FFFFFF20", "#00000020" })
+            {
+                var ink = theme[CodeInks.Get(ThemeColor.Parse(wanted), ThemeColor.OkInk, theme, ThemeColor.Plate)];
+                Assert.AreEqual(1f, ink.A);
+                Assert.IsGreaterThanOrEqualTo(4.5, ThemeColors.GetContrast(ink, theme[ThemeColor.Plate]), $"{wanted} in {theme.Name}");
+            }
+
+            Assert.AreEqual(ThemeColor.CodeName, CodeInks.Get(ThemeColor.CodeName, ThemeColor.OkInk, theme, ThemeColor.Plate));
+        }
+
+        Assert.AreEqual(ThemeColor.OkInk, CodeInks.Get(ThemeColor.Parse("#FFFFFF"), ThemeColor.OkInk, Theme.Marcato, ThemeColor.Plate));
+        // A theme role, such as a formula reference's frame, already has a high-contrast color.
+        Assert.AreEqual(ThemeColor.Chart1, CodeInks.Get(ThemeColor.Chart1, ThemeColor.Inherited, Theme.Marcato, ThemeColor.Plate));
+    }
+
+    [TestMethod]
+    public void ThemeOfTheWindow_ChangesAPaletteThatIsSeen()
+    {
+        var editor = new CodeEditor(new TextDocument("dark\nlight")) { Colorizer = new PaletteColorizer() };
+        using var app = DocumentEditorTests.Start(editor);
+        foreach (var theme in new[] { Theme.Aubade, Theme.Nocturne })
+        {
+            foreach (var ink in Use(theme))
+            {
+                Assert.IsGreaterThanOrEqualTo(4.5, ThemeColors.GetContrast(theme[ink], theme[ThemeColor.Plate]), theme.Name);
+            }
+        }
+
+        CollectionAssert.AreEqual(new[] { ThemeColor.OkInk, ThemeColor.OkInk }, Use(Theme.Marcato));
+
+        ThemeColor[] Use(Theme theme)
+        {
+            app.Run(() => app.Window.Use(theme));
+            app.Turn();
+            var spans = new List<TextSpan>();
+            foreach (var line in editor.Lines.Shown)
+            {
+                editor.Lines.FindColors!(line, line.Parts[0], spans);
+            }
+
+            Assert.HasCount(2, spans);
+            return [.. spans.Select(static span => span.Color)];
+        }
+    }
+
+    /// <summary>The colors are the ones of before, so no letter needs another picture. The mark of the pair does, because it could not be there while nobody knew this.</summary>
+    [TestMethod]
+    public void MarkedPair_ComesBackWhenTheColorsAreTheSame()
+    {
+        var colorizer = new CommentColorizer(isQuick: false);
+        var editor = new CodeEditor(new TextDocument("{ }")) { Colorizer = colorizer };
+        using var app = DocumentEditorTests.Start(editor);
+        app.WaitUntil(() => editor.Colors.IsDone);
+        app.Run(() => editor.GoTo(1, 2));
+        Assert.AreEqual((0, 2), editor.FindMarkedPair());
+        int pending;
+        using (colorizer.Hold())
+        {
+            app.PressKey(Key.Delete);
+            Assert.IsNull(editor.FindMarkedPair());
+            pending = editor.LinesVersion;
+        }
+
+        app.WaitUntil(() => editor.Colors.IsDone);
+        app.Turn();
+        Assert.AreEqual((0, 1), editor.FindMarkedPair());
+        Assert.AreNotEqual(pending, editor.LinesVersion, "The marks are drawn again.");
+
+        // Nothing goes on after that.
+        var last = editor.LinesVersion;
+        app.Turn();
+        Assert.AreEqual(last, editor.LinesVersion);
     }
 
     [TestMethod]
@@ -446,8 +561,9 @@ public sealed class EditorColorsTests
             return new Released(_gate);
         }
 
-        public int ColorLine(ReadOnlySpan<char> line, int state, TextColorSpans colors)
+        public TextColorState ColorLine(ReadOnlySpan<char> line, TextColorState previous, TextColorSpans colors)
         {
+            var state = previous.Value;
             Interlocked.Increment(ref _calls);
             MostAtOnce = Math.Max(MostAtOnce, Interlocked.Increment(ref _running));
             _gate.Wait();
@@ -467,7 +583,7 @@ public sealed class EditorColorsTests
             }
 
             Interlocked.Decrement(ref _running);
-            return state;
+            return new TextColorState(state);
         }
 
         private sealed class Released(ManualResetEventSlim gate) : IDisposable
@@ -476,10 +592,22 @@ public sealed class EditorColorsTests
         }
     }
 
+    /// <summary>It has an ink for each of two grounds, and knows neither.</summary>
+    private sealed class PaletteColorizer : ITextColorizer
+    {
+        public bool IsQuick => true;
+
+        public TextColorState ColorLine(ReadOnlySpan<char> line, TextColorState state, TextColorSpans colors)
+        {
+            colors.Add(new TextColorSpan(0, line.Length, TextColorKind.String) { Color = ThemeColor.Parse(line is "dark" ? "#101018" : "#F4F4F0") });
+            return state;
+        }
+    }
+
     private sealed class FailingColorizer(bool isQuick) : ITextColorizer
     {
         public bool IsQuick => isQuick;
 
-        public int ColorLine(ReadOnlySpan<char> line, int state, TextColorSpans colors) => line.Contains('!') ? throw new InvalidOperationException("It knows no such sign.") : state;
+        public TextColorState ColorLine(ReadOnlySpan<char> line, TextColorState state, TextColorSpans colors) => line.Contains('!') ? throw new InvalidOperationException("It knows no such sign.") : state;
     }
 }
