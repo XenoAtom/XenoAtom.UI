@@ -3060,6 +3060,12 @@ sealed class ToolBar : Control
   void Add(Visual tool)
   void BeginGroup()
 
+sealed class TreeChecks<T>
+  TreeChecks(Func<T, bool?> isChecked, Action<T, bool> setChecked)
+  Func<T, bool?> IsChecked { get; }
+  Action<T, bool> SetChecked { get; }
+  Func<T, bool>? ShownWhen { get; init; }
+
 enum TreeFilterMode { Levels, WithParents }
 
 readonly struct TreeItems<T> : IEquatable<TreeItems<T>>
@@ -3082,6 +3088,7 @@ sealed class TreeRename<T>
 sealed class TreeRow : ItemRow // only the library creates one
   RectF64 ArrowPlace { get; set; }
   Visual? BadgePart { get; }
+  CheckBox? CheckPart { get; }
   int DeepestLevel { get; }
   Visual? DetailPart { get; }
   [Bindable] Visual? Editor { get; }
@@ -3105,6 +3112,7 @@ sealed class TreeView<T, TKey> : ItemsView<T, TKey> where TKey : notnull
   TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, TreeItems<T>> getChildren)
   TreeView(PagedItems<T> items, Func<T, TKey> getKey, Func<T, TreeItems<T>> getChildren)
   [Bindable] Func<State<T>, TreeRow, Visual>? BadgeContent { get; set; }
+  [Bindable] TreeChecks<T>? Checks { get; set; }
   [Bindable] Func<State<T>, TreeRow, Visual>? EndContent { get; set; }
   [Bindable] ItemSelection<TKey> Expanded { get; set; }
   [Bindable] TreeFilterMode FilterMode { get; set; }
@@ -3116,6 +3124,7 @@ sealed class TreeView<T, TKey> : ItemsView<T, TKey> where TKey : notnull
   [Bindable] Func<T, string?>? ItemEnd { get; set; }
   [Bindable] Func<T, IconData?>? ItemIcon { get; set; }
   [Bindable] Func<T, ThemeColor>? ItemIconColor { get; set; }
+  [Bindable] string? MarkedText { get; set; }
   [Bindable] TreeRename<T>? Rename { get; set; }
   [Bindable] bool ShowsLines { get; set; }
   bool BeginRename()

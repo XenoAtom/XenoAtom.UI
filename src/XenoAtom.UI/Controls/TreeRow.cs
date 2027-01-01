@@ -10,7 +10,7 @@ using XenoAtom.UI.Rendering;
 namespace XenoAtom.UI.Controls;
 
 /// <summary>
-/// A row in a <see cref="TreeView{T, TKey}"/>. From its start to its end it has an arrow when something is in the item, the icon, the content, the badge, and at the edge the end or the actions. A
+/// A row in a <see cref="TreeView{T, TKey}"/>. From its start to its end it has an arrow when something is in the item, the check box, the icon, the content, the badge, and at the edge the end or the actions. A
 /// second line can be below the content. The tree makes it, and <see cref="Skin.GetTreeRow"/> draws it.
 /// </summary>
 public sealed partial class TreeRow : ItemRow, ITreeItemRow
@@ -48,6 +48,9 @@ public sealed partial class TreeRow : ItemRow, ITreeItemRow
 
     /// <summary>Gets whether the content begins behind the room for an icon. In a tree with icons all do, so that they stand below each other.</summary>
     public bool HasIconRoom => _getIcon is not null || IconPart is not null;
+
+    /// <summary>Gets the check box of the item, or <see langword="null"/>. It is not visible for an item without one. See <see cref="TreeView{T, TKey}.Checks"/>.</summary>
+    public CheckBox? CheckPart { get; private set; }
 
     /// <summary>Gets what stands in the place of the <see cref="Icon"/>, or <see langword="null"/>. See <see cref="TreeView{T, TKey}.IconContent"/>.</summary>
     public Visual? IconPart { get; private set; }
@@ -128,11 +131,12 @@ public sealed partial class TreeRow : ItemRow, ITreeItemRow
     }
 
     /// <summary>Adds what stands beside the content. It is called once, before the tree shows the row.</summary>
-    internal void SetParts(Visual? icon, Visual? badge, Visual? detail, Visual? end)
+    internal void SetParts(CheckBox? check, Visual? icon, Visual? badge, Visual? detail, Visual? end)
     {
-        (IconPart, BadgePart, DetailPart, EndPart) = (Add(icon), Add(badge), Add(detail), Add(end));
+        (CheckPart, IconPart, BadgePart, DetailPart, EndPart) = (Add(check), Add(icon), Add(badge), Add(detail), Add(end));
 
-        Visual? Add(Visual? part)
+        TPart? Add<TPart>(TPart? part)
+            where TPart : Visual
         {
             if (part is not null)
             {
@@ -184,6 +188,12 @@ public sealed partial class TreeRow : ItemRow, ITreeItemRow
         {
             semantics.States |= SemanticStates.Busy;
         }
+
+        if (CheckPart is { IsCollapsed: false } check)
+        {
+            semantics.Actions |= SemanticActions.Toggle;
+            semantics.Toggle = check.IsMixed ? SemanticToggle.Mixed : check.IsOn ? SemanticToggle.On : SemanticToggle.Off;
+        }
     }
 
     /// <summary>Gets what a screen reader says for a part: its name, or its text.</summary>
@@ -196,6 +206,7 @@ public sealed partial class TreeRow : ItemRow, ITreeItemRow
     {
         SemanticActions.Expand => _tree.Open(this, isOpen: true),
         SemanticActions.Collapse => _tree.Open(this, isOpen: false),
+        SemanticActions.Toggle => CheckPart is { IsCollapsed: false } check && check.OnAction(request),
         _ => base.OnAction(request),
     };
 }

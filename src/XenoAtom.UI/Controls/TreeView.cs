@@ -120,6 +120,17 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
     [Bindable]
     public partial Func<State<T>, TreeRow, Visual>? EndContent { get; set; }
 
+    /// <summary>Gets or sets what gives the items check boxes, or <see langword="null"/> without them. Space checks the current item then, or all selected ones, and Space with Ctrl or Command selects.</summary>
+    [Bindable]
+    public partial TreeChecks<T>? Checks { get; set; }
+
+    /// <summary>
+    /// Gets or sets letters that are marked in the texts of the items, such as those in a search field, or <see langword="null"/>. Capital letters are the same as small ones. An
+    /// <see cref="ItemContent"/> marks its own texts.
+    /// </summary>
+    [Bindable]
+    public partial string? MarkedText { get; set; }
+
     /// <summary>Gets or sets whether a line goes down from each open item along what is in it, so that one sees in a deep tree what belongs together. By default it is off.</summary>
     [Bindable]
     public partial bool ShowsLines { get; set; }
@@ -300,7 +311,7 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
     /// <remarks>A row has only the parts for which there is a function, so with one more each row is made again. Another function for the same part is only read again.</remarks>
     private protected override bool TakeRowParts()
     {
-        var parts = new RowParts(ItemContent, IconContent, BadgeContent, EndContent, ItemIcon is not null, ItemIconColor is not null, ItemColor is not null, ItemDetail is not null, ItemEnd is not null);
+        var parts = new RowParts(ItemContent, IconContent, BadgeContent, EndContent, Checks is not null, !string.IsNullOrEmpty(MarkedText), ItemIcon is not null, ItemIconColor is not null, ItemColor is not null, ItemDetail is not null, ItemEnd is not null);
         var isOther = parts != _parts;
         _parts = parts;
         return isOther;
@@ -312,11 +323,94 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
         var row = new TreeRow(this, this, () => GetItemText(item.Value), ItemIcon is null ? null : () => ItemIcon?.Invoke(item.Value),
             ItemIconColor is null ? null : () => ItemIconColor?.Invoke(item.Value) ?? default);
         row.SetContent(Create(ItemContent, item, row) ?? CreateName(item));
-        row.SetParts(Create(IconContent, item, row), Create(BadgeContent, item, row), CreateDetail(item), Create(EndContent, item, row) ?? CreateEnd(item));
+        row.SetParts(CreateCheck(item, row), Create(IconContent, item, row), Create(BadgeContent, item, row), CreateDetail(item), Create(EndContent, item, row) ?? CreateEnd(item));
         return row;
     }
 
-    private TextBlock CreateName(State<T> item) => ItemColor is null ? CreateText(item) : CreateText(item).Color(() => ItemColor?.Invoke(item.Value) ?? default);
+    private TextBlock CreateName(State<T> item)
+    {
+        // Who marks letters reads the text of the block, and does not ask the app for it again.
+        var hasMarks = !string.IsNullOrEmpty(MarkedText);
+        var name = hasMarks ? new TextBlock { MaxLines = 1, Trimming = TextTrimming.End }.Text(() => GetItemText(item.Value)) : CreateText(item);
+        if (ItemColor is not null)
+        {
+            name.Color(() => ItemColor?.Invoke(item.Value) ?? default);
+        }
+
+        return hasMarks ? name.Spans(() => FindMarks(name.Text, MarkedText)) : name;
+    }
+
+    /// <summary>Finds the letters to mark in a text.</summary>
+    private static List<TextSpan>? FindMarks(string? text, string? letters)
+    {
+        if (string.IsNullOrEmpty(text) || string.IsNullOrEmpty(letters))
+        {
+            return null;
+        }
+
+        List<TextSpan>? marks = null;
+        for (var start = 0; text.IndexOf(letters, start, StringComparison.OrdinalIgnoreCase) is >= 0 and var next; start = next + letters.Length)
+        {
+            (marks ??= []).Add(new TextSpan(next, letters.Length) { Weight = 700, Color = ThemeColor.AccentInk });
+        }
+
+        return marks;
+    }
+
+    private CheckBox? CreateCheck(State<T> item, TreeRow row)
+    {
+        if (Checks is null)
+        {
+            return null;
+        }
+
+        // It asks the app once for all that the box shows.
+        var state = new Computed<(bool IsShown, bool? IsOn)>(() => Checks is { } checks && checks.ShownWhen?.Invoke(item.Value) != false ? (true, checks.IsChecked(item.Value)) : default);
+        var box = new CheckBox { IsInRow = true }.Name(() => GetItemText(item.Value)).IsOn(() => state.Value.IsOn == true).IsMixed(() => state.Value.IsOn is null).IsVisible(() => state.Value.IsShown);
+        return box.OnToggled(_ =>
+        {
+            if (row.Bind.Index.Peek() is >= 0 and var index)
+            {
+                Focus();
+                SetCurrentIndex(index);
+                Turn([item.Peek()], item.Peek());
+            }
+        });
+    }
+
+    /// <summary>Gives all items the state that the first one gets by a press.</summary>
+    private void Turn(IReadOnlyList<T> items, T first)
+    {
+        if (Bind.Checks.Peek() is not { } checks)
+        {
+            return;
+        }
+
+        var isOn = checks.IsChecked(first) != true;
+        foreach (var item in items)
+        {
+            if (checks.ShownWhen?.Invoke(item) != false)
+            {
+                checks.SetChecked(item, isOn);
+            }
+        }
+    }
+
+    /// <inheritdoc/>
+    private protected override bool TakesSpace => Checks is not null || base.TakesSpace;
+
+    /// <inheritdoc/>
+    private protected override void PressSpace(int index, KeyModifiers modifiers)
+    {
+        if (modifiers != KeyModifiers.None || Bind.Checks.Peek() is not { } checks)
+        {
+            base.PressSpace(index, modifiers);
+        }
+        else if (Rows.FindCurrent(index) is { } row && ((IRowItems<T>)this).GetItemsWith(row) is { } items && GetItem(index) is var item && checks.ShownWhen?.Invoke(item) != false)
+        {
+            Turn(items, item);
+        }
+    }
 
     private TextBlock? CreateDetail(State<T> item) => ItemDetail is null ? null : CreateSmallText(() => ItemDetail?.Invoke(item.Value), TextKind.BodySmall);
 
@@ -515,5 +609,5 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
 
     /// <summary>What a row is made of.</summary>
     private readonly record struct RowParts(Func<State<T>, TreeRow, Visual>? Content, Func<State<T>, TreeRow, Visual>? IconContent, Func<State<T>, TreeRow, Visual>? Badge, Func<State<T>, TreeRow, Visual>? EndContent,
-        bool HasIcon, bool HasIconColor, bool HasColor, bool HasDetail, bool HasEnd);
+        bool HasChecks, bool HasMarks, bool HasIcon, bool HasIconColor, bool HasColor, bool HasDetail, bool HasEnd);
 }

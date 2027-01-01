@@ -22,6 +22,11 @@ public class TimbreTreeRow : ControlRenderer<TreeRow>
         var sizes = context.Sizes;
         var padding = context.Round(GetPadding(control, sizes, context.Constraints.MaxWidth));
         var inside = context.Constraints.Deflate(padding);
+        if (control.CheckPart is { } check)
+        {
+            _ = context.Measure(check, LayoutConstraints.Unbounded);
+        }
+
         if (control.IconPart is { } icon)
         {
             _ = context.Measure(icon, new LayoutConstraints(sizes.Icon, double.PositiveInfinity));
@@ -79,10 +84,17 @@ public class TimbreTreeRow : ControlRenderer<TreeRow>
             context.Arrange(below, second > 0 ? RectF64.FromSize(place.Left, above + natural.Natural.Height, place.Width, second) : default, HorizontalAlignment.Start, VerticalAlignment.Top);
         }
 
+        if (control.CheckPart is { } check)
+        {
+            // The space behind the box belongs to it, so that it is easy to hit.
+            var half = Math.Min(control.LineCenter, bounds.Height - control.LineCenter);
+            context.Arrange(check, RectF64.FromSize(TreeShape.GetIconStart(start, sizes), control.LineCenter - half, TreeShape.GetCheckWidth(sizes), 2 * half), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        }
+
         if (control.IconPart is { } icon)
         {
             var size = context.Measure(icon, new LayoutConstraints(sizes.Icon, double.PositiveInfinity)).Natural.Height;
-            ArrangeInLine(context, icon, TreeShape.GetIconStart(start, sizes), sizes.Icon, control.LineCenter - (size / 2), size);
+            ArrangeInLine(context, icon, GetIconStart(control, start, sizes), sizes.Icon, control.LineCenter - (size / 2), size);
         }
 
         if (control.BadgePart is { } sign)
@@ -135,13 +147,18 @@ public class TimbreTreeRow : ControlRenderer<TreeRow>
             DrawArrow(control, context, TreeShape.Mirror(TreeShape.GetArrowPlace(start, 2 * center, sizes), bounds.Width, control.IsRightToLeft));
         }
 
+        if (control.CheckPart is { } check)
+        {
+            context.Draw(check);
+        }
+
         if (control.IconPart is { } picture)
         {
             context.Draw(picture, GetIconInk(control));
         }
         else if (control.Icon is { } icon)
         {
-            var place = RectF64.FromSize(TreeShape.GetIconStart(start, sizes), center - (sizes.Icon / 2), sizes.Icon, sizes.Icon);
+            var place = RectF64.FromSize(GetIconStart(control, start, sizes), center - (sizes.Icon / 2), sizes.Icon, sizes.Icon);
             context.Icon(icon, TreeShape.Mirror(place, bounds.Width, control.IsRightToLeft), GetIconInk(control));
         }
 
@@ -243,5 +260,7 @@ public class TimbreTreeRow : ControlRenderer<TreeRow>
     private static double Measure(Visual? part, ArrangeContext context) => part is null ? 0 : context.Measure(part, LayoutConstraints.Unbounded).Natural.Width;
 
     private static InsetsF64 GetPadding(TreeRow control, ThemeSizes sizes, double width)
-        => new(TreeShape.GetContentStart(TreeShape.GetStart(control.Level, control.DeepestLevel, width, sizes), control.HasIconRoom, sizes), 0, RowShape.Side, 0);
+        => new(TreeShape.GetContentStart(TreeShape.GetStart(control.Level, control.DeepestLevel, width, sizes), control.HasIconRoom, sizes) + (control.CheckPart is null ? 0 : TreeShape.GetCheckWidth(sizes)), 0, RowShape.Side, 0);
+
+    private static double GetIconStart(TreeRow control, double start, ThemeSizes sizes) => TreeShape.GetIconStart(start, sizes) + (control.CheckPart is null ? 0 : TreeShape.GetCheckWidth(sizes));
 }

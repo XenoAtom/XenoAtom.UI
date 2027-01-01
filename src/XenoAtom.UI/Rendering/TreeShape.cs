@@ -33,6 +33,9 @@ internal static class TreeShape
     /// <summary>Gets where the icon begins, or the content of a tree without icons.</summary>
     public static double GetIconStart(double start, ThemeSizes sizes) => start + GetArrowSize(sizes) + ArrowGap;
 
+    /// <summary>Gets how wide the check box is, with the space behind it.</summary>
+    public static double GetCheckWidth(ThemeSizes sizes) => sizes.Icon + IconGap;
+
     public static double GetContentStart(double start, bool hasIcon, ThemeSizes sizes) => GetIconStart(start, sizes) + (hasIcon ? sizes.Icon + IconGap : 0);
 
     /// <summary>Gets the place of the arrow, from the start of the row.</summary>
