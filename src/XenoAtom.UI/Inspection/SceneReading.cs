@@ -17,7 +17,7 @@ internal sealed class SceneReading : SceneCollector
     /// <inheritdoc/>
     public override ImageSource? GetImage(SceneRequest request, Size32 size, double scale, TimeSpan time)
     {
-        if (request.Drawing.Snapshot is { } image)
+        if (request.Drawing.GetSnapshot(request.Version) is { } image)
         {
             return image;
         }

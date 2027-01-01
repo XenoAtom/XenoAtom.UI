@@ -25,6 +25,12 @@ internal abstract class GpuSceneSurface(GpuGraphics graphics, SceneDrawing drawi
 
     /// <summary>Lets the engine draw, and shows the image. An exception of the engine is one of its view, except when the device is lost.</summary>
     public abstract void Draw();
+
+    /// <summary>Tells the application of an exception that has come while something was released.</summary>
+    public void OnReleaseFailed(Exception exception) => Report(exception);
+
+    /// <summary>The device is lost: what waits for an image does not run.</summary>
+    public abstract void OnLost();
 }
 
 /// <summary>The engines that draw with the device of a <see cref="GpuGraphics"/>.</summary>
@@ -73,10 +79,16 @@ internal sealed class GpuScenes(GpuGraphics graphics)
     }
 
     /// <summary>Releases all engines, while there is a device.</summary>
-    public void Release()
+    /// <param name="isLost">Whether it does nothing any more.</param>
+    public void Release(bool isLost)
     {
         for (var i = _all.Count - 1; i >= 0; i--)
         {
+            if (isLost)
+            {
+                _all[i].OnLost();
+            }
+
             _all[i].Release();
         }
     }

@@ -584,5 +584,9 @@ internal sealed class ApiWriter
     }
 
     private static bool CanBeDerived(INamedTypeSymbol type)
-        => !type.IsSealed && type.InstanceConstructors.Any(static constructor => constructor.DeclaredAccessibility is Visibility.Public or Visibility.Protected or Visibility.ProtectedOrInternal);
+        => !type.IsSealed && (type.InstanceConstructors.Any(static constructor => constructor.DeclaredAccessibility is Visibility.Public or Visibility.Protected or Visibility.ProtectedOrInternal) || HasOpenHeir(type));
+
+    /// <summary>Gets whether another class of the package stands between this one and those of the callers, which then get its protected members too.</summary>
+    private static bool HasOpenHeir(INamedTypeSymbol type)
+        => type.ContainingAssembly is { } assembly && GetTypes(assembly.GlobalNamespace).Any(heir => SymbolEqualityComparer.Default.Equals(heir.BaseType?.OriginalDefinition, type.OriginalDefinition) && IsVisible(heir) && CanBeDerived(heir));
 }

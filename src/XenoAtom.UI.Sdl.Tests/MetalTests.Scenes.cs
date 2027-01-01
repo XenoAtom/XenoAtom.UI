@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Runtime.Versioning;
 using Pomme;
 using XenoAtom.Drawing.Metal;
@@ -266,6 +267,7 @@ public sealed partial class MetalTests
     private sealed class Screen : IDisposable
     {
         private readonly List<Presenter> _presenters = [];
+        private long _presentTicks;
 
         public Screen()
         {
@@ -292,7 +294,13 @@ public sealed partial class MetalTests
         /// <summary>Gets what the presenters have allocated.</summary>
         public long Allocated { get; private set; }
 
+        /// <summary>Gets the meter of the window that was opened last.</summary>
+        public IFrameMeter Meter => _presenters[^1].Inner.Meter;
+
         public (int Red, int Green, int Blue) Read(int x, int y) => _presenters[0].Read(x, y);
+
+        /// <summary>Gets how long the window thread has presented since the last call.</summary>
+        public TimeSpan TakePresentTime() => Stopwatch.GetElapsedTime(0, Interlocked.Exchange(ref _presentTicks, 0));
 
         public void Dispose() => Graphics.Dispose();
 
@@ -317,7 +325,9 @@ public sealed partial class MetalTests
                 while (true)
                 {
                     var before = GC.GetAllocatedBytesForCurrentThread();
+                    var start = Stopwatch.GetTimestamp();
                     var result = Inner.Present(frame, metrics);
+                    _screen._presentTicks += Stopwatch.GetTimestamp() - start;
                     _screen.Allocated += GC.GetAllocatedBytesForCurrentThread() - before;
                     if (result != PresentResult.Later)
                     {

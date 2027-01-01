@@ -50,8 +50,8 @@ vec3 surroundings(vec3 way, float roughness)
     vec3 wall = mix(vec3(0.34, 0.37, 0.43), frame.background.rgb + 0.18, 0.3);
     vec3 result = mix(frame.background.rgb * 0.22 + 0.02, wall, smoothstep(-0.25 - soft, 0.35 + soft, way.y));
     vec2 above = abs(way.xz / max(way.y, 0.05) - vec2(0.15, 0.1));
-    float lamp = way.y > 0 ? smoothstep(0.75 + soft, 0.75 - soft, above.x) * smoothstep(0.5 + soft, 0.5 - soft, above.y) : 0;
-    float side = smoothstep(0.16 + soft, 0.16 - soft, abs(way.x * 0.45 + way.z * 0.89 - 0.25)) * smoothstep(-0.1, 0.2, way.y) * smoothstep(0.9, 0.6, way.y) * step(way.x, 0);
+    float lamp = way.y > 0 ? (1 - smoothstep(0.75 - soft, 0.75 + soft, above.x)) * (1 - smoothstep(0.5 - soft, 0.5 + soft, above.y)) : 0;
+    float side = (1 - smoothstep(0.16 - soft, 0.16 + soft, abs(way.x * 0.45 + way.z * 0.89 - 0.25))) * smoothstep(-0.1, 0.2, way.y) * (1 - smoothstep(0.6, 0.9, way.y)) * step(way.x, 0);
     return result + (lamp * 3.2 * vec3(1, 0.97, 0.93) + side * 1.8 * vec3(0.85, 0.93, 1)) * (1 - 0.72 * roughness);
 }
 
@@ -75,7 +75,7 @@ void main()
     {
         // The floor has the color of what is behind it, so nobody sees where it ends.
         float away = length(position.xz);
-        float near = smoothstep(11.0, 2.0, away);
+        float near = 1 - smoothstep(2.0, 11.0, away);
         float shade = mix(1.0, mix(isDark ? 0.25 : 0.62, 1.0, lit(position, normal)), near);
         float open = mix(1.0, openness(position, normal, -1), near);
         vec3 color = frame.background.rgb * (1 + (isDark ? 1.6 : 0.0) * near * near) * shade * open;

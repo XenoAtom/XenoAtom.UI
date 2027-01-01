@@ -11,6 +11,7 @@ public abstract class SceneSurface
 {
     private readonly Queue<(long Frame, Action? Completed, IDisposable? Disposed)> _waiting = new();
     private long _lastFrame;
+    private bool _isReleased;
 
     /// <summary>Initializes a new instance of the <see cref="SceneSurface"/> class.</summary>
     /// <param name="drawing">The view.</param>
@@ -55,17 +56,44 @@ public abstract class SceneSurface
     /// <returns>The copy, or <see langword="null"/> when there is no image.</returns>
     protected internal virtual Bitmap? Capture() => null;
 
+    /// <summary>Tells the application of an error that does not stop the view, such as one while something is released.</summary>
+    /// <param name="exception">What was thrown.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="exception"/> is <see langword="null"/>.</exception>
+    protected void Report(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        Engine.Report(exception);
+    }
+
     /// <summary>Gives the next frame its number.</summary>
     protected void BeginFrame() => _lastFrame++;
 
+    /// <summary>Says that the GPU has not got the frame that is drawn now, because an exception has ended it. What waits for its image does not run.</summary>
+    protected void AbandonFrame()
+    {
+        for (var i = _waiting.Count; i > 0; i--)
+        {
+            var next = _waiting.Dequeue();
+            _waiting.Enqueue(next.Frame == _lastFrame ? next with { Completed = null } : next);
+        }
+    }
+
+    /// <summary>Gets whether the GPU could not draw a frame that it has finished. Then what waits for its image does not run.</summary>
+    /// <param name="frame">The number of the frame.</param>
+    /// <returns>Whether it could not. By default <see langword="false"/>.</returns>
+    protected virtual bool HasFailed(long frame) => false;
+
     /// <summary>Runs something on the window thread when the GPU has finished the frame that is drawn now.</summary>
-    /// <param name="action">What to run. It does not run when the device is lost.</param>
+    /// <param name="action">What to run. It does not run when the GPU has never drawn the frame: after an exception, or when the device is lost.</param>
     /// <exception cref="ArgumentNullException"><paramref name="action"/> is <see langword="null"/>.</exception>
     public void WhenCompleted(Action action)
     {
         ArgumentNullException.ThrowIfNull(action);
-        _waiting.Enqueue((_lastFrame, action, null));
-        Drawing.Wake();
+        if (!_isReleased)
+        {
+            _waiting.Enqueue((_lastFrame, action, null));
+            Drawing.Wake();
+        }
     }
 
     /// <summary>Disposes of something when the GPU has finished the frame that is drawn now, and in any case before the device goes.</summary>
@@ -74,6 +102,13 @@ public abstract class SceneSurface
     public void DisposeLater(IDisposable resource)
     {
         ArgumentNullException.ThrowIfNull(resource);
+        if (_isReleased)
+        {
+            // Nothing waits any more, and the GPU has finished.
+            resource.Dispose();
+            return;
+        }
+
         _waiting.Enqueue((_lastFrame, null, resource));
         Drawing.Wake();
     }
@@ -113,7 +148,7 @@ public abstract class SceneSurface
         {
             try
             {
-                return IsLost || IsCompleted(_lastFrame);
+                return IsLost || IsCompleted(_lastFrame) || IsLost;
             }
             catch (Exception exception) when (IsLoss(exception))
             {
@@ -137,8 +172,7 @@ public abstract class SceneSurface
             while (_waiting.TryPeek(out var next) && !IsLost && IsCompleted(next.Frame))
             {
                 _waiting.Dequeue();
-                next.Completed?.Invoke();
-                next.Disposed?.Dispose();
+                Run(next, isDrawn: true);
             }
         }
         catch (Exception exception) when (!IsLoss(exception))
@@ -156,39 +190,32 @@ public abstract class SceneSurface
 
     private void Finish()
     {
-        // From here on what the engine posts reaches nobody.
-        try
-        {
-            while (_waiting.TryDequeue(out var next))
-            {
-                if (!IsLost)
-                {
-                    next.Completed?.Invoke();
-                }
-
-                next.Disposed?.Dispose();
-            }
-        }
-        catch (Exception exception)
-        {
-            Engine.Report(exception);
-        }
-
-        // An exception in the middle must not keep the rest.
         while (_waiting.TryDequeue(out var next))
         {
             try
             {
-                next.Disposed?.Dispose();
+                Run(next, isDrawn: !IsLost);
             }
             catch (Exception exception)
             {
+                // It must not keep the rest.
                 Engine.Report(exception);
             }
         }
 
+        _isReleased = true;
         Engine.End();
         Drawing.OnReleased();
         ReleaseTargets();
+    }
+
+    private void Run((long Frame, Action? Completed, IDisposable? Disposed) next, bool isDrawn)
+    {
+        if (isDrawn && next.Completed is { } completed && !HasFailed(next.Frame))
+        {
+            completed();
+        }
+
+        next.Disposed?.Dispose();
     }
 }

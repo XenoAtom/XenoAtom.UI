@@ -163,7 +163,7 @@ public sealed class VulkanGraphics : IDisposable
                 _pipelineCache?.Save(_device);
             }
 
-            Scenes.Release();
+            Scenes.Release(isLost: false);
             Release();
         }
     }
@@ -181,7 +181,7 @@ public sealed class VulkanGraphics : IDisposable
             return false;
         }
 
-        Scenes.Release();
+        Scenes.Release(isLost: true);
         foreach (var presenter in _presenters)
         {
             try
