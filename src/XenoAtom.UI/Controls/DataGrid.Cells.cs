@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Text;
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI.Controls;
@@ -313,7 +314,8 @@ public sealed partial class DataGrid<T, TKey>
     {
         // An app can also sort its list by writing each item to another place. Then the corners are where no change has brought them.
         var hasLost = isReset || _hasLostRange || (_corners is { } corners && corners != (RangeStart, Bind.CurrentIndex.Peek()));
-        (_corners, _hasLostRange) = (null, false);
+        FieldHelper.Clear(ref _corners);
+        _hasLostRange = false;
         if (!SelectsCells)
         {
             return;
