@@ -44,8 +44,8 @@ internal static class PageView
 
         var summary = new TextBlock(page.Summary).Kind(TextKind.BodyLarge).Color(ThemeColor.InkSoft).MaxWidth(static () => ReadingWidth);
         var content = Stack(page.Banner is { } banner
-            ? new VStack(banner(shelf).HorizontalAlignment(HorizontalAlignment.Stretch), summary).Spacing(20).HorizontalAlignment(HorizontalAlignment.Stretch)
-            : new VStack(new TextBlock(page.Name).Kind(TextKind.Headline), summary).Spacing(6));
+            ? new VStack(banner(shelf).HorizontalAlignment(HorizontalAlignment.Stretch), new VStack(summary, CreateLinks(page)).Spacing(10)).Spacing(20).HorizontalAlignment(HorizontalAlignment.Stretch)
+            : new VStack(new TextBlock(page.Name).Kind(TextKind.Headline), summary, CreateLinks(page)).Spacing(6));
         if (page.Sample is not { } sample)
         {
             content.Add(main);
@@ -66,13 +66,28 @@ internal static class PageView
             }
         }
 
-        if (page.Doc is { } doc)
-        {
-            content.Add(new TextBlock($"More in {doc}").Kind(TextKind.Caption).Color(ThemeColor.InkFaint).IsSelectable(true));
-        }
-
         return new PagePlace(content);
     }
+
+    /// <summary>Creates the links to the website: the page of the control, and the one of the guide.</summary>
+    private static WrapStack CreateLinks(GalleryPage page)
+    {
+        var links = new WrapStack { Spacing = 20, LineSpacing = 4 };
+        if (page.IsControl)
+        {
+            links.Add(CreateLink(Icons.Globe, $"{page.Name} on the website", Website.GetControl(page.Name)));
+        }
+
+        if (page.Guide is { } guide)
+        {
+            links.Add(CreateLink(Icons.Book, $"Guide: {guide.Title}", guide));
+        }
+
+        return links;
+    }
+
+    private static HStack CreateLink(IconData icon, string text, WebPage page)
+        => new HStack(new Icon(icon).Color(ThemeColor.InkFaint), new Link(text, page.Address)) { Spacing = 6 };
 
     /// <summary>Puts sections below each other, and in a wide window beside each other.</summary>
     public static Columns Sections(params ReadOnlySpan<Visual> sections) => Fill(new Columns { ColumnWidth = 400, Spacing = Distance, LineSpacing = Distance }, sections);

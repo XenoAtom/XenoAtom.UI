@@ -67,7 +67,7 @@ internal static class CanvasPages
                 ("0", "Everything"),
             ],
             Sample = ("CanvasSample.cs", CanvasSample.Create),
-            Doc = "site/docs/canvas.md",
+            Guide = Guide.Canvas,
         },
     ];
 

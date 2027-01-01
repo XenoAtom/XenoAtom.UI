@@ -18,7 +18,7 @@ internal static class ChoosePages
 
     private const string Group = "Choose";
 
-    private const string Doc = "site/docs/buttons.md";
+    private static readonly WebPage s_guide = Guide.Buttons;
 
     public static GalleryPage[] All { get; } =
     [
@@ -39,7 +39,7 @@ internal static class ChoosePages
             ],
             Sample = ("CheckBoxSample.cs", CheckBoxSample.Create),
             Keys = [("Space", "Turns it on or off")],
-            Doc = Doc,
+            Guide = s_guide,
         },
         new("Switch", Group, Icons.Power, "A setting that is on or off. It takes effect at once, without another button to press.")
         {
@@ -57,7 +57,7 @@ internal static class ChoosePages
             ],
             Sample = ("SwitchSample.cs", SwitchSample.Create),
             Keys = [("Space", "Turns it on or off")],
-            Doc = Doc,
+            Guide = s_guide,
         },
         new("Toggle button", Group, Icons.Underline, "A button that stays pressed. It shows a state of the view, often in a tool bar.")
         {
@@ -75,7 +75,7 @@ internal static class ChoosePages
             ],
             Sample = ("ToggleSample.cs", ToggleSample.Create),
             Keys = [("Space", "Turns it on or off")],
-            Doc = Doc,
+            Guide = s_guide,
         },
         new("Radio group", Group, Icons.Target, "One choice out of two to five. All of them stay visible, each with room for a line of explanation.")
         {
@@ -86,7 +86,7 @@ internal static class ChoosePages
             },
             Sample = ("RadioSample.cs", RadioSample.Create),
             Keys = [("Arrows", "Choose the next one"), ("Tab", "Goes to the one that is chosen"), ("Space", "Chooses, when none is chosen yet")],
-            Doc = Doc,
+            Guide = s_guide,
         },
         new("Segmented control", Group, Icons.Columns, "One choice out of two to five words or icons, such as how a list is shown. It takes effect at once.")
         {
@@ -101,7 +101,7 @@ internal static class ChoosePages
             ],
             Sample = ("SegmentedSample.cs", SegmentedSample.Create),
             Keys = [("Arrows", "Choose the next one"), ("Home, End", "Choose the first and the last one")],
-            Doc = Doc,
+            Guide = s_guide,
         },
         new("Select", Group, Icons.UpDown, "One choice out of many. The list opens over the control, so the current choice stays where it is.")
         {
@@ -120,7 +120,7 @@ internal static class ChoosePages
             ],
             Sample = ("SelectSample.cs", SelectSample.Create),
             Keys = [("Enter, Space, Up, Down", "Open the list"), ("Arrows, Page Up, Page Down, Home, End", "Go to a row"), ("Letters", "Go to the next row that begins with them"), ("Enter, Space", "Choose"), ("Esc", "Closes the list")],
-            Doc = Doc,
+            Guide = s_guide,
         },
         new("Combo box", Group, Icons.Search, "One choice out of very many, found by typing part of it. It can also take any text and offer common ones.")
         {
@@ -142,7 +142,7 @@ internal static class ChoosePages
             ],
             Sample = ("ComboBoxSample.cs", ComboBoxSample.Create),
             Keys = [("Letters", "Open the list with what fits"), ("Up, Down", "Open the list, and go to a row"), ("Page Up, Page Down", "Go further"), ("Enter, Tab", "Take the row"), ("Esc", "Closes the list, and brings the value back")],
-            Doc = Doc,
+            Guide = s_guide,
         },
         new("Slider", Group, Icons.Faders, "A number set by position, for when people judge it by eye or ear and not by its digits.")
         {
@@ -167,7 +167,7 @@ internal static class ChoosePages
             ],
             Sample = ("SliderSample.cs", SliderSample.Create),
             Keys = [("Arrows", "One step"), ("Shift with an arrow", "A tenth of one, where there is no step"), ("Page Up, Page Down", "Ten steps"), ("Home, End", "To the ends"), ("Esc", "Goes back while the hand holds it"), ("Double click", "Goes to the usual value")],
-            Doc = Doc,
+            Guide = s_guide,
         },
         new("Dial", Group, Icons.Target, "A number set by turning a knob, up or to the right for more. It takes less room than a slider, so a panel can hold many.")
         {
@@ -203,7 +203,7 @@ internal static class ChoosePages
             ],
             Sample = ("DialSample.cs", DialSample.Create),
             Keys = [("Arrows", "One step"), ("Shift", "Ten times finer, with the arrows and with the hand"), ("Page Up, Page Down", "Ten steps"), ("Home, End", "To the ends"), ("Esc", "Goes back while the hand holds it"), ("Double click", "Goes to the usual value")],
-            Doc = Doc,
+            Guide = s_guide,
         },
     ];
 }
