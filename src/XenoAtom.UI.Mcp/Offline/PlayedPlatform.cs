@@ -45,6 +45,9 @@ internal class PlayedPlatform(PlayedOptions options, PlayedClock clock) : IWindo
     // Where the mouse is on the desk with all windows.
     private PointF64 _mouse;
     private bool _isWoken;
+
+    // What WaitForWake waits for, while it does.
+    private TaskCompletionSource? _pulse;
     private bool _isWaiting;
     private bool _hasEnded;
     private int _created;
@@ -165,7 +168,7 @@ internal class PlayedPlatform(PlayedOptions options, PlayedClock clock) : IWindo
         lock (_lock)
         {
             _events.Enqueue((null, default, action));
-            Monitor.PulseAll(_lock);
+            Pulse();
         }
     }
 
@@ -186,7 +189,7 @@ internal class PlayedPlatform(PlayedOptions options, PlayedClock clock) : IWindo
         lock (_lock)
         {
             _events.Enqueue((window, input, null));
-            Monitor.PulseAll(_lock);
+            Pulse();
         }
     }
 
@@ -397,7 +400,7 @@ internal class PlayedPlatform(PlayedOptions options, PlayedClock clock) : IWindo
     {
         lock (_lock)
         {
-            Monitor.PulseAll(_lock);
+            Pulse();
         }
     }
 
@@ -419,21 +422,34 @@ internal class PlayedPlatform(PlayedOptions options, PlayedClock clock) : IWindo
         lock (_lock)
         {
             _isWoken = true;
-            Monitor.PulseAll(_lock);
+            Pulse();
         }
     }
 
     /// <summary>Waits until something is posted, also when that was before this call.</summary>
     public void WaitForWake(TimeSpan timeout)
     {
+        Task pulse;
         lock (_lock)
         {
-            if (!_isWoken)
+            if (_isWoken)
             {
-                // The longest time that it takes.
-                Monitor.Wait(_lock, (int)Math.Min(Math.Ceiling(timeout.TotalMilliseconds), int.MaxValue));
+                return;
             }
+
+            pulse = (_pulse ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
         }
+
+        // Tests that run in parallel can hold all threads of the pool, and wait here for work that needs one. For a thread that waits for a task, the pool begins another one at once.
+        pulse.Wait((int)Math.Min(Math.Ceiling(timeout.TotalMilliseconds), int.MaxValue));
+    }
+
+    // In the lock.
+    private void Pulse()
+    {
+        Monitor.PulseAll(_lock);
+        _pulse?.SetResult();
+        _pulse = null;
     }
 
     public virtual void Dispose()

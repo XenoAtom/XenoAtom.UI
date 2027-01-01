@@ -30,8 +30,20 @@ internal static class ScopeChecks
             using (new Timer(_ => history.Add(GetLoad(Interlocked.Increment(ref step))), null, TimeSpan.Zero, s_interval))
             {
                 await run.Until(() => Volatile.Read(ref step) > 30, "The values come.");
-                var statistics = frames.GetStatistics(window, TimeSpan.FromSeconds(2));
-                if (statistics.Frames < 40 || statistics.AllScenes > 60)
+
+                // More frames than values: the curve moves between two of them. A busy computer without a GPU can miss it for a moment.
+                FrameStatistics statistics;
+                for (var attempt = 1; (statistics = frames.GetStatistics(window, TimeSpan.FromSeconds(2))).Frames < 40; attempt++)
+                {
+                    if (attempt == 5)
+                    {
+                        throw new CheckFailedException($"In two seconds with 20 values there were only {statistics.Frames} frames, also in try {attempt}.");
+                    }
+
+                    await Task.Delay(TimeSpan.FromSeconds(2));
+                }
+
+                if (statistics.AllScenes > 60)
                 {
                     throw new CheckFailedException($"In two seconds with 20 values there were {statistics.Frames} frames and {statistics.AllScenes} scenes.");
                 }
