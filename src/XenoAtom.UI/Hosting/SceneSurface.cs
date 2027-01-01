@@ -97,13 +97,26 @@ public abstract class SceneSurface
     internal bool TryRelease()
     {
         Engine.CancelLoads();
-        if (!Engine.HasLoaded || !(IsLost || IsCompleted(_lastFrame)))
+        if (!Engine.HasLoaded || !HasFinished())
         {
             return false;
         }
 
         Finish();
         return true;
+
+        bool HasFinished()
+        {
+            try
+            {
+                return IsLost || IsCompleted(_lastFrame);
+            }
+            catch (Exception exception) when (IsLoss(exception))
+            {
+                // It finishes nothing any more.
+                return true;
+            }
+        }
     }
 
     /// <summary>Runs what has waited for a frame or for another thread.</summary>

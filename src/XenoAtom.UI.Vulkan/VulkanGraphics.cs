@@ -21,6 +21,7 @@ public sealed class VulkanGraphics : IDisposable
     private readonly bool _ownsDevice;
     private readonly PipelineCache? _pipelineCache;
     private readonly List<VulkanPresenter> _presenters = [];
+    private readonly List<VulkanSceneSurface> _scenes = [];
     private GraphicsManager? _manager;
     private GraphicsDevice? _device;
     private VulkanRenderer? _renderer;
@@ -149,7 +150,7 @@ public sealed class VulkanGraphics : IDisposable
         _pipelineCache?.Save(device);
     }
 
-    /// <summary>Frees the memory on the GPU. Dispose each <see cref="VulkanPresenter"/> before.</summary>
+    /// <summary>Releases the engines that draw with this device, and frees the memory on the GPU. Dispose each <see cref="VulkanPresenter"/> before.</summary>
     public void Dispose()
     {
         if (!_isDisposed)
@@ -160,6 +161,7 @@ public sealed class VulkanGraphics : IDisposable
                 _pipelineCache?.Save(_device);
             }
 
+            ReleaseScenes();
             Release();
         }
     }
@@ -167,6 +169,19 @@ public sealed class VulkanGraphics : IDisposable
     internal void Add(VulkanPresenter presenter) => _presenters.Add(presenter);
 
     internal void Remove(VulkanPresenter presenter) => _presenters.Remove(presenter);
+
+    internal void Add(VulkanSceneSurface scene) => _scenes.Add(scene);
+
+    internal void Remove(VulkanSceneSurface scene) => _scenes.Remove(scene);
+
+    // The engines free what they have while there is a device.
+    private void ReleaseScenes()
+    {
+        for (var i = _scenes.Count - 1; i >= 0; i--)
+        {
+            _scenes[i].Release();
+        }
+    }
 
     /// <summary>The device is lost. The next use makes another one.</summary>
     /// <returns>Whether this is possible: the device is ours.</returns>
@@ -177,6 +192,7 @@ public sealed class VulkanGraphics : IDisposable
             return false;
         }
 
+        ReleaseScenes();
         foreach (var presenter in _presenters)
         {
             try
