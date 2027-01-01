@@ -437,6 +437,11 @@ public partial class CellGrid : Control, ICellTexts
         }
 
         _surface.Update(parts, Frozen, isOther);
+        if (ShownPins is { } pins)
+        {
+            _surface.UpdatePins(pins);
+        }
+
         _host?.Update();
     }
 

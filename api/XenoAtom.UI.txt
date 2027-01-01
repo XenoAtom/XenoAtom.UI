@@ -1549,6 +1549,7 @@ class CellGrid : Control
   [Bindable] CellHistory? History { get; set; }
   bool IsEditing { get; }
   BindableList<CellMark> Marks { get; }
+  BindableList<CellPin> Pins { get; }
   [Bindable] CellSource? RowTitles { get; set; }
   ScrollViewer ScrollPart { get; }
   CellSelection Selection { get; }
@@ -1615,6 +1616,12 @@ sealed class CellMerges : IEnumerable<CellRange>
   bool Touches(CellRange range)
 
 readonly record struct CellPanes(int Rows = 0, int Columns = 0, int RowsAtEnd = 0, int ColumnsAtEnd = 0)
+
+sealed class CellPin
+  CellPin(CellSource source, CellRange range, Visual visual)
+  CellRange Range { get; set; }
+  CellSource Source { get; }
+  Visual Visual { get; }
 
 readonly record struct CellPosition(int Row, int Column)
 

@@ -19,6 +19,10 @@ internal sealed partial class CellSurface : Visual
 
     private readonly CellPane?[] _panes = new CellPane?[16];
 
+    // What lies on the cells, above all parts and below the editor.
+    private List<CellPinHost>? _pins;
+    private int _paneCount;
+
     // What one of the four kinds of parts shows, and how far its changes are known.
     private readonly (CellSource? Source, long Changes, bool HadMerges)[] _sources = new (CellSource?, long, bool)[4];
     private UpdateRun? _run;
@@ -65,6 +69,55 @@ internal sealed partial class CellSurface : Visual
         var host = new CellEditHost(this);
         AddChild(host);
         return host;
+    }
+
+    /// <summary>Shows the pins that are near the view.</summary>
+    public void UpdatePins(BindableList<CellPin> pins)
+    {
+        var (shown, source) = (_pins ??= [], Grid.Source);
+        for (var i = shown.Count - 1; i >= 0; i--)
+        {
+            // One with the keyboard or the pointer stays while somebody looks at something else.
+            var (host, pin) = (shown[i], shown[i].Pin);
+            if (!pins.Contains(pin) || !ReferenceEquals(pin.Source, source) || !(CellPinHost.IsNear(this, pin) || host.IsInUse))
+            {
+                shown.RemoveAt(i);
+                RemoveChild(host);
+                host.Release();
+            }
+        }
+
+        var at = 0;
+        foreach (var pin in pins)
+        {
+            if (at < shown.Count && ReferenceEquals(shown[at].Pin, pin))
+            {
+                at++;
+            }
+            else if (ReferenceEquals(pin.Source, source) && CellPinHost.IsNear(this, pin))
+            {
+                // With another order in the list, the same pin can be further behind.
+                for (var i = at + 1; i < shown.Count; i++)
+                {
+                    if (shown[i] is var moved && ReferenceEquals(moved.Pin, pin))
+                    {
+                        shown.RemoveAt(i);
+                        RemoveChild(moved);
+                        moved.Release();
+                        break;
+                    }
+                }
+
+                var host = new CellPinHost(this, pin);
+                InsertChild(_paneCount + at, host);
+                shown.Insert(at++, host);
+            }
+        }
+
+        foreach (var host in shown)
+        {
+            host.Update();
+        }
     }
 
     /// <summary>Finds what stands for the active cell.</summary>
@@ -185,12 +238,12 @@ internal sealed partial class CellSurface : Visual
             }
         }
 
-        if (Children is [.., CellEditHost host])
+        foreach (var child in Children[_paneCount..])
         {
-            var place = host.Part is var (rows, columns)
+            var place = child is CellHost { Part: var (rows, columns) }
                 ? RectF64.FromSize(Columns.Parts[(int)columns].Place, Rows.Parts[(int)rows].Place, Columns.Parts[(int)columns].Length, Rows.Parts[(int)rows].Length)
                 : context.Bounds;
-            context.Arrange(host, place, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+            context.Arrange(child, place, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         }
     }
 
@@ -252,7 +305,7 @@ internal sealed partial class CellSurface : Visual
                     }
 
                     pane = new CellPane(this, rows, columns);
-                    InsertChild(Children is [.., CellEditHost] ? Children.Length - 1 : Children.Length, pane);
+                    InsertChild(_paneCount++, pane);
                     hasOtherBlocks = true;
                 }
 

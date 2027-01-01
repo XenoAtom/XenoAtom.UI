@@ -14,6 +14,7 @@ public partial class CellGrid
     private const double HandleReach = 6;
 
     private BindableList<CellMark>? _marks;
+    private BindableList<CellPin>? _pins;
     private CellPosition _taken;
 
     /// <summary>Gets colored frames above the cells, such as those that a formula names.</summary>
@@ -36,6 +37,27 @@ public partial class CellGrid
         }
     }
 
+    /// <summary>Gets the visuals that lie on the cells, such as a chart. The last one is above the others.</summary>
+    /// <example>
+    /// <code>
+    /// var rain = new LineChart { Name = "Rain" };
+    /// grid.Pins.Add(new CellPin(grid.Source, new CellRange(2, 5, 12, 6), rain));
+    /// </code>
+    /// </example>
+    public BindableList<CellPin> Pins
+    {
+        get
+        {
+            if (_pins is null)
+            {
+                _pins = [];
+                HasPins = true;
+            }
+
+            return _pins;
+        }
+    }
+
     /// <summary>Gets what was cut.</summary>
     [Bindable]
     internal partial CellMark? CutMark { get; private set; }
@@ -46,6 +68,12 @@ public partial class CellGrid
 
     [Bindable]
     private partial bool HasMarks { get; set; }
+
+    [Bindable]
+    private partial bool HasPins { get; set; }
+
+    /// <summary>Gets the pins for a loop, or <see langword="null"/>.</summary>
+    private BindableList<CellPin>? ShownPins => HasPins ? _pins : null;
 
     /// <summary>Gets the marks for a loop, or <see langword="null"/>.</summary>
     internal BindableList<CellMark>? ShownMarks => HasMarks ? _marks : null;
