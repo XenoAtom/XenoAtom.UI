@@ -201,7 +201,8 @@ public abstract partial class DocumentEditor
                 old.TryTakeBack(out _);
             }
 
-            (_shownDocument, _version, _around, _caretsAhead) = (document, document.Version, (-1, 0, ""), null);
+            (_shownDocument, _version, _around) = (document, document.Version, (-1, 0, ""));
+            FieldHelper.Clear(ref _caretsAhead);
             _wasLoading = document.IsLoading;
             var wasComposing = ForgetComposition();
             DropPastes();
@@ -303,7 +304,7 @@ public abstract partial class DocumentEditor
             return;
         }
 
-        _caretsAhead = null;
+        FieldHelper.Clear(ref _caretsAhead);
 
         // What was read of a file since then comes at the end, and nobody has written it. So a caret at the end, such as in the empty text at the start, stays.
         var isRead = _wasLoading;
@@ -960,7 +961,8 @@ public abstract partial class DocumentEditor
     private bool ForgetComposition()
     {
         var wasComposing = HasComposition;
-        (_composition, _clearedVersion) = (default, -1);
+        FieldHelper.Clear(ref _composition);
+        _clearedVersion = -1;
         return wasComposing;
     }
 

@@ -2,6 +2,8 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 
@@ -42,7 +44,7 @@ public partial class Window
     }
 
     /// <summary>Gets where the mouse is, or <see langword="null"/> when it is not over the window.</summary>
-    internal PointF64? PointerPosition { get; private set; }
+    internal PointF64? PointerPosition { get; [MethodImpl(MethodImplOptions.NoInlining)] private set; } // Not inlined: see FieldHelper
 
     /// <summary>Gets whether the mouse is still where it was at the event before. An event says so when something else has come below it.</summary>
     internal bool IsPointerResting { get; private set; }
@@ -275,7 +277,7 @@ public partial class Window
         switch (input.Kind)
         {
             case InputEventKind.PointerPressed:
-                _firstKey = null;
+                FieldHelper.Clear(ref _firstKey);
                 return Press(found, target, input);
             case InputEventKind.PointerReleased when _press.IsOf(input) && _press.Button == input.Button:
                 return Release(target, input);
@@ -496,7 +498,8 @@ public partial class Window
         var (press, captured) = (_press, _captured);
 
         // The handler can open something that takes the pointer again.
-        (_press, _captured) = (default, null);
+        FieldHelper.Clear(ref _press);
+        _captured = null;
         try
         {
             Send(input.Kind, ref e, captured);
@@ -700,7 +703,8 @@ public partial class Window
     private void CancelPress()
     {
         var captured = _captured;
-        (_press, _captured) = (default, null);
+        FieldHelper.Clear(ref _press);
+        _captured = null;
         _holding?.Stop();
         captured?.OnPointerCanceled();
         EndAfterPress();

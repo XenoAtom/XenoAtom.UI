@@ -5,6 +5,7 @@
 using DefaultValueAttribute = System.ComponentModel.DefaultValueAttribute;
 using System.Globalization;
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Rendering;
@@ -180,7 +181,8 @@ public partial class CellGrid : Control, ICellTexts
     public void ScrollTo(CellRange range, Motion motion)
     {
         VerifyAccess();
-        (_target, _start) = ((range, motion), null);
+        _target = (range, motion);
+        FieldHelper.Clear(ref _start);
         _surface.Invalidate();
     }
 
@@ -230,7 +232,8 @@ public partial class CellGrid : Control, ICellTexts
         ArgumentNullException.ThrowIfNull(view);
         VerifyAccess();
         Selection.Restore(view.Ranges, view.Active);
-        (_target, _start) = (null, (view.First, view.Hidden));
+        FieldHelper.Clear(ref _target);
+        _start = (view.First, view.Hidden);
         _surface.Invalidate();
     }
 
@@ -371,7 +374,8 @@ public partial class CellGrid : Control, ICellTexts
         if (old is CellGrid grid)
         {
             // This one has got the keyboard before, and wanted to go to its first cell then.
-            (_target, _start) = (null, null);
+            FieldHelper.Clear(ref _target);
+            FieldHelper.Clear(ref _start);
             Selection.CopyFrom(grid.Selection);
             GoOnWith(grid);
         }
@@ -457,7 +461,7 @@ public partial class CellGrid : Control, ICellTexts
 
         if (_start is var (first, hidden))
         {
-            _start = null;
+            FieldHelper.Clear(ref _start);
             var place = new PointF64(GetPlace(surface.Columns, first.Column) + hidden.X, GetPlace(surface.Rows, first.Row) + hidden.Y);
             ScrollPart.ScrollTo(place, Motion.None);
             return place;
@@ -468,7 +472,7 @@ public partial class CellGrid : Control, ICellTexts
             return offset;
         }
 
-        _target = null;
+        FieldHelper.Clear(ref _target);
         var next = new PointF64(GetOffset(surface.Columns, range.Column, range.ColumnEnd, offset.X), GetOffset(surface.Rows, range.Row, range.RowEnd, offset.Y));
         if (next != offset)
         {

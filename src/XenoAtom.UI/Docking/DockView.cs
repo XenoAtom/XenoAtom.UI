@@ -5,6 +5,7 @@
 using System.Runtime.InteropServices;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Phases;
 using XenoAtom.UI.Rendering;
@@ -574,7 +575,7 @@ public sealed partial class DockView : Visual, IDockRoom
             {
                 if (IsHere(next))
                 {
-                    _focusNext = null;
+                    FieldHelper.Clear(ref _focusNext);
                     BringToFront(ground);
                     ground.Focus(_rows[layout.GroupOf(next)!.Id]);
                 }
@@ -583,7 +584,8 @@ public sealed partial class DockView : Visual, IDockRoom
             }
 
             // It was closed or folded meanwhile, or it was dragged out of a strip and has gone back.
-            (_focusNext, _focusesBack) = (null, true);
+            FieldHelper.Clear(ref _focusNext);
+            _focusesBack = true;
         }
 
         if (!_focusesBack)

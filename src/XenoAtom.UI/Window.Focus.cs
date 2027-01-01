@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI;
@@ -86,7 +87,8 @@ public partial class Window
     /// <summary>Takes the keyboard from the control that has it. The keys go to a window, and Tab begins at its first control.</summary>
     internal void FocusNothingIn(Visual root)
     {
-        (_focusPlace, _lostFocus) = (null, null);
+        FieldHelper.Clear(ref _focusPlace);
+        _lostFocus = null;
         SetFocus(null);
         if (_focused is null)
         {
@@ -108,7 +110,8 @@ public partial class Window
                 return false;
             }
 
-            (_focusPlace, _lostFocus) = (null, null);
+            FieldHelper.Clear(ref _focusPlace);
+            _lostFocus = null;
             visual.MarkUsed();
         }
 
@@ -119,7 +122,7 @@ public partial class Window
 
         var old = _focused;
         _focused = visual;
-        _firstKey = null;
+        FieldHelper.Clear(ref _firstKey);
         if (visual is not null)
         {
             foreach (var layer in _layers)

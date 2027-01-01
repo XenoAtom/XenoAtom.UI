@@ -5,6 +5,7 @@
 using System.Diagnostics.CodeAnalysis;
 using XenoAtom.Drawing.Text;
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Rendering;
 
@@ -678,7 +679,8 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
         // Whatever the keyboard or the app does now, this has ended.
         using var untracked = Run.Untracked();
         var isValid = editor.Error is null;
-        (_edit, IsRenaming) = (null, false);
+        FieldHelper.Clear(ref _edit);
+        IsRenaming = false;
         if (takesKeyboard)
         {
             Focus();

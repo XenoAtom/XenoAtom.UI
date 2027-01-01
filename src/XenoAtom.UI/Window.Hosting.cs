@@ -4,6 +4,7 @@
 
 using System.Runtime.ExceptionServices;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Rendering;
 
@@ -582,7 +583,7 @@ public partial class Window
             _askedAt = size;
             if (_sizeRounds <= MaxSizeRounds)
             {
-                _refusedSize = default;
+                FieldHelper.Clear(ref _refusedSize);
                 AskForSize(View!, _contentSize);
             }
             else
@@ -607,7 +608,8 @@ public partial class Window
     {
         if (_refusedSize == _contentSize && View is { } view)
         {
-            (_hasAskedAgain, _refusedSize) = (true, default);
+            _hasAskedAgain = true;
+            FieldHelper.Clear(ref _refusedSize);
             AskForSize(view, _contentSize);
         }
     }
@@ -681,7 +683,10 @@ public partial class Window
     private void LeaveHosting()
     {
         _isHidden = false;
-        (_contentSize, _askedAt, _refusedSize, _sizeRounds, _hasAskedAgain) = (default, default, default, 0, false);
+        FieldHelper.Clear(ref _contentSize);
+        FieldHelper.Clear(ref _askedAt);
+        FieldHelper.Clear(ref _refusedSize);
+        (_sizeRounds, _hasAskedAgain) = (0, false);
         _sizeTimer?.Stop();
         SystemDialog?.Cancel();
         SystemDialog = null;
