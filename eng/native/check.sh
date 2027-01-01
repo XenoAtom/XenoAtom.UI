@@ -223,7 +223,7 @@ unused_by_counter=(
   TreeView
   TreeSource
   TreeRow
-  TreeFailureRow
+  TreeWaitingRow
   LazyItems
   TreeShape
   Breadcrumb
@@ -349,6 +349,9 @@ unused_by_counter=(
   BitmapSceneSurface
   VulkanSceneSurface
   MetalSceneSurface
+  GpuFeed
+  VulkanFeedSurface
+  MetalFeedSurface
   MaskedInput
   InputMask
   DocumentFlow

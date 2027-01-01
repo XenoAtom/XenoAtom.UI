@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using Gallery.Pages;
+using Gallery.Samples;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Input;
@@ -36,6 +37,8 @@ internal static class ControlCards
         var file = new Button("File");
         return new HStack(new Button(save), file.Click(() => menu.Open(file))) { Spacing = 8 };
     }
+
+    public static Visual Work() => Only(TreeWorkSample.Create, 0)();
 
     public static Visual Tools() => new Plate(new ToolBar(
         [Tool("Write", IconList.Edit), Tool("Undo", IconList.Undo), Tool("Copy", IconList.Copy)],

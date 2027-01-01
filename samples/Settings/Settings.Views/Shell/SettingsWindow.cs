@@ -23,10 +23,13 @@ public static class SettingsWindow
         ["practice.backup"] = Icons.Archive,
     };
 
+    /// <summary>Gets the names of the pages, such as <c>practice.network</c>.</summary>
+    public static string[] Pages => [.. s_icons.Keys];
+
     /// <summary>Creates the window. It reads the settings by itself.</summary>
     /// <param name="source">Where the settings come from.</param>
     /// <param name="look">How the window looks until the group <c>look</c> is read.</param>
-    /// <param name="firstGroup">The page that is shown first, or <see langword="null"/>.</param>
+    /// <param name="firstGroup">The page of <see cref="Pages"/> that is shown first, or <see langword="null"/>.</param>
     /// <returns>The window.</returns>
     public static Window Create(ISettingsSource source, SettingsLook look, string? firstGroup) => Create(source, look, firstGroup, out _);
 

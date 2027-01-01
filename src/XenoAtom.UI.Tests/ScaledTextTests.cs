@@ -140,7 +140,7 @@ public sealed partial class ScaledTextTests
             Add($"'{text.Text}' at {text.Ink} is cut.");
         }
 
-        foreach (var text in texts.Where(text => text.IsClipped && !text.IsCut && right.TrueForAll(look => CountClipped(look.Texts, text) < CountClipped(texts, text))))
+        foreach (var text in texts.Where(text => text is { IsClipped: true, IsAtEdge: false, IsCut: false } && right.TrueForAll(look => CountClipped(look.Texts, text) < CountClipped(texts, text))))
         {
             Add($"'{text.Text}' at {text.Ink} has no room for all its letters.");
         }
@@ -175,7 +175,8 @@ public sealed partial class ScaledTextTests
             Add($"{visual} is not in the one around it: {place}.");
         }
 
-        static int CountClipped(List<DrawnText> texts, DrawnText like) => texts.Count(text => text.IsClipped && text.Text == like.Text);
+        // Whether a row at the end of a sheet is seen at all depends on a pixel, so those that are cut there too do not count.
+        static int CountClipped(List<DrawnText> texts, DrawnText like) => texts.Count(text => text is { IsClipped: true, IsAtEdge: false } && text.Text == like.Text);
 
         void Add(string text) => faults.Add(string.Create(CultureInfo.InvariantCulture, $"{scale}, {state}: {text}"));
     }

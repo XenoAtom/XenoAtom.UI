@@ -113,6 +113,28 @@ public sealed class ExploreControlsTests
             Rename = new TreeRename<Twig>(static twig => twig.Key % 4 == 1 ? null : $"Twig {twig.Key}", (_, name) => log.Text = name) { Validate = static (_, name) => name.Length > 9 ? "Too long" : null },
         }.SelectionMode(() => (SelectionMode)(count.Value % 3)).OnActivated(_ => count.Value++);
         tree.Bind.ItemFilter.BindTo(new Computed<Func<Twig, bool>?>(() => count.Value % 4 == 3 ? static twig => twig.Key % 5 != 2 : null));
+
+        // The same items with columns, where a filter keeps the parents in some of the states.
+        var twigGrid = new DataGrid<Twig, int>(twigs, static twig => twig.Key, static twig => twig.Children)
+        {
+            Name = "Twig grid",
+            Width = 300,
+            Height = 140,
+            Columns =
+            {
+                new TextColumn<Twig>("Name", static twig => $"Twig {twig.Key}") { Icon = static twig => twig.Key % 3 == 0 ? null : Icons.Folder, Width = Track.Share(1), Write = (_, text) => log.Text = text },
+                new NumberColumn<Twig, int>("Size", twig => (twig.Key * 7 % 10) + count.Value),
+                new CheckColumn<Twig>("Open", static twig => twig.Key % 2 == 0),
+            },
+        }.ShowsFilters(() => count.Value % 2 == 0).FrozenColumns(() => count.Value % 2).FilterMode(() => (TreeFilterMode)(count.Value / 2 % 2));
+        twigGrid.SelectionMode(() => (SelectionMode)(count.Value % 3)).OnActivated(_ => count.Value++);
+        twigGrid.Bind.ItemFilter.BindTo(new Computed<Func<Twig, bool>?>(() => count.Value % 4 == 1 ? static twig => twig.Key % 4 == 2 : null));
+        twigGrid.Bind.TreeColumn.BindTo(new Computed<DataGridColumn?>(() => count.Value % 5 == 3 ? twigGrid.Columns[count.Value % 3] : null));
+        var sheet = new CellGridTests.Sheet(60, 30);
+        sheet.Merge(new CellRange(2, 1, 2, 2));
+        sheet.Set(4, 0, "A text that goes over others", new CellTextStyle { Long = LongText.OverEmpty });
+        var cellGrid = new CellGrid(sheet) { Name = "Sheet", Width = 260, Height = 150 }.ShowsLines(() => count.Value % 2 == 0).ShowsRowTitles(() => count.Value % 5 != 4)
+            .Frozen(() => new CellPanes(count.Value % 3, count.Value / 2 % 2, count.Value / 3 % 2, count.Value / 4 % 2));
         var folder = new State<string?>("one/two/three/four");
         var breadcrumb = new Breadcrumb<string>(folder, static path => path.LastIndexOf('/') is > 0 and var end ? path[..end] : null, static path => path[(path.LastIndexOf('/') + 1)..])
         {
@@ -277,6 +299,7 @@ public sealed class ExploreControlsTests
 
                 // Only one in memory: another thread decides when a file is there, and the same actions could not be played again.
                 new Image(new Bitmap(new Size32(4, 2), BitmapFormat.Rgba8Srgb, BitmapAlpha.Opaque, new byte[32])) { Name = "Image", Height = 20 }.Fit(() => (ImageFit)(count.Value % 3)).Width(() => 20 + (count.Value % 5)),
+                new If(() => count.Value % 4 != 2, () => new SceneView<int>(() => count.Value, new PlayedScene()) { Name = "Scene", Height = 40 }.OnKeyDown(static (_, ref _) => { }).IsRunning(isOn).ResolutionScale(() => isOpen.Value ? .5 : 1).Width(() => 20 + (count.Value * 37 % 160))).Transition(Transition.Fade, Motion.Eighth),
                 new HStack(new Link("Page", new Uri("https://example.com")), new Link("File", new Uri("file:///nothing")), new Link().Text(() => $"Link {count.Value}").Click(() => count.Value++)) { Spacing = 6 },
                 new Splitter(new Plate("Left") { MinWidth = 60 }, new Plate(new Button("Right").Click(() => count.Value++)) { MinWidth = 60 }) { Height = 70 }.IsVertical(() => count.Value % 7 == 6),
                 new TitleBar { Icon = new Icon(Icons.Star), Content = new Button("On the title").Click(() => count.Value++) }.Subtitle(() => count.Value % 2 == 0 ? null : $"Number {count.Value}"),
@@ -309,8 +332,9 @@ public sealed class ExploreControlsTests
                     }
                 }), new Button("Off") { IsEnabled = false }) { Spacing = 6 },
                 new HStack(
-                    new ListView<int, int>(rows, static row => row, row => new HStack(new Button(new TextBlock(() => $"Row {row.Value}")).Click(() => count.Value++), new TextBox { Name = "Of a row", Width = 50 }))
+                    new ListView<int, int>(rows, static row => row)
                     {
+                        ItemContent = (row, _) => new HStack(new Button(new TextBlock(() => $"Row {row.Value}")).Click(() => count.Value++), new TextBox { Name = "Of a row", Width = 50 }),
                         Name = "Rows",
                         ItemText = static row => $"Row {row}",
                         Width = 180,
@@ -318,18 +342,19 @@ public sealed class ExploreControlsTests
                         EmptyContent = () => new Button("The first row").Click(() => rows.Add(next++)),
                         RowMotion = isAnimated ? Motion.Eighth : Motion.None,
                     }.SelectionMode(() => (SelectionMode)(count.Value % 3)).OnActivated(_ => count.Value++),
-                    new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 1000)), static row => row, static row => new TextBlock(() => $"{row.Value}")) { Name = "Numbers", RowHeight = 24, ItemGroup = static row => $"{row / 7:000}", Width = 80, Height = 100, SelectionMode = SelectionMode.Several },
-                    new ListView<int, int>(pages, static row => row, static row => new TextBlock(() => $"{row.Value}")) { Name = "Pages", ItemText = static row => $"{row}", Width = 80, Height = 100, EmptyContent = static () => new TextBlock("None") }.SelectionMode(() => (SelectionMode)((count.Value + 1) % 3))),
+                    new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 1000)), static row => row) { ItemContent = static (row, _) => new TextBlock(() => $"{row.Value}"), Name = "Numbers", RowHeight = 24, ItemGroup = static row => $"{row / 7:000}", Width = 80, Height = 100, SelectionMode = SelectionMode.Several },
+                    new ListView<int, int>(pages, static row => row) { ItemContent = static (row, _) => new TextBlock(() => $"{row.Value}"), Name = "Pages", ItemText = static row => $"{row}", Width = 80, Height = 100, EmptyContent = static () => new TextBlock("None") }.SelectionMode(() => (SelectionMode)((count.Value + 1) % 3))),
                 new HStack(
-                    new TileView<int, int>(rows, static row => row, row => new Button(new TextBlock(() => $"Tile {row.Value}")).Click(() => count.Value++))
+                    new TileView<int, int>(rows, static row => row)
                     {
+                        ItemContent = (row, _) => new Button(new TextBlock(() => $"Tile {row.Value}")).Click(() => count.Value++),
                         Name = "Tiles",
                         ItemText = static row => $"Tile {row}",
                         TileWidth = 60,
                         Width = 180,
                         Height = 100,
                     }.CanMoveItems().GroupBy(() => isOn.Value ? static row => $"{row % 3}" : null).ShapeBy(() => isOpen.Value ? static row => .5 + (row % 4) : null).SelectionMode(() => (SelectionMode)(count.Value % 3)).OnActivated(_ => count.Value++),
-                    new TileView<int, int>(pages, static row => row, static row => new TextBlock(() => $"{row.Value}")) { Name = "Tiles of pages", TileWidth = 30, ItemText = static row => $"{row}", Width = 110, Height = 100 }),
+                    new TileView<int, int>(pages, static row => row) { ItemContent = static (row, _) => new TextBlock(() => $"{row.Value}"), Name = "Tiles of pages", TileWidth = 30, ItemText = static row => $"{row}", Width = 110, Height = 100 }),
                 new DataGrid<int, int>(rows, static row => row)
                 {
                     Name = "Grid",
@@ -346,6 +371,10 @@ public sealed class ExploreControlsTests
                 }.ShowsFilters(() => count.Value % 2 == 1).FrozenColumns(() => count.Value % 3).SelectionMode(() => (SelectionMode)(count.Value % 3)),
                 new WrapStack(
                     tree,
+                    twigGrid,
+                    cellGrid,
+                    new Button("Insert a row").Click(() => sheet.Rows.Insert(count.Value % sheet.Rows.Count, 1)),
+                    new Button("Write").Click(() => sheet.Set(count.Value % 9, 1, $"Count {count.Value}")),
                     new Button("Graft").Click(() => (twigs[0].Children is { IsLoaded: true } inner ? inner.Items : twigs).Insert(0, new Twig(1000 + next++, count))),
                     new Button("Prune").IsEnabled(() => twigs.Count > 1).Click(() => twigs.RemoveAt(count.Value % twigs.Count)),
                     new Button("Read again").Click(() => _ = twigs[0].Children?.ReloadAsync())) { Spacing = 6 },
@@ -382,6 +411,20 @@ public sealed class ExploreControlsTests
         window.Commands.Add(toggle);
         Application.Current.Motions = Moving.GetSettings(isAnimated);
         return window;
+    }
+
+    /// <summary>An engine that sometimes cannot draw.</summary>
+    private sealed class PlayedScene : BitmapSceneEngine<int>
+    {
+        protected override void Render(BitmapSceneFrame frame)
+        {
+            using var pixels = frame.Bitmap.LockWrite();
+            pixels.GetRow(0).Fill((byte)(State * 40));
+            if (State % 5 == 3)
+            {
+                throw new InvalidOperationException("Not this number");
+            }
+        }
     }
 
     /// <summary>A node of a canvas with a text that changes.</summary>

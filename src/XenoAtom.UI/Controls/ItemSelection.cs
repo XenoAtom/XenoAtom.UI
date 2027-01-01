@@ -18,7 +18,7 @@ namespace XenoAtom.UI.Controls;
 /// <example>
 /// <code>
 /// var selected = new ItemSelection&lt;string&gt;();
-/// new ListView&lt;Service, string&gt;(services, static s => s.Name, static s => new TextBlock(() => s.Value.Name)) { SelectionMode = SelectionMode.Several, Selection = selected };
+/// new ListView&lt;Service, string&gt;(services, static s => s.Name) { ItemText = static s => s.Name, SelectionMode = SelectionMode.Several, Selection = selected };
 /// new Button("Stop").IsEnabled(() => !selected.IsEmpty).Click(() => Stop(services.Where(s => selected.Contains(s.Name))));
 /// </code>
 /// </example>

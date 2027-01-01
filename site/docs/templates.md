@@ -4,7 +4,28 @@ title: Templates and samples
 
 # Templates and samples
 
-Start a project from a template, and read a sample to see how a real app does something.
+Try the controls in the gallery, start a project from a template, and read a sample to see how a real app does something.
+
+## Try the gallery
+
+```sh
+dnx XenoAtom.UI.Gallery
+```
+
+{{ include "gallery-before-release.md" }}
+
+![The Gallery: a list of controls on the left, the start page, and settings for the look on the right](../img/shots/gallery-light.webp)
+
+The gallery shows every control. Change its properties, try it with another theme or a larger text, and copy its code. One command is enough: you need the SDK of .NET 11, and no project.
+
+The terminal is free again when the window is open. Options go after `--`:
+
+```sh
+dnx XenoAtom.UI.Gallery -- button --theme aubade
+dnx XenoAtom.UI.Gallery -- --help
+```
+
+With `--agent`, [a coding agent](agents.md) on your computer can see and use the gallery too.
 
 ## Two templates
 
@@ -36,16 +57,14 @@ Both are ready to ship: `dotnet publish` creates a native program, screen reader
 The samples are in the [repository](https://github.com/XenoAtom/XenoAtom.UI/tree/main/samples). Clone it and run one:
 
 ```sh
-dotnet run --project samples/Gallery
+dotnet run --project samples/Counter
 ```
-
-![The Gallery: a list of controls on the left, the start page, and settings for the look on the right](../img/shots/gallery-light.webp)
 
 | Sample | What it shows |
 | :--- | :--- |
 | `Counter` | The smallest app |
 | `Packing` | A packing list, built [step by step](small-app.md) in this guide |
-| `Gallery` | Every control with its properties, and code to copy |
+| `Gallery` | The source of [the gallery](#try-the-gallery) |
 | `Looks`, `Motion` | Themes, skins, a custom renderer, animation |
 | `Windows` | Every kind of window |
 | `Settings` | Forms, search, errors, undo, two languages |

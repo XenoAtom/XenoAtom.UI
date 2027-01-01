@@ -20,7 +20,6 @@ State<Color> accent = new(default);
 ImageSource source = null!;
 Command open = null!, save = null!, showFailed = null!;
 void Save() { }
-Visual CreateRow<T>(State<T> item) => new TextBlock($"{item.Value}");
 
 sealed partial class Service
 {
@@ -41,6 +40,15 @@ readonly record struct Camera(double Turn, double Zoom);
 static class Cubes
 {
     public static Pomme.Metal.MTLRenderPipelineStateProtocol CreatePipeline(Pomme.Metal.MTLDeviceProtocol device, Pomme.Metal.MTLPixelFormat color, Pomme.Metal.MTLPixelFormat depth, int samples) => default;
+}
+
+// only for: src/XenoAtom.UI.Metal/MetalSceneFeed.cs
+readonly record struct Camera(double Turn, double Zoom);
+sealed class RenderThread
+{
+    public Pomme.Metal.MTLTextureProtocol CreateTexture(Size32 size) => default;
+    public void Draw(Camera camera, Pomme.Metal.MTLTextureProtocol texture, Action finished) { }
+    public void Stop() { }
 }
 
 // only for: src/XenoAtom.UI.Sdl/Desktop.cs
@@ -75,6 +83,15 @@ TestApplication app = null!;
 // only for: src/XenoAtom.UI.Vulkan/VulkanSceneEngine.cs
 readonly record struct Camera(double Turn, double Zoom);
 static class Cubes { public static XenoAtom.Graphics.Pipeline CreatePipeline(XenoAtom.Graphics.GraphicsDevice device, XenoAtom.Graphics.OutputDescription output) => null!; }
+
+// only for: src/XenoAtom.UI.Vulkan/VulkanSceneFeed.cs
+readonly record struct Camera(double Turn, double Zoom);
+sealed class RenderThread
+{
+    public XenoAtom.Graphics.TextureImportDescription Share(Size32 size) => default;
+    public void Draw(Camera camera, XenoAtom.UI.Vulkan.VulkanSceneImage image, Action finished) { }
+    public void Stop() { }
+}
 
 // only for: src/XenoAtom.UI/Application.cs
 NotesView notes = null!;
@@ -181,6 +198,12 @@ ChartData data = null!;
 State<View> view = new(default);
 enum View { Services, Log }
 
+// only for: src/XenoAtom.UI/Controls/CellGrid.cs
+CellGrid grid = new(CellSource.Create(40, 12, static cell => $"{cell.Row}, {cell.Column}"));
+
+// only for: src/XenoAtom.UI/Controls/CellSelection.cs
+CellGrid grid = new(CellSource.Create(40, 12, static cell => $"{cell.Row}, {cell.Column}"));
+
 // only for: src/XenoAtom.UI/Controls/ListView.cs
 State<string> search = new("");
 
@@ -200,7 +223,7 @@ sealed record Page(string Title, IconData Icon, string Group, State<int> Waiting
 
 // only for: src/XenoAtom.UI/Controls/PagedItems.cs
 Server server = null!;
-sealed record Person(int Id);
+sealed record Person(int Id, string Name);
 sealed class Server { public Task<Page<Person>> FindAsync(string term, int start, int count, CancellationToken cancellationToken) => null!; }
 
 // only for: src/XenoAtom.UI/Controls/Paragraph.cs
@@ -308,6 +331,20 @@ void TurnAll() { }
 
 // only for: src/XenoAtom.UI/Controls/ToolBar.cs
 Command undo = null!, redo = null!, cut = null!, copy = null!, paste = null!, find = null!;
+
+// only for: src/XenoAtom.UI/Controls/ItemAction.cs
+ListView<Job, string> tasks = null!;
+Task SendAsync(Job job) => Task.CompletedTask;
+sealed class Job { public bool IsStarred { get; set; } public bool IsReady { get; set; } }
+
+// only for: src/XenoAtom.UI/Controls/ItemMenu.cs
+ListView<string, string> files = null!;
+void Copy(string file) { }
+void Delete(IReadOnlyList<string> files) { }
+
+// only for: src/XenoAtom.UI/Controls/TreeItems.cs
+Disk disk = null!;
+sealed record Disk(BindableList<Folder> Folders);
 
 // only for: src/XenoAtom.UI/Controls/TreeView.cs
 Disk disk = null!;

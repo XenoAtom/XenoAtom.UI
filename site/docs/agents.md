@@ -29,6 +29,8 @@ Ask your agent something like this:
 
 > Start the app, add three items to the list, and check with a picture that it still looks right with a light theme and large text.
 
+No app yet? Start the [gallery](templates.md#try-the-gallery) with `dnx XenoAtom.UI.Gallery -- --agent`, and ask your agent to find a control in it.
+
 You can watch: the pointer of the agent moves through your window, with its name beside it.
 
 ![A window with a small colored pointer named Claude over a button](../img/shots/agents-light.webp)
@@ -39,6 +41,7 @@ You can watch: the pointer of the agent moves through your window, with its name
 | :--- | :--- |
 | `app_list`, `app_start`, `app_stop` | Finds, starts and stops apps |
 | `ui_tree`, `ui_find`, `ui_get` | Reads what is there, and where a value comes from |
+| `ui_cells` | Reads a table, also the rows and columns that are scrolled away |
 | `ui_screenshot` | Takes a picture, or marks what has changed since an earlier one |
 | `ui_act`, `ui_input` | Clicks, types and drags |
 | `ui_set`, `ui_look` | Tries another value, theme, text size or direction |

@@ -6,9 +6,12 @@ using XenoAtom.UI.Controls;
 
 namespace XenoAtom.UI.Rendering;
 
-/// <summary>Draws a row of a tree: an arrow that says whether the item is open, its icon and its content. Each level begins a little later.</summary>
+/// <summary>Draws a row of a tree: an arrow that says whether the item is open, its icon, its content, and what stands behind and below it. Each level begins a little later.</summary>
 public class TimbreTreeRow : ControlRenderer<TreeRow>
 {
+    // Above and below two lines.
+    private const double DetailEdge = 4;
+
     /// <summary>Gets the renderer.</summary>
     public static TimbreTreeRow Default { get; } = new();
 
@@ -16,33 +19,110 @@ public class TimbreTreeRow : ControlRenderer<TreeRow>
     public override SizeHints Measure(TreeRow control, MeasureContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
-        var padding = context.Round(GetPadding(control, context.Sizes, context.Constraints.MaxWidth));
-        return (context.Measure(control.Content!, context.Constraints.Deflate(padding), TextKind.Body).Inflate(padding) with { ShrinkY = 0 }).AtLeast(context.RoundUp(new SizeF64(0, context.Sizes.Row)));
+        var sizes = context.Sizes;
+        var padding = context.Round(GetPadding(control, sizes, context.Constraints.MaxWidth));
+        var inside = context.Constraints.Deflate(padding);
+        if (control.CheckPart is { } check)
+        {
+            _ = context.Measure(check, LayoutConstraints.Unbounded);
+        }
+
+        if (control.IconPart is { } icon)
+        {
+            _ = context.Measure(icon, new LayoutConstraints(sizes.Icon, double.PositiveInfinity));
+        }
+
+        // The height is the one without the actions, so that the row stays as it is when they come.
+        var (badge, end) = (Measure(control.BadgePart, context), Measure(control.EndPart, context));
+        var (name, forBadge, forEnd) = TreeShape.Share(inside.MaxWidth, double.PositiveInfinity, badge, end);
+        var beside = (forBadge > 0 ? forBadge + TreeShape.PartGap : 0) + (forEnd > 0 ? forEnd + TreeShape.EndGap : 0);
+        var hints = context.Measure(control.Content!, inside with { MaxWidth = name }, TextKind.Body).Inflate(new InsetsF64(0, 0, beside, 0));
+        if (control.DetailPart is { } detail && context.Measure(detail, inside) is { Natural.Height: > 0 } second)
+        {
+            hints = hints with
+            {
+                Natural = new SizeF64(Math.Max(hints.Natural.Width, second.Natural.Width), hints.Natural.Height + second.Natural.Height + (2 * context.Round(DetailEdge))),
+                Min = new SizeF64(hints.Min.Width, hints.Min.Height + second.Min.Height),
+            };
+        }
+
+        return (hints.Inflate(padding) with { ShrinkY = 0 }).AtLeast(context.RoundUp(new SizeF64(0, sizes.Row)));
     }
 
     /// <inheritdoc/>
     public override void Arrange(TreeRow control, ArrangeContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
-        var bounds = context.Bounds;
-        var start = TreeShape.GetStart(control.Level, control.DeepestLevel, bounds.Width, context.Sizes);
-        control.ArrowPlace = TreeShape.GetArrowTarget(start, bounds.Height, context.Sizes);
-        var place = bounds.Deflate(context.Round(GetPadding(control, context.Sizes, bounds.Width)));
+        var (bounds, sizes) = (context.Bounds, context.Sizes);
+        var start = TreeShape.GetStart(control.Level, control.DeepestLevel, bounds.Width, sizes);
+        control.ArrowPlace = TreeShape.GetArrowTarget(start, bounds.Height, sizes);
+        var place = bounds.Deflate(context.Round(GetPadding(control, sizes, bounds.Width)));
+
+        // While the actions are there, they have the place of the end.
+        var shown = control.ShowsActions ? control.ActionsPart : null;
+        var (content, last) = (control.Content!, shown ?? control.EndPart);
+        var natural = context.Measure(content, new LayoutConstraints(place.Width, double.PositiveInfinity));
+        var wanted = natural.Natural.Width;
+        var parts = TreeShape.Share(place.Width, wanted, Measure(control.BadgePart, context), Measure(control.EndPart, context));
+        var (name, badge, end) = shown is { } actions ? TreeShape.ShareWithActions(place.Width, parts, wanted, Measure(actions, context)) : parts;
+        natural = context.Measure(content, new LayoutConstraints(name, double.PositiveInfinity));
+
+        var second = control.DetailPart is { } detail ? context.Measure(detail, new LayoutConstraints(place.Width, double.PositiveInfinity)).Natural.Height : 0;
+        var above = context.Round(Math.Max(0, (bounds.Height - natural.Natural.Height - second) / 2));
+        var baseline = natural.Baseline ?? context.GetBaseline(natural.Natural.Height);
+        control.LineCenter = above + (natural.Baseline is null ? natural.Natural.Height / 2 : baseline - context.GetBaseline(0));
         if (control.Editor is { } editor)
         {
-            // Its text begins where the name has begun.
-            context.Arrange(editor, new RectF64(Math.Max(0, place.Left - 6), 1, bounds.Right - 2, bounds.Height - 1), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+            // Its text begins where the name has begun, and a second line stays below it.
+            var height = Math.Min(bounds.Height - 2, sizes.Row - 2);
+            context.Arrange(editor, RectF64.FromSize(Math.Max(0, place.Left - 6), context.Round(Math.Clamp(control.LineCenter - (height / 2), 1, bounds.Height - 1 - height)), Math.Max(0, bounds.Right - 2 - Math.Max(0, place.Left - 6)), height),
+                HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         }
-        else
+
+        context.Arrange(content, RectF64.FromSize(place.Left, above, name, natural.Natural.Height), HorizontalAlignment.Stretch, VerticalAlignment.Center);
+        if (control.DetailPart is { } below)
         {
-            context.Arrange(control.Content!, place, HorizontalAlignment.Stretch, VerticalAlignment.Center);
+            context.Arrange(below, second > 0 ? RectF64.FromSize(place.Left, above + natural.Natural.Height, place.Width, second) : default, HorizontalAlignment.Start, VerticalAlignment.Top);
+        }
+
+        if (control.CheckPart is { } check)
+        {
+            // The space behind the box belongs to it, so that it is easy to hit.
+            var half = Math.Min(control.LineCenter, bounds.Height - control.LineCenter);
+            context.Arrange(check, RectF64.FromSize(TreeShape.GetIconStart(start, sizes), control.LineCenter - half, TreeShape.GetCheckWidth(sizes), 2 * half), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        }
+
+        if (control.IconPart is { } icon)
+        {
+            var size = context.Measure(icon, new LayoutConstraints(sizes.Icon, double.PositiveInfinity)).Natural.Height;
+            ArrangeInLine(context, icon, GetIconStart(control, start, sizes), sizes.Icon, control.LineCenter - (size / 2), size);
+        }
+
+        if (control.BadgePart is { } sign)
+        {
+            var hints = context.Measure(sign, LayoutConstraints.Unbounded);
+            ArrangeInLine(context, sign, place.Left + name + TreeShape.PartGap, badge, GetTop(hints), hints.Natural.Height);
+        }
+
+        if (last is not null)
+        {
+            var hints = context.Measure(last, LayoutConstraints.Unbounded);
+            ArrangeInLine(context, last, place.Right - end, end, shown is null ? GetTop(hints) : control.LineCenter - (hints.Natural.Height / 2), hints.Natural.Height);
+        }
+
+        if (shown is not null && control.EndPart is { } hidden)
+        {
+            context.Arrange(hidden, default);
         }
 
         if (control.SpinnerPart is { } spinner)
         {
             // It is wider than the arrow.
-            context.Arrange(spinner, control.ArrowPlace, HorizontalAlignment.Center, VerticalAlignment.Center);
+            context.Arrange(spinner, RectF64.FromSize(control.ArrowPlace.Left, control.LineCenter - (sizes.Row / 2), control.ArrowPlace.Width, sizes.Row), HorizontalAlignment.Center, VerticalAlignment.Center);
         }
+
+        // Texts stand on the line of the name, and what has none is in the middle of it.
+        double GetTop(in SizeHints hints) => hints.Baseline is { } own ? above + baseline - own : control.LineCenter - (hints.Natural.Height / 2);
     }
 
     /// <inheritdoc/>
@@ -50,23 +130,37 @@ public class TimbreTreeRow : ControlRenderer<TreeRow>
     {
         ArgumentNullException.ThrowIfNull(control);
         DrawFace(control, context);
-        var bounds = context.Bounds;
+        var (bounds, sizes) = (context.Bounds, context.Theme.Sizes);
         var isEnabled = control.IsEffectivelyEnabled;
-        var start = TreeShape.GetStart(control.Level, control.DeepestLevel, bounds.Width, context.Theme.Sizes);
+        var start = TreeShape.GetStart(control.Level, control.DeepestLevel, bounds.Width, sizes);
+        var center = control.LineCenter;
+        if (control.ShowsLines)
+        {
+            DrawLines(control, context);
+        }
+
         if (control.SpinnerPart is { IsShown: true } spinner)
         {
             context.Draw(spinner);
         }
         else if (control.HasChildren)
         {
-            DrawArrow(control, context, TreeShape.Mirror(TreeShape.GetArrowPlace(start, bounds.Height, context.Theme.Sizes), bounds.Width, control.IsRightToLeft));
+            DrawArrow(control, context, TreeShape.Mirror(TreeShape.GetArrowPlace(start, 2 * center, sizes), bounds.Width, control.IsRightToLeft));
         }
 
-        if (control.Icon is { } icon)
+        if (control.CheckPart is { } check)
         {
-            var size = context.Theme.Sizes.Icon;
-            var place = RectF64.FromSize(TreeShape.GetIconStart(start, context.Theme.Sizes), (bounds.Height - size) / 2, size, size);
-            context.Icon(icon, TreeShape.Mirror(place, bounds.Width, control.IsRightToLeft), !isEnabled ? ThemeColor.InkOff : control.IsSelected ? ThemeColor.Ink : ThemeColor.InkSoft);
+            context.Draw(check);
+        }
+
+        if (control.IconPart is { } picture)
+        {
+            context.Draw(picture, GetIconInk(control));
+        }
+        else if (control.Icon is { } icon)
+        {
+            var place = RectF64.FromSize(GetIconStart(control, start, sizes), center - (sizes.Icon / 2), sizes.Icon, sizes.Icon);
+            context.Icon(icon, TreeShape.Mirror(place, bounds.Width, control.IsRightToLeft), GetIconInk(control));
         }
 
         if (control.Editor is { } editor)
@@ -76,12 +170,26 @@ public class TimbreTreeRow : ControlRenderer<TreeRow>
         else
         {
             context.Draw(control.Content!, isEnabled ? ThemeColor.Ink : ThemeColor.InkOff);
+            Draw(context, control.BadgePart, isEnabled ? ThemeColor.InkSoft : ThemeColor.InkOff);
+            var quiet = !isEnabled ? ThemeColor.InkOff : control.IsSelected ? ThemeColor.InkSoft : ThemeColor.InkFaint;
+            Draw(context, control.EndPart, quiet);
+            Draw(context, control.ActionsPart, quiet);
         }
 
+        Draw(context, control.DetailPart, !isEnabled ? ThemeColor.InkOff : control.IsSelected ? ThemeColor.InkSoft : ThemeColor.InkFaint);
         if (control.ShowsCurrent)
         {
             DrawCurrent(control, context);
         }
+    }
+
+    /// <summary>Gets the color of the icon: the one that the app gives the item, or the usual one.</summary>
+    /// <param name="control">The row.</param>
+    /// <returns>The color.</returns>
+    protected virtual ThemeColor GetIconInk(TreeRow control)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        return !control.IsEffectivelyEnabled ? ThemeColor.InkOff : control.IconColor is var color && color != default ? color : control.IsSelected ? ThemeColor.Ink : ThemeColor.InkSoft;
     }
 
     /// <summary>Draws what is behind the row.</summary>
@@ -91,6 +199,20 @@ public class TimbreTreeRow : ControlRenderer<TreeRow>
     {
         ArgumentNullException.ThrowIfNull(control);
         RowShape.DrawFace(context, control);
+    }
+
+    /// <summary>Draws a line for each level around the item, below the arrow of the item to which it belongs.</summary>
+    /// <param name="control">The row.</param>
+    /// <param name="context">What it draws with.</param>
+    protected virtual void DrawLines(TreeRow control, DrawContext context)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        var (bounds, sizes) = (context.Bounds, context.Theme.Sizes);
+        for (var level = 0; level < control.Level; level++)
+        {
+            var arrow = TreeShape.GetArrowPlace(TreeShape.GetStart(level, control.DeepestLevel, bounds.Width, sizes), 0, sizes);
+            context.Fill(TreeShape.Mirror(RectF64.FromSize(Math.Floor(arrow.Left + (arrow.Width / 2)), 0, 1, bounds.Height), bounds.Width, control.IsRightToLeft), ThemeColor.Line);
+        }
     }
 
     /// <summary>Draws the arrow of an item that can be opened.</summary>
@@ -124,6 +246,24 @@ public class TimbreTreeRow : ControlRenderer<TreeRow>
     {
     }
 
+    private static void Draw(DrawContext context, Visual? part, ThemeColor ink)
+    {
+        // A part without room has no width.
+        if (part is { Size.Width: > 0 })
+        {
+            context.Draw(part, ink);
+        }
+    }
+
+    private static void ArrangeInLine(ArrangeContext context, Visual part, double left, double width, double top, double height)
+        => context.Arrange(part, width > 0 ? RectF64.FromSize(left, context.Round(Math.Max(0, top)), width, height) : default, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+
+    private static double Measure(Visual? part, MeasureContext context) => part is null ? 0 : context.Measure(part, LayoutConstraints.Unbounded, TextKind.Caption).Natural.Width;
+
+    private static double Measure(Visual? part, ArrangeContext context) => part is null ? 0 : context.Measure(part, LayoutConstraints.Unbounded).Natural.Width;
+
     private static InsetsF64 GetPadding(TreeRow control, ThemeSizes sizes, double width)
-        => new(TreeShape.GetContentStart(TreeShape.GetStart(control.Level, control.DeepestLevel, width, sizes), control.HasIconRoom, sizes), 0, RowShape.Side, 0);
+        => new(TreeShape.GetContentStart(TreeShape.GetStart(control.Level, control.DeepestLevel, width, sizes), control.HasIconRoom, sizes) + (control.CheckPart is null ? 0 : TreeShape.GetCheckWidth(sizes)), 0, RowShape.Side, 0);
+
+    private static double GetIconStart(TreeRow control, double start, ThemeSizes sizes) => TreeShape.GetIconStart(start, sizes) + (control.CheckPart is null ? 0 : TreeShape.GetCheckWidth(sizes));
 }

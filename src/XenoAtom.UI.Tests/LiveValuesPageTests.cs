@@ -63,10 +63,10 @@ public sealed class LiveValuesPageTests
     {
         var services = new BindableList<Service>([new("Database", new LiveHistory(TimeSpan.FromSeconds(1), 40)), new("Mail", new LiveHistory(TimeSpan.FromSeconds(1), 40))]);
 
-        var list = new ListView<Service, string>(services, static service => service.Name, static service => new HStack(
+        var list = new ListView<Service, string>(services, static service => service.Name) { ItemContent = static (service, _) => new HStack(
             new TextBlock(() => service.Value.Name).Grow(1),
             new Sparkline { Minimum = 0, Maximum = 100, Unit = "%" }.Name(() => service.Value.Name).History(() => service.Value.Load),
-            new TextBlock(() => $"{service.Value.Load.Value:0} %") { Width = 48 })) { Name = "Services" };
+            new TextBlock(() => $"{service.Value.Load.Value:0} %") { Width = 48 }), Name = "Services" };
 
         using var app = TestApplication.Show(list);
         services[1].Load.Add(64);

@@ -36,6 +36,9 @@ internal sealed record ControlPage(string Name, params Type[] Types)
     /// <summary>Gets what the picture in the overview shows, or <see langword="null"/> for the sample after its steps.</summary>
     public Func<Visual>? Card { get; init; }
 
+    /// <summary>Gets what happens before the picture of each example, such as an answer that comes later.</summary>
+    public Action<TestApplication>? ExampleSteps { get; init; }
+
     /// <summary>Gets what somebody does before the picture in the overview, when it does not show the sample.</summary>
     public Action<TestApplication>? CardSteps { get; init; }
 
@@ -126,9 +129,11 @@ internal static class ControlList
 
         new("List", typeof(ListView<,>)) { Moves = Scroll, Parts = [typeof(ListRow), typeof(ListHeader), typeof(WaitingRow)] },
         new("Tiles", typeof(TileView<,>)) { Parts = [typeof(TileRow)] },
-        new("Tree", typeof(TreeView<,>)) { Parts = [typeof(TreeRow), typeof(TreeFailureRow)], Steps = static app => { Expand(app, "Projects"); Expand(app, "Melody"); }, Room = new SizeF64(460, 400) },
+        new("Tree", typeof(TreeView<,>)) { Parts = [typeof(TreeRow), typeof(TreeWaitingRow)], Main = ControlCards.Work, Card = ControlCards.Work, Steps = static app => app.Find(Role.TreeItem, "Harbor map").Hover(), ExampleSteps = static app => app.Advance(TimeSpan.FromSeconds(1)), Room = new SizeF64(460, 480) },
         new("Selection list", typeof(SelectionList<,>)) { Parts = [typeof(CheckRow)], Card = ControlCards.Only(SelectionListSample.Create, 0, 1) },
         new("Data grid", typeof(DataGrid<,>)) { Parts = [typeof(DataGridRow), typeof(DataGridHeader), typeof(DataGridTitle)] },
+        new("Tree grid", typeof(DataGrid<,>)) { Parts = [typeof(DataGridRow), typeof(TreeWaitingRow)], Room = new SizeF64(560, 400) },
+        new("Cell grid", typeof(CellGrid)),
         new("Log", typeof(LogView)) { Parts = [typeof(LogRow), typeof(LogBar)] },
 
         new("Plate", typeof(Plate)),
@@ -203,12 +208,6 @@ internal static class ControlList
             film.App.Find(Role.Button, name).Click();
             film.Pass(.9);
         }
-    }
-
-    private static void Expand(TestApplication app, string folder)
-    {
-        app.Find(Role.TreeItem, folder).Expand();
-        app.WaitUntil(() => app.FindAll(Role.TreeItem, folder).All(static item => (item.States & SemanticStates.Busy) == 0)); // It reads what is in the folder
     }
 
     private static RectF64 FindPalette(TestApplication app)

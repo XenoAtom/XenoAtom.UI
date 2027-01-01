@@ -18,6 +18,9 @@ internal abstract partial class GridColumns(ItemsView grid)
 
     private Computed<ColumnSet>? _set;
 
+    // How often the user had scrolled when items have come, gone or moved.
+    private int _userScrolls;
+
     /// <summary>Gets the grid.</summary>
     public ItemsView Grid => grid;
 
@@ -33,6 +36,13 @@ internal abstract partial class GridColumns(ItemsView grid)
         get => Owner.CurrentColumn;
         set => Owner.CurrentColumn = value;
     }
+
+    /// <summary>Gets the column with the arrows of a tree: the one that the app wants, or the first one when this one has no place.</summary>
+    public DataGridColumn? TreeColumn
+        => !Owner.IsTree || Places is not { Items.Length: > 0 } places ? null : places.IndexOf(Owner.TreeColumn) is >= 0 and var index ? places.Items[index].Column : places.Items[0].Column;
+
+    // The next frame. A layout can begin again several times before it is there.
+    private long Frame => grid.SystemWindow!.SceneNumber + 1;
 
     private IDataGrid Owner => (IDataGrid)grid;
 
@@ -59,12 +69,23 @@ internal abstract partial class GridColumns(ItemsView grid)
     /// <summary>Gets the width of all columns together in a room.</summary>
     public double GetTotal(double width) => Set.GetPlaces(width, grid.SystemWindow?.Scale ?? 1).Total;
 
+    /// <summary>Gets whether the cells of an item that is new in its row say how wide their columns are. They do not when it only came into view because the user has scrolled.</summary>
+    public bool FollowsNewItems { get; private set; } = true;
+
     /// <summary>Finds the places again. The rows are made after this.</summary>
     /// <param name="room">The width of a row, or 0 when nobody knows it yet.</param>
     /// <param name="offset">Where the grid is scrolled to.</param>
     /// <param name="seen">Where the user sees it now.</param>
-    public void Update(double room, double offset, double seen)
+    /// <param name="isOther">Whether items have come, gone or moved since the last time.</param>
+    public void Update(double room, PointF64 offset, PointF64 seen, bool isOther)
     {
+        // When the app shows an item far away, its cells get the room that they need. Under the eyes of who scrolls no column moves.
+        var userScrolls = grid.ScrollPart.Scroller?.UserScrolls ?? 0;
+        if (isOther || userScrolls != _userScrolls)
+        {
+            (FollowsNewItems, _userScrolls) = (isOther, userScrolls);
+        }
+
         using (Run.Untracked())
         {
             for (var i = 0; i < Count; i++)
@@ -79,8 +100,63 @@ internal abstract partial class GridColumns(ItemsView grid)
         }
 
         var places = Set.GetPlaces(room > 0 ? room : double.PositiveInfinity, grid.SystemWindow!.Scale);
+        var by = FindShift(Bind.Places.Peek(), places, seen.X);
+        if (by != 0 && offset.X > 0 && grid.ScrollPart is { CanWriteOffset: true, Scroller: not null } viewer)
+        {
+            // What the user sees stays where it is.
+            var next = new PointF64(Math.Clamp(offset.X + by, 0, Math.Max(0, places.Total - room)), offset.Y);
+            viewer.MoveOrigin(new SizeF64(by, 0), next);
+            (offset, seen) = (next, new PointF64(Math.Max(0, seen.X + by), seen.Y));
+        }
+
         Places = places;
-        Reach = FindReach(places, room, Math.Min(offset, seen), Math.Max(offset, seen));
+        Reach = FindReach(places, room, Math.Min(offset.X, seen.X), Math.Max(offset.X, seen.X));
+
+        // The window thread counts from the start of what is scrolled, with the room around the rows and the columns that stay.
+        var (first, end) = Reach;
+        var around = grid.ScrollPart.Bind.Viewport.Peek().Width - room;
+        grid.ScrollPart.MadeColumns = first >= end || room <= 0
+            ? default
+            : (first == places.Frozen ? 0 : places.Items[first].Left - places.FrozenWidth, end == places.Items.Length ? double.PositiveInfinity : places.Items[end - 1].Right + around);
+    }
+
+    /// <summary>The user goes through the rows with the keys, so columns do not get wider because of items that come into view.</summary>
+    public void OnKey() => FollowsNewItems = false;
+
+    /// <summary>Gets how much wider the columns before the first one that the user sees have become.</summary>
+    private static double FindShift(ColumnPlaces? old, ColumnPlaces places, double seen)
+    {
+        if (old is null || ReferenceEquals(old, places) || seen <= 0 || old.Frozen != places.Frozen || old.Items.Length != places.Items.Length)
+        {
+            return 0;
+        }
+
+        var at = seen + old.FrozenWidth;
+        for (var i = old.Frozen; i < old.Items.Length; i++)
+        {
+            if (!ReferenceEquals(old.Items[i].Column, places.Items[i].Column))
+            {
+                // Somebody has brought a column to another place, and wants to see it there.
+                return 0;
+            }
+
+            if (old.Items[i].Right > at)
+            {
+                return places.Items[i].Left - places.FrozenWidth - (old.Items[i].Left - old.FrozenWidth);
+            }
+        }
+
+        return 0;
+    }
+
+    /// <summary>Gets whether a column has been in a frame with its cells, so it does not get wider any more because somebody scrolls.</summary>
+    public bool IsSettled(DataGridColumn column) => column.ToldIn != 0 && column.ToldIn != Frame;
+
+    /// <summary>Tells how wide a cell wants to be.</summary>
+    public void TellCell(DataGridColumn column, double width)
+    {
+        column.ToldIn = column.ToldIn == 0 ? Frame : column.ToldIn;
+        Tell(column, width);
     }
 
     /// <summary>Tells how wide a cell or a title wants to be.</summary>
@@ -182,19 +258,16 @@ internal abstract partial class GridColumns(ItemsView grid)
         }
     }
 
-    /// <summary>Makes a column as wide as what can be seen of it needs.</summary>
+    /// <summary>Makes a column as wide as its title and what can be seen of it need.</summary>
     public void Fit(DataGridColumn column)
     {
-        if (column.IsResizable)
-        {
-            var old = column.Width;
-            column.Widest = 0;
-            column.Width = Track.Auto.Min(old.Minimum).Max(old.Maximum);
+        var old = column.Width;
+        (column.Widest, column.ToldIn) = (0, 0);
+        column.Width = Track.Auto.Min(old.Minimum).Max(old.Maximum);
 
-            // Also when nothing is another one, all cells are measured again.
-            Fits = Bind.Fits.Peek() + 1;
-            grid.Rows.Invalidate();
-        }
+        // Also when nothing is another one, all cells are measured again.
+        Fits = Bind.Fits.Peek() + 1;
+        grid.Rows.Invalidate();
     }
 
     /// <summary>Gets a number that changes when all cells have to tell their width again.</summary>

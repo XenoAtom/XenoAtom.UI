@@ -33,8 +33,8 @@ internal static class ChildApp
     {
         var program = Path.Join(AppContext.BaseDirectory, "Editor.Tests.dll");
         var start = mostBytes == 0
-            ? new ProcessStartInfo("dotnet", [program, "--child", folder, scene])
-            : new ProcessStartInfo("/bin/sh", ["-c", $"trap '' XFSZ; ulimit -f {mostBytes / 512}; exec dotnet \"$@\"", "sh", program, "--child", folder, scene]);
+            ? new ProcessStartInfo("dotnet", [program, folder, scene])
+            : new ProcessStartInfo("/bin/sh", ["-c", $"trap '' XFSZ; ulimit -f {mostBytes / 512}; exec dotnet \"$@\"", "sh", program, folder, scene]);
         start.RedirectStandardOutput = true;
 
         // The runtime would make a large file for its own code.

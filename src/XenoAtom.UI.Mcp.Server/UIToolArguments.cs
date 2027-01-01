@@ -82,6 +82,16 @@ public sealed class UIToolArguments
             : throw new UIToolException(string.Create(CultureInfo.InvariantCulture, $"\"{name}\" must be a whole number from 1 to {maximum}."));
     }
 
+    /// <summary>Gets an index, which begins at 0.</summary>
+    /// <param name="name">The name of the argument.</param>
+    /// <returns>The index, or 0 when it is missing.</returns>
+    /// <exception cref="UIToolException">It is something else, or negative.</exception>
+    public int GetIndex(string name)
+    {
+        var number = GetNumber(name) ?? 0;
+        return number is >= 0 and <= int.MaxValue && number == Math.Floor(number) ? (int)number : throw new UIToolException($"\"{name}\" must be a whole number from 0 on.");
+    }
+
     /// <summary>Gets whether something is wanted.</summary>
     /// <param name="name">The name of the argument.</param>
     /// <returns>The value, or <see langword="false"/> when it is missing.</returns>

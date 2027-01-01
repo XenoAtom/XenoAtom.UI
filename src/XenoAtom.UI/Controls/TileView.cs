@@ -16,13 +16,14 @@ namespace XenoAtom.UI.Controls;
 /// <typeparam name="TKey">The type of the keys.</typeparam>
 /// <example>
 /// <code>
-/// new TileView&lt;Photo, string&gt;(photos, static p => p.Path, static p => new VStack(
-///     new Image { Height = 110 }.Source(() => p.Value.Thumbnail),
-///     new TextBlock(() => p.Value.Name)))
+/// new TileView&lt;Photo, string&gt;(photos, static p => p.Path)
 /// {
 ///     Name = "Photos",
 ///     TileWidth = 160,
 ///     ItemText = static p => p.Name,
+///     ItemContent = static (p, _) => new VStack(
+///         new Image { Height = 110 }.Source(() => p.Value.Thumbnail),
+///         new TextBlock(() => p.Value.Name)),
 /// };
 /// </code>
 /// </example>
@@ -40,7 +41,8 @@ namespace XenoAtom.UI.Controls;
 public sealed partial class TileView<T, TKey> : ItemsView<T, TKey>, ITileItems
     where TKey : notnull
 {
-    private readonly Func<State<T>, Visual> _create;
+    // What the rows were made with.
+    private Func<State<T>, TileRow, Visual>? _content;
 
     // Where the keys go up and down, also through a line that is shorter, and the item to which they have gone.
     private (int Index, double X) _way = (-1, 0);
@@ -48,24 +50,26 @@ public sealed partial class TileView<T, TKey> : ItemsView<T, TKey>, ITileItems
     /// <summary>Initializes a new instance of the <see cref="TileView{T, TKey}"/> class.</summary>
     /// <param name="items">The items.</param>
     /// <param name="getKey">Gets what is different for each item, such as its name or its number.</param>
-    /// <param name="create">Makes the visual of an item.</param>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    public TileView(BindableList<T> items, Func<T, TKey> getKey, Func<State<T>, Visual> create) : base(new ListItems<T>(items ?? throw new ArgumentNullException(nameof(items))), getKey)
+    public TileView(BindableList<T> items, Func<T, TKey> getKey) : base(new ListItems<T>(items ?? throw new ArgumentNullException(nameof(items))), getKey)
     {
-        ArgumentNullException.ThrowIfNull(create);
-        _create = create;
     }
 
     /// <summary>Initializes a new instance of the <see cref="TileView{T, TKey}"/> class for items that are loaded when somebody looks at them.</summary>
     /// <param name="items">The items. Where they come from has to filter and sort them, so <see cref="ItemsView{T, TKey}.ItemFilter"/>, <see cref="ItemsView{T, TKey}.ItemOrder"/> and <see cref="ItemsView{T, TKey}.ItemGroup"/> cannot be used.</param>
     /// <param name="getKey">Gets what is different for each item, such as its name or its number.</param>
-    /// <param name="create">Makes the visual of an item.</param>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    public TileView(PagedItems<T> items, Func<T, TKey> getKey, Func<State<T>, Visual> create) : base(new PagedSource<T>(items ?? throw new ArgumentNullException(nameof(items))), getKey)
+    public TileView(PagedItems<T> items, Func<T, TKey> getKey) : base(new PagedSource<T>(items ?? throw new ArgumentNullException(nameof(items))), getKey)
     {
-        ArgumentNullException.ThrowIfNull(create);
-        _create = create;
     }
+
+    /// <summary>Gets or sets what makes the visual of an item, or <see langword="null"/> for a line with its <see cref="ItemsView{T, TKey}.ItemText"/>.</summary>
+    /// <remarks>
+    /// The function gets the item and its row. A row that is scrolled away shows another item later, so the visual reads the item in functions, and keeps nothing of it. The row says whether it
+    /// is pointed at or selected: <c>new TextBlock(() =&gt; item.Value.Name).Color(() =&gt; row.IsHovered ? ThemeColor.Ink : ThemeColor.InkSoft)</c>.
+    /// </remarks>
+    [Bindable]
+    public partial Func<State<T>, TileRow, Visual>? ItemContent { get; set; }
 
     /// <summary>Gets or sets the least width of a tile. The tiles of a line grow until they fill it. In a list that is narrower, a tile is as wide as the list.</summary>
     [Bindable, DefaultValue(160d)]
@@ -300,10 +304,16 @@ public sealed partial class TileView<T, TKey> : ItemsView<T, TKey>, ITileItems
     }
 
     /// <inheritdoc/>
+    private protected override bool TakeRowParts() => !ReferenceEquals(_content, _content = ItemContent);
+
+    /// <inheritdoc/>
+    private protected override string? GetDefaultText(T item) => item as string ?? (ItemContent is null ? $"{item}" : null);
+
+    /// <inheritdoc/>
     private protected override ItemRow CreateRow(State<T> item)
     {
         var row = new TileRow(this);
-        row.SetContent(_create(item) ?? throw new InvalidOperationException($"{this} has got no visual for {item.Value}."));
+        row.SetContent(Create(ItemContent, item, row) ?? CreateText(item));
         return row;
     }
 

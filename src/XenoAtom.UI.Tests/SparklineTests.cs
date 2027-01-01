@@ -182,7 +182,7 @@ public sealed class SparklineTests
                 histories[i].Fill([i, i, i]);
             }
 
-            list = new ListView<int, int>(items, static item => item, row => new Sparkline { Name = "Load" }.History(() => histories[row.Value])) { Height = 200 };
+            list = new ListView<int, int>(items, static item => item) { ItemContent = (row, _) => new Sparkline { Name = "Load" }.History(() => histories[row.Value]), Height = 200 };
             return new Window("Test") { Width = 200, Height = 220, Content = list };
         });
         app.Run(() => list.Selection.Add(1));
@@ -209,7 +209,7 @@ public sealed class SparklineTests
         rows.Add(new Sparkline { History = Create(s_values).History, Maximum = 200, Minimum = 0 });
         rows.Add(new Sparkline { History = Create(s_values).History, IsEnabled = false });
         rows.Add(new Sparkline());
-        var list = new ListView<int, int>(new BindableList<int>([0, 1]), static item => item, static row => Create(s_values)) { Width = 110, Height = 60 };
+        var list = new ListView<int, int>(new BindableList<int>([0, 1]), static item => item) { ItemContent = static (row, _) => Create(s_values), Width = 110, Height = 60 };
         list.Selection.Add(1);
         rows.Add(list);
         return rows;

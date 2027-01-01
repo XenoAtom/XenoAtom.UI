@@ -1,13 +1,34 @@
 <Project>
-  <!-- What the packages with a program have in common. The debug files of HarfBuzz for Windows are 92 MB, and nobody debugs it here. -->
-  <Target Name="RemoveNativeDebugFiles" AfterTargets="ComputeResolvedFilesToPublishList">
+  <!-- What the packages with a program have in common. Nobody writes code with them, so they have no docs of the API. -->
+  <PropertyGroup>
+    <PublishDocumentationFiles>false</PublishDocumentationFiles>
+  </PropertyGroup>
+
+  <!-- A tool with a window gives the terminal back. -->
+  <ItemGroup Condition="'$(OutputType)' == 'WinExe'">
+    <Compile Include="$(MSBuildThisFileDirectory)ToolStart.cs" Link="ToolStart.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Renderers\*.cs" Link="%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!--
+    The debug files of HarfBuzz for Windows are 92 MB, and nobody debugs it here. HarfBuzz is also there for processors and systems for which SDL is not, so no
+    window can open there: 29 MB more.
+  -->
+  <Target Name="RemoveUnusedNativeFiles" AfterTargets="ComputeResolvedFilesToPublishList">
     <ItemGroup>
       <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'libHarfBuzzSharp.pdb'" />
+      <SdlFile Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.NuGetPackageId)' == 'XenoAtom.Interop.sdl3' and '%(ResolvedFileToPublish.AssetType)' == 'native'" />
+    </ItemGroup>
+    <PropertyGroup>
+      <HasWindows Condition="'@(SdlFile)' != ''">true</HasWindows>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(HasWindows)' == 'true'">
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(ResolvedFileToPublish.PathInPackage)', '^runtimes/linux-(bionic-\w+|(musl-)?(arm|loongarch64|riscv64))/'))" />
     </ItemGroup>
   </Target>
 
   <!-- The packages with a native library name the work of others in it. The tools ship the library without its package, so they ship this file too. -->
-  <Target Name="AddNativeNotices" AfterTargets="RemoveNativeDebugFiles">
+  <Target Name="AddNativeNotices" AfterTargets="RemoveUnusedNativeFiles">
     <ItemGroup>
       <NativeLibrary Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.AssetType)' == 'native' and $([System.String]::new('%(ResolvedFileToPublish.NuGetPackageId)').StartsWith('XenoAtom.Interop.'))" />
       <NativeNotices Condition="'%(NativeLibrary.PathInPackage)' != ''" Include="$([System.String]::new('%(NativeLibrary.FullPath)').Replace('\', '/').Replace('%(NativeLibrary.PathInPackage)', 'licenses/THIRD-PARTY-NOTICES.txt'))" RelativePath="licenses/%(NativeLibrary.NuGetPackageId).txt" />

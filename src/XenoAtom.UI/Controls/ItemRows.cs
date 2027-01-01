@@ -853,22 +853,22 @@ internal sealed partial class ItemRows : Visual
     /// <summary>Gets how much further the offset goes when the rows have their places, because the items above have changed.</summary>
     internal double ComingShift => _anchor is var (index, top) ? GetPlace(Math.Min(index, Count)).Top - top : 0;
 
-    /// <summary>The headers of the groups look different from now on. Each one is made again.</summary>
-    internal void ForgetHeaders()
+    /// <summary>The rows of one kind look different from now on. Each one is made again.</summary>
+    internal void ForgetRows(RowKind kind)
     {
         ForgetSizes();
         for (var i = _rows.Count - 1; i >= 0; i--)
         {
-            if (_rows[i].IsHeader)
+            if (_rows[i].Kind == kind)
             {
                 Release(i);
                 _isOrderOld = true;
             }
         }
 
-        while ((TakeFrom(_free, RowKind.Header) ?? TakeFrom(_spare, RowKind.Header)) is { } header)
+        while ((TakeFrom(_free, kind) ?? TakeFrom(_spare, kind)) is { } row)
         {
-            RemoveChild(header);
+            RemoveChild(row);
         }
     }
 
@@ -1535,7 +1535,7 @@ internal sealed partial class ItemRows : Visual
         // What goes to the start or to the end still does so.
         var (seen, target) = (scroller.GetOffsetOnWay().Y, Viewer.Bind.Offset.Peek().Y);
         var next = target <= 0 && seen > 0 ? 0 : target == _endTarget ? Math.Max(0, height - Viewer.Bind.Viewport.Peek().Height) : target + by;
-        Viewer.MoveOrigin(by, Math.Clamp(next, 0, Math.Max(0, height - Viewer.Bind.Viewport.Peek().Height)));
+        Viewer.MoveOrigin(new SizeF64(0, by), new PointF64(Viewer.Bind.Offset.Peek().X, Math.Clamp(next, 0, Math.Max(0, height - Viewer.Bind.Viewport.Peek().Height))));
         OwnOffset = Viewer.Bind.Offset.Peek().Y;
         _kept = _kept is { } last ? last with { Offset = OwnOffset } : null;
         if (_way is { Offset: not double.NaN } way)

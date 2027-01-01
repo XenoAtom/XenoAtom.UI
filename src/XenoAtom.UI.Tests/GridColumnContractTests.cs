@@ -53,7 +53,7 @@ public sealed class GridColumnContractTests
 
     private sealed class LengthColumn() : DataGridColumn<string>("Length")
     {
-        protected internal override void Show(string item, in DataGridCell cell) => cell.Text(GetText(item));
+        protected internal override void Show(string item, in CellWriter cell) => cell.Text(GetText(item));
 
         protected internal override string GetText(string item) => $"{item.Length} letters";
     }
@@ -62,7 +62,7 @@ public sealed class GridColumnContractTests
     {
         public double Side { get; private set; }
 
-        protected internal override void Show(string item, in DataGridCell cell)
+        protected internal override void Show(string item, in CellWriter cell)
             => cell.Drawing(new SizeF64(cell.Sizes.Icon, cell.Sizes.Icon), this, static (context, place, column) => column.Side = place.Width);
 
         protected internal override string GetText(string item) => item;

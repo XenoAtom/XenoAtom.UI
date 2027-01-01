@@ -65,6 +65,13 @@ public abstract partial class ItemsView : Control, IItemList
     public partial SelectionMode SelectionMode { get; set; } = SelectionMode.One;
 
     /// <summary>
+    /// Gets or sets whether one click uses an item, as a double click and Enter do. By default a click only selects it. It is for a list that opens what somebody presses, such as in a side bar. The
+    /// arrows still only go from item to item.
+    /// </summary>
+    [Bindable]
+    public partial bool ActivatesOnClick { get; set; }
+
+    /// <summary>
     /// Gets or sets the height of all rows, or <see cref="double.NaN"/>, the default, when each row is as high as its content. With a height, a row is never measured before it
     /// is seen, so the scroll bar is exact.
     /// </summary>
@@ -137,6 +144,10 @@ public abstract partial class ItemsView : Control, IItemList
     [Bindable]
     internal partial ItemRow? CurrentRow { get; private set; }
 
+    /// <summary>Gets or sets the row under the pointer, or <see langword="null"/>. Only what shows the actions of a row reads it, so that the pointer finds no rows again in other lists.</summary>
+    [Bindable]
+    internal partial ItemRow? PointedRow { get; set; }
+
     internal ItemRows Rows => _rows;
 
     /// <summary>Gets what the headers of the groups look like. It decides too whether they stay at the top.</summary>
@@ -192,6 +203,8 @@ public abstract partial class ItemsView : Control, IItemList
     bool IItemList.CanUse(int index) => CanUse(index);
 
     string IItemList.GetText(int index) => GetItemText(index) ?? "";
+
+    int IItemList.FindHere(int index) => FindLoaded(index);
 
     /// <summary>Takes the changes of the items. A run that calls this runs again after the next one.</summary>
     internal abstract void SyncItems();
@@ -266,6 +279,9 @@ public abstract partial class ItemsView : Control, IItemList
     private protected abstract void SelectRange(int from, int to, bool keepsOthers);
 
     private protected abstract void SelectAll();
+
+    /// <summary>Finds the first row from an index on whose item is here, or the number of rows.</summary>
+    private protected abstract int FindLoaded(int index);
 
     /// <summary>Selects no item any more.</summary>
     private protected abstract void SelectNothing();
@@ -442,7 +458,50 @@ public abstract partial class ItemsView : Control, IItemList
         }
 
         CurrentRow = current >= 0 ? _rows.Find(current) : null;
+        UpdateActions();
         _box?.OnRowsFound();
+    }
+
+    /// <summary>Finds which rows show their actions, when there are some.</summary>
+    private protected abstract void UpdateActions();
+
+    /// <summary>Gets whether a row has a menu, with actions of the row or of the app.</summary>
+    internal abstract bool HasMenuFor(ItemRow row);
+
+    /// <summary>Finds the row whose menu somebody wants to see, and makes it the current one.</summary>
+    /// <param name="source">What was pressed, or what has the keyboard.</param>
+    /// <param name="isPressed">Whether it was pressed. Then the menu is about the row there, and with a key about the current one.</param>
+    /// <returns>The row, or <see langword="null"/> when there is none.</returns>
+    internal ItemRow? FindRowForMenu(Visual? source, bool isPressed)
+    {
+        Sync();
+        var index = FindRow(source)?.Bind.Index.Peek() ?? (isPressed ? -1 : Bind.CurrentIndex.Peek());
+        if ((uint)index >= (uint)RowCount || !CanUse(index))
+        {
+            return null;
+        }
+
+        if (isPressed)
+        {
+            GoForMenu(index);
+        }
+        else
+        {
+            SetCurrent(index, Motion.None);
+        }
+
+        return _rows.FindCurrent(index);
+    }
+
+    /// <summary>Goes to the row whose menu opens. The menu is about what is selected, or about this row.</summary>
+    private void GoForMenu(int index)
+    {
+        SetCurrent(index, motion: null);
+        if (SelectionMode != SelectionMode.None && !IsSelectedNow(index))
+        {
+            RangeStart = index;
+            SelectOnly(index);
+        }
     }
 
     /// <summary>Gets whether Tab goes to the controls in a visual of this list. It does in the current row, and in one that has the keyboard already.</summary>
@@ -569,14 +628,7 @@ public abstract partial class ItemsView : Control, IItemList
 
         if (e.Button == PointerButton.Right)
         {
-            // The menu is about what is selected, or about the row that was pressed.
-            SetCurrent(index, motion: null);
-            if (SelectionMode != SelectionMode.None && !IsSelectedNow(index))
-            {
-                RangeStart = index;
-                SelectOnly(index);
-            }
-
+            GoForMenu(index);
             return;
         }
 
@@ -659,8 +711,31 @@ public abstract partial class ItemsView : Control, IItemList
             else
             {
                 Press(row, index, e);
+                ActivateByClick(row, e);
             }
         }
+    }
+
+    /// <inheritdoc/>
+    protected internal override void OnPointerClicked(ref PointerEvent e)
+    {
+        if (!e.IsHandled && FindRow(e.Source) is { } row)
+        {
+            Sync();
+            e.IsHandled = ActivateByClick(row, e);
+        }
+    }
+
+    /// <summary>Uses the item of a row that was clicked, where one click is enough.</summary>
+    private bool ActivateByClick(ItemRow row, in PointerEvent e)
+    {
+        if (!ActivatesOnClick || e.ClickCount != 1 || e.Modifiers != KeyModifiers.None || row.Bind.Index.Peek() is not (>= 0 and var index) || !CanUse(index) || CreateActivation(index) is not { } activation)
+        {
+            return false;
+        }
+
+        Activate(activation);
+        return true;
     }
 
     /// <inheritdoc/>
@@ -682,6 +757,12 @@ public abstract partial class ItemsView : Control, IItemList
 
         Sync();
         var (current, modifiers) = (Bind.CurrentIndex.Peek(), e.Modifiers);
+        if (e.Key is Key.Left or Key.Right or Key.Home or Key.End && SystemWindow?.FocusedVisual is { } focused && CurrentRow?.Strip?.IsSelfOrAround(focused) == true)
+        {
+            // These go from one button of the row to the next one.
+            return;
+        }
+
         if (modifiers == KeyModifiers.Alt && GetMoveStep(e.Key) is not 0 and var step && IsFocused && current >= 0 && RowDrag?.Move(step) == true)
         {
             e.IsHandled = true;
@@ -757,7 +838,10 @@ public abstract partial class ItemsView : Control, IItemList
     /// <summary>Gets whether Enter does something here. Otherwise it belongs to what is around the list, such as the main button of a dialog.</summary>
     private protected abstract bool HasActivation { get; }
 
-    internal KeyModifiers PrimaryKey => SystemWindow?.Application?.KeyboardStyle == KeyboardStyle.Mac ? KeyModifiers.System : KeyModifiers.Control;
+    internal KeyModifiers PrimaryKey => GetPrimaryKey(this);
+
+    /// <summary>Gets the key with which a click selects something beside the rest: Ctrl, or Command on a Mac.</summary>
+    internal static KeyModifiers GetPrimaryKey(Visual visual) => visual.SystemWindow?.Application?.KeyboardStyle == KeyboardStyle.Mac ? KeyModifiers.System : KeyModifiers.Control;
 
     /// <summary>Brings the indices up to date before somebody uses them. A change of the items can wait for the next frame.</summary>
     private protected void Sync()
@@ -780,7 +864,7 @@ public abstract partial class ItemsView : Control, IItemList
     internal int FindPressed(Visual? pressed)
     {
         Sync();
-        return FindRow(pressed)?.Bind.Index.Peek() is >= 0 and var index && CanUse(index) ? index : -1;
+        return FindRow(pressed) is { } row && row.Bind.Index.Peek() is >= 0 and var index && CanUse(index) && row.Strip?.IsSelfOrAround(pressed!) != true ? index : -1;
     }
 
     /// <summary>Finds the row around a visual.</summary>
@@ -877,7 +961,7 @@ public abstract partial class ItemsView : Control, IItemList
         var from = _rangeStart >= 0 ? _rangeStart : Bind.CurrentIndex.Peek();
 
         // The app can change the items when it hears of the selection, and the user means the one that was pressed.
-        var activation = clicks == 2 && modifiers == KeyModifiers.None ? CreateActivation(index) : null;
+        var activation = clicks == 2 && modifiers == KeyModifiers.None && !ActivatesOnClick ? CreateActivation(index) : null;
         SetCurrent(index, ControlMotions.Scroll);
         var isPrimary = (modifiers & PrimaryKey) != 0;
         if (SelectionMode == SelectionMode.Several && (modifiers & KeyModifiers.Shift) != 0)

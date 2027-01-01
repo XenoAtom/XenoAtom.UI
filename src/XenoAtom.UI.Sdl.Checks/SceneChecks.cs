@@ -5,14 +5,16 @@
 using Studio;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Metal;
+using XenoAtom.UI.Sdl.Tests;
 
 namespace XenoAtom.UI.Sdl.Checks;
 
 /// <summary>The 3D scene of the gallery in a real window, with a button over it.</summary>
 internal static class SceneChecks
 {
-    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("scene", ShowsAScene), ("scene-size", KeepsItsSize)];
+    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("scene", ShowsAScene), ("scene-size", KeepsItsSize), ("scene-feed", ShowsAnotherDevice)];
 
     private static void ShowsAScene(CheckOptions options)
     {
@@ -98,6 +100,75 @@ internal static class SceneChecks
             view.ResolutionScale = .5;
             await run.Until(() => getReport()!.Size.Width == (int)Math.Round(view.Size.Width * window.Scale * .5));
         });
+    }
+
+    /// <summary>An engine with a device and a thread of its own, which share textures with the window: Direct3D 11 on Windows, and Vulkan elsewhere.</summary>
+    private static void ShowsAnotherDevice(CheckOptions options)
+    {
+        if (options.IsSoftware)
+        {
+            throw new CheckSkippedException("There is no image without a GPU.");
+        }
+
+        OtherVulkan? other = null;
+        try
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                other = new OtherVulkan();
+            }
+        }
+        catch (NotSupportedException exception)
+        {
+            throw new CheckSkippedException(exception.Message);
+        }
+
+        using (other)
+        {
+            var (last, count) = (default((int, int, int)), 0);
+            void OnFinished((int, int, int) color) => (last, count) = (color, count + 1);
+            List<SceneEngine<(int, int, int)>> engines = [];
+            if (MetalGraphics.IsSupported)
+            {
+                engines.Add(new VulkanInMetalFeed(other!, OnFinished));
+            }
+
+            engines.Add(OperatingSystem.IsWindows() ? new Direct3DFeed(OnFinished) : new OtherVulkanFeed(other!, OnFinished));
+            var color = new State<(int Red, int Green, int Blue)>((200, 30, 20));
+            var view = new SceneView<(int, int, int)>(() => color.Value, [.. engines]) { Name = "Another device", CornerRadius = 16 };
+            CheckRun.Start(options, () => new Window("Another device") { Width = 400, Height = 300, Content = new ZStack(view) { Padding = new InsetsF64(10) } }, async (run, window) =>
+            {
+                await run.UntilFirstDrawn(() => view.Status is not SceneStatus.Waiting);
+                CheckRun.IsTrue(view.Status == SceneStatus.Shown, $"{view.Status} is Shown: {view.Error}");
+                await ShowsColor();
+                color.Value = (20, 160, 40);
+                await run.Until(() => last == color.Peek());
+                await ShowsColor();
+
+                // Each image has another color, and another size now and then.
+                view.IsRunning = true;
+                var before = count;
+                for (var i = 0; i < 60; i++)
+                {
+                    color.Value = (i * 4, 255 - (i * 4), 128);
+                    view.Margin = new InsetsF64(i / 10);
+                    await Task.Delay(10);
+                }
+
+                await run.Until(() => count > before + 5);
+                view.IsRunning = false;
+                await run.Until(() => last == color.Peek());
+                await ShowsColor();
+
+                async Task ShowsColor()
+                {
+                    await run.ShowsItsScene(window);
+                    var picture = (await AppInspector.Get(window.Application!).RenderAsync(new PictureRequest { Target = window.GetNodeRef() })).Bitmap!.ConvertTo(BitmapFormat.Rgba8Srgb);
+                    var pixel = picture.GetRow(picture.Height / 2).Slice(picture.Width / 2 * 4, 3);
+                    CheckRun.AreEqual(color.Peek(), (pixel[0], pixel[1], pixel[2]), "The color of the image");
+                }
+            });
+        }
     }
 
     private static (SceneView<StudioState> View, State<StudioState> State, Func<StudioReport?> GetReport) Create()

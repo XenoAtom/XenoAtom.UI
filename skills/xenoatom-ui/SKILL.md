@@ -30,6 +30,7 @@ A person who wants to look for themselves opens the [inspector](../../site/docs/
 | A user has sent a `.xaui-recording`, or somebody else shall look at it | `ui_record` with `open` makes the file an app for `ui_tree` and `ui_explain`. `start`, then `save` writes one. Show the user what `texts` lists before you add `values` or `messages` |
 | The user wants to see what you did, or a pull request needs it | `ui_record` with `film`, then your gestures, then `save` with a path that ends in `.png` |
 | The user says "this one" | `ui_find` with `under_pointer` and a `timeout` |
+| What is in a large table? | `ui_cells` reads any rows and columns of it, without scrolling |
 | A color is hard to read | Only `ui_screenshot` shows it, in each theme of `ui_look` |
 | It does nothing, or is gone | `ui_messages`: exceptions, warnings, the last output |
 | Does it hold in another look? | `ui_look` with a light theme, `Marcato`, a larger text, `RightToLeft`, a small window. `reset` at the end |

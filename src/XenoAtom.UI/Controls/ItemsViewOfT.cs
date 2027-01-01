@@ -15,7 +15,7 @@ namespace XenoAtom.UI.Controls;
 /// A key belongs to one item, and says which one is selected and which one is the current one. The list does not look for a key that is there twice, because this would cost much for
 /// very many items. Both rows are shown then, and are selected together. When one of the two items is written over the other one, what somebody has begun in its row stays there.
 /// </remarks>
-public abstract partial class ItemsView<T, TKey> : ItemsView
+public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
     where TKey : notnull
 {
     private readonly ItemsSource<T> _source;
@@ -44,6 +44,9 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     // The keys that are looked for after a change, and where they are. It is used again and again.
     private Dictionary<TKey, int>? _wanted;
 
+    // Shows the actions of the rows, when the app has some.
+    private RowActions<T>? _actions;
+
     // Somebody has selected something, so the selection outlives a hot reload.
     private bool _isUsed;
 
@@ -51,10 +54,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     {
         ArgumentNullException.ThrowIfNull(getKey);
         (_source, _items, _getKey) = (source, source, getKey);
-        if (source.IsPaged)
-        {
-            source.Changed = OnSourceChanged;
-        }
+        source.Changed = OnSourceChanged;
     }
 
     /// <summary>Called when somebody wants to use an item: with a double click, with Enter, or with a screen reader.</summary>
@@ -114,6 +114,28 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     /// <summary>Gets or sets what makes the visual of a header, or <see langword="null"/> for one with the name and the number of the items. Another group can get the visual later, as with a row.</summary>
     [Bindable]
     public partial Func<State<ListGroup>, Visual>? GroupHeader { get; set; }
+
+    /// <summary>
+    /// Gets or sets what a user can do with an item: buttons at the end of its row, which are there while the pointer is over the row or the keys have gone to it. They are also the first entries of its
+    /// menu, for who has no pointer, and when a narrow row has no room for all of them. By default there are none.
+    /// </summary>
+    /// <remarks>
+    /// A button is about the item of its row, whatever is selected. A menu for several items does not have it: <see cref="ItemMenu"/> has what is for all of them. A <see cref="LogView"/> and a
+    /// <see cref="DocumentFlow"/> have rows without buttons, and throw an <see cref="InvalidOperationException"/> when they show them.
+    /// </remarks>
+    [Bindable]
+    public partial IReadOnlyList<ItemAction<T>> ItemActions { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets what makes the menu of an item, or <see langword="null"/>. It opens with the button behind the <see cref="ItemActions"/>, with the right button, with a finger that stays, and
+    /// with the menu key.
+    /// </summary>
+    /// <remarks>
+    /// It is about all selected items when the row is one of them, see <see cref="ItemMenu{T}"/>. When one of them is not loaded, no menu opens, because the app could not do the same with all. An
+    /// app with a <c>ContextMenu</c> at the list keeps that for the right button and the key.
+    /// </remarks>
+    [Bindable]
+    public partial ItemMenu<T>? ItemMenu { get; set; }
 
     [Bindable]
     private protected partial int Refreshes { get; set; }
@@ -202,6 +224,72 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
 
     /// <summary>Takes the changes of the items, before somebody uses an index.</summary>
     internal void UpdateNow() => Sync();
+
+    /// <summary>Gets whether the rows have room for actions.</summary>
+    private protected virtual bool HasRowActions => true;
+
+    /// <inheritdoc/>
+    private protected sealed override void UpdateActions()
+    {
+        var (actions, menu) = (ItemActions, ItemMenu);
+        if (_actions is null)
+        {
+            if ((actions.Count > 0 ? actions[0].CreatePart : menu?.CreatePart) is not { } create)
+            {
+                return;
+            }
+
+            _actions = HasRowActions ? create(this, this) : throw new InvalidOperationException($"{this} has rows without actions and without a menu.");
+        }
+
+        _actions.Update(actions, menu);
+    }
+
+    /// <inheritdoc/>
+    internal sealed override bool HasMenuFor(ItemRow row)
+    {
+        if (row.Slot is not Slot slot)
+        {
+            return false;
+        }
+
+        if (ItemMenu is { } menu && menu.ShownWhen?.Invoke(slot.Item.Value) != false)
+        {
+            return true;
+        }
+
+        var actions = ItemActions;
+        for (var i = 0; i < actions.Count; i++)
+        {
+            if (actions[i].ShownWhen?.Invoke(slot.Item.Value) != false)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    State<T> IRowItems<T>.GetItemOf(ItemRow row) => ((Slot)row.Slot!).Item;
+
+    object? IRowItems<T>.GetKeyOf(ItemRow row) => row.Slot is Slot slot && row.Bind.Index.Peek() >= 0 ? slot.Key : null;
+
+    IReadOnlyList<T>? IRowItems<T>.GetItemsWith(ItemRow row)
+    {
+        Sync();
+        if (row.Bind.Index.Peek() is not (>= 0 and var index) || GetDraggedRows(index) is not { } rows)
+        {
+            return null;
+        }
+
+        var items = new T[rows.Count];
+        for (var i = 0; i < items.Length; i++)
+        {
+            items[i] = _items[rows[i]];
+        }
+
+        return items;
+    }
 
     /// <inheritdoc/>
     internal sealed override Func<(int First, int Count)?> WatchNew()
@@ -400,22 +488,35 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
             (first, end) = (0, 0);
             foreach (var change in changes)
             {
+                OrderVersion += change.Kind == ListChangeKind.Replace ? 0 : 1;
                 ApplyChange(change);
                 (first, end) = AddTouched(first, end, change);
             }
+
+            // The current item has gone with its row, also when its page has been forgotten.
+            _currentRow = _currentRow == old ? Bind.CurrentIndex.Peek() : _currentRow;
         }
 
+        OrderVersion += isKnown ? 0 : 1;
         FindAgain(first, end, isReset: !isKnown, old, range, top);
     }
+
+    /// <summary>Gets a number that changes when items have come, gone or moved. A page that is loaded changes none of this.</summary>
+    private protected int OrderVersion { get; private set; }
 
     /// <inheritdoc/>
     internal override void UpdateItems()
     {
         SyncItems();
+        if (TakeRowParts())
+        {
+            Rows.ForgetRows(RowKind.Item);
+        }
+
         if (GroupHeader is var create && create != _groupHeader)
         {
             _groupHeader = create;
-            Rows.ForgetHeaders();
+            Rows.ForgetRows(RowKind.Header);
         }
     }
 
@@ -565,7 +666,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
             }
 
             // It can be among those that are not here. Until it comes there is no current one.
-            _isCurrentMissing = _source.IsPaged && hasLostCurrent && found < 0;
+            _isCurrentMissing = (_source.CanMissCurrent || (_isCurrentMissing && _source.IsPaged)) && hasLostCurrent && found < 0;
             if (_isCurrentMissing)
             {
                 CurrentIndex = -1;
@@ -647,11 +748,32 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
         }
 
         var item = _items[index];
-        slot.Key = GetKey(item);
+        var key = GetKey(item);
+        if (!IsSameKey(slot.Key, key))
+        {
+            row.OnOtherItem();
+        }
+
+        slot.Key = key;
         slot.Item.Value = item;
     }
 
     private protected abstract ItemRow CreateRow(State<T> item);
+
+    /// <summary>Looks at what the rows are made of.</summary>
+    /// <returns>Whether it is something else than the last time, so that the rows have to be made again.</returns>
+    private protected virtual bool TakeRowParts() => false;
+
+    /// <summary>Gets the text of an item.</summary>
+    private protected string? GetItemText(T item) => ItemText is { } get ? get(item) : GetDefaultText(item);
+
+    /// <summary>Makes a line with the text of an item, for a list without a function of the app.</summary>
+    private protected TextBlock CreateText(State<T> item) => new(() => GetItemText(item.Value)) { MaxLines = 1, Trimming = TextTrimming.End };
+
+    /// <summary>Makes what the app shows of an item, or nothing without a function.</summary>
+    private protected Visual? Create<TRow>(Func<State<T>, TRow, Visual>? create, State<T> item, TRow row)
+        where TRow : ItemRow
+        => create is null ? null : create(item, row) ?? throw new InvalidOperationException($"{this} has got no visual for {item.Value}.");
 
     /// <summary>Makes the row for the header of a group.</summary>
     private ItemRow CreateHeader(State<ListGroup> group)
@@ -692,7 +814,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
     private protected sealed override int GetRow(int item) => _items.GetRow(item);
 
     /// <inheritdoc/>
-    private protected sealed override string? GetItemText(int index) => !_items.IsLoaded(index) ? null : ItemText is { } get ? get(_items[index]) : GetDefaultText(_items[index]);
+    private protected sealed override string? GetItemText(int index) => _items.IsLoaded(index) ? GetItemText(_items[index]) : null;
 
     /// <summary>Gets the text by which somebody finds an item when the app says nothing about it.</summary>
     private protected virtual string? GetDefaultText(T item) => item as string;
@@ -761,6 +883,23 @@ public abstract partial class ItemsView<T, TKey> : ItemsView
             selection.Replace(range.Keys);
         }
     });
+
+    /// <inheritdoc/>
+    private protected sealed override int FindLoaded(int index) => _items.FindLoaded(index);
+
+    /// <summary>Gets the key of the item that a row had at the last look, when somebody knows it.</summary>
+    private protected bool TryGetLastKey(int index, [MaybeNullWhen(false)] out TKey key)
+    {
+        if (Rows.Find(index)?.Slot is Slot slot)
+        {
+            key = slot.Key;
+            return true;
+        }
+
+        var isCurrent = _isCurrentKnown && index == Bind.CurrentIndex.Peek();
+        key = isCurrent ? _currentKey : default;
+        return isCurrent;
+    }
 
     /// <inheritdoc/>
     private protected override void SelectAll()

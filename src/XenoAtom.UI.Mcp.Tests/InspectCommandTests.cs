@@ -13,9 +13,9 @@ public class InspectCommandTests
     [TestMethod]
     public void ThePackageOfTheSameVersion()
     {
-        var start = InspectCommand.CreateStart(program: null, Path.GetTempPath(), "0.3.1-alpha.2", ["My app", "--software"]);
+        var start = InspectCommand.CreateStart(program: null, Path.GetTempPath(), "0.3.1-alpha.2", ["My app", "--renderer=Software"]);
         Assert.AreEqual("dotnet", start.FileName);
-        CollectionAssert.AreEqual(new[] { "tool", "exec", "XenoAtom.UI.Inspector@0.3.1-alpha.2", "--", "My app", "--software" }, start.ArgumentList);
+        CollectionAssert.AreEqual(new[] { "tool", "exec", "XenoAtom.UI.Inspector@0.3.1-alpha.2", "--", "My app", "--renderer=Software" }, start.ArgumentList);
     }
 
     [TestMethod]

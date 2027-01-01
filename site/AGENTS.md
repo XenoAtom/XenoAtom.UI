@@ -49,9 +49,9 @@ gh workflow run site -R XenoAtom/ui
 A page names the light picture of a shot: `![Files with a folder of photos](../img/shots/files-light.webp)`. The layout adds the dark one, and a reader sees the one of their mode. The text in the brackets says what the picture shows.
 
 ```sh
-dotnet run --project eng/site/Shots -c Release                 # from the root of the repository: all pictures, in half a minute. It needs the program cwebp
-dotnet run --project eng/site/Shots -c Release -- files look   # only these shots
-dotnet run --project eng/site/Shots -c Release -- --data       # no pictures, only the data and the menu of the controls, and the code on the front page
+dotnet run --project eng/site/Shots -c Release -- take              # from the root of the repository: all pictures, in half a minute. It needs the program cwebp
+dotnet run --project eng/site/Shots -c Release -- take files look   # only these shots
+dotnet run --project eng/site/Shots -c Release -- data              # no pictures, only the data and the menu of the controls, and the code on the front page
 dotnet test src/XenoAtom.UI.Site.Tests -c Release    # fails for a picture that is old, missing or that no page shows
 ```
 

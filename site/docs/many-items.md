@@ -24,9 +24,9 @@ var customers = new PagedItems<Customer>(() =>
 
 var list = new ListView<Customer, int>(
     customers,
-    static customer => customer.Id,
-    static customer => new TextBlock(() => customer.Value.Name))
+    static customer => customer.Id)
 {
+    ItemContent = static (customer, _) => new TextBlock(() => customer.Value.Name),
     Name = "Customers",
 };
 ```
@@ -40,7 +40,7 @@ Your function gets the start and the number of items. It returns a `Page`: the i
 - **At most three requests** run at the same time. One that nobody needs any more is canceled.
 - **If a request fails**, an empty list shows the error with a button to try again. `Error` has it too.
 
-`PagedItems` works in a `ListView`, a `TileView` and a `DataGrid`.
+`PagedItems` works in a `ListView`, a `TileView` and a `DataGrid`. In a [tree](trees.md#load-millions-of-children-page-by-page), each item can have its own.
 
 ## The server sorts and filters
 

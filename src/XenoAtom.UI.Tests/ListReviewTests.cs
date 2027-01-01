@@ -17,7 +17,7 @@ namespace XenoAtom.UI.Tests;
 [DoNotParallelize]
 public sealed class ListReviewTests
 {
-    private static ListView<string, string> Make(BindableList<string> items) => new(items, static x => x, static item => new TextBlock(() => item.Value)) { RowHeight = 28, RowMotion = Motion.None };
+    private static ListView<string, string> Make(BindableList<string> items) => new(items, static x => x) { ItemContent = static (item, _) => new TextBlock(() => item.Value), RowHeight = 28, RowMotion = Motion.None };
 
     private static TestApplication Show(Visual list) => new(() => new Window("Review") { Width = 300, Height = 240, Content = list }, new TestOptions { KeyboardStyle = KeyboardStyle.Windows });
 
@@ -75,7 +75,7 @@ public sealed class ListReviewTests
     public void TheCurrentRow_DoesNotFollowTheClock_WhenItIsScrolledAway()
     {
         var ticks = 0;
-        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 1000)), static x => x, item => new TextBlock("here").Opacity(() => item.Value == 0 ? 1 - ((++ticks * 0) + (Clock.Seconds % 1)) : 1)) { RowHeight = 28 };
+        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 1000)), static x => x) { ItemContent = (item, _) => new TextBlock("here").Opacity(() => item.Value == 0 ? 1 - ((++ticks * 0) + (Clock.Seconds % 1)) : 1), RowHeight = 28 };
         using var app = Show(list);
         list.GoTo(0);
         app.Advance(TimeSpan.FromMilliseconds(100));
@@ -90,8 +90,7 @@ public sealed class ListReviewTests
     [TestMethod]
     public void AJump_ToRowsOfDifferentHeights_AllocatesNothing()
     {
-        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 100_000)), static x => x,
-            static item => new TextBlock("here").Height(() => item.Value % 2 == 0 ? 30 : 40));
+        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 100_000)), static x => x) { ItemContent = static (item, _) => new TextBlock("here").Height(() => item.Value % 2 == 0 ? 30 : 40) };
         using var app = new TestApplication(() => new Window("Review") { Width = 400, Height = 600, Content = list }, new TestOptions { Threads = TestThreads.Two });
         var step = 0;
         void Scroll() => list.ScrollTo(++step % 20 * 300, Motion.None);
@@ -120,7 +119,7 @@ public sealed class ListReviewTests
     public void AFieldThatChangesTheList_WhenItsRowGoes_BreaksNothing()
     {
         var items = new BindableList<string>(["A", "B", "C"]);
-        var list = new ListView<string, string>(items, static x => x, item => new TextBox().Name(() => item.Value).OnCommitted(_ => items.RemoveAt(0)));
+        var list = new ListView<string, string>(items, static x => x) { ItemContent = (item, _) => new TextBox().Name(() => item.Value).OnCommitted(_ => items.RemoveAt(0)) };
         using var app = Show(list);
         var box = (TextBox)list.Rows.Find(1)!.Content!;
         app.Run(() => box.Focus());
@@ -135,7 +134,7 @@ public sealed class ListReviewTests
     public void AFieldThatClearsTheList_WhenAKeyLeavesIt_BreaksNothing()
     {
         var items = new BindableList<string>(["A", "B", "C"]);
-        var list = new ListView<string, string>(items, static x => x, item => new TextBox().Name(() => item.Value).OnCommitted(_ => items.Clear()));
+        var list = new ListView<string, string>(items, static x => x) { ItemContent = (item, _) => new TextBox().Name(() => item.Value).OnCommitted(_ => items.Clear()) };
         using var app = Show(list);
         var box = (TextBox)list.Rows.Find(1)!.Content!;
         app.Run(() => box.Focus());
@@ -182,7 +181,7 @@ public sealed class ListReviewTests
     public void ARowWithATextSelectedByAScreenReader_GetsNoOtherItem()
     {
         var items = new BindableList<int>(Enumerable.Range(0, 1000));
-        var list = new ListView<int, int>(items, static x => x, static _ => new TextBox().Text("shared text")) { RowHeight = 28 };
+        var list = new ListView<int, int>(items, static x => x) { ItemContent = static (_, _) => new TextBox().Text("shared text"), RowHeight = 28 };
         using var app = Show(list);
         var row = list.Rows.Find(1)!;
         var box = (TextBox)row.Content!;
@@ -234,7 +233,7 @@ public sealed class ListReviewTests
     public void ManyItemsAbove_LeaveTheRowsAtTheirPlace()
     {
         var items = new BindableList<int>(Enumerable.Range(0, 1000));
-        var list = new ListView<int, int>(items, static x => x, static _ => new TextBlock("item")) { RowHeight = 28, RowMotion = Motion.None };
+        var list = new ListView<int, int>(items, static x => x) { ItemContent = static (_, _) => new TextBlock("item"), RowHeight = 28, RowMotion = Motion.None };
         using var app = Show(list);
         list.ScrollTo(500, Motion.None);
         app.Turn();
@@ -247,7 +246,7 @@ public sealed class ListReviewTests
     public void AScrollThatIsToldLate_CountsFromTheNewStart()
     {
         var items = new BindableList<int>(Enumerable.Range(0, 1000));
-        var list = new ListView<int, int>(items, static x => x, static _ => new TextBlock("item")) { RowHeight = 28, RowMotion = Motion.None };
+        var list = new ListView<int, int>(items, static x => x) { ItemContent = static (_, _) => new TextBlock("item"), RowHeight = 28, RowMotion = Motion.None };
         using var app = Show(list);
         var viewer = list.ScrollPart;
         app.Run(() => viewer.Offset = new PointF64(0, 1000));
@@ -265,7 +264,7 @@ public sealed class ListReviewTests
     public void AnOffsetThatTheAppCalculates_IsNotWritten()
     {
         var items = new BindableList<int>(Enumerable.Range(0, 1000));
-        var list = new ListView<int, int>(items, static x => x, static _ => new TextBlock("item")) { RowHeight = 28, RowMotion = Motion.None };
+        var list = new ListView<int, int>(items, static x => x) { ItemContent = static (_, _) => new TextBlock("item"), RowHeight = 28, RowMotion = Motion.None };
         var viewer = list.ScrollPart;
         viewer.Bind.Offset.BindTo(new Computed<PointF64>(() => new PointF64(0, 1000)));
         using var app = Show(list);
@@ -278,7 +277,7 @@ public sealed class ListReviewTests
     public void AScrollOnItsWay_GoesToTheSameItem_WhenOthersAboveGo()
     {
         var items = new BindableList<int>(Enumerable.Range(0, 1000));
-        var list = new ListView<int, int>(items, static x => x, static _ => new TextBlock("item")) { RowHeight = 28, RowMotion = Motion.None };
+        var list = new ListView<int, int>(items, static x => x) { ItemContent = static (_, _) => new TextBlock("item"), RowHeight = 28, RowMotion = Motion.None };
         using var app = Show(list);
         var viewer = list.ScrollPart;
         app.Run(() => viewer.Offset = new PointF64(0, 27000));
@@ -297,7 +296,7 @@ public sealed class ListReviewTests
     public void AMillionRowsOfDifferentHeights_AreReached()
     {
         var items = new BindableList<int>(Enumerable.Range(0, 1_000_000));
-        var list = new ListView<int, int>(items, static x => x, static item => new TextBlock("item").Height(() => item.Value < 500000 ? 30 : 70)) { RowMotion = Motion.None };
+        var list = new ListView<int, int>(items, static x => x) { ItemContent = static (item, _) => new TextBlock("item").Height(() => item.Value < 500000 ? 30 : 70), RowMotion = Motion.None };
         using var app = Show(list);
         foreach (var index in new[] { 999999, 600000, 500000, 123456 })
         {
@@ -313,8 +312,7 @@ public sealed class ListReviewTests
     [TestMethod]
     public void TheWheel_AllocatesNothing_AlsoWithEffectsInTheRows()
     {
-        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 1000)), static x => x,
-            static _ => new TextBlock("here").Opacity(.8)) { RowHeight = 28 };
+        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 1000)), static x => x) { ItemContent = static (_, _) => new TextBlock("here").Opacity(.8), RowHeight = 28 };
         using var app = new TestApplication(() => new Window("Review") { Width = 400, Height = 300, Content = list }, new TestOptions { Threads = TestThreads.Two });
         list.ScrollTo(500, Motion.None);
         app.Turn();
@@ -370,7 +368,7 @@ public sealed class ListReviewTests
     public void AMillionRows_AtAFractionalScale_AreHitAtTheirPlace()
     {
         var items = new BindableList<int>(Enumerable.Range(0, 1_000_000));
-        var list = new ListView<int, int>(items, static x => x, static i => new TextBlock(() => i.Value.ToString())) { RowHeight = 29, RowMotion = Motion.None };
+        var list = new ListView<int, int>(items, static x => x) { ItemContent = static (i, _) => new TextBlock(() => i.Value.ToString()), RowHeight = 29, RowMotion = Motion.None };
         using var app = new TestApplication(() => new Window("Review") { Width = 300, Height = 240, Content = list }, scale:1.25);
         list.ScrollTo(999000, Motion.None);
         app.Turn();
@@ -390,7 +388,7 @@ public sealed class ListReviewTests
     {
         var calls = 0;
         var items = new BindableList<int>(Enumerable.Range(0, 100000));
-        var list = new ListView<int, int>(items, x => { calls++; return x; }, static _ => new TextBlock("item")) { RowHeight = 28 };
+        var list = new ListView<int, int>(items, x => { calls++; return x; }) { ItemContent = static (_, _) => new TextBlock("item"), RowHeight = 28 };
         using var app = Show(list);
         list.GoTo(1);
         app.Turn();
@@ -429,7 +427,7 @@ public sealed class ListReviewTests
     public void AFieldWithTheKeyboard_KeepsItsDraft_AfterASort()
     {
         var items = new BindableList<string>(["A", "D", "C", "B"]);
-        var list = new ListView<string, string>(items, static x => x, static item => new TextBox().Name(() => item.Value));
+        var list = new ListView<string, string>(items, static x => x) { ItemContent = static (item, _) => new TextBox().Name(() => item.Value) };
         using var app = Show(list);
         var box = (TextBox)list.Rows.Find(1)!.Content!;
         app.Run(() => box.Focus());
@@ -445,10 +443,13 @@ public sealed class ListReviewTests
     public void AnEmptyList_ThatGetsItems_MakesOnlyTheRowsThatItNeeds()
     {
         var (items, made) = (new BindableList<int>(), 0);
-        var list = new ListView<int, int>(items, static x => x, item => {
-            made++;
-            return new TextBlock(() => $"{item.Value}");
-        });
+        var list = new ListView<int, int>(items, static x => x)
+        {
+            ItemContent = (item, _) => {
+                made++;
+                return new TextBlock(() => $"{item.Value}");
+            },
+        };
         using var app = new TestApplication(() => new Window("Review") { Width = 300, Height = 600, Content = list }, scale: 2);
         items.AddRange(Enumerable.Range(0, 10_000));
         app.Turn();
@@ -459,7 +460,7 @@ public sealed class ListReviewTests
     public void NewItems_InsteadOfAllOld_LeaveTheScrollWhereItIs()
     {
         var items = new BindableList<int>(Enumerable.Range(0, 100));
-        var list = new ListView<int, int>(items, static x => x, static item => new TextBlock(() => $"{item.Value}")) { RowHeight = 28 };
+        var list = new ListView<int, int>(items, static x => x) { ItemContent = static (item, _) => new TextBlock(() => $"{item.Value}"), RowHeight = 28 };
         using var app = Show(list);
         app.Run(() => list.ScrollPart.Offset = new PointF64(0, 56));
         app.Run(() => {
@@ -480,7 +481,7 @@ public sealed class ListReviewTests
     public void ARowThatHasGlided_CostsNothingLater()
     {
         var items = new BindableList<int>(Enumerable.Range(0, 1000));
-        var list = new ListView<int, int>(items, static x => x, static _ => new TextBlock("here")) { RowHeight = 28 };
+        var list = new ListView<int, int>(items, static x => x) { ItemContent = static (_, _) => new TextBlock("here"), RowHeight = 28 };
         using var app = new TestApplication(() => new Window("Review") { Width = 400, Height = 300, Content = list }, new TestOptions { Threads = TestThreads.Two });
         app.Run(() => items.Insert(0, -1));
         app.FinishMotion();
@@ -498,7 +499,7 @@ public sealed class ListReviewTests
     public void AnotherItemInARowThatHasGlided_IsAtItsPlace()
     {
         var items = new BindableList<string>(["A", "B", "C", "D"]);
-        var list = new ListView<string, string>(items, static x => x, static item => new TextBlock(() => item.Value)) { RowHeight = 28 };
+        var list = new ListView<string, string>(items, static x => x) { ItemContent = static (item, _) => new TextBlock(() => item.Value), RowHeight = 28 };
         using var app = Show(list);
         app.Run(() => items.Insert(0, "First"));
         app.FinishMotion();
@@ -507,7 +508,7 @@ public sealed class ListReviewTests
         var picture = app.Capture();
 
         // A list that has never moved shows the same.
-        app.Run(() => app.Window.Content = new ListView<string, string>(items, static x => x, static item => new TextBlock(() => item.Value)) { RowHeight = 28 });
+        app.Run(() => app.Window.Content = new ListView<string, string>(items, static x => x) { ItemContent = static (item, _) => new TextBlock(() => item.Value), RowHeight = 28 });
         app.FinishMotion();
         Assert.IsTrue(BitmapComparison.Compare(picture, app.Capture()).Bounds.IsEmpty);
     }
@@ -516,7 +517,7 @@ public sealed class ListReviewTests
     public void APictureBeforeTheNextFrame_ShowsTheRowsAtTheirPlace()
     {
         var items = new BindableList<int>(Enumerable.Range(0, 1000));
-        var list = new ListView<int, int>(items, static x => x, static item => new TextBlock(() => $"{item.Value}")) { RowHeight = 28, RowMotion = Motion.None };
+        var list = new ListView<int, int>(items, static x => x) { ItemContent = static (item, _) => new TextBlock(() => $"{item.Value}"), RowHeight = 28, RowMotion = Motion.None };
         using var app = Show(list);
         list.ScrollTo(50, Motion.None);
         app.Turn();
@@ -524,7 +525,7 @@ public sealed class ListReviewTests
         var scene = app.Window.View!.Scenes.Front;
         places.Take(scene, default, default);
         var old = scene.Scrolls[0];
-        var moved = old with { Origin = old.Origin + 280, Target = new PointF64(0, old.Target.Y + 280), Max = new PointF64(0, old.Max.Y + 280) };
+        var moved = old with { Origin = new SizeF64(old.Origin.Width, old.Origin.Height + 280), Target = new PointF64(0, old.Target.Y + 280), Max = new PointF64(0, old.Max.Y + 280) };
         Assert.AreEqual(moved.Target, places.GetOffset(moved, default, out _));
     }
 
@@ -550,7 +551,7 @@ public sealed class ListReviewTests
     [DataRow(3.0)]
     public void APlace_IsThatOfItsItem_WithEachScale(double scale)
     {
-        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 100_000)), static x => x, static item => new TextBlock("item")) { RowHeight = 29 };
+        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 100_000)), static x => x) { ItemContent = static (item, _) => new TextBlock("item"), RowHeight = 29 };
         using var app = new TestApplication(() => new Window("Review") { Width = 300, Height = 240, Content = list }, scale);
         for (var i = 0; i < 100_000; i += 7)
         {
@@ -562,7 +563,7 @@ public sealed class ListReviewTests
     public void ARowThatCannotBeMade_IsNotThere()
     {
         var items = new BindableList<int>(Enumerable.Range(0, 3));
-        var list = new ListView<int, int>(items, static x => x, item => item.Value == 3 ? new Broken() : new TextBlock("item")) { RowHeight = 28 };
+        var list = new ListView<int, int>(items, static x => x) { ItemContent = (item, _) => item.Value == 3 ? new Broken() : new TextBlock("item"), RowHeight = 28 };
         using var app = Show(list);
         app.Application.Failed += static _ => { };
         app.Run(() => items.Add(3));
@@ -575,7 +576,7 @@ public sealed class ListReviewTests
     public void TheOffset_IsNeverBeforeTheStart()
     {
         var items = new BindableList<int>(Enumerable.Range(0, 100));
-        var list = new ListView<int, int>(items, static x => x, static item => new TextBlock(() => $"{item.Value}")) { RowHeight = 28 };
+        var list = new ListView<int, int>(items, static x => x) { ItemContent = static (item, _) => new TextBlock(() => $"{item.Value}"), RowHeight = 28 };
         var offsets = new List<double>();
         using var app = Show(new VStack(list.Height(200), new TextBlock(() =>
         {
@@ -598,7 +599,7 @@ public sealed class ListReviewTests
     public void NewItems_CanBeScrolledTo_InTheSameTurn(TestThreads threads)
     {
         var items = new BindableList<int>(Enumerable.Range(0, 30));
-        var list = new ListView<int, int>(items, static x => x, static item => new TextBlock(() => $"{item.Value}")) { RowHeight = 28 };
+        var list = new ListView<int, int>(items, static x => x) { ItemContent = static (item, _) => new TextBlock(() => $"{item.Value}"), RowHeight = 28 };
         using var app = new TestApplication(() => new Window("Test") { Width = 300, Height = 200, Content = list }, new TestOptions { Threads = threads });
         app.Run(() =>
         {

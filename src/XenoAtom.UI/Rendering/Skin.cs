@@ -106,10 +106,15 @@ public class Skin
     /// <returns>The renderer.</returns>
     public virtual ControlRenderer<ItemsView> GetListView(ItemsView list) => TimbreListView.Default;
 
-    /// <summary>Gets what draws the cells of a row in a grid.</summary>
-    /// <param name="cells">The cells: those that stay, or those that are scrolled to the side.</param>
+    /// <summary>Gets what draws the cells of a grid.</summary>
+    /// <param name="cells">Some of the cells. In a <see cref="DataGrid{T, TKey}"/> they are a <see cref="DataGridCells"/>: those of a row.</param>
     /// <returns>The renderer.</returns>
-    public virtual CellRenderer GetDataGridCells(DataGridCells cells) => TimbreDataGridCells.Default;
+    public virtual CellRenderer GetCells(CellStrip cells) => TimbreCells.Default;
+
+    /// <summary>Gets the renderer of a <see cref="CellGrid"/>. Its cells have one of their own, see <see cref="GetCells"/>.</summary>
+    /// <param name="grid">The control.</param>
+    /// <returns>The renderer.</returns>
+    public virtual ControlRenderer<CellGrid> GetCellGrid(CellGrid grid) => TimbreCellGrid.Default;
 
     /// <summary>Gets what draws the header of a grid, below its titles.</summary>
     /// <param name="header">The header.</param>
@@ -409,7 +414,7 @@ public class Skin
     /// <summary>Gets what draws the row of a tree that says why nobody could read what is in an item.</summary>
     /// <param name="row">The row.</param>
     /// <returns>The renderer.</returns>
-    public virtual ControlRenderer<TreeFailureRow> GetTreeFailureRow(TreeFailureRow row) => TimbreTreeFailureRow.Default;
+    public virtual ControlRenderer<TreeWaitingRow> GetTreeWaitingRow(TreeWaitingRow row) => TimbreTreeWaitingRow.Default;
 
     /// <summary>Gets what draws a row of a grid of properties: a name with its value.</summary>
     /// <param name="row">The row.</param>

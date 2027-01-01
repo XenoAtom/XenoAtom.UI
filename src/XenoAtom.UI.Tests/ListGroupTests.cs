@@ -53,7 +53,7 @@ public sealed class ListGroupTests
     [TestMethod]
     public void TheGroupOrder_PutsTheGroupsInAnotherOne()
     {
-        using var app = Show(new ListView<string, string>(new BindableList<string>(["a1", "c1", "b1"]), static s => s, static s => new TextBlock(() => s.Value)) { ItemGroup = static s => s[..1], GroupOrder = static (a, b) => string.CompareOrdinal(b, a), GroupHeader = CreateHeader });
+        using var app = Show(new ListView<string, string>(new BindableList<string>(["a1", "c1", "b1"]), static s => s) { ItemContent = static (s, _) => new TextBlock(() => s.Value), ItemGroup = static s => s[..1], GroupOrder = static (a, b) => string.CompareOrdinal(b, a), GroupHeader = CreateHeader });
         Assert.AreSequenceEqual(["c (1)", "c1", "b (1)", "b1", "a (1)", "a1"], GetRows(app));
     }
 
@@ -180,8 +180,9 @@ public sealed class ListGroupTests
     public void AClickAtTheTop_HitsTheHeader_AndNotTheRowBelowIt()
     {
         var pressed = 0;
-        var list = new ListView<string, string>(new BindableList<string>(Enumerable.Range(0, 60).Select(static i => $"a{i}")), static s => s, static s => new TextBlock(() => s.Value))
+        var list = new ListView<string, string>(new BindableList<string>(Enumerable.Range(0, 60).Select(static i => $"a{i}")), static s => s)
         {
+            ItemContent = static (s, _) => new TextBlock(() => s.Value),
             ItemGroup = static s => s[..1],
             GroupHeader = _ => new Button("All").Click(() => pressed++),
         };
@@ -195,7 +196,7 @@ public sealed class ListGroupTests
     [TestMethod]
     public void AScrollThroughManyGroups_AllocatesNothing()
     {
-        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 3000)), static i => i, static _ => new TextBlock("here")) { RowHeight = Height, ItemGroup = static i => s_names[i / 10], GroupHeader = static _ => new TextBlock("group") };
+        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 3000)), static i => i) { ItemContent = static (_, _) => new TextBlock("here"), RowHeight = Height, ItemGroup = static i => s_names[i / 10], GroupHeader = static _ => new TextBlock("group") };
         using var app = new TestApplication(() => new Window("Test") { Width = 300, Height = 240, Content = list }, new TestOptions { Threads = TestThreads.Two });
         var step = 0;
         void Scroll() => app.Run(() => list.ScrollPart.Offset = new PointF64(0, ++step * 370 % 80_000));
@@ -213,11 +214,12 @@ public sealed class ListGroupTests
     private static ListView<string, string> Create(IEnumerable<string> items) => Create(new BindableList<string>(items));
 
     private static ListView<string, string> Create(BindableList<string> items)
-        => new(items, static s => s, static s => new TextBlock(() => s.Value)) { ItemGroup = static s => s[..1], GroupHeader = CreateHeader, RowMotion = Motion.None };
+        => new(items, static s => s) { ItemContent = static (s, _) => new TextBlock(() => s.Value), ItemGroup = static s => s[..1], GroupHeader = CreateHeader, RowMotion = Motion.None };
 
     private static ListView<string, string> CreateTrees()
-        => new(new BindableList<string>(["Fir", "Birch", "Pine", "Cedar", "Elm", "Ash", "Larch", "Oak"]), static name => name, static item => new TextBlock(() => item.Value))
+        => new(new BindableList<string>(["Fir", "Birch", "Pine", "Cedar", "Elm", "Ash", "Larch", "Oak"]), static name => name)
         {
+            ItemContent = static (item, _) => new TextBlock(() => item.Value),
             Name = "Trees",
             Width = 170,
             Height = 132,

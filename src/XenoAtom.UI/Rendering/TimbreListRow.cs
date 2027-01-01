@@ -33,6 +33,8 @@ public class TimbreListRow : ControlRenderer<ListRow>
         {
             context.Arrange(content, context.Bounds.Deflate(new InsetsF64(s_padding.Left, 0)), HorizontalAlignment.Stretch, VerticalAlignment.Center);
         }
+
+        RowShape.ArrangeActions(context, control);
     }
 
     /// <inheritdoc/>
@@ -49,6 +51,8 @@ public class TimbreListRow : ControlRenderer<ListRow>
         {
             DrawCurrent(control, context);
         }
+
+        RowShape.DrawActions(context, control);
     }
 
     /// <summary>Draws what is behind the row.</summary>

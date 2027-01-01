@@ -28,8 +28,9 @@ internal sealed class SideBar
     {
         (_context, _getPane, _isRail) = (context, getPane, isRail);
         var session = context.Session;
-        Places = new ListView<SidePlace, long>(_places, static place => place.Folder.Id, item => new PlaceRow(context, item, isRail))
+        Places = new ListView<SidePlace, long>(_places, static place => place.Folder.Id)
         {
+            ItemContent = (item, _) => new PlaceRow(context, item, isRail),
             Name = "Places",
             ItemText = static place => VisibleText.Of(place.Folder.Name),
             HorizontalAlignment = HorizontalAlignment.Stretch,

@@ -19,7 +19,7 @@ internal static class InspectCommand
 
     private const string Package = "XenoAtom.UI.Inspector";
 
-    /// <summary>Runs the inspector until its window closes.</summary>
+    /// <summary>Starts the inspector, which ends when its window is open and goes on in another process.</summary>
     /// <param name="arguments">Its arguments, such as the name of an app.</param>
     /// <returns>Its exit code.</returns>
     public static async Task<int> RunAsync(IReadOnlyList<string> arguments)
@@ -29,7 +29,7 @@ internal static class InspectCommand
         {
             using var process = Process.Start(start)!;
 
-            // Ctrl+C goes to both. The window closes, and this ends after it.
+            // Ctrl+C goes to both, and this ends after the other one.
             Console.CancelKeyPress += static (_, e) => e.Cancel = true;
             await process.WaitForExitAsync().ConfigureAwait(false);
             return process.ExitCode;

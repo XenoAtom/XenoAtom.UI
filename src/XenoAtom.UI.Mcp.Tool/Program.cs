@@ -11,44 +11,36 @@ using XenoAtom.CommandLine;
 using XenoAtom.UI.Mcp;
 using XenoAtom.UI.Mcp.Server;
 using XenoAtom.UI.Mcp.Tool;
+using XenoAtom.UI.Tools;
 
 string? target = null;
-var isSoftware = false;
+var renderer = RendererKind.Default;
 
-var commandApp = new CommandApp("xenoatom-ui-mcp", "MCP server and inspector launcher for XenoAtom.UI applications.")
+var commandApp = new CommandApp("xenoatom-ui-mcp", "Let an agent see and use the apps of XenoAtom.UI on this computer")
 {
-    new CommandUsage(),
+    new CommandUsage("Usage: {NAME} [options] [<command>]"),
+    "Without a command it is an MCP server on the standard input and output, which an agent starts.",
     "",
     "Options:",
     new HelpOption(),
     new VersionOption(),
     "",
     "Commands:",
-    new Command(InspectCommand.Name, "Opens the inspector window.")
+    new Command(InspectCommand.Name, "Open the inspector, a window that looks into a running app")
     {
         new CommandUsage(),
         "",
         "Options:",
-        { "software", "Draws with the processor.", _ => isSoftware = true },
+        { "r|renderer=", $"Draw with {{RENDERER}}: {EnumWrapper<RendererKind>.Names}", (EnumWrapper<RendererKind> v) => renderer = v },
         new HelpOption(),
         "",
         "Arguments:",
-        { "<target>?", "The name of a running app, a process id, or a recording file.", v => target = v },
-        async (_, _) =>
-        {
-            var arguments = new List<string>();
-            if (target is not null)
-            {
-                arguments.Add(target);
-            }
-
-            if (isSoftware)
-            {
-                arguments.Add("--software");
-            }
-
-            return await InspectCommand.RunAsync(arguments).ConfigureAwait(false);
-        }
+        { "<target>?", "Name of a running app, number of its process, or file with a recording. Without it, the only app that runs or a list", v => target = v },
+        "",
+        "Examples:",
+        "  xenoatom-ui-mcp inspect Counter",
+        "  xenoatom-ui-mcp inspect slow.xaui-recording",
+        async (_, _) => await InspectCommand.RunAsync([$"--renderer={renderer}", "--", .. target is null ? Array.Empty<string>() : [target]]).ConfigureAwait(false)
     },
     async (_, _) =>
     {

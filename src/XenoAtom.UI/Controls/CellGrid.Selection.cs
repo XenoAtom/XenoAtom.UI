@@ -1,0 +1,739 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using DefaultValueAttribute = System.ComponentModel.DefaultValueAttribute;
+using System.Text;
+using XenoAtom.UI.Input;
+
+namespace XenoAtom.UI.Controls;
+
+public partial class CellGrid
+{
+    // Nobody waits for more, and no clipboard takes it.
+    private const long MostCopied = 5_000_000;
+
+    private CellSelectionMode _shownMode = CellSelectionMode.Ranges;
+
+    // What the hand has pressed and makes larger: the cells, or the titles of rows or columns.
+    private (CellArea Area, bool IsRowScrolled, bool IsColumnScrolled)? _pressed;
+    private PointF64 _pointer;
+    private UITimer? _pull;
+
+    // A press near an edge does not scroll before the pointer was away from it.
+    private (bool Across, bool Down) _canPull;
+
+    // A finger selects when it goes up, because until then it can scroll.
+    private bool _isTouched;
+
+    /// <summary>Gets which cells are selected.</summary>
+    public CellSelection Selection { get; }
+
+    /// <summary>Gets or sets what can be selected. By default several ranges.</summary>
+    [Bindable, DefaultValue(CellSelectionMode.Ranges)]
+    public partial CellSelectionMode SelectionMode { get; set; } = CellSelectionMode.Ranges;
+
+    /// <summary>Somebody wants to use a cell: with a double click, or with Enter. While nobody listens, Enter belongs to what is around the grid, such as the main button of a dialog.</summary>
+    [RoutedEvent]
+    public partial event EventHandler<ChosenEventArgs<CellPosition>>? Activated;
+
+    /// <summary>Somebody copies the selected cells.</summary>
+    [RoutedEvent]
+    public partial event EventHandler<CellCopyingEventArgs>? Copying;
+
+    /// <summary>Selects a cell and brings it into view.</summary>
+    /// <param name="cell">The cell.</param>
+    /// <exception cref="ArgumentOutOfRangeException">There is no such cell.</exception>
+    public void GoTo(CellPosition cell)
+    {
+        VerifyAccess();
+        Selection.Set(cell);
+        Reveal(cell);
+    }
+
+    /// <summary>Copies the selected cells as a text with a tab between two cells. Other spreadsheets understand it. Hidden rows and columns are left out.</summary>
+    /// <param name="cancellationToken">Ends the wait.</param>
+    /// <returns>
+    /// Whether they are in the clipboard. They are not when nothing is selected, when several ranges have neither the same rows nor the same columns, when it is more than 5,000,000 cells, when a
+    /// handler of <see cref="Copying"/> has done it, or when there is no clipboard.
+    /// </returns>
+    /// <remarks>Of whole rows and columns it copies what is in the <see cref="CellSource.UsedRange"/>.</remarks>
+    /// <exception cref="InvalidOperationException">The task fails with it when the system refuses, for example because another program holds the clipboard.</exception>
+    /// <exception cref="OperationCanceledException">The task ends with it when the wait has ended, or the application.</exception>
+    public async Task<bool> CopyAsync(CancellationToken cancellationToken = default)
+    {
+        VerifyAccess();
+        if (SystemWindow?.Application?.Clipboard is not { } clipboard || CreateCopy() is not { } copy)
+        {
+            return false;
+        }
+
+        Raise(CopyingEvent, copy);
+        if (copy.IsHandled)
+        {
+            return false;
+        }
+
+        await clipboard.SetAsync(copy.Data, cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
+    /// <inheritdoc/>
+    protected internal override void OnFocusGot()
+    {
+        using var untracked = Run.Untracked();
+        if (!SystemWindow!.IsFocusVisible || SelectionMode == CellSelectionMode.None)
+        {
+            return;
+        }
+
+        // Who comes with the keyboard sees where the keys go: to the cell where they were, or to the first one in view.
+        if (Selection.Active is { } active)
+        {
+            Reveal(active);
+        }
+        else
+        {
+            GoToFirst();
+        }
+    }
+
+    /// <inheritdoc/>
+    protected internal override void OnKeyDown(ref KeyEvent e)
+    {
+        if (e.Key == Key.Escape && _pressed is not null)
+        {
+            e.IsHandled = true;
+            _pull?.Stop();
+            _pressed = null;
+            Selection.CancelPress();
+            return;
+        }
+
+        if (Input?.Commands is { } commands && KeyGesture.Find(e) is { } gesture && commands.Has(gesture, SystemWindow!.Application!.KeyboardStyle))
+        {
+            // The app has given this key to a command of the grid.
+            return;
+        }
+
+        using var untracked = Run.Untracked();
+        if (SelectionMode == CellSelectionMode.None)
+        {
+            ScrollPart.ScrollWithKey(ref e);
+            return;
+        }
+
+        var primary = ItemsView.GetPrimaryKey(this);
+        var (modifiers, source) = (e.Modifiers, Source);
+        if ((modifiers & ~(KeyModifiers.Shift | KeyModifiers.Control | primary | KeyModifiers.Alt)) != 0 || source.Rows.VisibleCount == 0 || source.Columns.VisibleCount == 0)
+        {
+            return;
+        }
+
+        var extends = (modifiers & KeyModifiers.Shift) != 0;
+        var isFar = (modifiers & (KeyModifiers.Control | primary)) != 0;
+        var isAlt = (modifiers & KeyModifiers.Alt) != 0;
+        e.IsHandled = true;
+        switch (e.Key)
+        {
+            case Key.Up or Key.Down or Key.Left or Key.Right when !isAlt:
+                var direction = e.Key switch
+                {
+                    Key.Up => CellDirection.Up,
+                    Key.Down => CellDirection.Down,
+                    _ => (e.Key == Key.Right) != IsRightToLeft ? CellDirection.End : CellDirection.Start,
+                };
+                Move(direction, isFar, extends);
+                break;
+            case Key.PageUp or Key.PageDown when !isFar:
+                MovePage(e.Key == Key.PageDown, isAcross: isAlt, extends);
+                break;
+            case Key.Home or Key.End when !isAlt:
+                MoveToEnd(e.Key == Key.End, isFar, extends);
+                break;
+            case Key.A when modifiers == primary:
+                SelectAll();
+                break;
+            case Key.Space when modifiers == KeyModifiers.Control && Selection.Last is { IsEmpty: false } range:
+                Selection.Replace(CellRange.Columns(range.Column, range.ColumnCount), Selection.Active);
+                break;
+            case Key.Space when modifiers == KeyModifiers.Shift && Selection.Last is { IsEmpty: false } range:
+                Selection.Replace(CellRange.Rows(range.Row, range.RowCount), Selection.Active);
+                break;
+            case Key.C when modifiers == primary:
+            case Key.Insert when modifiers == KeyModifiers.Control:
+                if (!e.IsRepeat)
+                {
+                    CopyByKey();
+                }
+
+                break;
+            case Key.Enter when modifiers == KeyModifiers.None && HasListener(ActivatedEvent) && Selection.Active is { } active:
+                if (!e.IsRepeat)
+                {
+                    Raise(ActivatedEvent, new ChosenEventArgs<CellPosition>(active));
+                }
+
+                break;
+            default:
+                e.IsHandled = false;
+                break;
+        }
+    }
+
+    private void SelectAll()
+    {
+        if (SelectionMode == CellSelectionMode.One)
+        {
+            return;
+        }
+
+        // First what is in use, and with the same key again all.
+        var active = Selection.Active;
+        var used = Source.UsedRange is { IsEmpty: false } range && (active is not { } cell || range.Contains(cell)) ? range : CellRange.All;
+        used = Selection.Last.Contains(used) ? CellRange.All : used;
+        Selection.Replace(used, active);
+    }
+
+    private void GoToFirst()
+    {
+        var (rows, columns) = (_surface.Rows, _surface.Columns);
+        if (Source.Rows.VisibleCount > 0 && Source.Columns.VisibleCount > 0)
+        {
+            var offset = ScrollPart.Offset;
+            Go(new CellPosition(FindFirst(rows, Source.Rows, offset.Y), FindFirst(columns, Source.Columns, offset.X)), extends: false);
+        }
+    }
+
+    /// <summary>Gets the first line that is completely in view.</summary>
+    private static int FindFirst(CellLines lines, CellAxis axis, double offset)
+    {
+        var part = lines.Scrolled;
+        if (!ReferenceEquals(lines.Axis, axis) || part.Count == 0 || offset <= 0)
+        {
+            return axis.GetVisible(0);
+        }
+
+        var line = Math.Max(0, part.Find(offset));
+        return part.GetPlace(line) < offset ? GetNext(axis, line, 1) : line;
+    }
+
+    /// <summary>Gets a line some lines further, without those that are hidden. At the end it is the last one.</summary>
+    private static int GetNext(CellAxis axis, int line, int count)
+    {
+        // A hidden one is between two others.
+        var number = axis.CountVisibleBefore(line) + count - (count > 0 && axis.IsHidden(line) ? 1 : 0);
+        return axis.GetVisible(Math.Clamp(number, 0, axis.VisibleCount - 1));
+    }
+
+    /// <summary>Goes to a cell, or makes the last range go up to it.</summary>
+    /// <returns>Whether something else is selected now.</returns>
+    private bool Go(CellPosition cell, bool extends)
+    {
+        if (extends)
+        {
+            var isOther = Selection.ExtendTo(new CellRange(cell), cell);
+            Reveal(cell);
+            return isOther;
+        }
+
+        Selection.GoTo(cell);
+        Reveal(cell);
+        return true;
+    }
+
+    /// <summary>Scrolls to a cell. In a whole row nobody wants to go to another column.</summary>
+    private void Reveal(CellPosition cell)
+    {
+        var range = Source.Merges?.Find(cell) ?? new CellRange(cell);
+        range = Selection.Last is { IsEmpty: false } last && SelectionMode != CellSelectionMode.Rows
+            ? last.IsWholeRows ? CellRange.Rows(range.Row, range.RowCount) : last.IsWholeColumns ? CellRange.Columns(range.Column, range.ColumnCount) : range
+            : range;
+        ScrollTo(range);
+    }
+
+    private void Move(CellDirection direction, bool isFar, bool extends)
+    {
+        if (Selection.Active is null)
+        {
+            GoToFirst();
+            return;
+        }
+
+        var isVertical = direction is CellDirection.Up or CellDirection.Down;
+        if (extends && (isVertical ? Selection.Last.IsWholeColumns : Selection.Last.IsWholeRows))
+        {
+            // It has all of them already.
+            return;
+        }
+
+        var (axis, step) = (isVertical ? Source.Rows : Source.Columns, direction is CellDirection.Down or CellDirection.End ? 1 : -1);
+        var begin = extends ? Selection.End : Selection.Lane;
+        while (true)
+        {
+            // Merged cells are one: the next one is behind all of them.
+            var line = isVertical ? begin.Row : begin.Column;
+            if (Source.Merges?.Find(begin) is { } merged && (!extends || isFar))
+            {
+                line = (step > 0, isVertical) switch
+                {
+                    (true, true) => merged.RowEnd - 1,
+                    (true, false) => merged.ColumnEnd - 1,
+                    (false, true) => merged.Row,
+                    (false, false) => merged.Column,
+                };
+            }
+
+            var start = isVertical ? begin with { Row = line } : begin with { Column = line };
+            line = GetNext(axis, line, step);
+            var next = isVertical ? begin with { Row = line } : begin with { Column = line };
+            next = isFar ? FindFar(start, next, direction, axis) : next;
+            if (Go(next, extends) || next == begin)
+            {
+                return;
+            }
+
+            // The range is the same because it has merged cells at its end. So it goes on behind them.
+            begin = next;
+        }
+    }
+
+    /// <summary>Gets where Ctrl and an arrow go: to the last filled cell before a gap, to the first one after it, or to the end.</summary>
+    private CellPosition FindFar(CellPosition begin, CellPosition next, CellDirection direction, CellAxis axis)
+    {
+        if (next == begin)
+        {
+            return begin;
+        }
+
+        var isVertical = direction is CellDirection.Up or CellDirection.Down;
+        var isForward = direction is CellDirection.Down or CellDirection.End;
+        var source = Source;
+        var last = axis.GetVisible(isForward ? axis.VisibleCount - 1 : 0);
+        var end = isVertical ? begin with { Row = last } : begin with { Column = last };
+        if (!source.IsEmpty(Selection.FindFirst(begin)) && !source.IsEmpty(Selection.FindFirst(next)))
+        {
+            if (source.FindEdge(next, direction, toFilled: false) is not { } empty)
+            {
+                return end;
+            }
+
+            // The one before the gap.
+            var line = Math.Clamp(isVertical ? empty.Row : empty.Column, 0, axis.Count - 1);
+            line = isForward ? GetNext(axis, line, -1) : GetNext(axis, line, 1);
+            return isVertical ? begin with { Row = line } : begin with { Column = line };
+        }
+
+        if (!source.IsEmpty(Selection.FindFirst(next)))
+        {
+            return next;
+        }
+
+        // What nobody can see is not where the keys go.
+        var found = source.FindEdge(next, direction, toFilled: true);
+        while (found is { } cell && axis.IsHidden(isVertical ? cell.Row : cell.Column))
+        {
+            found = source.FindEdge(cell, direction, toFilled: true);
+        }
+
+        return found ?? end;
+    }
+
+    private void MovePage(bool isForward, bool isAcross, bool extends)
+    {
+        if (Selection.Active is null)
+        {
+            GoToFirst();
+            return;
+        }
+
+        var (lines, axis) = isAcross ? (_surface.Columns, Source.Columns) : (_surface.Rows, Source.Rows);
+        if (!ReferenceEquals(lines.Axis, axis) || (extends && (isAcross ? Selection.Last.IsWholeRows : Selection.Last.IsWholeColumns)))
+        {
+            return;
+        }
+
+        var begin = extends ? Selection.End : Selection.Lane;
+        var line = isAcross ? begin.Column : begin.Row;
+        var way = isForward ? lines.ScrolledView : -lines.ScrolledView;
+        var place = lines.GetEdge(axis, line);
+
+        // A line that is higher than the view is passed in one step too.
+        var next = lines.Find(axis, Math.Clamp(place + way, 0, Math.Max(0, lines.GetEdge(axis, axis.Count) - .01)));
+        next = next < 0 || next == line ? GetNext(axis, line, isForward ? 1 : -1) : next;
+        way = lines.GetEdge(axis, next) - place;
+        ScrollPart.ScrollBy(isAcross ? way : 0, isAcross ? 0 : way, Motion.None);
+        _ = Go(isAcross ? begin with { Column = next } : begin with { Row = next }, extends);
+    }
+
+    private void MoveToEnd(bool isEnd, bool isFar, bool extends)
+    {
+        var (rows, columns) = (Source.Rows, Source.Columns);
+        var used = (Source.UsedRange ?? CellRange.All).Clamp(rows, columns);
+        var begin = Selection.Active is null ? default : extends ? Selection.End : Selection.Lane;
+        var column = isEnd ? FindLast(columns, used.ColumnEnd) : columns.GetVisible(0);
+        var row = !isFar ? begin.Row : isEnd ? FindLast(rows, used.RowEnd) : rows.GetVisible(0);
+        _ = Go(new CellPosition(row, column), extends);
+
+        static int FindLast(CellAxis axis, int end) => axis.GetVisible(Math.Clamp(axis.CountVisibleBefore(end) - 1, 0, axis.VisibleCount - 1));
+    }
+
+    private void SelectByPress(ref PointerEvent e)
+    {
+        if (_pressed is not null)
+        {
+            // Another button, while the first one selects.
+            e.IsHandled = true;
+            return;
+        }
+
+        if (SelectionMode == CellSelectionMode.None || e.Button is not (PointerButton.Left or PointerButton.Right) || FindPressed(e.GetPosition(_surface), null) is not { } pressed)
+        {
+            return;
+        }
+
+        if (e.Button == PointerButton.Right)
+        {
+            // A menu is for what is selected, and for the cell under the pointer otherwise.
+            if (!IsSelected(pressed.Range))
+            {
+                Select(pressed, e.Modifiers & ~KeyModifiers.Shift);
+            }
+
+            return;
+        }
+
+        e.IsHandled = true;
+        if (e.Kind == PointerKind.Touch)
+        {
+            _isTouched = true;
+            return;
+        }
+
+        if (e.ClickCount == 2 && pressed.Area == CellArea.Cells && e.Modifiers == KeyModifiers.None)
+        {
+            Activate();
+            return;
+        }
+
+        Selection.StartPress();
+        if (Select(pressed, e.Modifiers))
+        {
+            (_pressed, _pointer, _canPull) = ((pressed.Area, pressed.IsRowScrolled, pressed.IsColumnScrolled), e.PositionInWindow, default);
+        }
+        else
+        {
+            Selection.EndPress();
+        }
+    }
+
+    private void SelectByMove(ref PointerEvent e)
+    {
+        if (_pressed is null)
+        {
+            return;
+        }
+
+        e.IsHandled = true;
+        _pointer = e.PositionInWindow;
+        if (!e.IsDragging)
+        {
+            return;
+        }
+
+        SelectToPointer();
+        if (_pressed is not null && GetPull() != default)
+        {
+            if (_pull is not { IsRunning: true })
+            {
+                (_pull ??= new UITimer(EdgeScroll.Interval, Pull) { IsRepeating = true }).Start();
+            }
+        }
+        else
+        {
+            _pull?.Stop();
+        }
+    }
+
+    private void SelectByRelease(ref PointerEvent e)
+    {
+        if (e.Button != PointerButton.Left)
+        {
+            return;
+        }
+
+        var isTouched = _isTouched;
+        _isTouched = false;
+        if (isTouched && e is { IsInside: true, IsDragging: false } && FindPressed(e.GetPosition(_surface), null) is { } pressed)
+        {
+            e.IsHandled = true;
+            if (e.ClickCount == 2 && pressed.Area == CellArea.Cells)
+            {
+                Activate();
+            }
+            else
+            {
+                _ = Select(pressed, e.Modifiers);
+            }
+        }
+
+        e.IsHandled |= _pressed is not null;
+        EndPress();
+    }
+
+    private void EndPress()
+    {
+        _isTouched = false;
+        _pull?.Stop();
+        if (_pressed is not null)
+        {
+            _pressed = null;
+            Selection.EndPress();
+        }
+    }
+
+    private void Activate()
+    {
+        if (HasListener(ActivatedEvent) && Selection.Active is { } active)
+        {
+            Raise(ActivatedEvent, new ChosenEventArgs<CellPosition>(active));
+        }
+    }
+
+    /// <summary>Selects what was pressed.</summary>
+    /// <returns>Whether the hand can make it larger.</returns>
+    private bool Select(in PressedCells pressed, KeyModifiers modifiers)
+    {
+        var selection = Selection;
+        if ((modifiers & KeyModifiers.Shift) != 0 && selection.Active is not null)
+        {
+            _ = selection.ExtendTo(pressed.Range, pressed.Cell);
+            return true;
+        }
+
+        if ((modifiers & ItemsView.GetPrimaryKey(this)) == 0 || SelectionMode is not (CellSelectionMode.Ranges or CellSelectionMode.Rows))
+        {
+            selection.Replace(pressed.Range, pressed.Cell);
+        }
+        else if (!IsSelected(pressed.Range))
+        {
+            if (!selection.TryAdd(pressed.Range, pressed.Cell))
+            {
+                return false;
+            }
+        }
+        else
+        {
+            // The last one stays: nobody wants to lose where the keys are.
+            return !(selection.Ranges is [var only] && pressed.Range.Contains(only)) && selection.TryTake(pressed.Range);
+        }
+
+        if (pressed.Area != CellArea.Cells)
+        {
+            // From the title of a group a range goes on with the whole group.
+            selection.SetFrom(pressed.Range);
+        }
+
+        return true;
+    }
+
+    private bool IsSelected(CellRange range)
+    {
+        foreach (var selected in Selection.Span)
+        {
+            if (selected.Contains(range))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void SelectToPointer()
+    {
+        var origin = _surface.GetPositionInWindow();
+        var pointer = ScrollPart.ToLayout(_pointer);
+        if (Selection.IsPressLost)
+        {
+            EndPress();
+        }
+        else if (FindPressed(new PointF64(pointer.X - origin.X, pointer.Y - origin.Y), _pressed) is { } pressed)
+        {
+            _ = Selection.ExtendTo(pressed.Range, pressed.Cell);
+        }
+    }
+
+    /// <summary>Finds what is under the pointer.</summary>
+    /// <param name="point">The place in the surface.</param>
+    /// <param name="begin">What was pressed. Then a place outside of the cells is the nearest one in them.</param>
+    private PressedCells? FindPressed(PointF64 point, (CellArea Area, bool IsRowScrolled, bool IsColumnScrolled)? begin)
+    {
+        var (rows, columns) = (_surface.Rows, _surface.Columns);
+        var (offset, view) = (ScrollPart.Bind.Offset.Peek(), ScrollPart.Bind.Viewport.Peek());
+        var x = Bind.IsRightToLeft.Peek() ? view.Width - point.X : point.X;
+        var (y, max) = (point.Y, ScrollPart.PeekMaxOffset());
+        if (begin is var (_, isRowScrolled, isColumnScrolled))
+        {
+            (x, y) = (columns.Clamp(x, offset.X, max.X, isColumnScrolled), rows.Clamp(y, offset.Y, max.Y, isRowScrolled));
+        }
+
+        if (rows.Axis is null || rows.HitTest(y, offset.Y) is not var (rowPart, row, _) || columns.HitTest(x, offset.X) is not var (columnPart, column, _))
+        {
+            return null;
+        }
+
+        var area = begin?.Area ?? CellPane.GetArea(rowPart.Kind, columnPart.Kind);
+        var source = _surface.GetPane(rowPart.Kind, columnPart.Kind)?.Source;
+        var cell = new CellPosition(row, column);
+        var merged = source?.Merges?.Find(cell) ?? new CellRange(cell);
+        var range = area switch
+        {
+            CellArea.ColumnTitles => CellRange.Columns(merged.Column, merged.ColumnCount),
+            CellArea.RowTitles => CellRange.Rows(merged.Row, merged.RowCount),
+            CellArea.Corner => CellRange.All,
+            _ => merged,
+        };
+
+        // The keys go on from a cell that can be seen.
+        cell = area switch
+        {
+            CellArea.Cells => merged.Start,
+            _ => new CellPosition(
+                area == CellArea.RowTitles ? merged.Row : FindFirst(rows, rows.Axis, offset.Y),
+                area == CellArea.ColumnTitles ? merged.Column : FindFirst(columns, columns.Axis!, offset.X)),
+        };
+        return new PressedCells(area, range, cell, rowPart.Kind == CellPartKind.Scrolled, columnPart.Kind == CellPartKind.Scrolled);
+    }
+
+    private (double Across, double Down) GetPull()
+    {
+        if (_pressed is not var (area, isRowScrolled, isColumnScrolled))
+        {
+            return default;
+        }
+
+        var (origin, pointer) = (_surface.GetPositionInWindow(), ScrollPart.ToLayout(_pointer));
+        var (offset, max) = (ScrollPart.Bind.Offset.Peek(), ScrollPart.PeekMaxOffset());
+        var (x, y) = (pointer.X - origin.X, pointer.Y - origin.Y);
+        x = Bind.IsRightToLeft.Peek() ? ScrollPart.Bind.Viewport.Peek().Width - x : x;
+        return (
+            area is CellArea.Cells or CellArea.ColumnTitles ? GetPull(_surface.Columns, x, offset.X, max.X, isColumnScrolled, ref _canPull.Across) : 0,
+            area is CellArea.Cells or CellArea.RowTitles ? GetPull(_surface.Rows, y, offset.Y, max.Y, isRowScrolled, ref _canPull.Down) : 0);
+
+        static double GetPull(CellLines lines, double place, double offset, double max, bool isFromScrolled, ref bool canPull)
+        {
+            var (start, end) = lines.Scrolled.Seen;
+            var speed = EdgeScroll.GetSpeed(place, start, end);
+            canPull |= speed == 0 || place < start || place > end;
+
+            // Who has pressed a cell that stays goes over the edge to the others, and nothing scrolls until they are at the other edge.
+            return canPull && (isFromScrolled || speed > 0) && EdgeScroll.CanScroll(speed, offset, max) ? speed : 0;
+        }
+    }
+
+    private void Pull()
+    {
+        var (across, down) = GetPull();
+        if ((across == 0 && down == 0) || SystemWindow is null)
+        {
+            _pull!.Stop();
+            return;
+        }
+
+        var seconds = EdgeScroll.Interval.TotalSeconds;
+        ScrollPart.ScrollBy(across * seconds, down * seconds, Motion.None);
+        SelectToPointer();
+    }
+
+    private void CopyByKey()
+    {
+        if (CreateCopy() is { } copy)
+        {
+            Raise(CopyingEvent, copy);
+            if (!copy.IsHandled)
+            {
+                ClipboardWriter.Write(SystemWindow?.Application?.Clipboard, copy.Data);
+            }
+        }
+    }
+
+    /// <summary>Gets what is selected for the clipboard, or <see langword="null"/> when nobody can copy it.</summary>
+    private CellCopyingEventArgs? CreateCopy()
+    {
+        using var untracked = Run.Untracked();
+        var (source, rows, columns) = (Source, Source.Rows, Source.Columns);
+        var ranges = new List<CellRange>();
+        var (hasSameRows, hasSameColumns) = (true, true);
+        foreach (var selected in Selection.Span)
+        {
+            var range = selected;
+            if (range.RowCount == CellRange.ToEnd || range.ColumnCount == CellRange.ToEnd)
+            {
+                // Nobody wants a million empty lines.
+                range = range.Intersect(source.UsedRange ?? CellRange.All) ?? default;
+            }
+
+            range = range.Clamp(rows, columns);
+            if (range.IsEmpty)
+            {
+                continue;
+            }
+
+            ranges.Add(range);
+            (hasSameRows, hasSameColumns) = (hasSameRows && (range.Row, range.RowCount) == (ranges[0].Row, ranges[0].RowCount), hasSameColumns && (range.Column, range.ColumnCount) == (ranges[0].Column, ranges[0].ColumnCount));
+        }
+
+        var count = 0L;
+        foreach (var range in ranges)
+        {
+            count += CellSelection.CountVisible(range, rows, columns);
+        }
+
+        if (count == 0 || count > MostCopied || !(hasSameRows || hasSameColumns))
+        {
+            return null;
+        }
+
+        // Ranges beside each other or below each other are one table.
+        ranges.Sort(static (a, b) => a.Row != b.Row ? a.Row.CompareTo(b.Row) : a.Column.CompareTo(b.Column));
+        var (text, merges) = (new StringBuilder(), source.Merges);
+        var isFirstRow = true;
+        for (var i = 0; i < (hasSameRows ? 1 : ranges.Count); i++)
+        {
+            for (var row = ranges[i].Row; row < ranges[i].RowEnd; row++)
+            {
+                if (rows.IsHidden(row))
+                {
+                    continue;
+                }
+
+                text.Append(isFirstRow ? "" : "\n");
+                (isFirstRow, var isFirst) = (false, true);
+                for (var j = i; j < (hasSameRows ? ranges.Count : i + 1); j++)
+                {
+                    for (var column = ranges[j].Column; column < ranges[j].ColumnEnd; column++)
+                    {
+                        if (columns.IsHidden(column))
+                        {
+                            continue;
+                        }
+
+                        text.Append(isFirst ? "" : "\t");
+                        isFirst = false;
+                        var cell = new CellPosition(row, column);
+                        if (merges?.Find(cell) is not { } merged || merged.Start == cell)
+                        {
+                            TabText.Append(text, source.GetText(cell) ?? "");
+                        }
+                    }
+                }
+            }
+        }
+
+        return new CellCopyingEventArgs(ranges, new ClipboardData { Text = text.ToString() });
+    }
+
+    /// <summary>What is under the pointer: a cell, or the title of rows or columns.</summary>
+    private readonly record struct PressedCells(CellArea Area, CellRange Range, CellPosition Cell, bool IsRowScrolled, bool IsColumnScrolled);
+}

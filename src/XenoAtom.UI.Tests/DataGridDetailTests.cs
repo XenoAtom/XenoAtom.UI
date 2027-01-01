@@ -20,7 +20,7 @@ public sealed class DataGridDetailTests
 
     private sealed class PictureColumn() : DataGridColumn<Song>("Picture")
     {
-        protected internal override void Show(Song item, in DataGridCell cell) => cell.Drawing(s_picture, item, static (context, place, song) => context.Fill(place, 5, song.Color));
+        protected internal override void Show(Song item, in CellWriter cell) => cell.Drawing(s_picture, item, static (context, place, song) => context.Fill(place, 5, song.Color));
 
         protected internal override string GetText(Song item) => "";
     }

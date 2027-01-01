@@ -143,7 +143,7 @@ public sealed class DropZoneWorkTests
     public void WhereNothingHasCome_NoOtherRowIsMarked()
     {
         var items = new BindableList<string>(["a", "b"]);
-        var list = new ListView<string, string>(items, static item => item, static item => new TextBlock(() => item.Value)) { ItemText = static item => item };
+        var list = new ListView<string, string>(items, static item => item) { ItemContent = static (item, _) => new TextBlock(() => item.Value), ItemText = static item => item };
         var zone = new DropZone("Drop here") { ShowsContent = true, Content = list }.Take(static (Thing _) => { }).Take((string text) => items.Add(text));
         using var app = Show(zone, new TextBlock("thing").Drag(static () => new DragData(new Thing())), new TextBlock("c").Drag(static () => new DragData("c")));
         app.Find(Role.Text, "thing").DragTo(app.Find<DropZone>());

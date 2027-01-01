@@ -22,6 +22,31 @@ internal static class RowShape
         return RectF64.FromSize(isRight ? bounds.Width - Side - side : Side, (bounds.Height - side) / 2, side, side);
     }
 
+    /// <summary>Gives the actions of a row their place at its end, over what the row shows. In a high row or a tile they are at the top, beside its first line.</summary>
+    public static void ArrangeActions(ArrangeContext context, ItemRow row)
+    {
+        if (!row.ShowsActions || row.ActionsPart is not { } actions)
+        {
+            return;
+        }
+
+        const double Edge = 4;
+        var bounds = context.Bounds;
+        var natural = context.Measure(actions, LayoutConstraints.Unbounded).Natural;
+        var width = Math.Min(natural.Width, Math.Max(0, bounds.Width - (2 * Edge)));
+        var above = context.Round(Math.Min(Edge, Math.Max(0, (bounds.Height - natural.Height) / 2)));
+        context.Arrange(actions, RectF64.FromSize(bounds.Width - context.Round(Edge) - width, above, width, natural.Height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+    }
+
+    /// <summary>Draws the actions of a row over what it shows.</summary>
+    public static void DrawActions(DrawContext context, ItemRow row)
+    {
+        if (row.ActionsPart is { } actions)
+        {
+            context.Draw(actions);
+        }
+    }
+
     /// <summary>Draws what is behind a row of a list: a selected one has the accent only while the list has the keyboard.</summary>
     public static void DrawFace(DrawContext context, ItemRow row)
     {
@@ -31,7 +56,7 @@ internal static class RowShape
             var isFocused = row.IsListFocused;
             context.Surface(context.Bounds, radius, isFocused ? ThemeColor.AccentSoft : ThemeColor.Choice, isFocused ? Relief.Selection : Relief.Choice);
         }
-        else if (row.IsHovered)
+        else if (row.IsHovered || row.IsMenuOpen)
         {
             context.Fill(context.Bounds, radius, ThemeColor.Hover);
         }
@@ -47,12 +72,22 @@ internal static class RowShape
             context.Fill(bounds, ThemeColor.Choice);
             context.Fill(RectF64.FromSize(row.IsRightToLeft ? bounds.Right - Bar : 0, 0, Bar, bounds.Height), row.IsListFocused ? ThemeColor.Accent : ThemeColor.LineStrong);
         }
-        else if (row.IsHovered)
+        else if (row.IsHovered || row.IsMenuOpen)
         {
             context.Fill(bounds, ThemeColor.Hover);
         }
 
         context.Fill(new RectF64(0, bounds.Height - 1, bounds.Width, bounds.Height), ThemeColor.Line);
+    }
+
+    /// <summary>Gets the place of a bar that stands for a text which is on its way.</summary>
+    public static RectF64 GetWaitingBar(ItemRow row, SizeF64 size, double start)
+    {
+        // The bars are not all as long as each other, as names are not.
+        ReadOnlySpan<byte> lengths = [52, 38, 60, 44, 34, 56, 48];
+        const double Height = 8;
+        var width = Math.Max(0, size.Width - start - Side) * lengths[Math.Max(0, row.Index) % lengths.Length] / 100;
+        return RectF64.FromSize(row.IsRightToLeft ? size.Width - start - width : start, (size.Height - Height) / 2, width, Height);
     }
 
     /// <summary>Draws what is behind the row to which somebody has gone.</summary>

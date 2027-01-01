@@ -16,7 +16,7 @@ public class DraftTileRow : TimbreTileRow
     protected override void DrawFace(TileRow control, DrawContext context)
     {
         ArgumentNullException.ThrowIfNull(control);
-        if (control.IsSelected || control.IsHovered)
+        if (control.IsSelected || control.IsHovered || control.IsMenuOpen)
         {
             context.Fill(context.Bounds, control.IsSelected ? ThemeColor.Choice : ThemeColor.Hover);
         }

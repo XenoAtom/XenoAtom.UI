@@ -33,7 +33,7 @@ public sealed class CheckColumn<T> : ValueColumn<T, bool>
     private protected override bool HasFilter => false;
 
     /// <inheritdoc/>
-    protected internal override void Show(T item, in DataGridCell cell) => cell.Check(Get(item), canChange: Write is not null);
+    protected internal override void Show(T item, in CellWriter cell) => cell.Check(Get(item), canChange: Write is not null);
 
     /// <inheritdoc/>
     /// <remarks>It is a word that spreadsheets know.</remarks>

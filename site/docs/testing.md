@@ -69,6 +69,15 @@ Assert.AreEqual("Emma, 474, Yes", rows[1].Name);
 
 The name of a row has the text of its cells. A cell is nothing you can find, so go there with the keys: click the row, then press <kbd>→</kbd> and <kbd>Space</kbd>.
 
+A [cell grid](cell-grids.md) has no visuals for its cells, so ask the grid. This also works for cells that are scrolled away:
+
+```csharp
+var sheet = app.Find(Role.Grid, "Budget");
+Assert.AreEqual("1,200", sheet.GetCellText(row: 6, column: 1));
+sheet.GoToCell(row: 6, column: 1);
+sheet.Find(Role.Cell).DoubleClick();
+```
+
 - **By role and name** is the best way. It finds what a [screen reader](screen-readers.md) finds, so the test also checks that.
 - **There must be exactly one match.** Otherwise the test fails, and the message shows what is in the window.
 - **The result stays up to date.** You can keep `save` and ask it again after a click.

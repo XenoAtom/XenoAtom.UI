@@ -3,9 +3,9 @@
 // See license.txt file in the project root for full license information.
 
 // Writes a class with one property for each icon, see readme.md in this folder.
-//   dotnet run generate.cs -- --output <file.cs> [--namespace <name>] [--class <name>] [--mirror <name,name>] [--list <file.cs> [--list-namespace <name>]] <icon.json | file.svg | folder>...
+//   dotnet run generate.cs -- --help
 
-#:package XenoAtom.CommandLine@2.1.0
+#:package XenoAtom.CommandLine@2.2.0
 
 using System.Globalization;
 using System.Text;
@@ -19,27 +19,37 @@ var (space, type, listSpace, mirror) = ("Icons", "Icons", "Icons", new HashSet<s
 var sources = new List<string>();
 var icons = new SortedDictionary<string, (string Path, double Width, double Grid, bool IsFilled, bool IsMirrored)>(StringComparer.Ordinal);
 
-var commandApp = new CommandApp("generate", "Generates a C# class with one property for each icon.")
+const string name = @"^[\p{L}_]\w*$", names = @"^[\p{L}_]\w*(\.[\p{L}_]\w*)*$";
+
+var commandApp = new CommandApp("generate", "Write a C# class with one property for each icon")
 {
     new CommandUsage(),
     "",
     "Options:",
-    { "output=", "The output C# {FILE}.", v => output = v },
-    { "namespace=", "The {NAMESPACE} of the generated class (default: Icons).", v => space = v! },
-    { "class=", "The {NAME} of the generated class (default: Icons).", v => type = v! },
-    { "list=", "Optional C# {FILE} containing a list of all generated icons.", v => list = v },
-    { "list-namespace=", "The {NAMESPACE} of the generated icon list (default: Icons).", v => listSpace = v! },
-    { "mirror=", "Comma-separated icon {NAMES} that should mirror in right-to-left layouts.", v => mirror.UnionWith(v!.Split(',', StringSplitOptions.RemoveEmptyEntries)) },
+    { "o|output=", "Write the class to the C# {FILE}, which is needed", v => output = v, Validate.NonEmpty() },
+    { "namespace=", "{NAMESPACE} of the class (default: Icons)", v => space = v!, Validate.Matches(names, "The value must be a namespace of C#.") },
+    { "class=", "{NAME} of the class (default: Icons)", v => type = v!, Validate.Matches(name, "The value must be a name of C#.") },
+    { "mirror=", "Turn these {ICONS} round in a layout from right to left, with commas between them", v => mirror.UnionWith(v!.Split(',', StringSplitOptions.RemoveEmptyEntries)) },
+    { "list=", "Write a list of all icons to the C# {FILE} too", v => list = v, Validate.NonEmpty() },
+    { "list-namespace=", "{NAMESPACE} of the list (default: Icons)", v => listSpace = v!, Validate.Matches(names, "The value must be a namespace of C#.") },
+    new RequiresConstraint("list-namespace", "list"),
     new HelpOption(),
     "",
     "Arguments:",
-    { "<sources>+", "Icon JSON files, SVG files, or folders containing SVG files.", sources },
+    { "<sources>+", "JSON and SVG files with icons, and folders with SVG files", sources },
+    "",
+    "Examples:",
+    "  dotnet run generate.cs -- -o AppIcons.cs --namespace MyApp --class AppIcons icons/",
     (_, _) =>
     {
-        if (string.IsNullOrEmpty(output))
+        if (output is null)
         {
-            Console.Error.WriteLine("Missing required option '--output'.");
-            return ValueTask.FromResult(1);
+            throw new CommandOptionException("Missing required option: --output", "output");
+        }
+
+        if (list is not null && Path.GetFullPath(list) == Path.GetFullPath(output))
+        {
+            throw new CommandException("The options `--output` and `--list` need two files.");
         }
 
         try

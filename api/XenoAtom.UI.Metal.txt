@@ -9,6 +9,12 @@
 
 namespace XenoAtom.UI.Metal
 
+readonly struct MetalFeedFrame<TImage> where TImage : MetalSceneImage
+  TimeSpan Elapsed { get; }
+  TImage Image { get; }
+  double Scale { get; }
+  TimeSpan Time { get; }
+
 sealed class MetalGraphics : IDisposable
   MetalGraphics()
   MetalGraphics(Metal.MTLCommandQueueProtocol queue)
@@ -53,6 +59,15 @@ abstract class MetalSceneEngine<TState> : SceneEngine<TState>
   protected abstract void Create(MetalSceneDevice device)
   protected abstract void Render(MetalSceneFrame frame)
 
+abstract class MetalSceneFeed<TState, TImage> : SceneEngine<TState> where TImage : MetalSceneImage
+  protected MetalSceneFeed()
+  protected virtual bool IsOpaque { get; }
+  protected abstract void BeginRender(MetalFeedFrame<TImage> frame)
+  protected virtual void Create(Metal.MTLDeviceProtocol device)
+  protected abstract TImage CreateImage(Size32 size)
+  protected bool EndRender(MetalFeedFrame<TImage> frame)
+  protected void Fail(Exception exception)
+
 readonly ref struct MetalSceneFrame
   Metal.MTLCommandBufferProtocol Commands { get; }
   TimeSpan Elapsed { get; }
@@ -64,8 +79,15 @@ readonly ref struct MetalSceneFrame
   void DisposeLater(IDisposable resource)
   void WhenCompleted(Action action)
 
+class MetalSceneImage
+  MetalSceneImage(CoreGraphics.IOSurfaceRef surface, Size32 size, Metal.MTLPixelFormat format)
+  MetalSceneImage(Metal.MTLTextureProtocol texture)
+  Size32 Size { get; }
+  Metal.MTLTextureProtocol Texture { get; }
+  protected virtual void Release()
+
 // Types of other packages in this API
-//   Pomme.Metal: Metal
+//   Pomme.Metal: CoreGraphics, Metal
 //   Pomme.QuartzCore: QuartzCore
 //   XenoAtom.Drawing: PixelArea
 //   XenoAtom.Drawing.Primitives: Size32

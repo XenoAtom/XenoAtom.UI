@@ -72,6 +72,12 @@ public sealed partial class UITools(IInspectedApps apps, string pictureFolder)
             $$"""{ {{App}}, {{Node}} }""",
             "node"),
         Create(
+            "ui_cells",
+            "Reads the texts of a CellGrid or a DataGrid as a table, also of rows and columns that are scrolled away. Use it in the place of scrolling and pictures when you want to know what is in a table. To go to a cell, use ui_act with go_to_item.",
+            isReadOnly: true,
+            $$"""{ {{App}}, {{Node}}, "row": { "type": "integer", "description": "The first row, counted from 0. The default is 0." }, "column": { "type": "integer", "description": "The first column, counted from 0. The default is 0." }, "rows": { "type": "integer", "description": "How many rows. The default is 50." }, "columns": { "type": "integer", "description": "How many columns. The default is 20." } }""",
+            "node"),
+        Create(
             "ui_screenshot",
             "Takes a picture of a window, a node or a region. Give a scale of 2 to 4 for a small node to see its details. To see what a change does, keep a picture under a name, and compare with this name later, also after the app has started again.",
             isReadOnly: true,
@@ -80,7 +86,7 @@ public sealed partial class UITools(IInspectedApps apps, string pictureFolder)
             "ui_act",
             "Does something with a node, and tells what has changed in the tree. To press, toggle, select and fill it uses the pointer and the keyboard as a person does, and the user sees it. For another action, or when the pointer does not reach the node, the control does it itself, and the answer says so. ui_get lists the actions of a node.",
             isReadOnly: false,
-            $$"""{ {{App}}, {{Node}}, "action": { "type": "string", "description": "press, focus, toggle, fill, increase, decrease, expand, collapse, select, scroll_into_view, show_menu or dismiss." }, "value": { "type": "string", "description": "The value for fill." }, "way": { "type": "string", "enum": ["pointer", "direct"], "description": "With direct the control does it itself, as for a screen reader. This is the way to test accessibility. The default is pointer." }, {{Pace}} }""",
+            $$"""{ {{App}}, {{Node}}, "action": { "type": "string", "description": "press, focus, toggle, fill, increase, decrease, expand, collapse, select, scroll_into_view, show_menu, dismiss or go_to_item." }, "value": { "type": "string", "description": "The value for fill. For go_to_item the index of an item, or the row and the column of a cell, such as 7,3. Both begin at 0." }, "way": { "type": "string", "enum": ["pointer", "direct"], "description": "With direct the control does it itself, as for a screen reader. This is the way to test accessibility. The default is pointer." }, {{Pace}} }""",
             "node",
             "action"),
         Create(
@@ -176,6 +182,7 @@ public sealed partial class UITools(IInspectedApps apps, string pictureFolder)
                 "ui_tree" => CreateAnswer(await GetTreeAsync(values, cancellationToken).ConfigureAwait(false)),
                 "ui_find" => CreateAnswer(await FindAsync(values, cancellationToken).ConfigureAwait(false)),
                 "ui_get" => CreateAnswer(await GetDetailsAsync(values, cancellationToken).ConfigureAwait(false)),
+                "ui_cells" => CreateAnswer(await GetCellsAsync(values, cancellationToken).ConfigureAwait(false)),
                 "ui_screenshot" => await TakePictureAsync(values, cancellationToken).ConfigureAwait(false),
                 "ui_act" => CreateAnswer(await ActAsync(values, cancellationToken).ConfigureAwait(false)),
                 "ui_input" => CreateAnswer(await InputAsync(values, cancellationToken).ConfigureAwait(false)),
@@ -473,6 +480,41 @@ public sealed partial class UITools(IInspectedApps apps, string pictureFolder)
         }
 
         return new NodeFilter(role, arguments.GetText("name"), arguments.GetText("id") is ['#', .. var id] ? id : arguments.GetText("id"), arguments.GetText("type"), arguments.GetText("text"));
+    }
+
+    private async Task<string> GetCellsAsync(UIToolArguments arguments, CancellationToken cancellationToken)
+    {
+        var app = await ConnectAsync(arguments, cancellationToken).ConfigureAwait(false);
+        var query = new CellQuery(arguments.GetRequiredText("node"), arguments.GetIndex("row"), arguments.GetIndex("column"), arguments.GetCount("rows", 50, AppInspector.MostCells), arguments.GetCount("columns", 20, AppInspector.MostCells));
+        var page = await app.GetCellsAsync(query, cancellationToken).ConfigureAwait(false);
+        var text = new StringBuilder(page.Node.Line);
+        text.Append(CultureInfo.InvariantCulture, $"\n{page.TotalRows} rows and {page.TotalColumns} columns.");
+        if (page.Rows.Count == 0 || page.ColumnTitles.Count == 0)
+        {
+            return text.Append(" None of them is in this range.").ToString();
+        }
+
+        text.Append(CultureInfo.InvariantCulture, $" These are the rows {page.Row} to {page.Row + page.Rows.Count - 1} and the columns {page.Column} to {page.Column + page.ColumnTitles.Count - 1}, with | between the cells.\n");
+        for (var i = 0; i < page.ColumnTitles.Count; i++)
+        {
+            text.Append(CultureInfo.InvariantCulture, $" | {page.Column + i}: {WriteCell(page.ColumnTitles[i])}");
+        }
+
+        for (var i = 0; i < page.Rows.Count; i++)
+        {
+            var row = page.Rows[i];
+            text.Append(CultureInfo.InvariantCulture, $"\n{page.Row + i}{(row.Title.Length > 0 ? $": {WriteCell(row.Title)}" : "")}");
+            foreach (var cell in row.Texts)
+            {
+                text.Append(" | ").Append(cell is null ? "(not loaded)" : WriteCell(cell));
+            }
+        }
+
+        var next = page.Row + page.Rows.Count;
+        return next < page.TotalRows && page.Rows.Count < query.RowCount ? text.Append(CultureInfo.InvariantCulture, $"\nThe answer is full. Go on with row {next}.").ToString() : text.ToString();
+
+        // A line is a row, and a bar is between two cells.
+        static string WriteCell(string cell) => cell.ReplaceLineEndings("\\n").Replace("|", "\\|", StringComparison.Ordinal);
     }
 
     private async Task<string> GetDetailsAsync(UIToolArguments arguments, CancellationToken cancellationToken)

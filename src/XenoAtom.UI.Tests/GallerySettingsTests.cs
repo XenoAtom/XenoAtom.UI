@@ -37,13 +37,14 @@ public sealed class GallerySettingsTests
     [TestMethod]
     public void CommandLine_WinsOverTheFile()
     {
-        var options = GallerySettings.Combine("""{ "theme": "Aubade", "textSize": 120, }""", ["--theme", "Marcato", "--page", "Button"]);
+        var options = GallerySettings.Combine("""{ "theme": "Aubade", "textSize": 120, }""", ["--theme", "Marcato", "Button"]);
         Assert.AreEqual(new GalleryOptions { Theme = ThemeChoice.Marcato, TextSize = 120, Page = "Button" }, options);
     }
 
     [TestMethod]
     [DataRow("")]
     [DataRow("[1]")]
+    [DataRow("""{ "theme": "\uD800" }""")]
     [DataRow("""{ "theme": "Pink", "textSize": 12, "accent": null, "isRightToLeft": "true" }""")]
     public void WhatIsWrong_DoesNotCount(string json) => Assert.AreEqual(new GalleryOptions(), GallerySettings.Combine(json, []));
 }

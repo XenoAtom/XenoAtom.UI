@@ -17,7 +17,7 @@ internal static class GallerySettings
         ("accent", "--accent"),
         ("skin", "--skin"),
         ("density", "--density"),
-        ("textSize", "--text"),
+        ("textSize", "--text-size"),
         ("speed", "--speed"),
         ("motion", "--motion"),
     ];
@@ -25,8 +25,8 @@ internal static class GallerySettings
     // These options have no value: they are there with one of the two.
     private static readonly (string Name, JsonValueKind With, string Option)[] s_switches =
     [
-        ("movesControls", JsonValueKind.False, "--still"),
-        ("isRightToLeft", JsonValueKind.True, "--rtl"),
+        ("movesControls", JsonValueKind.False, "--no-control-motion"),
+        ("isRightToLeft", JsonValueKind.True, "--right-to-left"),
     ];
 
     /// <summary>Reads the file of the app.</summary>
@@ -79,9 +79,9 @@ internal static class GallerySettings
                 }
             }
         }
-        catch (JsonException)
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
-            // The sample Settings says so on its page.
+            // Also a text that is no Unicode. The sample Settings says so on its page.
         }
 
         all.AddRange(args);

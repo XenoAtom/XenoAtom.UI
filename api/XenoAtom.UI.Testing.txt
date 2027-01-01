@@ -224,6 +224,8 @@ class TestNode : TestScope // only the library creates one
   void Expand()
   void Fill(string value)
   void Focus()
+  string? GetCellText(int row, int column)
+  void GoToCell(int row, int column)
   void GoToItem(int index)
   void Hover()
   void Hover(PointF64 placeInNode)

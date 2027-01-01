@@ -36,8 +36,9 @@ public sealed partial class RowHeightTests
     {
         Verify(Create(20), Create(60), static list => list.GroupHeader = GetHeader(60));
 
-        static ListView<int, int> Create(double height) => new(new BindableList<int>(Enumerable.Range(0, 100)), static item => item, static item => new TextBlock(() => $"Row {item.Value}"))
+        static ListView<int, int> Create(double height) => new(new BindableList<int>(Enumerable.Range(0, 100)), static item => item)
         {
+            ItemContent = static (item, _) => new TextBlock(() => $"Row {item.Value}"),
             Width = 200,
             Height = 90,
             ItemGroup = static item => $"Group {item / 4:00}",
@@ -69,7 +70,7 @@ public sealed partial class RowHeightTests
     [TestMethod]
     public void AWidth_ThatComesBack_HasTheExtentOfTheRows()
     {
-        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 40)), static item => item, static item => new TextBlock("A row").Height(() => item.Value < 20 ? 20 : 50));
+        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 40)), static item => item) { ItemContent = static (item, _) => new TextBlock("A row").Height(() => item.Value < 20 ? 20 : 50) };
         var panel = new AskingPanel(list) { Place = 200 };
         using var app = TestApplication.Show(panel);
         app.Run(() => list.ScrollPart.ScrollTo(new PointF64(0, 10_000), Motion.None));

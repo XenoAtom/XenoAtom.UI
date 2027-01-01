@@ -1459,6 +1459,178 @@ sealed class CanvasNodeMovedEventArgs : RoutedEventArgs
   RectF64 From { get; }
   RectF64 To { get; }
 
+enum CellArea { None, Cells, ColumnTitles, RowTitles, Corner }
+
+sealed class CellAxis
+  CellAxis(int count, double defaultSize)
+  int Count { get; }
+  double DefaultSize { get; set; }
+  int Find(double position)
+  double GetSize(int index)
+  double GetStart(int index)
+  bool HasOwnSize(int index)
+  void Hide(int first, int count)
+  void Insert(int index, CellAxisPart part)
+  void Insert(int index, int count)
+  bool IsHidden(int index)
+  void Move(int first, int count, int newIndex)
+  CellAxisPart Remove(int first, int count)
+  void ResetSize(int first, int count)
+  void SetSize(int first, int count, double size)
+  void Show(int first, int count)
+
+sealed class CellAxisPart // only the library creates one
+  int Count { get; }
+
+sealed class CellCopyingEventArgs : RoutedEventArgs
+  CellCopyingEventArgs(IReadOnlyList<CellRange> ranges, ClipboardData data)
+  ClipboardData Data { get; set; }
+  IReadOnlyList<CellRange> Ranges { get; }
+
+enum CellDirection { Up, Down, Start, End }
+
+delegate void CellDrawing<in TState>(DrawContext context, RectF64 place, TState state)
+
+[Flags] enum CellEdges { None, Start, Top, End = 4, Bottom = 8, All = 15 }
+
+class CellGrid : Control
+  CellGrid(CellSource source)
+  [Bindable] CellSource? ColumnTitles { get; set; }
+  [Bindable] CellSource? Corner { get; set; }
+  [Bindable] CellPanes Frozen { get; set; }
+  [Bindable] CellSource? RowTitles { get; set; }
+  ScrollViewer ScrollPart { get; }
+  CellSelection Selection { get; }
+  [Bindable] [DefaultValue(CellSelectionMode.Ranges)] CellSelectionMode SelectionMode { get; set; }
+  [Bindable] [DefaultValue(true)] bool ShowsColumnTitles { get; set; }
+  [Bindable] [DefaultValue(true)] bool ShowsLines { get; set; }
+  [Bindable] [DefaultValue(true)] bool ShowsRowTitles { get; set; }
+  [Bindable] CellSource Source { get; set; }
+  IReadOnlyList<CellRange> VisibleRanges { get; }
+  [RoutedEvent] event EventHandler<ChosenEventArgs<CellPosition>> Activated
+  [RoutedEvent] event EventHandler<CellCopyingEventArgs> Copying
+  Task<bool> CopyAsync(CancellationToken cancellationToken = default)
+  void Fit(CellAxis axis, int first, int count)
+  RectF64? GetBounds(CellRange range)
+  CellViewState GetView()
+  void GoTo(CellPosition cell)
+  CellHit HitTest(PointF64 point)
+  SizeHints MeasureCells(MeasureContext context, SizeF64 natural)
+  void ScrollTo(CellRange range)
+  void ScrollTo(CellRange range, Motion motion)
+  void SetView(CellViewState view)
+
+readonly record struct CellHit(CellArea Area, CellPosition Cell)
+  CellAxis? SeamAxis { get; init; }
+  int SeamLine { get; init; }
+
+enum CellLine { Thin, Medium, Thick, Double, Dashed }
+
+sealed class CellMerges : IEnumerable<CellRange>
+  CellMerges(CellAxis rows, CellAxis columns)
+  int Count { get; }
+  void Add(CellRange range)
+  CellRange? Find(CellPosition cell)
+  void FindIn(CellRange range, ICollection<CellRange> results)
+  IEnumerator<CellRange> GetEnumerator()
+  bool Remove(CellRange range)
+  bool Touches(CellRange range)
+
+readonly record struct CellPanes(int Rows = 0, int Columns = 0, int RowsAtEnd = 0, int ColumnsAtEnd = 0)
+
+readonly record struct CellPosition(int Row, int Column)
+
+readonly record struct CellRange
+  CellRange(CellPosition cell)
+  CellRange(int row, int column, int rowCount, int columnCount)
+  const int ToEnd = 2147483647
+  static CellRange All { get; }
+  int Column { get; }
+  int ColumnCount { get; }
+  int ColumnEnd { get; }
+  bool IsEmpty { get; }
+  bool IsOneCell { get; }
+  bool IsWholeColumns { get; }
+  bool IsWholeRows { get; }
+  int Row { get; }
+  int RowCount { get; }
+  int RowEnd { get; }
+  CellPosition Start { get; }
+  static CellRange Between(CellPosition a, CellPosition b)
+  CellRange Clamp(CellAxis rows, CellAxis columns)
+  static CellRange Columns(int first, int count)
+  bool Contains(CellPosition cell)
+  bool Contains(CellRange other)
+  CellRange? Intersect(CellRange other)
+  static CellRange Rows(int first, int count)
+
+sealed class CellSelection // only the library creates one
+  CellPosition? Active { get; }
+  bool IsEmpty { get; }
+  IReadOnlyList<CellRange> Ranges { get; }
+  void Add(CellRange range)
+  void Clear()
+  bool Contains(CellPosition cell)
+  long CountCells()
+  void ExtendTo(CellPosition cell)
+  void Remove(CellRange range)
+  void Set(CellPosition cell)
+  void Set(CellRange range)
+  void Set(CellRange range, CellPosition active)
+
+enum CellSelectionMode { None, One, Range, Ranges, Rows }
+
+abstract class CellSource
+  protected CellSource(CellAxis rows, CellAxis columns)
+  CellAxis Columns { get; }
+  virtual CellMerges? Merges { get; }
+  CellAxis Rows { get; }
+  virtual CellRange? UsedRange { get; }
+  static CellSource Create(int rows, int columns, Func<CellPosition, string> getText)
+  virtual CellPosition? FindEdge(CellPosition start, CellDirection direction, bool toFilled)
+  abstract string GetText(CellPosition cell)
+  void Invalidate()
+  void Invalidate(CellPosition cell)
+  void Invalidate(CellRange range)
+  virtual bool IsEmpty(CellPosition cell)
+  virtual bool ResizeLines(CellAxis axis, int first, int count, double size)
+  abstract void Show(CellPosition cell, in CellWriter writer)
+
+abstract class CellStrip : Control
+  virtual CellArea Area { get; }
+  virtual bool HasKeyboard { get; }
+  virtual bool IsPointed { get; }
+  virtual bool IsSelected { get; }
+
+enum CellTextPlace { Middle, Top, Bottom }
+
+readonly record struct CellTextStyle
+  TextAlign? Align { get; init; }
+  ThemeColor Color { get; init; }
+  TextKind Kind { get; init; }
+  LongText Long { get; init; }
+  CellTextPlace Place { get; init; }
+  int Weight { get; init; }
+
+sealed record CellViewState(CellPosition First, IReadOnlyList<CellRange> Ranges, CellPosition? Active)
+  PointF64 Hidden { get; init; }
+
+readonly ref struct CellWriter
+  ThemeSizes Sizes { get; }
+  void Border(CellEdges edges, ThemeColor color)
+  void Border(CellEdges edges, ThemeColor color, CellLine line)
+  void Check(bool isOn, bool canChange)
+  void Drawing<TState>(SizeF64 size, TState state, CellDrawing<TState> draw)
+  void Fill(ThemeColor color)
+  void Icon(IconData icon, ThemeColor color)
+  void Lamp(LampState state)
+  void Number(ReadOnlySpan<char> text, string? unit)
+  void Text(ReadOnlySpan<char> text)
+  void Text(ReadOnlySpan<char> text, ThemeColor color)
+  void Text(ReadOnlySpan<char> text, ThemeColor color, TextKind kind)
+  void Text(ReadOnlySpan<char> text, ThemeColor color, TextKind kind, ReadOnlySpan<char> detail)
+  void Text(ReadOnlySpan<char> text, in CellTextStyle style)
+
 abstract class Chart : Control
   Visual? Header { get; set; }
   Visual KeysPart { get; }
@@ -1682,15 +1854,20 @@ abstract class Control : Visual
 
 sealed class DataGrid<T, TKey> : ItemsView<T, TKey> where TKey : notnull
   DataGrid(BindableList<T> items, Func<T, TKey> getKey)
+  DataGrid(BindableList<T> items, Func<T, TKey> getKey, Func<T, TreeItems<T>> getChildren)
   DataGrid(PagedItems<T> items, Func<T, TKey> getKey)
+  DataGrid(PagedItems<T> items, Func<T, TKey> getKey, Func<T, TreeItems<T>> getChildren)
   BindableList<DataGridColumn<T>> Columns { get; }
   [Bindable] DataGridColumn? CurrentColumn { get; set; }
   [Bindable] bool EditsWithEnter { get; set; }
+  [Bindable] ItemSelection<TKey> Expanded { get; set; }
+  [Bindable] TreeFilterMode FilterMode { get; set; }
   [Bindable] int FrozenColumns { get; set; }
   [Bindable] bool IsEditing { get; }
   [Bindable] bool ShowsFilters { get; set; }
   BindableList<DataGridSort> Sorts { get; }
   [Bindable] bool SortsItems { get; set; }
+  [Bindable] DataGridColumn? TreeColumn { get; set; }
   bool BeginEdit()
   DataGrid<T, TKey> CanMoveItems()
   DataGrid<T, TKey> CanMoveItems(Func<bool> canMove)
@@ -1698,26 +1875,18 @@ sealed class DataGrid<T, TKey> : ItemsView<T, TKey> where TKey : notnull
   DataGrid<T, TKey> DropBetweenItems<TData>(Action<DropEvent, int, TData> drop) where TData : class
   DataGrid<T, TKey> DropOnItems<TData>(Action<DropEvent, T, TData?> over, Action<DropEvent, T, TData> drop) where TData : class
   bool EndEdit(bool keeps)
+  void ExpandTo(int level)
   DataGrid<T, TKey> Filter(Func<Func<T, bool>?> filter)
   DataGrid<T, TKey> Filter(Func<T, bool> filter)
+  void Fit(DataGridColumn<T> column)
   DataGrid<T, TKey> GroupBy(Func<Func<T, string>?> group)
   DataGrid<T, TKey> GroupBy(Func<T, string> group)
   DataGrid<T, TKey> Order(Comparison<T> order)
   DataGrid<T, TKey> Order(Func<Comparison<T>?> order)
+  Task<bool> RevealAsync(IReadOnlyList<TKey> path)
+  Task<bool> RevealAtAsync(IReadOnlyList<TreeStep<TKey>> path)
 
-readonly ref struct DataGridCell
-  ThemeSizes Sizes { get; }
-  void Check(bool isOn, bool canChange)
-  void Drawing<TState>(SizeF64 size, TState state, DataGridDrawing<TState> draw)
-  void Icon(IconData icon, ThemeColor color)
-  void Lamp(LampState state)
-  void Number(ReadOnlySpan<char> text, string? unit)
-  void Text(ReadOnlySpan<char> text)
-  void Text(ReadOnlySpan<char> text, ThemeColor color)
-  void Text(ReadOnlySpan<char> text, ThemeColor color, TextKind kind)
-  void Text(ReadOnlySpan<char> text, ThemeColor color, TextKind kind, ReadOnlySpan<char> detail)
-
-abstract class DataGridCells : Control
+abstract class DataGridCells : CellStrip
   bool IsFrozen { get; }
   DataGridRow Row { get; }
 
@@ -1738,9 +1907,7 @@ abstract class DataGridColumn<T> : DataGridColumn
   protected DataGridColumn(string name)
   Comparison<T>? Order { get; init; }
   protected abstract string GetText(T item)
-  protected abstract void Show(T item, in DataGridCell cell)
-
-delegate void DataGridDrawing<in TState>(DrawContext context, RectF64 place, TState state)
+  protected abstract void Show(T item, in CellWriter cell)
 
 sealed class DataGridHeader : Control // only the library creates one
   void ArrangeTitles(ArrangeContext context)
@@ -1749,6 +1916,9 @@ sealed class DataGridHeader : Control // only the library creates one
 
 sealed class DataGridRow : ItemRow // only the library creates one
   DataGridCells? FrozenPart { get; }
+  bool HasChildren { get; }
+  bool IsExpanded { get; }
+  int Level { get; }
   DataGridCells ScrolledPart { get; }
   bool ShowsCurrentCell { get; }
   void ArrangeCells(ArrangeContext context)
@@ -1758,7 +1928,7 @@ sealed class DataGridRow : ItemRow // only the library creates one
 readonly record struct DataGridSort(DataGridColumn Column, bool IsDescending)
 
 sealed class DataGridTitle : Pressable // only the library creates one
-  DataGridColumn Column { get; }
+  [Bindable] DataGridColumn Column { get; }
   bool? IsDescending { get; }
   [Bindable] bool IsMoving { get; }
   Visual Label { get; }
@@ -2073,12 +2243,29 @@ sealed class Image : Control
 
 enum ImageFit { Contain, Cover, Fill }
 
+sealed class ItemAction<T>
+  [OverloadResolutionPriority(-1)] ItemAction(string text, IconData icon, Action<T> execute)
+  ItemAction(string text, IconData icon, Func<T, Task> execute)
+  Func<T, bool>? CanExecute { get; init; }
+  Func<T, bool>? CheckedWhen { get; init; }
+  IconData Icon { get; }
+  Func<T, bool>? ShownWhen { get; init; }
+  string Text { get; }
+
+sealed class ItemMenu<T>
+  ItemMenu(Func<IReadOnlyList<T>, Menu?> create)
+  Func<IReadOnlyList<T>, Menu?> Create { get; }
+  Func<T, bool>? ShownWhen { get; init; }
+
 abstract class ItemRow : Control
+  [Bindable] Visual? ActionsPart { get; }
   Visual? Content { get; }
   [Bindable] int Index { get; }
   [Bindable] bool IsCurrent { get; }
   bool IsListFocused { get; }
+  [Bindable] bool IsMenuOpen { get; }
   [Bindable] bool IsSelected { get; }
+  [Bindable] bool ShowsActions { get; }
   bool ShowsCurrent { get; }
 
 sealed class ItemSelection<TKey> where TKey : notnull
@@ -2097,6 +2284,7 @@ sealed class ItemSelection<TKey> where TKey : notnull
   void SetAll()
 
 abstract class ItemsView : Control
+  [Bindable] bool ActivatesOnClick { get; set; }
   [Bindable] int CurrentIndex { get; }
   [Bindable] Func<Visual>? EmptyContent { get; set; }
   Visual EmptyPart { get; }
@@ -2117,8 +2305,10 @@ abstract class ItemsView : Control
 abstract class ItemsView<T, TKey> : ItemsView where TKey : notnull
   [Bindable] Func<State<ListGroup>, Visual>? GroupHeader { get; set; }
   [Bindable] Comparison<string>? GroupOrder { get; set; }
+  [Bindable] IReadOnlyList<ItemAction<T>> ItemActions { get; set; }
   [Bindable] Func<T, bool>? ItemFilter { get; set; }
   [Bindable] Func<T, string>? ItemGroup { get; set; }
+  [Bindable] ItemMenu<T>? ItemMenu { get; set; }
   [Bindable] Comparison<T>? ItemOrder { get; set; }
   [Bindable] Func<T, string?>? ItemText { get; set; }
   [Bindable] ItemSelection<TKey> Selection { get; set; }
@@ -2218,8 +2408,9 @@ enum ListHeaderKind { Band, Float, Plain, Line }
 sealed class ListRow : ItemRow // only the library creates one
 
 sealed class ListView<T, TKey> : ItemsView<T, TKey> where TKey : notnull
-  ListView(BindableList<T> items, Func<T, TKey> getKey, Func<State<T>, Visual> create)
-  ListView(PagedItems<T> items, Func<T, TKey> getKey, Func<State<T>, Visual> create)
+  ListView(BindableList<T> items, Func<T, TKey> getKey)
+  ListView(PagedItems<T> items, Func<T, TKey> getKey)
+  [Bindable] Func<State<T>, ListRow, Visual>? ItemContent { get; set; }
   ListView<T, TKey> CanMoveItems()
   ListView<T, TKey> CanMoveItems(Func<bool> canMove)
   ListView<T, TKey> DragItems(Func<IReadOnlyList<T>, DragData?> create)
@@ -2295,6 +2486,8 @@ sealed class LogView : ItemsView<LogLine, long>
   bool FindPrevious()
   string GetSelectedText()
   void SelectAllText()
+
+enum LongText { Cut, OverEmpty, Wrap, Hashes }
 
 sealed class MaskedInput : TextBox
   MaskedInput(string mask)
@@ -2590,6 +2783,11 @@ sealed class Rule : Control
 enum SceneDepth { None, Depth, DepthAndStencil }
 
 abstract class SceneEngine
+  protected void Load<T>(Func<CancellationToken, T> work, Action<T> loaded)
+  protected void Load<T>(Func<CancellationToken, Task<T>> work, Action<T> loaded)
+  protected bool Post(Action action)
+  protected void Redraw()
+  protected virtual void Release()
 
 abstract class SceneEngine<TState> : SceneEngine
   protected SceneEngine()
@@ -2703,8 +2901,8 @@ sealed class SelectItem : Control // only the library creates one
 
 sealed class SelectionList<T, TKey> : ItemsView<T, TKey> where TKey : notnull
   SelectionList(BindableList<T> items, Func<T, TKey> getKey)
-  SelectionList(BindableList<T> items, Func<T, TKey> getKey, Func<State<T>, Visual>? create)
   [Bindable] ItemSelection<TKey> Checked { get; set; }
+  [Bindable] Func<State<T>, CheckRow, Visual>? ItemContent { get; set; }
   [Bindable] bool ShowsAll { get; set; }
   [RoutedEvent] event EventHandler<RoutedEventArgs> CheckedChanged
   SelectionList<T, TKey> Filter(Func<Func<T, bool>?> filter)
@@ -2723,7 +2921,6 @@ class Slider : RangeControl
   [Bindable] ThemeColor Color { get; set; }
   [Bindable] bool IsVertical { get; set; }
   double GetPlace(double value)
-  protected override void VisitProperties(PropertyVisitor visitor)
 
 sealed class Sparkline : Control
   Sparkline()
@@ -2879,10 +3076,8 @@ class TextBox : TextField
   TextBox()
   [Bindable] TextInputKind InputKind { get; set; }
   [Bindable] [DefaultValue("")] string Text { get; set; }
-  protected override void Describe(ref Semantics semantics)
   static TextBox<T> For<T>() where T : struct, IParsable<T>, IFormattable
   TextBox Validate(Func<string, string?> check)
-  protected override void VisitProperties(PropertyVisitor visitor)
 
 sealed class TextBox<T> : ValueField<T>
   TextBox(TextParser<T> parse, Func<T, string> format, T value)
@@ -2958,8 +3153,9 @@ sealed class TileRow : ItemRow // only the library creates one
   InsetsF64 Padding { get; }
 
 sealed class TileView<T, TKey> : ItemsView<T, TKey> where TKey : notnull
-  TileView(BindableList<T> items, Func<T, TKey> getKey, Func<State<T>, Visual> create)
-  TileView(PagedItems<T> items, Func<T, TKey> getKey, Func<State<T>, Visual> create)
+  TileView(BindableList<T> items, Func<T, TKey> getKey)
+  TileView(PagedItems<T> items, Func<T, TKey> getKey)
+  [Bindable] Func<State<T>, TileRow, Visual>? ItemContent { get; set; }
   [Bindable] Func<T, double>? ItemShape { get; set; }
   [Bindable] [DefaultValue(8)] double Spacing { get; set; }
   [Bindable] InsetsF64 TilePadding { get; set; }
@@ -3029,12 +3225,23 @@ sealed class ToolBar : Control
   void Add(Visual tool)
   void BeginGroup()
 
-sealed class TreeFailureRow : ItemRow // only the library creates one
-  int DeepestLevel { get; }
-  Visual Label { get; }
-  [Bindable] int Level { get; }
-  [Bindable] string Message { get; }
-  Visual RetryPart { get; }
+sealed class TreeChecks<T>
+  TreeChecks(Func<T, bool?> isChecked, Action<T, bool> setChecked)
+  Func<T, bool?> IsChecked { get; }
+  Action<T, bool> SetChecked { get; }
+  Func<T, bool>? ShownWhen { get; init; }
+
+enum TreeFilterMode { Levels, WithParents }
+
+readonly struct TreeItems<T> : IEquatable<TreeItems<T>>
+  bool IsNone { get; }
+  static TreeItems<T> None { get; }
+  bool Equals(TreeItems<T> other)
+  static bool operator ==(TreeItems<T> left, TreeItems<T> right)
+  static implicit operator TreeItems<T>(BindableList<T>? items)
+  static implicit operator TreeItems<T>(LazyItems<T>? items)
+  static implicit operator TreeItems<T>(PagedItems<T>? items)
+  static bool operator !=(TreeItems<T> left, TreeItems<T> right)
 
 sealed class TreeRename<T>
   TreeRename(Func<T, string?> getName, Action<T, string> setName)
@@ -3045,33 +3252,64 @@ sealed class TreeRename<T>
 
 sealed class TreeRow : ItemRow // only the library creates one
   RectF64 ArrowPlace { get; set; }
+  Visual? BadgePart { get; }
+  CheckBox? CheckPart { get; }
   int DeepestLevel { get; }
+  Visual? DetailPart { get; }
   [Bindable] Visual? Editor { get; }
+  Visual? EndPart { get; }
   [Bindable] bool HasChildren { get; }
   bool HasIconRoom { get; }
   IconData? Icon { get; }
+  ThemeColor IconColor { get; }
+  Visual? IconPart { get; }
   [Bindable] bool IsExpanded { get; }
   [Bindable] bool IsLoading { get; }
   [Bindable] int Level { get; }
+  [Bindable] double LineCenter { get; set; }
+  bool ShowsLines { get; }
   [Bindable] Spinner? SpinnerPart { get; }
 
+readonly record struct TreeStep<TKey>(TKey Key, int? Place) where TKey : notnull
+  TreeStep(TKey key)
+
 sealed class TreeView<T, TKey> : ItemsView<T, TKey> where TKey : notnull
-  TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, BindableList<T>?> getChildren)
-  TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, BindableList<T>?> getChildren, Func<State<T>, Visual>? create)
-  TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, LazyItems<T>?> getChildren)
-  TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, LazyItems<T>?> getChildren, Func<State<T>, Visual>? create)
+  TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, TreeItems<T>> getChildren)
+  TreeView(PagedItems<T> items, Func<T, TKey> getKey, Func<T, TreeItems<T>> getChildren)
+  [Bindable] Func<State<T>, TreeRow, Visual>? BadgeContent { get; set; }
+  [Bindable] TreeChecks<T>? Checks { get; set; }
+  [Bindable] Func<State<T>, TreeRow, Visual>? EndContent { get; set; }
   [Bindable] ItemSelection<TKey> Expanded { get; set; }
+  [Bindable] TreeFilterMode FilterMode { get; set; }
+  [Bindable] Func<State<T>, TreeRow, Visual>? IconContent { get; set; }
   [Bindable] bool IsRenaming { get; }
+  [Bindable] Func<T, ThemeColor>? ItemColor { get; set; }
+  [Bindable] Func<State<T>, TreeRow, Visual>? ItemContent { get; set; }
+  [Bindable] Func<T, string?>? ItemDetail { get; set; }
+  [Bindable] Func<T, string?>? ItemEnd { get; set; }
   [Bindable] Func<T, IconData?>? ItemIcon { get; set; }
+  [Bindable] Func<T, ThemeColor>? ItemIconColor { get; set; }
+  [Bindable] string? MarkedText { get; set; }
   [Bindable] TreeRename<T>? Rename { get; set; }
+  [Bindable] bool ShowsLines { get; set; }
   bool BeginRename()
   TreeView<T, TKey> DragItems(Func<IReadOnlyList<T>, DragData?> create)
   TreeView<T, TKey> DropOnItems<TData>(Action<DropEvent, T, TData?> over, Action<DropEvent, T, TData> drop) where TData : class
+  void ExpandTo(int level)
   TreeView<T, TKey> Filter(Func<Func<T, bool>?> filter)
   TreeView<T, TKey> Filter(Func<T, bool> filter)
   TreeView<T, TKey> Order(Comparison<T> order)
   TreeView<T, TKey> Order(Func<Comparison<T>?> order)
   Task<bool> RevealAsync(IReadOnlyList<TKey> path)
+  Task<bool> RevealAtAsync(IReadOnlyList<TreeStep<TKey>> path)
+
+sealed class TreeWaitingRow : ItemRow // only the library creates one
+  int DeepestLevel { get; }
+  [Bindable] bool HasFailed { get; }
+  Visual Label { get; }
+  [Bindable] int Level { get; }
+  [Bindable] string Message { get; }
+  Visual RetryPart { get; }
 
 sealed class VStack : Panel
   VStack(params ReadOnlySpan<Visual> children)
@@ -3535,6 +3773,8 @@ sealed class SceneDrawing // only the library creates one
   TimeSpan Time { get; }
   void Fail(Exception exception)
   TEngine? FindEngine<TEngine>() where TEngine : class
+  void Postpone()
+  void Present()
   void Show(ImageSource image)
   void Use(SceneSurface surface)
 
@@ -3544,13 +3784,16 @@ abstract class SceneSurface
   SceneEngine Engine { get; }
   protected virtual bool IsLost { get; }
   protected long LastFrame { get; }
+  protected void AbandonFrame()
   protected void BeginFrame()
   protected virtual Bitmap? Capture()
   void DisposeLater(IDisposable resource)
+  protected virtual bool HasFailed(long frame)
   protected abstract bool IsCompleted(long frame)
   protected virtual bool IsLoss(Exception exception)
   void Release()
   protected abstract void ReleaseTargets()
+  protected void Report(Exception exception)
   protected abstract void Wait()
   void WhenCompleted(Action action)
 
@@ -4082,6 +4325,7 @@ readonly record struct TextInputRequest
 namespace XenoAtom.UI.Inspection
 
 sealed class AppInspector // only the library creates one
+  const int MostCells = 10000
   ChangeLog Changes { get; }
   FrameLog Frames { get; }
   Key? OverlayKey { get; set; }
@@ -4090,6 +4334,7 @@ sealed class AppInspector // only the library creates one
   UISnapshot Capture(in SnapshotOptions options)
   TreeStatistics CountTree()
   static AppInspector Get(Application application)
+  CellTexts? GetCells(NodeRef target, CellRange range)
   IReadOnlyList<CommandInfo> GetCommands(NodeRef window)
   VisualDetails? GetDetails(NodeRef target)
   NodeRef GetNode(Visual visual)
@@ -4118,6 +4363,16 @@ sealed class BitmapComparison // only the library creates one
   static BitmapComparison Compare(Bitmap expected, Bitmap actual)
   static BitmapComparison Compare(Bitmap expected, Bitmap actual, byte tolerance, params ReadOnlySpan<Rect32> mask)
   Bitmap? CreateMarkedBitmap()
+
+sealed record CellRowTexts(string Title, ImmutableArray<string?> Texts)
+
+sealed record CellTexts
+  CellTexts()
+  required int ColumnCount { get; init; }
+  required ImmutableArray<string> ColumnTitles { get; init; }
+  required CellRange Range { get; init; }
+  required int RowCount { get; init; }
+  required ImmutableArray<CellRowTexts> Rows { get; init; }
 
 readonly record struct ChangeEntry
   long Cause { get; init; }
@@ -4475,11 +4730,19 @@ readonly ref struct CanvasContext
 
 delegate void CanvasPainter(CanvasContext context)
 
-abstract class CellRenderer : ControlRenderer<DataGridCells>
+abstract class CellRenderer : ControlRenderer<CellStrip>
   protected CellRenderer()
-  protected abstract void DrawCheck(DataGridCells control, DrawContext context, RectF64 place, bool isOn, bool canChange)
-  protected abstract void DrawCurrent(DataGridCells control, DrawContext context, RectF64 place)
-  protected abstract void DrawLamp(DataGridCells control, DrawContext context, RectF64 place, LampState state)
+  protected virtual void DrawArrow(CellStrip control, DrawContext context, RectF64 place, bool isExpanded)
+  protected virtual void DrawBorder(CellStrip control, DrawContext context, RectF64 place, CellEdges edges, ThemeColor color, CellLine line)
+  protected abstract void DrawCheck(CellStrip control, DrawContext context, RectF64 place, bool isOn, bool canChange)
+  protected abstract void DrawCurrent(CellStrip control, DrawContext context, RectF64 place)
+  protected virtual void DrawFill(CellStrip control, DrawContext context, RectF64 place, ThemeColor color)
+  protected virtual void DrawGridLine(CellStrip control, DrawContext context, RectF64 place, bool isEdge)
+  protected virtual void DrawGround(CellStrip control, DrawContext context, RectF64 place)
+  protected abstract void DrawLamp(CellStrip control, DrawContext context, RectF64 place, LampState state)
+  protected virtual void DrawSelectedTitle(CellStrip control, DrawContext context, RectF64 place, bool isWhole)
+  protected virtual void DrawSelection(CellStrip control, DrawContext context, RectF64 place)
+  protected virtual void DrawSelectionFrame(CellStrip control, DrawContext context, RectF64 place, bool isActive)
 
 class ChannelMeterLook : MeterLook
   ChannelMeterLook()
@@ -4522,6 +4785,10 @@ class DraftButton : ControlRenderer<Button>
 class DraftCalendarDay : TimbreCalendarDay
   DraftCalendarDay()
   static DraftCalendarDay Default { get; }
+
+class DraftCells : TimbreCells
+  DraftCells()
+  static DraftCells Default { get; }
 
 class DraftChartKey : TimbreChartKey
   DraftChartKey()
@@ -4579,10 +4846,6 @@ class DraftCommandRow : TimbreCommandRow
 class DraftCompletionRow : TimbreCompletionRow
   DraftCompletionRow()
   static DraftCompletionRow Default { get; }
-
-class DraftDataGridCells : TimbreDataGridCells
-  DraftDataGridCells()
-  static DraftDataGridCells Default { get; }
 
 class DraftDataGridHeader : TimbreDataGridHeader
   DraftDataGridHeader()
@@ -4827,13 +5090,13 @@ class DraftToggleButton : ControlRenderer<ToggleButton>
   protected virtual void DrawMark(ToggleButton control, DrawContext context)
   protected virtual ThemeColor GetInk(ToggleButton control)
 
-class DraftTreeFailureRow : TimbreTreeFailureRow
-  DraftTreeFailureRow()
-  static DraftTreeFailureRow Default { get; }
-
 class DraftTreeRow : TimbreTreeRow
   DraftTreeRow()
   static DraftTreeRow Default { get; }
+
+class DraftTreeWaitingRow : TimbreTreeWaitingRow
+  DraftTreeWaitingRow()
+  static DraftTreeWaitingRow Default { get; }
 
 class DraftWaitingRow : TimbreWaitingRow
   DraftWaitingRow()
@@ -5036,6 +5299,8 @@ class Skin
   virtual ControlRenderer<BreadcrumbPart> GetBreadcrumbPart(BreadcrumbPart part)
   virtual ControlRenderer<Button> GetButton(Button button)
   virtual ControlRenderer<CalendarDay> GetCalendarDay(CalendarDay day)
+  virtual ControlRenderer<CellGrid> GetCellGrid(CellGrid grid)
+  virtual CellRenderer GetCells(CellStrip cells)
   virtual ControlRenderer<ChartKey> GetChartKey(ChartKey key)
   virtual ControlRenderer<ChartTable> GetChartTable(ChartTable table)
   virtual ControlRenderer<CheckBox> GetCheckBox(CheckBox box)
@@ -5050,7 +5315,6 @@ class Skin
   virtual ControlRenderer<ComboRow> GetComboRow(ComboRow row)
   virtual ControlRenderer<CommandRow> GetCommandRow(CommandRow row)
   virtual ControlRenderer<CompletionRow> GetCompletionRow(CompletionRow row)
-  virtual CellRenderer GetDataGridCells(DataGridCells cells)
   virtual ControlRenderer<DataGridHeader> GetDataGridHeader(DataGridHeader header)
   virtual ControlRenderer<DataGridRow> GetDataGridRow(DataGridRow row)
   virtual ControlRenderer<DataGridTitle> GetDataGridTitle(DataGridTitle title)
@@ -5122,8 +5386,8 @@ class Skin
   virtual ControlRenderer<TitleBar> GetTitleBar(TitleBar bar)
   virtual ControlRenderer<ToggleButton> GetToggleButton(ToggleButton button)
   virtual ControlRenderer<ToolBar> GetToolBar(ToolBar bar)
-  virtual ControlRenderer<TreeFailureRow> GetTreeFailureRow(TreeFailureRow row)
   virtual ControlRenderer<TreeRow> GetTreeRow(TreeRow row)
+  virtual ControlRenderer<TreeWaitingRow> GetTreeWaitingRow(TreeWaitingRow row)
   virtual ControlRenderer<WaitingRow> GetWaitingRow(WaitingRow row)
   virtual ControlRenderer<WindowBorder> GetWindowBorder(WindowBorder border)
   virtual ControlRenderer<WindowButton> GetWindowButton(WindowButton button)
@@ -5207,6 +5471,15 @@ class TimbreCalendarDay : ControlRenderer<CalendarDay>
   protected virtual void DrawFace(CalendarDay control, DrawContext context)
   protected virtual void DrawToday(CalendarDay control, DrawContext context)
   protected virtual ThemeColor GetInk(CalendarDay control)
+
+class TimbreCellGrid : ControlRenderer<CellGrid>
+  TimbreCellGrid()
+  static TimbreCellGrid Default { get; }
+  protected virtual SizeF64 NaturalSize { get; }
+
+class TimbreCells : CellRenderer
+  TimbreCells()
+  static TimbreCells Default { get; }
 
 class TimbreChartKey : ControlRenderer<ChartKey>
   TimbreChartKey()
@@ -5293,10 +5566,6 @@ class TimbreCompletionRow : ControlRenderer<CompletionRow>
   static TimbreCompletionRow Default { get; }
   protected virtual InsetsF64 Padding { get; }
   protected virtual void DrawFace(CompletionRow control, DrawContext context)
-
-class TimbreDataGridCells : CellRenderer
-  TimbreDataGridCells()
-  static TimbreDataGridCells Default { get; }
 
 class TimbreDataGridHeader : ControlRenderer<DataGridHeader>
   TimbreDataGridHeader()
@@ -5728,19 +5997,22 @@ class TimbreToolBar : ControlRenderer<ToolBar>
   TimbreToolBar()
   static TimbreToolBar Default { get; }
 
-class TimbreTreeFailureRow : ControlRenderer<TreeFailureRow>
-  TimbreTreeFailureRow()
-  static TimbreTreeFailureRow Default { get; }
-  protected virtual void DrawCurrent(TreeFailureRow control, DrawContext context)
-  protected virtual void DrawFace(TreeFailureRow control, DrawContext context)
-
 class TimbreTreeRow : ControlRenderer<TreeRow>
   TimbreTreeRow()
   static TimbreTreeRow Default { get; }
   protected virtual void DrawArrow(TreeRow control, DrawContext context, RectF64 place)
   protected virtual void DrawCurrent(TreeRow control, DrawContext context)
   protected virtual void DrawFace(TreeRow control, DrawContext context)
+  protected virtual void DrawLines(TreeRow control, DrawContext context)
   protected static IconData GetArrow(TreeRow control)
+  protected virtual ThemeColor GetIconInk(TreeRow control)
+
+class TimbreTreeWaitingRow : ControlRenderer<TreeWaitingRow>
+  TimbreTreeWaitingRow()
+  static TimbreTreeWaitingRow Default { get; }
+  protected virtual void DrawBar(TreeWaitingRow control, DrawContext context, RectF64 bounds)
+  protected virtual void DrawCurrent(TreeWaitingRow control, DrawContext context)
+  protected virtual void DrawFace(TreeWaitingRow control, DrawContext context)
 
 class TimbreWaitingRow : ControlRenderer<WaitingRow>
   TimbreWaitingRow()

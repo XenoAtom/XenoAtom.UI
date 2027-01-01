@@ -84,7 +84,7 @@ public sealed class InstantTests
         switch (where)
         {
             case "ListView":
-                var list = new ListView<string, string>(new BindableList<string>(names), static name => name, static item => new TextBlock(() => item.Value));
+                var list = new ListView<string, string>(new BindableList<string>(names), static name => name) { ItemContent = static (item, _) => new TextBlock(() => item.Value) };
                 app = Show(list);
                 getRows = () => [.. app.FindAll<ListRow>().Select(static row => row.Visual)];
                 break;

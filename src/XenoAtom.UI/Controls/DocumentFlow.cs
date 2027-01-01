@@ -168,6 +168,9 @@ public sealed partial class DocumentFlow : ItemsView<FlowPart, FlowPart>, ITextR
     }
 
     /// <inheritdoc/>
+    private protected override bool HasRowActions => false;
+
+    /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)
     {
         ArgumentNullException.ThrowIfNull(skin);

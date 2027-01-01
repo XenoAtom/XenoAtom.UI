@@ -88,8 +88,9 @@ internal sealed class SidePlate
             return null;
         }
 
-        var tree = Tree = new TreeView<TreeNode, string>(folder.Items, static node => node.Way, static node => node.Children, CreateRow)
+        var tree = Tree = new TreeView<TreeNode, string>(folder.Items, static node => node.Way, static node => node.Children)
         {
+            ItemContent = (item, _) => CreateRow(item),
             Name = "Files",
             ItemText = node => IsChanged(node) ? $"{VisibleText.Of(node.Name)}, {UIStrings.Of(_context.Window.Content!).TabIsNotSaved}" : VisibleText.Of(node.Name),
             Expanded = Expanded,

@@ -14,7 +14,7 @@ dnx XenoAtom.UI.Mcp.Tool inspect
 
 {{ include "tool-before-release.md" }}
 
-If several apps are running, it shows a list.
+If several apps are running, it shows a list. The terminal is free again when the window is open.
 
 ## Prepare the app
 

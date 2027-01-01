@@ -102,7 +102,7 @@ public sealed class SearchBoxTests
     {
         var names = new BindableList<string>(s_names);
         var box = new SearchBox { Name = "Search" };
-        var list = new ListView<string, string>(names, static name => name, static name => new TextBlock(() => name.Value)) { Name = "Trees" }.Filter(() =>
+        var list = new ListView<string, string>(names, static name => name) { ItemContent = static (name, _) => new TextBlock(() => name.Value), Name = "Trees" }.Filter(() =>
         {
             var term = box.Term;
             return name => name.Contains(term, StringComparison.OrdinalIgnoreCase);

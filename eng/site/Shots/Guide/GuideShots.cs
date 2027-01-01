@@ -144,8 +144,8 @@ internal static class GuideShots
 
         // Lists, data and charts
         Part("lists", new Example("lists", 0), 420, steps: static app => app.Find(Role.ListItem, static row => row.Name!.StartsWith("audio.mixer", StringComparison.Ordinal)).Click()),
-        Part("lists-tiles", new Example("lists", 4, s_photos), 520, 300),
-        Part("lists-check-boxes", new Example("lists", 5), 420, steps: static app =>
+        Part("lists-tiles", new Example("lists", 5, s_photos), 520, 300),
+        Part("lists-check-boxes", new Example("lists", 6), 420, steps: static app =>
         {
             app.Find(Role.ListItem, "audio.mixer").Click();
             app.Find(Role.ListItem, "storage").Click();
@@ -159,6 +159,8 @@ internal static class GuideShots
         Part("filter-and-group-groups", new Example("filter-and-group", 2), 420),
         Part("many-items", new Example("many-items", 0, ("Task.FromResult(new Page", "start > 0 ? new TaskCompletionSource<Page<Customer>>().Task : Task.FromResult(new Page")), 420, 260, static app => app.Find(Role.List, "Customers").GoToItem(103)),
         Part("grids", new Example("grids", 0), 520, steps: static app => { app.Find(Role.ColumnHeader, "Memory").Click(); app.Find(Role.ColumnHeader, "Memory").Click(); app.LeavePointer(); }),
+        Part("cell-grids", new Example("cell-grids", 1), 520, steps: static app => app.LeavePointer()),
+        Part("grids-tree", new Example("grids", 3), 420, steps: static app => { app.Find(Role.Row, "Stage, 60,350").Expand(); app.LeavePointer(); }),
         Part("grids-edit", new Example("grids", 1,
             ("new NumberColumn<Service, int>(\"Priority\"", "new DataGrid<Service, string>(services, static s => s.Name) { Name = \"Services\", Columns = { new TextColumn<Service>(\"Name\", static s => s.Name) { Width = Track.Share(1) }, new NumberColumn<Service, int>(\"Priority\""),
             (" : \"Use 0 to 9.\",\n}", " : \"Use 0 to 9.\",\n} } }")), 420, steps: static app =>
@@ -171,6 +173,14 @@ internal static class GuideShots
             app.PointerUp();
         }),
         Part("trees", new Example("trees", 1), steps: static app => app.Find(Role.TreeItem, "Projects").Expand()),
+        Part("trees-parts", new Example("trees", 3), 360, steps: static app => { app.Find(Role.TreeItem, "Low Tide").Expand(); app.Find(Role.TreeItem, "Draw the curve").Hover(); }),
+        Part("trees-checks", new Example("trees", 6), steps: static app => app.Find(Role.TreeItem, "Editor").Expand()),
+        Part("tree-pages", new Example("trees", 9, ("Task.FromResult(new Page", "start > 0 ? new TaskCompletionSource<Page<Box>>().Task : Task.FromResult(new Page")), 420, 260, static app =>
+        {
+            app.Find(Role.TreeItem, "Archive").Expand();
+            app.Advance(TimeSpan.FromSeconds(1));
+            app.Find(Role.Tree, "Archive").GoToItem(104);
+        }),
         Part("charts", new Example("charts", 0,
             ("packages.Add(DateTimeOffset.UtcNow, 24.3);", $"for (var i = 0; i < 180; i++) packages.Add(new DateTimeOffset(2026, 7, 9, 16, 17, 0, TimeSpan.Zero).AddSeconds(i), 17 + ({Wave}) * .7);"),
             ("images.Add(DateTimeOffset.UtcNow, 11.8);", $"for (var i = 0; i < 180; i++) images.Add(new DateTimeOffset(2026, 7, 9, 16, 17, 0, TimeSpan.Zero).AddSeconds(i), 7 + i * .03 + ({Wave}) * .2);")), 600),
@@ -217,7 +227,7 @@ internal static class GuideShots
 
         // Background work and errors
         Part("threads", new Example("threads", 2, ("new Report(path, 1));", "new Report(path, 1204));"))),
-        After("long-work", static () => new Window("Photos") { Content = new Example("lists", 4, s_photos).Create().Margin(new InsetsF64(16)).Stretch() }, new Example("long-work", 0,
+        After("long-work", static () => new Window("Photos") { Content = new Example("lists", 5, s_photos).Create().Margin(new InsetsF64(16)).Stretch() }, new Example("long-work", 0,
             ("Visual view = new TextBlock(\"Photos\");", $"Visual view = {MainWindow}.Content!;"),
             ("string[] photos = [\"beach.jpg\", \"forest.jpg\"];", "string[] photos = [\"beach.jpg\", \"forest.jpg\", \"harbor.jpg\", \"lake.jpg\", \"dunes.jpg\"];"),
             s_slowCopy, s_waitFirst), 520, 280, CopyPhotos),
@@ -317,9 +327,9 @@ internal static class GuideShots
 
     /// <summary>Creates something for the window behind a menu or a dialog.</summary>
     private static ListView<(string Name, int Memory), string> Services()
-        => new(new BindableList<(string Name, int Memory)>([("audio.engine", 212), ("audio.mixer", 96), ("network", 48), ("storage", 130)]), static service => service.Name, static service => new HStack(
-            new TextBlock(() => service.Value.Name).Grow(1), new TextBlock(() => $"{service.Value.Memory} MiB")))
-        { Name = "Services", Margin = new InsetsF64(12) };
+        => new(new BindableList<(string Name, int Memory)>([("audio.engine", 212), ("audio.mixer", 96), ("network", 48), ("storage", 130)]), static service => service.Name)
+        { ItemContent = static (service, _) => new HStack(
+            new TextBlock(() => service.Value.Name).Grow(1), new TextBlock(() => $"{service.Value.Memory} MiB")), Name = "Services", Margin = new InsetsF64(12) };
 
     private static Window Notes() => new("notes.txt")
     {

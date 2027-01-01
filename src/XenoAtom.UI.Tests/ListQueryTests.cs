@@ -56,7 +56,7 @@ public sealed class ListQueryTests
     public void AnItemThatTheFilterTakesOut_LeavesItsNeighborCurrent()
     {
         var items = Items("Ada", "Bob", "Cid", "Dan");
-        var list = new ListView<Person, int>(items, static item => item.Number, static item => new TextBlock(() => item.Value.Name)).Filter(static item => item.Name != "gone");
+        var list = new ListView<Person, int>(items, static item => item.Number) { ItemContent = static (item, _) => new TextBlock(() => item.Value.Name) }.Filter(static item => item.Name != "gone");
         using var app = Show(list);
         app.Find(Role.ListItem, "Bob").Click();
         app.Run(() => items[1] = items[1] with { Name = "gone" });
@@ -69,7 +69,7 @@ public sealed class ListQueryTests
     public void Refresh_LooksAtTheItemsAgain()
     {
         var names = new Dictionary<int, string> { [0] = "Ada", [1] = "Bob" };
-        var list = new ListView<int, int>(new BindableList<int>([0, 1]), static item => item, item => new TextBlock(() => names[item.Value])) { ItemOrder = (a, b) => string.CompareOrdinal(names[a], names[b]) };
+        var list = new ListView<int, int>(new BindableList<int>([0, 1]), static item => item) { ItemContent = (item, _) => new TextBlock(() => names[item.Value]), ItemOrder = (a, b) => string.CompareOrdinal(names[a], names[b]) };
         using var app = Show(list);
         app.Run(() => list.GoTo(1));
         names[0] = "Zoe";
@@ -83,7 +83,7 @@ public sealed class ListQueryTests
     public void AnItemThatChanges_GoesToItsPlace_WithItsRow()
     {
         var items = Items("Ada", "Bob", "Cid", "Dan");
-        var list = new ListView<Person, int>(items, static item => item.Number, static item => new TextBlock(() => item.Value.Name)) { ItemOrder = static (a, b) => string.CompareOrdinal(a.Name, b.Name) };
+        var list = new ListView<Person, int>(items, static item => item.Number) { ItemContent = static (item, _) => new TextBlock(() => item.Value.Name), ItemOrder = static (a, b) => string.CompareOrdinal(a.Name, b.Name) };
         using var app = Show(list);
         var row = list.Rows.Find(0);
         app.Run(() => items[0] = items[0] with { Name = "Bruno" });
@@ -91,7 +91,7 @@ public sealed class ListQueryTests
         Assert.AreSame(row, list.Rows.Find(1));
     }
 
-    private static ListView<Person, int> Create(params string[] names) => new(Items(names), static item => item.Number, static item => new TextBlock(() => item.Value.Name));
+    private static ListView<Person, int> Create(params string[] names) => new(Items(names), static item => item.Number) { ItemContent = static (item, _) => new TextBlock(() => item.Value.Name) };
 
     private static BindableList<Person> Items(params string[] names) => new(names.Select(static (name, number) => new Person(number, name)));
 

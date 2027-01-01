@@ -2,7 +2,6 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using System.Runtime.InteropServices;
 using XenoAtom.Drawing.Vulkan;
 using XenoAtom.Graphics;
 using XenoAtom.UI.Controls;
@@ -12,34 +11,25 @@ using XenoAtom.UI.Hosting;
 namespace XenoAtom.UI.Vulkan;
 
 /// <summary>The textures of an engine with Vulkan, and the commands of its frames.</summary>
-internal sealed class VulkanSceneSurface : GpuSceneSurface
+internal sealed class VulkanSceneSurface : VulkanEngineSurface
 {
     private const PixelFormat ColorFormat = PixelFormat.B8_G8_R8_A8_UNorm_SRgb;
 
     private readonly IVulkanSceneEngine _engine;
 
-    // The frames that the GPU may not have finished.
-    private readonly Queue<(long Frame, SubmissionToken Token)> _submitted = new();
-    private CommandBuffer? _commands;
     private SceneTargetOptions? _options;
     private TextureSampleCount _samples;
     private PixelFormat? _depthFormat;
     private bool _isCreated;
-    private bool _isLost;
     private Textures? _textures;
 
-    public VulkanSceneSurface(VulkanGraphics graphics, SceneDrawing drawing, SceneEngine engine) : base(graphics, drawing, engine)
-    {
-        _engine = (IVulkanSceneEngine)engine;
-        graphics.Scenes.Add(this);
-    }
-
-    /// <inheritdoc/>
-    protected override bool IsLost => _isLost;
+    public VulkanSceneSurface(VulkanGraphics graphics, SceneDrawing drawing, SceneEngine engine) : base(graphics, drawing, engine) => _engine = (IVulkanSceneEngine)engine;
 
     /// <inheritdoc/>
     public override void Draw()
     {
+        CheckLoss();
+
         // The last image stays until the next one is shown.
         var last = _textures;
         try
@@ -52,10 +42,12 @@ internal sealed class VulkanSceneSurface : GpuSceneSurface
         {
             Drawing.Fail(exception);
         }
-
-        if (!ReferenceEquals(last, _textures))
+        finally
         {
-            last?.Dispose();
+            if (!ReferenceEquals(last, _textures))
+            {
+                last?.Dispose();
+            }
         }
     }
 
@@ -68,8 +60,20 @@ internal sealed class VulkanSceneSurface : GpuSceneSurface
             _textures = new Textures(device, Drawing.Size, _samples, _depthFormat, _options.IsOpaque);
         }
 
-        var textures = _textures;
         BeginFrame();
+        try
+        {
+            return Record(device, _textures);
+        }
+        catch
+        {
+            AbandonFrame();
+            throw;
+        }
+    }
+
+    private TextureImage Record(GraphicsDevice device, Textures textures)
+    {
         if (!_isCreated)
         {
             // Also when only a part of it is made, Release comes.
@@ -77,7 +81,7 @@ internal sealed class VulkanSceneSurface : GpuSceneSurface
             _engine.Create(new VulkanSceneDevice(device, textures.Framebuffer.OutputDescription));
         }
 
-        var commands = _commands ??= device.CreateCommandBuffer();
+        var commands = Commands;
         commands.Begin();
         commands.SetFramebuffer(textures.Framebuffer);
         commands.SetFullViewports();
@@ -95,9 +99,7 @@ internal sealed class VulkanSceneSurface : GpuSceneSurface
         }
 
         commands.End();
-        var token = device.Submit(commands);
-        Forget();
-        _submitted.Enqueue((LastFrame, token));
+        OnSubmitted(device.Submit(commands));
         return textures.Image;
     }
 
@@ -112,109 +114,39 @@ internal sealed class VulkanSceneSurface : GpuSceneSurface
             // Each GPU has one of them.
             _ => device.GetPixelFormatSupport(PixelFormat.D32_Float_S8_UInt, TextureKind.Texture2D, TextureUsage.DepthStencil) ? PixelFormat.D32_Float_S8_UInt : PixelFormat.D24_UNorm_S8_UInt,
         };
-        var limit = device.GetSampleCountLimit(ColorFormat, depthFormat: false);
-        if (_depthFormat is { } depth && device.GetSampleCountLimit(depth, depthFormat: true) is var other && other < limit)
-        {
-            limit = other;
-        }
-
-        var wanted = options.SampleCount switch
+        _samples = options.SampleCount switch
         {
             1 => TextureSampleCount.Count1,
             2 => TextureSampleCount.Count2,
             4 => TextureSampleCount.Count4,
             _ => TextureSampleCount.Count8,
         };
-        _samples = wanted < limit ? wanted : limit;
+
+        // A GPU can have 4 and not 2.
+        while (_samples > TextureSampleCount.Count1 && !(Supports(ColorFormat, TextureUsage.RenderTarget) && (_depthFormat is not { } depth || Supports(depth, TextureUsage.DepthStencil))))
+        {
+            _samples--;
+        }
+
         return options;
-    }
 
-    // Takes the frames away that the GPU has finished.
-    private void Forget()
-    {
-        while (_submitted.TryPeek(out var first) && first.Token.IsCompleted)
-        {
-            _submitted.Dequeue();
-        }
+        bool Supports(PixelFormat format, TextureUsage usage) => device.GetPixelFormatSupport(format, TextureKind.Texture2D, usage, out var properties) && properties.IsSampleCountSupported(_samples);
     }
 
     /// <inheritdoc/>
-    protected override bool IsCompleted(long frame)
-    {
-        Forget();
-
-        // A frame that an exception has ended was never submitted.
-        return !_submitted.TryPeek(out var first) || first.Frame > frame;
-    }
-
-    /// <inheritdoc/>
-    protected override void Wait()
-    {
-        try
-        {
-            foreach (var (_, token) in _submitted)
-            {
-                token.Wait();
-            }
-
-            _submitted.Clear();
-        }
-        catch (GraphicsDeviceLostException)
-        {
-            _isLost = true;
-        }
-    }
-
-    /// <inheritdoc/>
-    protected override bool IsLoss(Exception exception) => exception is GraphicsDeviceLostException;
-
-    /// <inheritdoc/>
-    protected override Bitmap? Capture()
-    {
-        if (_textures is not { } textures)
-        {
-            return null;
-        }
-
-        var device = Graphics.Device;
-        var (width, height) = (textures.Size.Width, textures.Size.Height);
-        using var copy = device.CreateTexture(TextureDescription.Texture2D((uint)width, (uint)height, 1, 1, ColorFormat, TextureUsage.Staging));
-        using var commands = device.CreateCommandBuffer();
-        commands.Begin();
-        commands.CopyTexture(textures.Color, copy);
-        commands.End();
-        device.Submit(commands).Wait();
-        var mapped = device.Map(copy, MapMode.Read, 0);
-        try
-        {
-            var stride = (int)mapped.RowPitch;
-            var pixels = new byte[(stride * (height - 1)) + (width * 4)];
-            Marshal.Copy(mapped.Data, pixels, 0, pixels.Length);
-            return new Bitmap(textures.Size, BitmapFormat.Bgra8Srgb, textures.Image.Alpha, pixels, stride);
-        }
-        finally
-        {
-            device.Unmap(copy, 0);
-        }
-    }
+    protected override Bitmap? Capture() => _textures is { } textures ? Capture(textures.Color, textures.Image.Alpha) : null;
 
     /// <inheritdoc/>
     protected override void ReleaseTargets()
     {
-        Graphics.Scenes.Remove(this);
-        _submitted.Clear();
-        _commands?.Dispose();
         _textures?.Dispose();
-        (_commands, _textures) = (null, null);
+        _textures = null;
+        base.ReleaseTargets();
     }
 
     /// <summary>What an image of one size needs.</summary>
     private sealed class Textures : IDisposable
     {
-        // What a renderer without this device draws, such as the one for the picture of a tool.
-        private static readonly Bitmap s_gray = new(new Size32(1, 1), BitmapFormat.Rgba8Srgb, BitmapAlpha.Opaque, [0x80, 0x80, 0x80, 0xFF]);
-        private static readonly Bitmap s_nothing = new(new Size32(1, 1), BitmapFormat.Rgba8Srgb, BitmapAlpha.Straight, new byte[4]);
-
         private readonly Texture? _depth;
 
         public Textures(GraphicsDevice device, Size32 size, TextureSampleCount samples, PixelFormat? depthFormat, bool isOpaque)
@@ -226,11 +158,7 @@ internal sealed class VulkanSceneSurface : GpuSceneSurface
                 Samples = samples == TextureSampleCount.Count1 ? null : Create(ColorFormat, TextureUsage.RenderTarget, samples);
                 _depth = depthFormat is { } format ? Create(format, TextureUsage.DepthStencil, samples) : null;
                 Framebuffer = device.CreateFramebuffer(new FramebufferDescription(_depth, Samples ?? Color));
-                Image = new TextureImage(Color, isOpaque ? BitmapAlpha.Opaque : BitmapAlpha.PremultipliedLinear)
-                {
-                    UsesExplicitInvalidation = true,
-                    Fallback = isOpaque ? s_gray : s_nothing,
-                };
+                Image = CreateImage(Color, isOpaque);
             }
             catch
             {

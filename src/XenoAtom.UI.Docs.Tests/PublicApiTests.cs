@@ -95,6 +95,8 @@ public sealed class PublicApiTests
                 [Obsolete("Use Title.")] public string Name { get; init; } = "";
             }
 
+            public abstract class Tool { private protected Tool() { } protected void Hold() { } }
+            public abstract class Pen : Tool { protected Pen() { } }
             public sealed class PaperEventArgs : RoutedEventArgs { internal PaperEventArgs() { } }
             public readonly record struct Size2(float Width, float Height = 1) { public float Area => Width * Height; }
             public abstract record Shape(string Name);
@@ -146,12 +148,18 @@ public sealed class PublicApiTests
                 bool IsThick { get; }
                 Paper Cut(float at)
 
+            abstract class Pen : Tool
+              protected Pen()
+
             delegate ref readonly T Reader<in TKey, T>(TKey key) where T : struct
 
             abstract record Shape(string Name)
 
             readonly record struct Size2(float Width, float Height = 1)
               float Area { get; }
+
+            abstract class Tool
+              protected void Hold()
 
             // Types of other packages in this API
             //   XenoAtom.UI: RoutedEventArgs, Visual

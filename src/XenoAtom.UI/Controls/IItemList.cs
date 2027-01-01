@@ -20,6 +20,9 @@ internal interface IItemList
 
     /// <summary>Gets the text by which somebody finds an item.</summary>
     string GetText(int index);
+
+    /// <summary>Finds the first item from an index on that is here, or a number behind the last one. Nobody knows the text of the others.</summary>
+    int FindHere(int index) => index;
 }
 
 /// <summary>The way through a list.</summary>

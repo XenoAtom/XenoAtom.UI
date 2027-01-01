@@ -135,10 +135,11 @@ internal sealed class DeskWindows
         var search = new SearchBox { Name = "Search letters", Width = 170 };
         var numbers = new BindableList<int>(Enumerable.Range(0, letters.Length));
         var selection = new ItemSelection<int>();
-        var list = new ListView<int, int>(numbers, static number => number, number => new VStack(
-            new TextBlock(() => letters[number.Value].From).Kind(TextKind.LabelStrong),
-            new TextBlock(() => letters[number.Value].Subject) { Trimming = TextTrimming.End, Wrapping = TextWrapping.NoWrap }.Kind(TextKind.Caption).Color(ThemeColor.InkSoft)) { Padding = new InsetsF64(0, 5) })
+        var list = new ListView<int, int>(numbers, static number => number)
         {
+            ItemContent = (number, _) => new VStack(
+                new TextBlock(() => letters[number.Value].From).Kind(TextKind.LabelStrong),
+                new TextBlock(() => letters[number.Value].Subject) { Trimming = TextTrimming.End, Wrapping = TextWrapping.NoWrap }.Kind(TextKind.Caption).Color(ThemeColor.InkSoft)) { Padding = new InsetsF64(0, 5) },
             Name = "Letters",
             ItemText = number => letters[number].From,
             Selection = selection,

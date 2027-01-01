@@ -224,6 +224,11 @@ public partial class Visual
     {
     }
 
+    /// <summary>Called when the pointer has come over this visual or over one in it.</summary>
+    internal virtual void OnPointerEntered()
+    {
+    }
+
     /// <summary>Called when the pointer is no longer over this visual or over one in it.</summary>
     internal virtual void OnPointerLeft()
     {
