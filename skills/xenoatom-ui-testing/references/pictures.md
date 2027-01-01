@@ -6,7 +6,7 @@ app.Find(Role.Button, "Save").Capture().Save("button.png");
 app.Capture(new CaptureOptions { Scale = 2, Region = new RectF64(0, 0, 200, 100) }).Save("corner.png");
 ```
 
-The CPU draws it with the font of the library: the same picture on each computer, without a GPU. Passwords are covered.
+The CPU draws it with the font of the library: the same picture on each computer, without a GPU. Passwords are covered by gray blocks, and `ShowSecrets = true` shows the field as the user sees it.
 
 Look at a changed view in these, at least the first two:
 

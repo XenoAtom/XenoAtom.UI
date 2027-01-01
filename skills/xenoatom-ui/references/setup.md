@@ -77,5 +77,6 @@ Application.Run(Desktop.Default.WithScreenReaders(), info, static () =>
 | `XenoAtom.UI.Hosting` | `ApplicationInfo`, window systems |
 | `XenoAtom.UI.Sdl` | `Desktop` |
 | `XenoAtom.Drawing` | `Color`, `RectF64`, `PointF64`, `SizeF64`, `InsetsF64`, `Bitmap` |
+| `XenoAtom.Drawing.Text` | `TextWrapping`, `FontCollection` |
 
 Warnings `XUI001` to `XUI006` of the compiler are always real mistakes: <https://xenoatom.github.io/ui/docs/warnings.md>.

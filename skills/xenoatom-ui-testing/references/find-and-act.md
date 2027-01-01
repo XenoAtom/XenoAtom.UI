@@ -21,7 +21,10 @@ A node looks again each time you use it, so keep it and ask it after a click. Pr
 | `DataGrid`, its rows, its titles | `Grid`, `Row`, `ColumnHeader` |
 | `TreeView` and its rows | `Tree`, `TreeItem` |
 | A toast, a `Lamp`, a `StatusItem` | `Status` |
-| `Button`, `TextBox`, `SearchBox`, `NumberBox`, `PasswordBox`, `CheckBox`, `Switch`, `RadioButton`, `Slider`, `Tab`, `MenuItem`, `Dialog`, `Link`, `Meter` | The same name |
+| `Select`, `ComboBox` | `ComboBox` |
+| `ToggleButton`, a `Button` with `IsChecked` | `ToggleButton` |
+| Charts, `Sparkline`, `Scope` | `Chart` |
+| `Button`, `TextBox`, `SearchBox`, `NumberBox`, `PasswordBox`, `CheckBox`, `Switch`, `RadioButton`, `Slider`, `DatePicker`, `TimePicker`, `ColorPicker`, `ProgressBar`, `Tab`, `MenuItem`, `Dialog`, `Link`, `Meter` | The same name |
 
 | As | Methods |
 | :--- | :--- |

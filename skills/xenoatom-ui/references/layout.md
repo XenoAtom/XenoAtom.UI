@@ -82,7 +82,12 @@ new Splitter(new Plate(sidebar).MinWidth(120), new Plate(content).MinWidth(200))
 ## A page of readable width
 
 ```csharp
-new ScrollViewer(new VStack(content).Padding(24).MaxWidth(640).HorizontalAlignment(HorizontalAlignment.Center));
+new ScrollViewer(new Grid()
+    .Columns(Track.Share(1), Track.Share(1000).Max(640), Track.Share(1))
+    .Cell(0, 1, new VStack(content).Padding(24).HorizontalAlignment(HorizontalAlignment.Stretch))
+    .HorizontalAlignment(HorizontalAlignment.Stretch));
 ```
+
+The column fills a narrow window, and stands in the middle of a wide one. `MaxWidth` alone does not do that: with `Center` a visual is as wide as its content, and with `Stretch` it stands at the left.
 
 More: <https://xenoatom.github.io/ui/docs/layout.md>, <https://xenoatom.github.io/ui/docs/panels.md>, <https://xenoatom.github.io/ui/docs/scrolling.md>
