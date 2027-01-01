@@ -4,6 +4,7 @@
 
 using System.Globalization;
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
@@ -129,6 +130,27 @@ public class TestNode : TestScope
     /// <param name="index">The index of the item.</param>
     /// <exception cref="TestFailedException">It is no list with this item, or it is not there.</exception>
     public void GoToItem(int index) => Perform(SemanticActions.GoToItem, index.ToString(CultureInfo.InvariantCulture));
+
+    /// <summary>Goes to a cell of a <see cref="CellGrid"/>, also to one that is scrolled away. It is the one that <see cref="TestScope.Find(Role)"/> finds with <see cref="Role.Cell"/> then.</summary>
+    /// <param name="row">The row.</param>
+    /// <param name="column">The column.</param>
+    /// <exception cref="TestFailedException">It is no grid with this cell, or it is not there.</exception>
+    public void GoToCell(int row, int column) => Perform(SemanticActions.GoToItem, string.Create(CultureInfo.InvariantCulture, $"{row},{column}"));
+
+    /// <summary>Gets the text of a cell of a <see cref="CellGrid"/> or a <see cref="DataGrid{T, TKey}"/>, also of one that is scrolled away. Nothing is scrolled for it.</summary>
+    /// <param name="row">The row, or in a data grid the index of the item.</param>
+    /// <param name="column">The column. In a data grid only the visible ones count.</param>
+    /// <returns>The text, or <see langword="null"/> while the app has not loaded it.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">A number is negative.</exception>
+    /// <exception cref="TestFailedException">It is no grid with this cell, or it is not there.</exception>
+    public string? GetCellText(int row, int column)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(row);
+        ArgumentOutOfRangeException.ThrowIfNegative(column);
+        var node = FindNode();
+        var cells = _driver.GetCells(node.Target, new CellRange(row, column, 1, 1)) ?? throw new TestFailedException($"{node} is no grid whose cells have texts.");
+        return cells.Range.IsEmpty ? throw new TestFailedException($"{node} has {cells.RowCount} rows and {cells.ColumnCount} columns, and no cell {row}, {column}.") : cells.Rows[0].Texts[0];
+    }
 
     /// <summary>Turns it on or off.</summary>
     /// <exception cref="TestFailedException">It cannot be turned on or off now, or it is not there.</exception>

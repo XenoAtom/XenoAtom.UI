@@ -39,6 +39,7 @@ sealed class UIToolArguments
   UIToolArguments(JsonElement schema, IEnumerable<KeyValuePair<string, JsonElement>>? values)
   int GetCount(string name, int missing, int maximum)
   bool GetFlag(string name)
+  int GetIndex(string name)
   double? GetNumber(string name)
   IReadOnlyList<UIToolArguments> GetObjects(string name)
   string GetRequiredText(string name)

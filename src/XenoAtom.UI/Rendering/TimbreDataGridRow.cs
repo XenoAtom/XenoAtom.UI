@@ -24,6 +24,7 @@ public class TimbreDataGridRow : ControlRenderer<DataGridRow>
     {
         ArgumentNullException.ThrowIfNull(control);
         control.ArrangeCells(context);
+        RowShape.ArrangeActions(context, control);
     }
 
     /// <inheritdoc/>
@@ -36,6 +37,8 @@ public class TimbreDataGridRow : ControlRenderer<DataGridRow>
         {
             DrawCurrent(control, context);
         }
+
+        RowShape.DrawActions(context, control);
     }
 
     /// <summary>Draws what is behind the row.</summary>

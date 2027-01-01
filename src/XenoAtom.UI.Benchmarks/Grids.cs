@@ -142,6 +142,74 @@ internal static class Grids
         });
     }
 
+    /// <summary>What a sheet of cells costs in the same window. The cells are 80 x 22, so 1,100 of them are seen.</summary>
+    public static void RunCellGrid()
+    {
+        const double Height = 22;
+        const double Width = 80;
+        const double Deepest = (Rows - 100) * Height;
+        Console.WriteLine("| Change | Update, median | p99 | Frame, median | All, median | p99 | Allocated | Times |");
+        Console.WriteLine("| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
+        for (var i = 0; i < 2; i++)
+        {
+            // The first one compiles the code.
+            var before = GC.GetTotalMemory(forceFullCollection: true);
+            var watch = Stopwatch.StartNew();
+            var grid = new CellGrid(new Sheet());
+            var app = new BenchmarkApplication(new Window("Grid") { Content = grid, Width = s_size.Width, Height = s_size.Height });
+            Console.WriteLine($"| CellGrid: picture {i + 1} | {watch.Elapsed.TotalMilliseconds.ToString("0.0", CultureInfo.InvariantCulture)} ms | | | | | {(GC.GetTotalMemory(forceFullCollection: true) - before) / 1024} KB stay | 1 |");
+            app.Dispose();
+        }
+
+        Scroll("CellGrid: three rows further", static i => new PointF64(0, i * 3 * Height % Deepest));
+        Scroll("CellGrid: a page further", static i => new PointF64(0, i * 1000 % Deepest));
+        Scroll("CellGrid: somewhere else", static i => new PointF64(i * 77_777L % (long)((Columns - 30) * Width), i * 7_777_777L % (long)Deepest));
+        Scroll("CellGrid: a column to the side", static i => new PointF64(i * Width % ((Columns - 30) * Width), 0));
+        Scroll("CellGrid: a page to the side", static i => new PointF64(i * 1800 % ((Columns - 30) * Width), 0));
+        Change("CellGrid: 1,000 cells change in view", 500, static (sheet, i) => Invalidate(sheet, 0));
+        Change("CellGrid: 1,000 cells change out of view", 500, static (sheet, i) => Invalidate(sheet, 500_000));
+        Change("CellGrid: one cell changes", 500, static (sheet, i) => sheet.Invalidate(new CellPosition(i % 40, i % 20)));
+        Change("CellGrid: another width of a column", 300, static (sheet, i) => sheet.Columns.SetSize(2, 1, 80 + (i % 50)));
+        Change("CellGrid: a row comes at the top", 300, static (sheet, i) => sheet.Rows.Insert(0, 1));
+
+        static void Invalidate(Sheet sheet, int row)
+        {
+            for (var i = 0; i < 1000; i++)
+            {
+                sheet.Invalidate(new CellPosition(row + (i / 23), i % 23));
+            }
+        }
+
+        static void Change(string name, int times, Action<Sheet, int> change) => Benchmark.Run(name, times, s_size, () =>
+        {
+            var (sheet, i) = (new Sheet(), 0);
+            return (new CellGrid(sheet), _ => change(sheet, ++i));
+        });
+
+        static void Scroll(string name, Func<int, PointF64> where) => Benchmark.Run(name, 500, s_size, () =>
+        {
+            var (grid, i) = (new CellGrid(new Sheet()), 0);
+            return (grid, _ => grid.ScrollPart.ScrollTo(where(++i), Motion.None));
+        });
+    }
+
+    private sealed class Sheet() : CellSource(new CellAxis(Grids.Rows, 22), new CellAxis(Grids.Columns, 80))
+    {
+        public override void Show(CellPosition cell, in CellWriter writer)
+        {
+            Span<char> text = stackalloc char[16];
+            GetValue(cell).TryFormat(text, out var length, "N0", CultureInfo.InvariantCulture);
+            writer.Text(text[..length], new CellTextStyle { Kind = TextKind.Numeric, Align = TextAlign.End, Long = LongText.Hashes });
+        }
+
+        public override string GetText(CellPosition cell) => GetValue(cell).ToString("N0", CultureInfo.InvariantCulture);
+
+        public override bool IsEmpty(CellPosition cell) => false;
+
+        // It has room in a column in each row.
+        private static int GetValue(CellPosition cell) => ((cell.Row * 31) + (cell.Column * 7)) % 1_000_000;
+    }
+
     private static DataGrid<Item, int> CreateDataGrid(BindableList<Item> items)
     {
         var grid = new DataGrid<Item, int>(items, static item => item.Key) { RowHeight = RowHeight };

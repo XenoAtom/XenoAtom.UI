@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Layout;
 
 namespace XenoAtom.UI.Controls;
@@ -10,9 +11,13 @@ namespace XenoAtom.UI.Controls;
 /// <param name="Column">The column.</param>
 /// <param name="Left">How far it is from the start of all columns.</param>
 /// <param name="Width">How wide it is.</param>
-internal readonly record struct ColumnPlace(DataGridColumn Column, double Left, double Width)
+/// <param name="Align">Where its content stands. The cells take it from here: each of them would have to follow the column otherwise.</param>
+/// <param name="IsByContent">Whether its content says how wide it is.</param>
+internal readonly record struct ColumnPlace(DataGridColumn Column, double Left, double Width, TextAlign Align, bool IsByContent)
 {
     public double Right => Left + Width;
+
+    public void Deconstruct(out DataGridColumn column, out double left, out double width) => (column, left, width) = (Column, Left, Width);
 }
 
 /// <summary>Where all columns of a grid are for one width. It never changes.</summary>
@@ -40,10 +45,22 @@ internal sealed class ColumnPlaces(ColumnPlace[] items, int frozen, double width
     /// <summary>Finds a column, or -1 when it has no place.</summary>
     public int IndexOf(DataGridColumn? column)
     {
+        if (column is null)
+        {
+            return -1;
+        }
+
+        // A grid asks this for each column near the viewport, and it is nearly always where it was.
+        if (column.LastIndex is var last && last < items.Length && ReferenceEquals(items[last].Column, column))
+        {
+            return last;
+        }
+
         for (var i = 0; i < items.Length; i++)
         {
             if (ReferenceEquals(items[i].Column, column))
             {
+                column.LastIndex = i;
                 return i;
             }
         }
@@ -80,7 +97,7 @@ internal sealed class ColumnSet(DataGridColumn[] columns, ColumnSet.Wish[] decla
             TrackKind.Share => Math.Max(track.Minimum, Math.Min(Smallest, track.Maximum)),
             _ => Math.Min(column.ContentWidth, double.IsPositiveInfinity(track.Maximum) ? LargestAuto : track.Maximum),
         };
-        return new Wish(Math.Max(track.Minimum, Math.Min(least, track.Maximum)), track.Kind == TrackKind.Share ? track.Value : 0, Math.Max(track.Minimum, track.Maximum), column.Priority, track.Kind == TrackKind.Auto);
+        return new Wish(Math.Max(track.Minimum, Math.Min(least, track.Maximum)), track.Kind == TrackKind.Share ? track.Value : 0, Math.Max(track.Minimum, track.Maximum), column.Priority, track.Kind == TrackKind.Auto, column.ShownAlign);
     }
 
     /// <summary>Gives the columns their places.</summary>
@@ -101,11 +118,21 @@ internal sealed class ColumnSet(DataGridColumn[] columns, ColumnSet.Wish[] decla
     {
         // A column by content has all pixels that its content needs a part of, so no edge between two columns takes one of them away.
         // The others keep their widths until the end: rounded up one by one they would need more room than all of them together.
-        var wishes = Array.ConvertAll(declared, wish => wish.IsByContent ? wish with { Least = Visual.RoundUp(wish.Least, scale) } : wish);
+        // While the user drags an edge this runs in each frame, so what it needs only here is rented.
+        using var wishBuffer = new PooledBuffer<Wish>(columns.Length);
+        using var thereBuffer = new PooledBuffer<bool>(columns.Length);
+        using var widthBuffer = new PooledBuffer<double>(columns.Length);
+        var wishes = wishBuffer.Span;
+        var isThere = thereBuffer.Span;
+        var widths = widthBuffer.Span;
+        for (var i = 0; i < wishes.Length; i++)
+        {
+            var wish = declared[i];
+            wishes[i] = wish.IsByContent ? wish with { Least = Visual.RoundUp(wish.Least, scale) } : wish;
+        }
 
         // Those that are not important go until the others have room.
-        var isThere = new bool[columns.Length];
-        Array.Fill(isThere, true);
+        isThere.Fill(true);
         var least = 0d;
         foreach (var wish in wishes)
         {
@@ -129,7 +156,6 @@ internal sealed class ColumnSet(DataGridColumn[] columns, ColumnSet.Wish[] decla
             least -= wishes[next].Least;
         }
 
-        var widths = new double[columns.Length];
         var count = 0;
         for (var i = 0; i < widths.Length; i++)
         {
@@ -150,7 +176,7 @@ internal sealed class ColumnSet(DataGridColumn[] columns, ColumnSet.Wish[] decla
         {
             if (isThere[i])
             {
-                places[place++] = new ColumnPlace(columns[i], left, widths[i]);
+                places[place++] = new ColumnPlace(columns[i], left, widths[i], declared[i].Align, declared[i].IsByContent);
                 left += widths[i];
                 stay = i < frozen ? place : stay;
             }
@@ -162,9 +188,11 @@ internal sealed class ColumnSet(DataGridColumn[] columns, ColumnSet.Wish[] decla
     }
 
     /// <summary>Gives the room that is left to the columns with a share. One that comes to its limit leaves the rest to the others.</summary>
-    private static void Share(Wish[] wishes, double[] widths, bool[] isThere, double width)
+    private static void Share(ReadOnlySpan<Wish> wishes, Span<double> widths, ReadOnlySpan<bool> isThere, double width)
     {
-        var isDone = new bool[widths.Length];
+        using var doneBuffer = new PooledBuffer<bool>(widths.Length);
+        var isDone = doneBuffer.Span;
+        isDone.Clear();
         for (var round = 0; round < widths.Length; round++)
         {
             var (room, shares) = (width, 0d);
@@ -219,5 +247,6 @@ internal sealed class ColumnSet(DataGridColumn[] columns, ColumnSet.Wish[] decla
     /// <param name="Most">The largest width.</param>
     /// <param name="Priority">Which one goes first.</param>
     /// <param name="IsByContent">Whether its content says how wide it is.</param>
-    public readonly record struct Wish(double Least, double Share, double Most, int Priority, bool IsByContent);
+    /// <param name="Align">Where its content stands.</param>
+    public readonly record struct Wish(double Least, double Share, double Most, int Priority, bool IsByContent, TextAlign Align);
 }

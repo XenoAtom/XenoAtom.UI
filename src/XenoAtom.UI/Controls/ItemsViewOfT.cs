@@ -488,6 +488,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
             (first, end) = (0, 0);
             foreach (var change in changes)
             {
+                OrderVersion += change.Kind == ListChangeKind.Replace ? 0 : 1;
                 ApplyChange(change);
                 (first, end) = AddTouched(first, end, change);
             }
@@ -496,8 +497,12 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
             _currentRow = _currentRow == old ? Bind.CurrentIndex.Peek() : _currentRow;
         }
 
+        OrderVersion += isKnown ? 0 : 1;
         FindAgain(first, end, isReset: !isKnown, old, range, top);
     }
+
+    /// <summary>Gets a number that changes when items have come, gone or moved. A page that is loaded changes none of this.</summary>
+    private protected int OrderVersion { get; private set; }
 
     /// <inheritdoc/>
     internal override void UpdateItems()
@@ -743,7 +748,13 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
         }
 
         var item = _items[index];
-        slot.Key = GetKey(item);
+        var key = GetKey(item);
+        if (!IsSameKey(slot.Key, key))
+        {
+            row.OnOtherItem();
+        }
+
+        slot.Key = key;
         slot.Item.Value = item;
     }
 

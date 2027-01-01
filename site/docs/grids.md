@@ -4,7 +4,7 @@ title: Data grids
 
 # Data grids
 
-A `DataGrid` is a [list](lists.md) with columns. The user can sort, resize and move them. If your items have others inside, it is also a tree data grid: [the rows open and close](#rows-that-open-and-close).
+A `DataGrid` is a [list](lists.md) with columns. The user can sort, resize and move them. If your items have others inside, it is also a tree data grid: [the rows open and close](#rows-that-open-and-close). For a spreadsheet, whose cells have only a place, use a [cell grid](cell-grids.md).
 
 <!-- given:
 sealed record Cost(int Id, string Name, decimal Price, BindableList<Cost>? Parts);
@@ -50,7 +50,7 @@ A click on a title sorts by this column, and another click turns the order aroun
 
 Use a `VisualColumn` only if no other column can do it. The grid draws the others itself, without a visual for each cell.
 
-- **`Width`** is a [track](panels.md#grid), as in a `Grid`. Without it, a column is as wide as its title and the widest cell seen so far.
+- **`Width`** is a [track](panels.md#grid), as in a `Grid`. Without it, a column is as wide as its title and the first cells need. It gets wider when a value in view changes or a new item comes, but never because the user scrolls. A double-click on the edge of its title, or `grid.Fit(column)`, makes it fit what is in view.
 - **`Priority`** says which columns disappear first when there is not enough space. Those with 0 always stay.
 - **`FrozenColumns`** on the grid keeps the first columns visible while the others scroll sideways.
 

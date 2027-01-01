@@ -37,6 +37,7 @@ new VStack(
 | `DataTemplate`, `ViewLocator` | A function that creates a visual |
 | `ItemsControl`, `ListBox` | [`ForEach`](changing-content.md), [`ListView`](lists.md) |
 | `DataGrid`, `TreeView` | [`DataGrid`](grids.md), [`TreeView`](trees.md) |
+| `TreeDataGrid` | [`DataGrid`](grids.md#rows-that-open-and-close) with a third argument, which says what is inside an item |
 | `DockPanel`, `GridSplitter` | [`EdgeLayout`, `Splitter`](panels.md) |
 | Style classes such as `Button.primary` | [`Use`](control-parts.md) on the buttons you mean |
 | Pseudoclasses such as `:pointerover` | A property such as `IsHovered`, which a [renderer](own-renderer.md) reads |
@@ -59,7 +60,6 @@ new VStack(
 - You need phones or the browser. XenoAtom.UI is for desktops.
 - You want a mature framework with many packages from others.
 - You prefer XAML, or have a lot of it.
-- You need a `TreeDataGrid`. Here, a tree has one column, and a grid has no levels.
 
 [What is XenoAtom.UI?](readme.md) says where the library stands today. The [comparison](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/comparison.md) has measurements of the same small app in both.
 

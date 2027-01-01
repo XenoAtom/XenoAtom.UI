@@ -24,7 +24,7 @@ internal sealed class PictureColumn : DataGridColumn<FileEntry>
     /// <summary>Gets how wide the column is.</summary>
     public double WidthNow => GetSize().Width + 14;
 
-    protected override void Show(FileEntry item, in DataGridCell cell)
+    protected override void Show(FileEntry item, in CellWriter cell)
         => cell.Drawing(GetSize(), (Column: this, Item: item), static (context, place, state) =>
         {
             var (column, item) = state;
@@ -50,7 +50,7 @@ internal sealed class WaveColumn : DataGridColumn<FileEntry>
         (CanSort, CanResize, CanMove) = (false, false, false);
     }
 
-    protected override void Show(FileEntry item, in DataGridCell cell)
+    protected override void Show(FileEntry item, in CellWriter cell)
     {
         if (FileTypes.Get(item) == FileType.Sound && _context.Contents.Get(item, FileContents.SmallSide) is { Wave.Length: > 0 } content)
         {
@@ -70,7 +70,7 @@ internal sealed class SizeColumn : DataGridColumn<FileEntry>
         Align = TextAlign.End;
     }
 
-    protected override void Show(FileEntry item, in DataGridCell cell)
+    protected override void Show(FileEntry item, in CellWriter cell)
     {
         if (item.Kind == FileKind.File)
         {
@@ -94,7 +94,7 @@ internal sealed class DateColumn : DataGridColumn<FileEntry>
         Align = TextAlign.End;
     }
 
-    protected override void Show(FileEntry item, in DataGridCell cell)
+    protected override void Show(FileEntry item, in CellWriter cell)
     {
         Span<char> buffer = stackalloc char[FileTexts.Longest];
         cell.Text(FileTexts.WriteDate(item.Modified, _session.Dates, _session.Zone, buffer), ThemeColor.InkSoft);
@@ -106,7 +106,7 @@ internal sealed class DateColumn : DataGridColumn<FileEntry>
 /// <summary>The folder of a file below the open one, which only a search shows.</summary>
 internal sealed class PlaceColumn(Func<string?> getFolder) : DataGridColumn<FileEntry>("Folder")
 {
-    protected override void Show(FileEntry item, in DataGridCell cell) => cell.Text(GetPlace(item), ThemeColor.InkSoft);
+    protected override void Show(FileEntry item, in CellWriter cell) => cell.Text(GetPlace(item), ThemeColor.InkSoft);
 
     protected override string GetText(FileEntry item) => GetPlace(item);
 

@@ -178,6 +178,42 @@ Tells all about one node: its place, the size that it wants, what draws it, what
   "additionalProperties": false
 }
 
+# ui_cells (reads)
+Reads the texts of a CellGrid or a DataGrid as a table, also of rows and columns that are scrolled away. Use it in the place of scrolling and pictures when you want to know what is in a table. To go to a cell, use ui_act with go_to_item.
+{
+  "type": "object",
+  "properties": {
+    "app": {
+      "type": "string",
+      "description": "The app, by its name or its key from app_list. Leave it out for the one that app_start has started, or when only one runs."
+    },
+    "node": {
+      "type": "string",
+      "description": "The number of the node in brackets, such as 12, or its id, such as #save."
+    },
+    "row": {
+      "type": "integer",
+      "description": "The first row, counted from 0. The default is 0."
+    },
+    "column": {
+      "type": "integer",
+      "description": "The first column, counted from 0. The default is 0."
+    },
+    "rows": {
+      "type": "integer",
+      "description": "How many rows. The default is 50."
+    },
+    "columns": {
+      "type": "integer",
+      "description": "How many columns. The default is 20."
+    }
+  },
+  "required": [
+    "node"
+  ],
+  "additionalProperties": false
+}
+
 # ui_screenshot (reads)
 Takes a picture of a window, a node or a region. Give a scale of 2 to 4 for a small node to see its details. To see what a change does, keep a picture under a name, and compare with this name later, also after the app has started again.
 {
@@ -248,11 +284,11 @@ Does something with a node, and tells what has changed in the tree. To press, to
     },
     "action": {
       "type": "string",
-      "description": "press, focus, toggle, fill, increase, decrease, expand, collapse, select, scroll_into_view, show_menu or dismiss."
+      "description": "press, focus, toggle, fill, increase, decrease, expand, collapse, select, scroll_into_view, show_menu, dismiss or go_to_item."
     },
     "value": {
       "type": "string",
-      "description": "The value for fill."
+      "description": "The value for fill. For go_to_item the index of an item, or the row and the column of a cell, such as 7,3. Both begin at 0."
     },
     "way": {
       "type": "string",

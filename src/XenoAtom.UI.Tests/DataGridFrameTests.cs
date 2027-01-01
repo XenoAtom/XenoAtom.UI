@@ -51,6 +51,34 @@ public sealed class DataGridFrameTests
     }
 
     [TestMethod]
+    public void PagesToTheSide_MakeNoCellsAndNoTitles()
+    {
+        // All titles and cells of a page are those of other columns than before.
+        var grid = Create(100_000, columns: 80);
+        grid.FrozenColumns = 1;
+        using var app = new TestApplication(() => new Window("Test") { Width = 700, Height = 600, Content = grid }, new TestOptions { Culture = CultureInfo.InvariantCulture });
+        var page = 0;
+        Action scroll = () => grid.ScrollPart.ScrollTo(new PointF64(++page % 6 * 900, 0), Motion.None);
+        Action act = () =>
+        {
+            for (var i = 0; i < 6; i++)
+            {
+                app.Run(scroll);
+                app.Turn();
+            }
+        };
+
+        // Each cell and title has had the longest text of its places then.
+        for (var i = 0; i < 25; i++)
+        {
+            act();
+        }
+
+        // The pictures of six pages have other sizes, so now and then the memory of one grows. The titles alone would be ten times as much.
+        Assert.IsLessThan(16 * 1024, app.Allocations(act));
+    }
+
+    [TestMethod]
     public void LiveValue_DrawsOnlyItsRowAgain()
     {
         var grid = Create(100_000, columns: 8);

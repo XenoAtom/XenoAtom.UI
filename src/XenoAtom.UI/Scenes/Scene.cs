@@ -328,15 +328,15 @@ internal sealed class Scene
         return _scrolls.Count;
     }
 
-    /// <summary>Gets whether a list is scrolled so far that a part of its viewport has no rows yet.</summary>
-    public bool MissesRows(MotionClock clock)
+    /// <summary>Gets whether a list or a grid is scrolled so far that a part of its viewport has no rows or columns yet.</summary>
+    public bool MissesMade(MotionClock clock)
     {
         foreach (ref readonly var scroll in _scrolls.AsSpan())
         {
-            if (scroll.Rows is { End: > 0 } rows)
+            if (scroll.Rows.End > 0 || scroll.Columns.End > 0)
             {
-                var top = Math.Clamp(clock.Scrolls.GetOffset(scroll, clock.Time, out _).Y, 0, scroll.Max.Y);
-                if (top < rows.Start || top + scroll.Viewport.Height > rows.End)
+                var offset = ScrollPlaces.Clamp(clock.Scrolls.GetOffset(scroll, clock.Time, out _), scroll.Max);
+                if (ScrollPlaces.ShowMade(offset, scroll.Rows, scroll.Columns, scroll.Viewport) != offset)
                 {
                     return true;
                 }
@@ -775,7 +775,7 @@ internal sealed class Scene
             {
                 ref readonly var scroll = ref _scrolls.AsSpan()[group.Scroll - 1];
                 var at = clock.Scrolls.GetOffset(scroll, clock.Time, out var isScrolling);
-                at = group.IsThumb ? at : ScrollPlaces.ShowRows(at, scroll.Rows, scroll.Viewport.Height);
+                at = group.IsThumb ? at : ScrollPlaces.ShowMade(at, scroll.Rows, scroll.Columns, scroll.Viewport);
                 at = group.IsScrolled ? at : new PointF64(Math.Clamp(at.X, 0, scroll.Max.X), Math.Clamp(at.Y, 0, scroll.Max.Y));
                 offset = new PointF64(offset.X + (at.X * group.ScrollFactor.Width), offset.Y + (at.Y * group.ScrollFactor.Height) + Math.Clamp(at.Y - group.StuckFrom, 0, group.StuckLength));
                 isMoving |= isScrolling;

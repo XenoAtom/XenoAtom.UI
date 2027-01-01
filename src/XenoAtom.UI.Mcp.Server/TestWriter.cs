@@ -108,6 +108,7 @@ internal static class TestWriter
         {
             SemanticActions.SetValue => new TestStep(isSecret || locator!.IsSecret ? $"{find}.Fill({Secret});{SecretNote}" : $"{find}.Fill({Quote(value ?? "")});"),
             _ when isClick => new TestStep($"{find}.Click();"),
+            SemanticActions.GoToItem when value?.Split(',') is [var row, var column] => new TestStep($"{find}.GoToCell({row}, {column});"),
             SemanticActions.GoToItem => new TestStep($"{find}.GoToItem({value});"),
             _ => new TestStep($"{find}.{action}();"),
         };

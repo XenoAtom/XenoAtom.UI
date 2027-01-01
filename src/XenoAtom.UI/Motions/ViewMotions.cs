@@ -158,5 +158,5 @@ internal sealed class ViewMotions
 internal readonly record struct ToldScroll(int Number, long Version, long Serial, PointF64 Offset)
 {
     /// <summary>Gets the <see cref="SceneScroll.Origin"/> from which the offset counts.</summary>
-    public double Origin { get; init; }
+    public SizeF64 Origin { get; init; }
 }

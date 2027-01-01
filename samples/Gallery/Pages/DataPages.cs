@@ -266,6 +266,54 @@ internal static class DataPages
             ],
             Guide = Guide.Grids,
         },
+        new("Cell grid", Group, Icons.Table, "Cells with the number of a row and a column, as in a spreadsheet. For rows that are items, such as files or people, use a data grid.")
+        {
+            Stage = static () =>
+            {
+                var grid = CellSheets.CreateSea(CultureInfo.InvariantCulture);
+                grid.Height = 330;
+                return new Stage(
+                    grid,
+                    Knob.Choice("Frozen", grid.Bind.Frozen, ("None", default), ("A row and a column", new CellPanes(1, 1)), ("Also at the end", new CellPanes(1, 1, 1, 1))),
+                    Knob.Switch("ShowsLines", grid.Bind.ShowsLines),
+                    Knob.Switch("ShowsColumnTitles", grid.Bind.ShowsColumnTitles),
+                    Knob.Switch("ShowsRowTitles", grid.Bind.ShowsRowTitles),
+                    Knob.Choice("SelectionMode", grid.Bind.SelectionMode),
+                    Knob.Value("Cells", static () => "1,000,000,000"),
+                    Knob.Value("Selected", () => grid.Selection.CountCells().ToString("N0", CultureInfo.InvariantCulture)),
+                    Knob.Switch("IsEnabled", grid.Bind.IsEnabled)) { FillsWidth = true };
+            },
+            Examples =
+            [
+                new("Merged cells", "A talk takes as many rows as it lasts, and a break goes over all rooms.", static () =>
+                {
+                    var grid = CellSheets.CreateTimetable();
+                    (grid.Height, grid.HorizontalAlignment) = (328, HorizontalAlignment.Stretch);
+                    return grid;
+                }),
+                new("From a function", "One line is enough for cells that only show a text.", static () =>
+                    new CellGrid(CellSource.Create(10_000, 10_000, static cell => ((cell.Row + 1) * (cell.Column + 1)).ToString("N0", CultureInfo.InvariantCulture)))
+                    {
+                        Name = "Products",
+                        HorizontalAlignment = HorizontalAlignment.Stretch,
+                        Height = 200,
+                    }),
+            ],
+            Sample = ("CellGridSample.cs", CellGridSample.Create),
+            Keys =
+            [
+                ("Up, Down, Left, Right, Page Up, Page Down, Home, End", "Go to another cell. Alt+Page Up and Alt+Page Down go to the sides"),
+                ("Ctrl+Up, Down, Left, Right", "Go to the next end of the filled cells"),
+                ("Shift with any of them", "Selects up to there"),
+                ("Ctrl+Space, Shift+Space, Ctrl+A", "Select whole columns, whole rows, everything"),
+                ("Ctrl+C", "Copies the selected cells as a table"),
+                ("A drag, Shift+Click, Ctrl+Click", "Select a range, up to there, and one more or one less"),
+                ("A click on a title, or on the corner", "Selects the row, the column or everything"),
+                ("A drag at the end of a title", "Makes the row or the column larger or smaller"),
+                ("A double click there", "Gives it the size of its content"),
+            ],
+            Guide = Guide.CellGrids,
+        },
         new("Log", Group, Icons.File, "The output of a running program. It follows the newest line until someone scrolls away, and takes 100,000 lines a second from any thread.")
         {
             Stage = static () =>

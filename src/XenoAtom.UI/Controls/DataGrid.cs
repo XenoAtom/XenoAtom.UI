@@ -6,6 +6,7 @@ using System.Buffers;
 using System.Text;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Rendering;
 
 namespace XenoAtom.UI.Controls;
@@ -37,7 +38,7 @@ namespace XenoAtom.UI.Controls;
 /// item stays with it. The filters of the columns keep the items around what they find. There are no groups.
 /// </para>
 /// </remarks>
-public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, ITree, ITreeControl<T, TKey>
+public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, ITree, ITreeControl<T, TKey>, ICellTexts
     where TKey : notnull
 {
     private readonly GridColumns<T> _columns;
@@ -47,6 +48,9 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
 
     // The cell in which somebody writes.
     private CellEdit? _edit;
+
+    // The order of the items for which the columns have their places.
+    private int _order = -1;
 
     /// <summary>Initializes a new instance of the <see cref="DataGrid{T, TKey}"/> class.</summary>
     /// <param name="items">The items.</param>
@@ -254,6 +258,23 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
         return true;
     }
 
+    /// <summary>Makes a column as wide as its title and the cells in view need, like a double click on its edge. What is not in view is not measured, because there can be millions of items.</summary>
+    /// <param name="column">The column. Its <see cref="DataGridColumn.Width"/> is <see cref="Track.Auto"/> after this, with the limits that it had.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="column"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">The column is not one of this grid.</exception>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread, or the width is bound to a value that cannot be written.</exception>
+    public void Fit(DataGridColumn<T> column)
+    {
+        VerifyAccess();
+        ArgumentNullException.ThrowIfNull(column);
+        if (_columns.IndexOf(column) < 0)
+        {
+            throw new ArgumentException($"{column} is not a column of {this}.", nameof(column));
+        }
+
+        _columns.Fit(column);
+    }
+
     /// <summary>Opens all items of a tree down to a level that are here. What is on its way, or comes later, stays closed.</summary>
     /// <param name="level">How many levels can be seen then below the items that are in no other one. With 0 nothing changes. To open everything, also what comes later, use <see cref="ItemSelection{TKey}.SetAll"/> of <see cref="Expanded"/>.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="level"/> is negative.</exception>
@@ -424,7 +445,9 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
     {
         _tree?.ShowPlaces();
         var room = ScrollPart.Viewport.Width - BesideColumns;
-        _columns.Update(Math.Max(0, room), ScrollPart.Offset.X, seen);
+        var seenTop = ScrollPart.Scroller?.GetOffsetOnWay().Y ?? ScrollPart.Offset.Y;
+        _columns.Update(Math.Max(0, room), ScrollPart.Offset, new PointF64(seen, seenTop), _order != OrderVersion);
+        _order = OrderVersion;
         ((DataGridHeader)HeaderPart!).Update();
         foreach (var row in Rows.Rows)
         {
@@ -573,6 +596,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
         }
         else if (IsFocused)
         {
+            _columns.OnKey();
             OnCellKey(ref e);
         }
 
@@ -808,8 +832,6 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
         }
     }
 
-    private static readonly SearchValues<char> s_special = SearchValues.Create("\t\r\n\"");
-
     private void AddLine(StringBuilder text, T item, bool isFirstLine)
     {
         if (!isFirstLine)
@@ -827,17 +849,27 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
 
             text.Append(isFirst ? "" : "\t");
             isFirst = false;
-            var cell = column.GetText(item) ?? "";
-            if (cell.AsSpan().ContainsAny(s_special))
-            {
-                text.Append('"').Append(cell.Replace("\"", "\"\"")).Append('"');
-            }
-            else
-            {
-                text.Append(cell);
-            }
+            TabText.Append(text, column.GetText(item) ?? "");
         }
     }
+
+    (int Rows, int Columns) ICellTexts.CountCells()
+    {
+        Sync();
+        return (ItemCount, Columns.Count(static column => column.IsVisible));
+    }
+
+    string ICellTexts.GetRowTitle(int row) => "";
+
+    string ICellTexts.GetColumnTitle(int column) => GetVisibleColumn(column).ShownTitle;
+
+    string? ICellTexts.GetCellText(int row, int column)
+    {
+        var index = GetRow(row);
+        return GetKind(index) == RowKind.Item ? GetVisibleColumn(column).GetText(GetItem(index)) ?? "" : null;
+    }
+
+    private DataGridColumn<T> GetVisibleColumn(int number) => Columns.Where(static column => column.IsVisible).ElementAt(number);
 
     /// <summary>Gets what a screen reader says for a row. Nobody listens to hundreds of cells; Left and Right say each of them.</summary>
     private string GetRowText(T item)

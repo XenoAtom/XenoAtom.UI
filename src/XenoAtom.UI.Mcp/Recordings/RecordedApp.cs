@@ -169,6 +169,8 @@ internal sealed class RecordedApp : IInspectedApp, IAsyncDisposable
 
     public Task<AgentList> GetAgentsAsync(CancellationToken cancellationToken = default) => Task.FromResult(new AgentList([], 0));
 
+    public Task<CellPage> GetCellsAsync(CellQuery query, CancellationToken cancellationToken = default) => Refuse<CellPage>();
+
     public Task<ActResult> ActAsync(ActRequest request, CancellationToken cancellationToken = default) => Refuse<ActResult>();
 
     public Task<ActResult> InputAsync(InputRequest request, CancellationToken cancellationToken = default) => Refuse<ActResult>();

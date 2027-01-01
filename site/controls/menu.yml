@@ -65,6 +65,7 @@ controls:
   - {path: selection-list.md, title: "Selection list"}
   - {path: data-grid.md, title: "Data grid"}
   - {path: tree-grid.md, title: "Tree grid"}
+  - {path: cell-grid.md, title: "Cell grid"}
   - {path: log.md, title: "Log"}
 
   - {separator: true, title: "Place"}
