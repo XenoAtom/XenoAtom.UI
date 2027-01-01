@@ -861,10 +861,10 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
         }
 
         app.LeavePointer();
-        app.FinishMotion();
+        Settle();
         var (before, picture) = (app.Find(HolderId).GetTree(), Draw());
         app.Run(() => Expect(HotReload.Reload(app.Application), "Hot reload has not run."));
-        app.FinishMotion();
+        Settle();
         if (isSecret)
         {
             var value = GetSubject(app).Node.Value;
@@ -878,6 +878,17 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
         // Not everything that a person sees is told to a screen reader, such as how far something is scrolled.
         var comparison = BitmapComparison.Compare(picture, Draw(), tolerance: 1);
         Expect(comparison.IsEqual, $"After hot reload it looks another way, so it has lost something that a person has changed. Override OnReloaded. {comparison}");
+
+        void Settle()
+        {
+            app.FinishMotion();
+            if (options.Application.WaitsForImages)
+            {
+                // A key can have scrolled to images that are not read yet.
+                app.WaitForImages();
+                app.FinishMotion();
+            }
+        }
 
         Bitmap Draw() => app.Inspector.Render(new PictureRequest { ShowSecrets = true, RestsPulses = true }).Bitmap!;
     }
