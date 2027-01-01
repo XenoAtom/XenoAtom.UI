@@ -37,8 +37,9 @@ internal sealed class FilePalette
         (_context, _open) = (context, open);
         _field = new TextBox { Name = "Go to a file", Placeholder = "Letters of a name, such as edwin, or edwin:120 for a line", HorizontalAlignment = HorizontalAlignment.Stretch }.Text(_text);
         _field.PreviewKeyDown += OnKey;
-        _list = new ListView<string, string>(_found, static way => way, CreateRow)
+        _list = new ListView<string, string>(_found, static way => way)
         {
+            ItemContent = (item, _) => CreateRow(item),
             Name = "Files",
             ItemText = VisibleText.Of,
             SelectionMode = SelectionMode.One,

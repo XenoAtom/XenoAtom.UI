@@ -34,35 +34,18 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
     where TKey : notnull
 {
     private readonly TreePart _tree;
-    private readonly Func<State<T>, Visual>? _create;
-    private (TreeRow Row, TextBox Editor, State<string> Text)? _edit;
 
-    /// <summary>Initializes a new instance of the <see cref="TreeView{T, TKey}"/> class for items of the app. It shows the <see cref="ItemsView{T, TKey}.ItemText"/> of each one.</summary>
-    /// <param name="items">The items that are in no other one.</param>
-    /// <param name="getKey">Gets what is different for each item of the tree, such as its path or its number.</param>
-    /// <param name="getChildren">Gets what is in an item, the same object each time: a list, <see cref="LazyItems{T}"/>, <see cref="PagedItems{T}"/>, or <see cref="TreeItems{T}.None"/> when nothing can be in it. What it reads is no dependency: write the item again when it has another list.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="items"/>, <paramref name="getKey"/> or <paramref name="getChildren"/> is <see langword="null"/>.</exception>
-    public TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, TreeItems<T>> getChildren) : this(items, getKey, getChildren, create: null)
-    {
-    }
+    // What the rows were made with.
+    private RowParts _parts;
+    private (TreeRow Row, TextBox Editor, State<string> Text)? _edit;
 
     /// <summary>Initializes a new instance of the <see cref="TreeView{T, TKey}"/> class for items of the app.</summary>
     /// <param name="items">The items that are in no other one.</param>
     /// <param name="getKey">Gets what is different for each item of the tree, such as its path or its number.</param>
     /// <param name="getChildren">Gets what is in an item, the same object each time: a list, <see cref="LazyItems{T}"/>, <see cref="PagedItems{T}"/>, or <see cref="TreeItems{T}.None"/> when nothing can be in it. What it reads is no dependency: write the item again when it has another list.</param>
-    /// <param name="create">Makes the visual of an item behind its icon, or <see langword="null"/> for the <see cref="ItemsView{T, TKey}.ItemText"/>. As in a <see cref="ListView{T, TKey}"/>, another item can get it later.</param>
     /// <exception cref="ArgumentNullException"><paramref name="items"/>, <paramref name="getKey"/> or <paramref name="getChildren"/> is <see langword="null"/>.</exception>
-    public TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, TreeItems<T>> getChildren, Func<State<T>, Visual>? create)
-        : this(new TreeSource<T, TKey>(items ?? throw new ArgumentNullException(nameof(items)), getChildren ?? throw new ArgumentNullException(nameof(getChildren))), getKey, create)
-    {
-    }
-
-    /// <summary>Initializes a new instance of the <see cref="TreeView{T, TKey}"/> class for items that are read page by page. It shows the <see cref="ItemsView{T, TKey}.ItemText"/> of each one.</summary>
-    /// <param name="items">The items that are in no other one. Only the pages that somebody looks at are here.</param>
-    /// <param name="getKey">Gets what is different for each item of the tree, such as its path or its number.</param>
-    /// <param name="getChildren">Gets what is in an item, the same object each time: a list, <see cref="LazyItems{T}"/>, <see cref="PagedItems{T}"/>, or <see cref="TreeItems{T}.None"/> when nothing can be in it. What it reads is no dependency: write the item again when it has another list.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="items"/>, <paramref name="getKey"/> or <paramref name="getChildren"/> is <see langword="null"/>.</exception>
-    public TreeView(PagedItems<T> items, Func<T, TKey> getKey, Func<T, TreeItems<T>> getChildren) : this(items, getKey, getChildren, create: null)
+    public TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, TreeItems<T>> getChildren)
+        : this(new TreeSource<T, TKey>(items ?? throw new ArgumentNullException(nameof(items)), getChildren ?? throw new ArgumentNullException(nameof(getChildren))), getKey)
     {
     }
 
@@ -70,18 +53,13 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
     /// <param name="items">The items that are in no other one. Only the pages that somebody looks at are here.</param>
     /// <param name="getKey">Gets what is different for each item of the tree, such as its path or its number.</param>
     /// <param name="getChildren">Gets what is in an item, the same object each time: a list, <see cref="LazyItems{T}"/>, <see cref="PagedItems{T}"/>, or <see cref="TreeItems{T}.None"/> when nothing can be in it. What it reads is no dependency: write the item again when it has another list.</param>
-    /// <param name="create">Makes the visual of an item behind its icon, or <see langword="null"/> for the <see cref="ItemsView{T, TKey}.ItemText"/>. As in a <see cref="ListView{T, TKey}"/>, another item can get it later.</param>
     /// <exception cref="ArgumentNullException"><paramref name="items"/>, <paramref name="getKey"/> or <paramref name="getChildren"/> is <see langword="null"/>.</exception>
-    public TreeView(PagedItems<T> items, Func<T, TKey> getKey, Func<T, TreeItems<T>> getChildren, Func<State<T>, Visual>? create)
-        : this(new TreeSource<T, TKey>(items ?? throw new ArgumentNullException(nameof(items)), getChildren ?? throw new ArgumentNullException(nameof(getChildren))), getKey, create)
+    public TreeView(PagedItems<T> items, Func<T, TKey> getKey, Func<T, TreeItems<T>> getChildren)
+        : this(new TreeSource<T, TKey>(items ?? throw new ArgumentNullException(nameof(items)), getChildren ?? throw new ArgumentNullException(nameof(getChildren))), getKey)
     {
     }
 
-    private TreeView(TreeSource<T, TKey> tree, Func<T, TKey> getKey, Func<State<T>, Visual>? create) : base(tree, getKey)
-    {
-        _create = create;
-        _tree = new TreePart(this, tree);
-    }
+    private TreeView(TreeSource<T, TKey> tree, Func<T, TKey> getKey) : base(tree, getKey) => _tree = new TreePart(this, tree);
 
     /// <summary>Gets or sets which items are open, by their keys. The app can read and change it, keep it for the next start, and share it. With <see cref="ItemSelection{TKey}.HasAll"/> all are open, also those that come later.</summary>
     /// <remarks>It has the same comparer as the <see cref="ItemsView{T, TKey}.Selection"/>, when the app gives one.</remarks>
@@ -92,6 +70,70 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
     /// <summary>Gets or sets what gets the icon of an item, or <see langword="null"/> without icons.</summary>
     [Bindable]
     public partial Func<T, IconData?>? ItemIcon { get; set; }
+
+    /// <summary>Gets or sets what gets the color of the icon of an item, such as one for each kind of file, or <see langword="null"/>. With <see cref="ThemeColor.Inherited"/> an item has the usual color.</summary>
+    [Bindable]
+    public partial Func<T, ThemeColor>? ItemIconColor { get; set; }
+
+    /// <summary>Gets or sets what gets the color of the text of an item, such as for a file that has changed, or <see langword="null"/>. With <see cref="ThemeColor.Inherited"/> an item has the usual color.</summary>
+    [Bindable]
+    public partial Func<T, ThemeColor>? ItemColor { get; set; }
+
+    /// <summary>Gets or sets what gets a second line of an item, in smaller text, or <see langword="null"/>. Where the function gets <see langword="null"/>, the item has one line.</summary>
+    [Bindable]
+    public partial Func<T, string?>? ItemDetail { get; set; }
+
+    /// <summary>
+    /// Gets or sets what gets a short text at the end of the row, such as a time or a size, or <see langword="null"/>. It is at the same edge on each level. A long name is cut before it, and the
+    /// <see cref="ItemsView{T, TKey}.ItemActions"/> take its place while they are there.
+    /// </summary>
+    [Bindable]
+    public partial Func<T, string?>? ItemEnd { get; set; }
+
+    /// <summary>
+    /// Gets or sets what makes a visual in the place of the icon, such as a small picture, or <see langword="null"/>. It gets the item and its row, as <see cref="ItemContent"/> does.
+    /// </summary>
+    [Bindable]
+    public partial Func<State<T>, TreeRow, Visual>? IconContent { get; set; }
+
+    /// <summary>
+    /// Gets or sets what makes the visual of an item behind its icon, or <see langword="null"/> for the <see cref="ItemsView{T, TKey}.ItemText"/>. The arrow, the icon, the end and the actions
+    /// stay as they are.
+    /// </summary>
+    /// <remarks>
+    /// The function gets the item and its row. A row that is scrolled away shows another item later, so the visual reads the item in functions, and keeps nothing of it. The row says whether it
+    /// is pointed at, selected or open: <c>new TextBlock(() =&gt; item.Value.Name).Color(() =&gt; row.IsHovered ? ThemeColor.Ink : ThemeColor.InkSoft)</c>.
+    /// </remarks>
+    [Bindable]
+    public partial Func<State<T>, TreeRow, Visual>? ItemContent { get; set; }
+
+    /// <summary>
+    /// Gets or sets what makes a small visual behind the name of an item, such as a number, a letter or a sign that something runs, or <see langword="null"/>. It gets the item and its row, as
+    /// <see cref="ItemContent"/> does. Where a row has no room for it beside some letters of the name, it is left out.
+    /// </summary>
+    [Bindable]
+    public partial Func<State<T>, TreeRow, Visual>? BadgeContent { get; set; }
+
+    /// <summary>
+    /// Gets or sets what makes a visual at the end of the row, or <see langword="null"/> for the <see cref="ItemEnd"/>. It gets the item and its row, as <see cref="ItemContent"/> does.
+    /// </summary>
+    [Bindable]
+    public partial Func<State<T>, TreeRow, Visual>? EndContent { get; set; }
+
+    /// <summary>Gets or sets what gives the items check boxes, or <see langword="null"/> without them. Space checks the current item then, or all selected ones, and Space with Ctrl or Command selects.</summary>
+    [Bindable]
+    public partial TreeChecks<T>? Checks { get; set; }
+
+    /// <summary>
+    /// Gets or sets letters that are marked in the texts of the items, such as those in a search field, or <see langword="null"/>. Capital letters are the same as small ones. An
+    /// <see cref="ItemContent"/> marks its own texts.
+    /// </summary>
+    [Bindable]
+    public partial string? MarkedText { get; set; }
+
+    /// <summary>Gets or sets whether a line goes down from each open item along what is in it, so that one sees in a deep tree what belongs together. By default it is off.</summary>
+    [Bindable]
+    public partial bool ShowsLines { get; set; }
 
     /// <summary>Gets or sets what lets the user write another name for an item with F2, or <see langword="null"/>. See <see cref="BeginRename"/>.</summary>
     [Bindable]
@@ -266,13 +308,119 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
     private protected override int FindSuccessor(int index) => _tree.FindSuccessor(index);
 
     /// <inheritdoc/>
+    /// <remarks>A row has only the parts for which there is a function, so with one more each row is made again. Another function for the same part is only read again.</remarks>
+    private protected override bool TakeRowParts()
+    {
+        var parts = new RowParts(ItemContent, IconContent, BadgeContent, EndContent, Checks is not null, !string.IsNullOrEmpty(MarkedText), ItemIcon is not null, ItemIconColor is not null, ItemColor is not null, ItemDetail is not null, ItemEnd is not null);
+        var isOther = parts != _parts;
+        _parts = parts;
+        return isOther;
+    }
+
+    /// <inheritdoc/>
     private protected override ItemRow CreateRow(State<T> item)
     {
-        var row = new TreeRow(this, this, () => GetItemText(item.Value), ItemIcon is null ? null : () => ItemIcon?.Invoke(item.Value));
-        row.SetContent(_create is null
-            ? new TextBlock(() => GetItemText(item.Value)) { MaxLines = 1, Trimming = TextTrimming.End }
-            : _create(item) ?? throw new InvalidOperationException($"{this} has got no visual for {item.Value}."));
+        var row = new TreeRow(this, this, () => GetItemText(item.Value), ItemIcon is null ? null : () => ItemIcon?.Invoke(item.Value),
+            ItemIconColor is null ? null : () => ItemIconColor?.Invoke(item.Value) ?? default);
+        row.SetContent(Create(ItemContent, item, row) ?? CreateName(item));
+        row.SetParts(CreateCheck(item, row), Create(IconContent, item, row), Create(BadgeContent, item, row), CreateDetail(item), Create(EndContent, item, row) ?? CreateEnd(item));
         return row;
+    }
+
+    private TextBlock CreateName(State<T> item)
+    {
+        // Who marks letters reads the text of the block, and does not ask the app for it again.
+        var hasMarks = !string.IsNullOrEmpty(MarkedText);
+        var name = hasMarks ? new TextBlock { MaxLines = 1, Trimming = TextTrimming.End }.Text(() => GetItemText(item.Value)) : CreateText(item);
+        if (ItemColor is not null)
+        {
+            name.Color(() => ItemColor?.Invoke(item.Value) ?? default);
+        }
+
+        return hasMarks ? name.Spans(() => FindMarks(name.Text, MarkedText)) : name;
+    }
+
+    /// <summary>Finds the letters to mark in a text.</summary>
+    private static List<TextSpan>? FindMarks(string? text, string? letters)
+    {
+        if (string.IsNullOrEmpty(text) || string.IsNullOrEmpty(letters))
+        {
+            return null;
+        }
+
+        List<TextSpan>? marks = null;
+        for (var start = 0; text.IndexOf(letters, start, StringComparison.OrdinalIgnoreCase) is >= 0 and var next; start = next + letters.Length)
+        {
+            (marks ??= []).Add(new TextSpan(next, letters.Length) { Weight = 700, Color = ThemeColor.AccentInk });
+        }
+
+        return marks;
+    }
+
+    private CheckBox? CreateCheck(State<T> item, TreeRow row)
+    {
+        if (Checks is null)
+        {
+            return null;
+        }
+
+        // It asks the app once for all that the box shows.
+        var state = new Computed<(bool IsShown, bool? IsOn)>(() => Checks is { } checks && checks.ShownWhen?.Invoke(item.Value) != false ? (true, checks.IsChecked(item.Value)) : default);
+        var box = new CheckBox { IsInRow = true }.Name(() => GetItemText(item.Value)).IsOn(() => state.Value.IsOn == true).IsMixed(() => state.Value.IsOn is null).IsVisible(() => state.Value.IsShown);
+        return box.OnToggled(_ =>
+        {
+            if (row.Bind.Index.Peek() is >= 0 and var index)
+            {
+                Focus();
+                SetCurrentIndex(index);
+                Turn([item.Peek()], item.Peek());
+            }
+        });
+    }
+
+    /// <summary>Gives all items the state that the first one gets by a press.</summary>
+    private void Turn(IReadOnlyList<T> items, T first)
+    {
+        if (Bind.Checks.Peek() is not { } checks)
+        {
+            return;
+        }
+
+        var isOn = checks.IsChecked(first) != true;
+        foreach (var item in items)
+        {
+            if (checks.ShownWhen?.Invoke(item) != false)
+            {
+                checks.SetChecked(item, isOn);
+            }
+        }
+    }
+
+    /// <inheritdoc/>
+    private protected override bool TakesSpace => Checks is not null || base.TakesSpace;
+
+    /// <inheritdoc/>
+    private protected override void PressSpace(int index, KeyModifiers modifiers)
+    {
+        if (modifiers != KeyModifiers.None || Bind.Checks.Peek() is not { } checks)
+        {
+            base.PressSpace(index, modifiers);
+        }
+        else if (Rows.FindCurrent(index) is { } row && ((IRowItems<T>)this).GetItemsWith(row) is { } items && GetItem(index) is var item && checks.ShownWhen?.Invoke(item) != false)
+        {
+            Turn(items, item);
+        }
+    }
+
+    private TextBlock? CreateDetail(State<T> item) => ItemDetail is null ? null : CreateSmallText(() => ItemDetail?.Invoke(item.Value), TextKind.BodySmall);
+
+    private TextBlock? CreateEnd(State<T> item) => ItemEnd is null ? null : CreateSmallText(() => ItemEnd?.Invoke(item.Value), TextKind.Inherited);
+
+    /// <summary>Makes a line that is not there without a text. It asks the item once: a second reader of the same value would allocate for each item.</summary>
+    private static TextBlock CreateSmallText(Func<string?> getText, TextKind kind)
+    {
+        var line = new TextBlock { Kind = kind, MaxLines = 1, Trimming = TextTrimming.End }.Text(getText);
+        return line.IsVisible(() => line.Text is { Length: > 0 });
     }
 
     /// <inheritdoc/>
@@ -376,8 +524,6 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
         }
     }
 
-    private string? GetItemText(T item) => ItemText is { } get ? get(item) : GetDefaultText(item);
-
     private void OnTreeKey(ref KeyEvent e, int current)
     {
         if (_tree.OnKey(ref e, current, out var isBack) || e.Modifiers != KeyModifiers.None)
@@ -460,4 +606,8 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
 
     /// <summary>Gets the item that somebody renames, as it is now.</summary>
     private T GetEditedItem(T item) => _edit?.Row.Bind.Index.Peek() is >= 0 and var index && index < _tree.Source.Count && _tree.Source.IsLoaded(index) ? GetItem(index) : item;
+
+    /// <summary>What a row is made of.</summary>
+    private readonly record struct RowParts(Func<State<T>, TreeRow, Visual>? Content, Func<State<T>, TreeRow, Visual>? IconContent, Func<State<T>, TreeRow, Visual>? Badge, Func<State<T>, TreeRow, Visual>? EndContent,
+        bool HasChecks, bool HasMarks, bool HasIcon, bool HasIconColor, bool HasColor, bool HasDetail, bool HasEnd);
 }

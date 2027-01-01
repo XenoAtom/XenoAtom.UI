@@ -12,7 +12,9 @@ sealed record Photo(string Name, string Path);
 BindableList<Service> services = [new("audio.engine", 212, LampState.Ok), new("audio.mixer", 96, LampState.Ok), new("network", 48, LampState.Caution), new("storage", 130, LampState.Ok)];
 BindableList<Photo> photos = [new("Alps", "a.jpg"), new("Lake", "b.jpg"), new("Forest", "c.jpg")];
 void Open(Service service) { }
+void Delete(IReadOnlyList<Service> services) { }
 ItemSelection<string> selected = new();
+ListView<Service, string> list = new(new BindableList<Service>(), static s => s.Name);
 -->
 
 ```csharp
@@ -20,14 +22,14 @@ var selected = new ItemSelection<string>();
 
 var list = new ListView<Service, string>(
     services,
-    static service => service.Name,             // the key
-    static service => new HStack(               // the row
-        new Lamp().State(() => service.Value.State),
-        new TextBlock(() => service.Value.Name).Grow(1),
-        new TextBlock(() => $"{service.Value.Memory} MiB")).Spacing(12))
+    static service => service.Name)
 {
     Name = "Services",
     ItemText = static service => service.Name,
+    ItemContent = static (service, _) => new HStack(               // the row
+        new Lamp().State(() => service.Value.State),
+        new TextBlock(() => service.Value.Name).Grow(1),
+        new TextBlock(() => $"{service.Value.Memory} MiB")).Spacing(12),
     SelectionMode = SelectionMode.Several,
     Selection = selected,
 }.OnActivated(e => Open(e.Value));
@@ -37,8 +39,8 @@ var list = new ListView<Service, string>(
 
 - **The items** are a `BindableList<T>`. Change it, and the list follows.
 - **The key** is different for each item, such as an id. The selection belongs to it, so it stays correct when the list is sorted or loaded again.
-- **The row** is created by your function.
-- **`ItemText`** lets the user jump to an item by typing its first letters. Screen readers use it too.
+- **`ItemText`** is the text of a row. The user can jump to an item by typing its first letters, and screen readers use it too.
+- **`ItemContent`** creates the row when a text is not enough.
 - **`Activated`** is raised on a double-click or <kbd>Enter</kbd>.
 
 ## Read the item in functions
@@ -46,14 +48,28 @@ var list = new ListView<Service, string>(
 When a row scrolls out of view, it is used again for another item. So its texts must follow the item:
 
 ```csharp
-new ListView<Service, string>(services, static s => s.Name,
-    static s => new TextBlock(() => s.Value.Name));    // right: reads the item again
+// Right: reads the item again
+list.ItemContent = static (service, _) => new TextBlock(() => service.Value.Name);
 
-new ListView<Service, string>(services, static s => s.Name,
-    static s => new TextBlock(s.Value.Name));          // wrong: keeps the first name
+// Wrong: keeps the first name
+list.ItemContent = static (service, _) => new TextBlock(service.Value.Name);
 ```
 
 This is the one rule to remember about lists. If some rows need different parts, use an [`If`](changing-content.md) in the row.
+
+The second argument is the row itself. It knows whether it `IsHovered`, `IsSelected` or `IsCurrent`, so a part can react to it: `.IsVisible(() => row.IsHovered)`.
+
+## Buttons and a menu for a row
+
+`ItemActions` are buttons that appear at the end of the row under the pointer, and `ItemMenu` is a menu for the selected items:
+
+```csharp
+list.ItemActions = [new("Open", Icons.Folder, Open)];
+list.ItemMenu = new(items => new Menu(
+    new MenuItem($"Delete {items.Count}", () => Delete(items))));
+```
+
+They work the same way in a list, in tiles and in a [tree](trees.md#buttons-and-a-menu), where you find more about them.
 
 ## The selection
 
@@ -93,13 +109,14 @@ services[index] = services[index] with { Memory = 220 };
 A `TileView` puts the items side by side, as many as fit into a line. Everything else on this page works the same way:
 
 ```csharp
-new TileView<Photo, string>(photos, static photo => photo.Path, static photo => new VStack(
-    new Image { Height = 110, Fit = ImageFit.Cover }.Path(() => photo.Value.Path),
-    new TextBlock(() => photo.Value.Name)).Spacing(4))
+new TileView<Photo, string>(photos, static photo => photo.Path)
 {
     Name = "Photos",
     TileWidth = 160,
     Spacing = 8,
+    ItemContent = static (photo, _) => new VStack(
+        new Image { Height = 110, Fit = ImageFit.Cover }.Path(() => photo.Value.Path),
+        new TextBlock(() => photo.Value.Name)).Spacing(4),
 }
 ```
 

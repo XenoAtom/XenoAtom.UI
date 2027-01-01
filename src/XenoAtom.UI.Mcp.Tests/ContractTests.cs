@@ -60,7 +60,7 @@ public class ContractTests
         Content = new VStack(
             new TextArea { Text = s_long, Height = 60 }.Id("long"),
             new TextBox { Text = "melody" }.Id("backward"),
-            new ListView<string, string>(new BindableList<string>(["One", "Two"]), static item => item, static item => new TextBlock { Text = item.Value }) { Height = 100 }.Id("list")),
+            new ListView<string, string>(new BindableList<string>(["One", "Two"]), static item => item) { ItemContent = static (item, _) => new TextBlock { Text = item.Value }, Height = 100 }.Id("list")),
     };
 
     [TestMethod]

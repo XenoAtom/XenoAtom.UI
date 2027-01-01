@@ -53,7 +53,7 @@ public sealed class ListApartTests
     [TestMethod]
     public void WithoutAListener_NothingIsDifferent()
     {
-        var list = new ListView<string, string>(new BindableList<string>(["a", "b"]), static item => item, static item => new TextBlock(() => item.Value)) { SelectionMode = SelectionMode.One };
+        var list = new ListView<string, string>(new BindableList<string>(["a", "b"]), static item => item) { ItemContent = static (item, _) => new TextBlock(() => item.Value), SelectionMode = SelectionMode.One };
         using var app = Show(list);
         Click(app, "a", PointerButton.Middle);
         Assert.IsTrue(list.Selection.IsEmpty);
@@ -62,7 +62,7 @@ public sealed class ListApartTests
     }
 
     private ItemsView<string, string> Create(SelectionMode mode)
-        => new ListView<string, string>(new BindableList<string>(["a", "b", "c"]), static item => item, static item => new TextBlock(() => item.Value)) { ItemText = static item => item, SelectionMode = mode }
+        => new ListView<string, string>(new BindableList<string>(["a", "b", "c"]), static item => item) { ItemContent = static (item, _) => new TextBlock(() => item.Value), ItemText = static item => item, SelectionMode = mode }
             .OnActivated(e => _said.Add($"open {e.Value}"))
             .OnActivatedApart(e => _said.Add($"apart {e.Value}"));
 

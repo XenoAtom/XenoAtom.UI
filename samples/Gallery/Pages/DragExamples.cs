@@ -34,10 +34,11 @@ internal static class DragExamples
     public static Visual CreateBoard()
     {
         var things = new BindableList<Thing>([.. CreatePictures(4), new("Coral", "#FF6F59", Color: Color.Parse("#FF6F59")), new("Meet at seven", "Note", Icon: Icons.Text), new("Contract.pdf", "PDF, 1.4 MB", Icon: Icons.File)]);
-        var tray = new TileView<Thing, int>(things, static thing => thing.Number, static thing => new VStack(
-            Show(thing, 56),
-            new TextBlock(() => thing.Value.Name) { Kind = TextKind.BodySmall, MaxLines = 1 }.Trimming(TextTrimming.End)) { Spacing = 4, HorizontalAlignment = HorizontalAlignment.Stretch })
+        var tray = new TileView<Thing, int>(things, static thing => thing.Number)
         {
+            ItemContent = static (thing, _) => new VStack(
+                Show(thing, 56),
+                new TextBlock(() => thing.Value.Name) { Kind = TextKind.BodySmall, MaxLines = 1 }.Trimming(TextTrimming.End)) { Spacing = 4, HorizontalAlignment = HorizontalAlignment.Stretch },
             Name = "Things to drag",
             TileWidth = 90,
             TilePadding = new InsetsF64(6),
@@ -62,14 +63,15 @@ internal static class DragExamples
         return new VStack(tray, zone) { Spacing = 12, HorizontalAlignment = HorizontalAlignment.Stretch };
     }
 
-    private static TileView<Thing, int> CreateBoardTiles(BindableList<Thing> board) => new TileView<Thing, int>(board, static thing => thing.Number, thing => new VStack(
-        Show(thing, 84),
-        new HStack(
-            new VStack(
-                new TextBlock(() => thing.Value.Name) { MaxLines = 1 }.Trimming(TextTrimming.End),
-                new TextBlock(() => thing.Value.Detail) { Kind = TextKind.BodySmall, Color = ThemeColor.InkSoft, MaxLines = 1 }.Trimming(TextTrimming.End)).Grow(1),
-            Button.IconOnly(new Command("Remove", () => board.Remove(thing.Value)) { Icon = Icons.Close }).Kind(ButtonKind.Quiet).Name(() => $"Remove {thing.Value.Name}")) { Spacing = 4 }) { Spacing = 4, HorizontalAlignment = HorizontalAlignment.Stretch })
+    private static TileView<Thing, int> CreateBoardTiles(BindableList<Thing> board) => new TileView<Thing, int>(board, static thing => thing.Number)
     {
+        ItemContent = (thing, _) => new VStack(
+            Show(thing, 84),
+            new HStack(
+                new VStack(
+                    new TextBlock(() => thing.Value.Name) { MaxLines = 1 }.Trimming(TextTrimming.End),
+                    new TextBlock(() => thing.Value.Detail) { Kind = TextKind.BodySmall, Color = ThemeColor.InkSoft, MaxLines = 1 }.Trimming(TextTrimming.End)).Grow(1),
+                Button.IconOnly(new Command("Remove", () => board.Remove(thing.Value)) { Icon = Icons.Close }).Kind(ButtonKind.Quiet).Name(() => $"Remove {thing.Value.Name}")) { Spacing = 4 }) { Spacing = 4, HorizontalAlignment = HorizontalAlignment.Stretch },
         Name = "Board",
         TileWidth = 130,
         TilePadding = new InsetsF64(6),
@@ -78,8 +80,9 @@ internal static class DragExamples
     }.CanMoveItems().DragItems(static dragged => dragged[0].Drag(DropEffect.Copy | DropEffect.Move));
 
     /// <summary>Tiles that go to another place among the others.</summary>
-    public static Visual CreateAlbum() => new Plate(new TileView<Thing, int>(new BindableList<Thing>(CreatePictures(8)), static thing => thing.Number, static thing => Show(thing, 72, thing.Value.Name))
+    public static Visual CreateAlbum() => new Plate(new TileView<Thing, int>(new BindableList<Thing>(CreatePictures(8)), static thing => thing.Number)
     {
+        ItemContent = static (thing, _) => Show(thing, 72, thing.Value.Name),
         Name = "Album",
         TileWidth = 90,
         TilePadding = new InsetsF64(4),
@@ -129,12 +132,13 @@ internal static class DragExamples
     public static Visual CreatePeople()
     {
         Person[] people = [new("Ida Brandt", "#FF8A5C"), new("Tomas Reyes", "#2BB3A3"), new("Lena Moor", "#7B61FF")];
-        return new Plate(new ListView<Person, string>(new BindableList<Person>(people), static person => person.Name, static person => new HStack(
-            new Badge(person.Value) { Width = 32, Height = 32 },
-            new VStack(
-                new TextBlock(() => person.Value.Name),
-                new TextBlock(() => person.Value.Files.Value is { Length: > 0 } files ? files : "Nothing sent yet") { Kind = TextKind.BodySmall, Color = ThemeColor.InkSoft, MaxLines = 1 }.Trimming(TextTrimming.End)).Grow(1)) { Spacing = 12, Padding = new InsetsF64(0, 4) })
+        return new Plate(new ListView<Person, string>(new BindableList<Person>(people), static person => person.Name)
         {
+            ItemContent = static (person, _) => new HStack(
+                new Badge(person.Value) { Width = 32, Height = 32 },
+                new VStack(
+                    new TextBlock(() => person.Value.Name),
+                    new TextBlock(() => person.Value.Files.Value is { Length: > 0 } files ? files : "Nothing sent yet") { Kind = TextKind.BodySmall, Color = ThemeColor.InkSoft, MaxLines = 1 }.Trimming(TextTrimming.End)).Grow(1)) { Spacing = 12, Padding = new InsetsF64(0, 4) },
             Name = "People",
             ItemText = static person => person.Name,
         }.DropOnItems<FileList>(

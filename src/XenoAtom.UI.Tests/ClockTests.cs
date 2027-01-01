@@ -86,11 +86,11 @@ public sealed class ClockTests
     public void OnlyTheRowsOfAListThatAreSeen_Run()
     {
         var runs = new Dictionary<int, int>();
-        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 10_000)), static number => number, number => new TextBlock(() =>
+        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 10_000)), static number => number) { ItemContent = (number, _) => new TextBlock(() =>
         {
             runs[number.Value] = runs.GetValueOrDefault(number.Value) + 1;
             return $"{number.Value} {Clock.Seconds:0.0}";
-        })) { RowHeight = 25, Height = 100 };
+        }), RowHeight = 25, Height = 100 };
         using var app = Show(list);
         AssertOnlyFrom(0);
         list.ScrollTo(5000, Motion.None);

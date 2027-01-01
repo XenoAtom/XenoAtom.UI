@@ -35,8 +35,9 @@ internal sealed class OutlinePane
     public OutlinePane(EditorContext context, Func<IOutlined?> getActive, Action<int, bool> open)
     {
         _context = context;
-        List = new ListView<Row, int>(_rows, static row => row.Index, CreateRow)
+        List = new ListView<Row, int>(_rows, static row => row.Index)
         {
+            ItemContent = (item, _) => CreateRow(item),
             Name = "Outline",
             ItemText = static row => VisibleText.Of(row.Item.Name),
             SelectionMode = SelectionMode.One,

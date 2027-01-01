@@ -34,6 +34,13 @@ public readonly ref struct ArrangeContext
         return child.Measure(constraints, text: null, MeasureRun.ArrangeAsker);
     }
 
+    /// <summary>Gets where the letters of a line would stand that is in the middle of a height, as <see cref="MeasureContext.GetBaseline"/> does.</summary>
+    internal double GetBaseline(double height)
+    {
+        var line = Sizes.GetText(TextKind.Body);
+        return ((height - line.LineHeight) / 2) + _visual.SystemWindow!.Application!.Texts.GetBaseline(line);
+    }
+
     /// <summary>Brings a distance to whole pixels of the window, as <see cref="MeasureContext.Round(double)"/> does.</summary>
     /// <param name="value">The distance.</param>
     /// <returns>The nearest one on a pixel.</returns>

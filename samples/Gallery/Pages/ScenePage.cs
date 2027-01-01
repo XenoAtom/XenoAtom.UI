@@ -204,10 +204,11 @@ internal static class ScenePage
 
     private static Plate CreateInspector(StudioModel model)
     {
-        var list = new ListView<StudioItem, string>(new BindableList<StudioItem>(model.Items), static item => item.Name, static item => new HStack(
-            new Canvas { Width = 14, Height = 14, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Ground = context => context.Fill(context.Bounds, 7, item.Value.Color.Value) },
-            new TextBlock(() => item.Value.Name)) { Spacing = 10 })
+        var list = new ListView<StudioItem, string>(new BindableList<StudioItem>(model.Items), static item => item.Name)
         {
+            ItemContent = static (item, _) => new HStack(
+                new Canvas { Width = 14, Height = 14, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Ground = context => context.Fill(context.Bounds, 7, item.Value.Color.Value) },
+                new TextBlock(() => item.Value.Name)) { Spacing = 10 },
             Name = "Objects",
             ItemText = static item => item.Name,
             SelectionMode = SelectionMode.One,

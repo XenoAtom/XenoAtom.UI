@@ -13,8 +13,9 @@ namespace XenoAtom.UI.Tests;
 [TestClass]
 public sealed class ListKeyboardTests
 {
-    private static ListView<string, string> CreateList() => new(["Ada", "Bach", "Cage", "Dufay", "Elgar", "Franck", "Grieg", "Haydn"], static name => name, static name => new TextBlock(name.Value))
+    private static ListView<string, string> CreateList() => new(["Ada", "Bach", "Cage", "Dufay", "Elgar", "Franck", "Grieg", "Haydn"], static name => name)
     {
+        ItemContent = static (name, _) => new TextBlock(name.Value),
         Name = "Names",
         ItemText = static name => name,
         Height = 100,

@@ -16,7 +16,7 @@ namespace XenoAtom.UI.Controls;
 ///     var term = search.Term;
 ///     return (request, token) => server.FindAsync(term, request.Start, request.Count, token);
 /// });
-/// new ListView&lt;Person, int&gt;(people, static person => person.Id, CreateRow);
+/// new ListView&lt;Person, int&gt;(people, static person => person.Id) { ItemText = static person => person.Name };
 /// </code>
 /// </example>
 /// <remarks>

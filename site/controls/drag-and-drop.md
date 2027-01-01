@@ -6,8 +6,7 @@ layout: control
 BindableList<string> songs = ["Low tide", "Harbor", "Rain"];
 var playing = new State<string>("Drop a song here");
 
-var list = new ListView<string, string>(songs, static song => song,
-    static song => new TextBlock(() => song.Value)) { Name = "Tonight" }
+var list = new ListView<string, string>(songs, static song => song) { Name = "Tonight" }
     .CanMoveItems()
     .DragItems(static items => new DragData(string.Join('\n', items)));
 

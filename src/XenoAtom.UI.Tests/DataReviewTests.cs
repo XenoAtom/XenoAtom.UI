@@ -340,8 +340,9 @@ public sealed class DataReviewTests
     [DataRow(1.5)]
     public void BusyApp_ShowsTheHeaderOfTheGroupBefore(double scale)
     {
-        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 2000)), static item => item, static item => new TextBlock(() => item.Value.ToString(CultureInfo.InvariantCulture)))
+        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 2000)), static item => item)
         {
+            ItemContent = static (item, _) => new TextBlock(() => item.Value.ToString(CultureInfo.InvariantCulture)),
             RowHeight = 24,
             ItemGroup = static item => item < 1000 ? "a" : "b",
         };
@@ -402,8 +403,9 @@ public sealed class DataReviewTests
     [TestMethod]
     public void OtherHeaders_AreThereInTheNextFrame()
     {
-        var list = new ListView<string, string>(new BindableList<string>(["a1", "a2", "b1"]), static s => s, static s => new TextBlock(() => s.Value))
+        var list = new ListView<string, string>(new BindableList<string>(["a1", "a2", "b1"]), static s => s)
         {
+            ItemContent = static (s, _) => new TextBlock(() => s.Value),
             ItemGroup = static s => s[..1],
             GroupHeader = static group => new TextBlock(() => $"old {group.Value.Name}"),
         };
@@ -692,7 +694,7 @@ public sealed class DataReviewTests
     [TestMethod]
     public void Down_GoesToTheResultsOfWhatIsWritten()
     {
-        var results = new ListView<string, string>(new BindableList<string>(["a"]), static s => s, static s => new TextBlock(() => s.Value));
+        var results = new ListView<string, string>(new BindableList<string>(["a"]), static s => s) { ItemContent = static (s, _) => new TextBlock(() => s.Value) };
         var box = new SearchBox { Name = "Search", Results = results };
         using var app = Show(new VStack(box, results));
         app.Run(() => box.Focus());
@@ -731,7 +733,7 @@ public sealed class DataReviewTests
             },
         };
 
-    private static ListView<string, string> CreateList(PagedItems<string> items) => new(items, static s => s, static s => new TextBlock(() => s.Value)) { RowHeight = 24 };
+    private static ListView<string, string> CreateList(PagedItems<string> items) => new(items, static s => s) { ItemContent = static (s, _) => new TextBlock(() => s.Value), RowHeight = 24 };
 
     private static TestApplication Show(Visual content, double width = 300, TestThreads threads = TestThreads.One)
         => new(() => new Window("Test") { Width = width, Height = 240, Content = content }, new TestOptions { Threads = threads, KeyboardStyle = KeyboardStyle.Windows, Culture = CultureInfo.InvariantCulture });

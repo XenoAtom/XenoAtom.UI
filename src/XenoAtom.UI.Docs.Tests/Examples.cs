@@ -20,7 +20,6 @@ State<Color> accent = new(default);
 ImageSource source = null!;
 Command open = null!, save = null!, showFailed = null!;
 void Save() { }
-Visual CreateRow<T>(State<T> item) => new TextBlock($"{item.Value}");
 
 sealed partial class Service
 {
@@ -200,7 +199,7 @@ sealed record Page(string Title, IconData Icon, string Group, State<int> Waiting
 
 // only for: src/XenoAtom.UI/Controls/PagedItems.cs
 Server server = null!;
-sealed record Person(int Id);
+sealed record Person(int Id, string Name);
 sealed class Server { public Task<Page<Person>> FindAsync(string term, int start, int count, CancellationToken cancellationToken) => null!; }
 
 // only for: src/XenoAtom.UI/Controls/Paragraph.cs
@@ -308,6 +307,16 @@ void TurnAll() { }
 
 // only for: src/XenoAtom.UI/Controls/ToolBar.cs
 Command undo = null!, redo = null!, cut = null!, copy = null!, paste = null!, find = null!;
+
+// only for: src/XenoAtom.UI/Controls/ItemAction.cs
+ListView<Job, string> tasks = null!;
+Task SendAsync(Job job) => Task.CompletedTask;
+sealed class Job { public bool IsStarred { get; set; } public bool IsReady { get; set; } }
+
+// only for: src/XenoAtom.UI/Controls/ItemMenu.cs
+ListView<string, string> files = null!;
+void Copy(string file) { }
+void Delete(IReadOnlyList<string> files) { }
 
 // only for: src/XenoAtom.UI/Controls/TreeItems.cs
 Disk disk = null!;

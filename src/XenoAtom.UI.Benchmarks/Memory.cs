@@ -43,7 +43,7 @@ internal static class Memory
         ("`Lamp`", static () => new Lamp("Ready", LampState.Ok)),
         ("`LineChart` with 2 lines of 60 points", static () => new LineChart { Height = 200, Series = { new LineSeries("One", s_points), new LineSeries("Two", s_points) } }),
         ("`Link`", static () => new Link("Guide", s_address)),
-        ("`ListView` with 3 rows", static () => new ListView<string, string>(new BindableList<string>(["One", "Two", "Three"]), static item => item, static item => new TextBlock(() => item.Value)) { Height = 90 }),
+        ("`ListView` with 3 rows", static () => new ListView<string, string>(new BindableList<string>(["One", "Two", "Three"]), static item => item) { ItemContent = static (item, _) => new TextBlock(() => item.Value), Height = 90 }),
         ("`LogView` with 3 lines", static () => new LogView(CreateLog()) { Height = 60 }),
         ("`MenuBar` with 3 menus, in the window", static () => new MenuBar(new MenuBarItem("File", new MenuItem("New")), new MenuBarItem("Edit", new MenuItem("Undo")), new MenuBarItem("View", new MenuItem("Zoom"))) { UsesSystemMenu = false }),
         ("`MaskedInput`", static () => new MaskedInput("000-000")),

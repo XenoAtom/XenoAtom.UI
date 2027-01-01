@@ -39,12 +39,12 @@ internal static class DropZoneSample
     private static Visual CreateList(BindableList<FileGrant> files)
         => new ListView<FileGrant, FileGrant>(
             files,
-            static file => file,
-            static file => new HStack(
-                new Icon(Icons.Check) { Color = ThemeColor.OkInk },
-                new TextBlock(() => file.Value.Name)
-                    .Trimming(TextTrimming.Middle)) { Spacing = 8 })
+            static file => file)
         {
+            ItemContent = static (file, _) => new HStack(
+                    new Icon(Icons.Check) { Color = ThemeColor.OkInk },
+                    new TextBlock(() => file.Value.Name)
+                        .Trimming(TextTrimming.Middle)) { Spacing = 8 },
             Name = "Sent",
             ItemText = static file => file.Name,
         };
