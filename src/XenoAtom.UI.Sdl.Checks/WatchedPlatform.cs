@@ -30,6 +30,9 @@ internal sealed class WatchedPlatform(SdlPlatform inner) : IWindowPlatform
     /// <summary>Gets whether a frame is drawn now. A driver that draws with the CPU can take seconds for the first ones.</summary>
     public bool IsPresenting => _isPresenting;
 
+    /// <summary>Gets how many calls of <see cref="Do"/> the window thread has not run yet.</summary>
+    public int Unanswered => _posted.Count;
+
     /// <summary>Gets or sets what runs on the window thread in each frame, before the window system gets it.</summary>
     public Action? Presenting { get; set; }
 

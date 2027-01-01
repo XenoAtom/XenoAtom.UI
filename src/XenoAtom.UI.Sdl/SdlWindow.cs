@@ -160,7 +160,10 @@ internal sealed partial class SdlWindow : IPlatformWindow
             {
                 // Some systems cannot do it. Then the window stays where the user puts it.
                 SDL_SetWindowParent(_handle, owner._handle);
-                if (request.IsModal)
+
+                // Not on macOS. It would block all windows of the application there, and not only the owner, which the framework blocks itself. And SDL can sleep for ever: it runs
+                // the modal session of AppKit after its last look at its queue, and this session takes the event that should wake it.
+                if (request.IsModal && !platform.IsCocoa)
                 {
                     SDL_SetWindowModal(_handle, true);
                 }
