@@ -238,7 +238,7 @@ internal sealed class FramePace
     }
 
     /// <summary>Nothing waits for an image any more: the window is hidden, or its picture is the one that it shows already.</summary>
-    public void EndLate() => _lateSince = null;
+    public void EndLate() => (_lateSince, _due) = (null, null);
 
     /// <summary>There was no image for a frame. One gets free with a refresh of the display, and nobody tells when that is.</summary>
     /// <param name="given">When the window gave the frame.</param>

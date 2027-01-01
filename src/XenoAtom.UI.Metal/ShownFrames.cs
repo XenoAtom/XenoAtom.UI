@@ -56,6 +56,15 @@ internal sealed class ShownFrames : IDisposable
         }
     }
 
+    /// <summary>The device of the frames is lost, or one of them has failed. Nobody may ever tell that the display has shown them.</summary>
+    public void Forget()
+    {
+        lock (_lock)
+        {
+            _given.AsSpan().Clear();
+        }
+    }
+
     /// <summary>The display has shown an image, or the system has left it out.</summary>
     /// <param name="drawable">The number of the image, which each one has once.</param>
     /// <param name="time">The seconds on the clock of the system, or 0 when nobody has seen it.</param>

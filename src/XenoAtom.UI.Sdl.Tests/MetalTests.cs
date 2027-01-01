@@ -151,6 +151,9 @@ public sealed partial class MetalTests
             window.ShowsItsPicture($"size {i}");
         }
 
+        // The next image would have the size of now, and the drag goes on.
+        Assert.IsFalse(SpinWait.SpinUntil(() => window.Presenter.HasImage, 40));
+
         window.Presenter.Patience = TimeSpan.Zero;
         window.Place = 9;
         window.Show();
@@ -251,6 +254,33 @@ public sealed partial class MetalTests
             first.WaitForGpu();
             first.Place++;
             first.Show();
+        }
+    }
+
+    [TestMethod]
+    [Timeout(60_000)]
+    public void FramesOfALostDevice_AreNotWaitedFor()
+    {
+        using var graphics = CreateGraphics();
+        using var window = new LayerWindow(graphics);
+        var signal = graphics.Device.NewSharedEvent();
+        window.Presenter.Showing = (commands, _) => commands.EncodeWaitForEventValue(signal.AsMTLEventProtocol, 1);
+        try
+        {
+            window.Show();
+            window.Place = 20;
+            window.Show();
+            Assert.AreEqual(2, window.Presenter.WaitingFrames);
+            window.Presenter.Showing = (_, _) => throw new MetalDeviceLostException("Played");
+            window.Place = 40;
+            Assert.AreEqual(PresentResult.Again, window.PresentWithImage());
+            Assert.AreEqual(0, window.Presenter.WaitingFrames);
+        }
+        finally
+        {
+            window.Presenter.Showing = null;
+            signal.SetSignaledValue(1);
+            objc_release(signal);
         }
     }
 

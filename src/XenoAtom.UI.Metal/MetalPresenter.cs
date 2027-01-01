@@ -116,6 +116,9 @@ public sealed class MetalPresenter : IDisposable
     /// <summary>Gets how many frames the GPU has got whose end nobody has looked at yet.</summary>
     internal int WatchedFrames => _commands.Count;
 
+    /// <summary>Gets whether an image waits for the next frame.</summary>
+    internal bool HasImage => _images.HasImage;
+
     /// <summary>Gets whether <see cref="Rest"/> would give memory back: a picture of this object, which has the size of the window.</summary>
     public bool CanRest => _picture.Handle != 0;
 
@@ -222,6 +225,7 @@ public sealed class MetalPresenter : IDisposable
     {
         ReleasePicture();
         ForgetCommands();
+        _shown.Forget();
         (_isConnected, _failures, _size) = (false, 0, default);
         _images.Drop();
         _history.Invalidate();
@@ -294,7 +298,12 @@ public sealed class MetalPresenter : IDisposable
 
         FrameCount++;
         LastWait = wait;
-        _images.Prepare(Environment.TickCount64);
+        if (!_isInTransaction)
+        {
+            // While the size changes, the next frame has another one.
+            _images.Prepare(Environment.TickCount64);
+        }
+
         return PresentResult.Shown;
     }
 

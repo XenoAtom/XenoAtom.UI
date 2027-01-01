@@ -97,6 +97,20 @@ public sealed partial class FramePaceTests
     }
 
     [TestMethod]
+    public void AFrameThatNobodyNeedsAnyMore_LeavesItsTimeToNoOther()
+    {
+        // No turn of the window is between them, as while the user drags its edge.
+        var pace = new FramePace { Interval = s_interval };
+        pace.Begin(Ms(0), Ms(0));
+        pace.OnPresented(Ms(0), Ms(0), TimeSpan.Zero, waiting: 0);
+        pace.OnLate(Ms(12), Ms(12));
+        pace.EndLate();
+        pace.OnLate(Ms(20), Ms(20));
+        pace.OnPresented(Ms(21), Ms(21), TimeSpan.Zero, waiting: 0);
+        Assert.AreEqual(Ms(20) + s_interval, pace.GetNext(Ms(21)));
+    }
+
+    [TestMethod]
     public void AFrameThatWaitsBehindOthers_LeavesOneOut()
     {
         // The same as above, but the display still has two frames to show.

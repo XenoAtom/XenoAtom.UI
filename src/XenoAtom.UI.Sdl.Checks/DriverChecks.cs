@@ -282,6 +282,8 @@ internal static class DriverChecks
                 return result;
             }
 
+            public override bool CanRest => inner.CanRest;
+
             public override void Rest() => inner.Rest();
 
             public override void Invalidate() => inner.Invalidate();
