@@ -98,8 +98,16 @@
       <DocumentationProjectOutputGroupOutput Include="$(_PackageDocs)" FinalOutputPath="$(_PackageDocs)" TargetPath="$(AssemblyName).xml" />
     </ItemGroup>
   </Target>
-  <Target Name="WritePackageDocs" BeforeTargets="GenerateNuspec" DependsOnTargets="ResolveReferences;SetPackageDocs" Condition="'$(PackAsTool)' != 'true' and '$(PackageType)' != 'Template'">
-    <WriteLinesToFile File="$(_PackageDocsReferences)" Lines="@(ReferencePath)" Overwrite="true" />
+  <Target Name="GetPackageDocsReferences" DependsOnTargets="ResolveReferences" Returns="@(ReferencePath)" />
+  <Target Name="WritePackageDocs" BeforeTargets="GenerateNuspec" DependsOnTargets="SetPackageDocs" Condition="'$(PackAsTool)' != 'true' and '$(PackageType)' != 'Template'">
+    <!--
+      With a property of its own, so that MSBuild evaluates the project again only for this. A tool of the same solution asks this project for the files to
+      publish, and where that comes first, the SDK takes the references to other projects before it has them: ResolveReferences then finds none.
+    -->
+    <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="GetPackageDocsReferences" Properties="UIPackageDocsReferences=true;NoBuild=true;BuildProjectReferences=false">
+      <Output TaskParameter="TargetOutputs" ItemName="_PackageDocsReference" />
+    </MSBuild>
+    <WriteLinesToFile File="$(_PackageDocsReferences)" Lines="@(_PackageDocsReference)" Overwrite="true" />
     <Exec Command="$(_PackageDocsCommand) write &quot;$(TargetPath)&quot; &quot;$(_PackageDocsReferences)&quot; &quot;$(_PackageDocs)&quot;" />
   </Target>
   <Target Name="CheckPackageDocs" AfterTargets="Pack" DependsOnTargets="SetPackageDocs;SetPackedFile" Condition="'$(PackAsTool)' != 'true' and '$(PackageType)' != 'Template'">
