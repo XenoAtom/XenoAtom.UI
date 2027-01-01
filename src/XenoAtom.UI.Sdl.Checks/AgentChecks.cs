@@ -60,7 +60,7 @@ internal static class AgentChecks
             {
                 JsonRpcConnection? connection = null;
                 var app = await AppProcess.StartAsync(
-                    folder, typeof(AgentChecks).Assembly.Location, options.IsSoftware ? [AppArgument, "software"] : [AppArgument], configuration: null, new OfflineOptions(), TimeSpan.FromMinutes(1),
+                    folder, typeof(AgentChecks).Assembly.Location, options.IsSoftware ? ["--app", AppArgument, "--software"] : ["--app", AppArgument], configuration: null, new OfflineOptions(), TimeSpan.FromMinutes(1),
                     async (running, token) => (connection ??= await running.ConnectAsync(token)).GetClient<IInspectedApp>(), CancellationToken.None);
                 try
                 {

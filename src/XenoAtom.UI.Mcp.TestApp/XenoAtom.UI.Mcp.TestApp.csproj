@@ -9,6 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="XenoAtom.CommandLine" />
     <ProjectReference Include="..\XenoAtom.UI.Mcp\XenoAtom.UI.Mcp.csproj" />
     <ProjectReference Include="..\XenoAtom.UI.Testing\XenoAtom.UI.Testing.csproj" />
     <Using Include="XenoAtom.Drawing" />

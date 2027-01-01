@@ -7,31 +7,71 @@ using System.Reflection;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
+using XenoAtom.CommandLine;
 using XenoAtom.UI.Mcp;
 using XenoAtom.UI.Mcp.Server;
 using XenoAtom.UI.Mcp.Tool;
 
-if (args is [InspectCommand.Name, .. var arguments])
-{
-    return await InspectCommand.RunAsync(arguments).ConfigureAwait(false);
-}
+string? target = null;
+var isSoftware = false;
 
-await using var apps = new LocalApps(RunningApp.DefaultFolder);
-var pictures = Path.Combine(Path.GetTempPath(), "XenoAtom.UI.pictures-" + Guid.NewGuid().ToString("N"));
-var options = ToolServer.CreateOptions(apps, new UITools(apps, pictures));
-
-// The standard output belongs to MCP. Nothing else writes to it.
-var transport = new StdioServerTransport(options);
-await using (transport.ConfigureAwait(false))
+var commandApp = new CommandApp("xenoatom-ui-mcp", "MCP server and inspector launcher for XenoAtom.UI applications.")
 {
-    var server = McpServer.Create(transport, options);
-    await using (server.ConfigureAwait(false))
+    new CommandUsage(),
+    "",
+    "Options:",
+    new HelpOption(),
+    new VersionOption(),
+    "",
+    "Commands:",
+    new Command(InspectCommand.Name, "Opens the inspector window.")
     {
-        await server.RunAsync().ConfigureAwait(false);
-    }
-}
+        new CommandUsage(),
+        "",
+        "Options:",
+        { "software", "Draws with the processor.", _ => isSoftware = true },
+        new HelpOption(),
+        "",
+        "Arguments:",
+        { "<target>?", "The name of a running app, a process id, or a recording file.", v => target = v },
+        async (_, _) =>
+        {
+            var arguments = new List<string>();
+            if (target is not null)
+            {
+                arguments.Add(target);
+            }
 
-return 0;
+            if (isSoftware)
+            {
+                arguments.Add("--software");
+            }
+
+            return await InspectCommand.RunAsync(arguments).ConfigureAwait(false);
+        }
+    },
+    async (_, _) =>
+    {
+        await using var apps = new LocalApps(RunningApp.DefaultFolder);
+        var pictures = Path.Combine(Path.GetTempPath(), "XenoAtom.UI.pictures-" + Guid.NewGuid().ToString("N"));
+        var options = ToolServer.CreateOptions(apps, new UITools(apps, pictures));
+
+        // The standard output belongs to MCP. Nothing else writes to it.
+        var transport = new StdioServerTransport(options);
+        await using (transport.ConfigureAwait(false))
+        {
+            var server = McpServer.Create(transport, options);
+            await using (server.ConfigureAwait(false))
+            {
+                await server.RunAsync().ConfigureAwait(false);
+            }
+        }
+
+        return 0;
+    }
+};
+
+return await commandApp.RunAsync(args).ConfigureAwait(false);
 
 /// <summary>The MCP server: the tools for all applications, and those that start and stop one here.</summary>
 internal static class ToolServer

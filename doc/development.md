@@ -347,8 +347,8 @@ eng/windows/check-x11.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/X
 With Wayland, only some compositors let a program play the user. Those of wlroots do, so this script starts labwc without a screen, or sway for the check whose pointer comes and goes. Nobody there knows where a window is, so the checks about a place say why they are left out. It needs the labwc of Ubuntu 26.04, because an older one draws the pointer into the pictures:
 
 ```sh
-eng/windows/check-wayland-user.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll software
-CHECK_COMPOSITOR=sway eng/windows/check-wayland-user.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll software title-pointers
+eng/windows/check-wayland-user.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll --software
+CHECK_COMPOSITOR=sway eng/windows/check-wayland-user.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll --software title-pointers
 eng/windows/check-wayland-user.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll inspector covered-window
 ```
 
@@ -357,7 +357,7 @@ The last line is with Vulkan: a driver can wait for a compositor that asks a cov
 Weston runs the list with Vulkan, and nobody plays the user there. `wayland-screen` and `wayland-popup` find the window in a picture of the whole screen that Weston takes, and `CHECK_SCALE=2` makes the desktop larger:
 
 ```sh
-CHECK_SCALE=2 eng/windows/check-wayland.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll software wayland-screen wayland-popup --pictures pictures
+CHECK_SCALE=2 eng/windows/check-wayland.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll --software wayland-screen wayland-popup --pictures pictures
 ```
 
 The check `input-method` types Chinese with a real input method, IBus with Pinyin:
@@ -380,7 +380,7 @@ The checks `reader`, `reader-popup` and `reader-windows` read and use a window a
 eng/windows/check-x11.sh eng/windows/with-reader.sh dotnet src/XenoAtom.UI.Sdl.Checks/bin/Release/net11.0/XenoAtom.UI.Sdl.Checks.dll reader reader-popup reader-windows
 ```
 
-On macOS and on a computer with a display, start the program itself. `software` draws with the CPU, and the name of a check runs only this one. On macOS the screen must not be locked, and nobody should use the computer meanwhile, because each window becomes active. The program sends its input only to its own windows, and does not move the pointer. It answers itself when SDL asks the system where the pointer is.
+On macOS and on a computer with a display, start the program itself. `--software` draws with the CPU, and the name of a check runs only this one. On macOS the screen must not be locked, and nobody should use the computer meanwhile, because each window becomes active. The program sends its input only to its own windows, and does not move the pointer. It answers itself when SDL asks the system where the pointer is.
 
 ## The contract with the tools
 

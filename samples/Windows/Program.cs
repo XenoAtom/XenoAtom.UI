@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using WindowsSample;
+using XenoAtom.CommandLine;
 using XenoAtom.UI;
 using XenoAtom.UI.Hosting;
 #if DEBUG
@@ -10,12 +11,28 @@ using XenoAtom.UI.Mcp;
 #endif
 using XenoAtom.UI.Sdl;
 
-// "software" draws with the CPU. With an id, windows come back to where they were.
-var info = new ApplicationInfo { AppId = "io.xenoatom.ui.samples.windows", Name = "Windows" };
-Application.Run(args is ["software"] ? Desktop.Software : Desktop.Default, info, static () =>
+var isSoftware = false;
+
+var commandApp = new CommandApp("Windows", "Window types and behaviors sample.")
 {
+    new CommandUsage(),
+    "",
+    "Options:",
+    { "software", "Draws with the CPU.", _ => isSoftware = true },
+    new HelpOption(),
+    (_, _) =>
+    {
+        // With an id, windows come back to where they were.
+        var info = new ApplicationInfo { AppId = "io.xenoatom.ui.samples.windows", Name = "Windows" };
+        Application.Run(isSoftware ? Desktop.Software : Desktop.Default, info, static () =>
+        {
 #if DEBUG
-    McpEndpoint.Start(Application.Current);
+            McpEndpoint.Start(Application.Current);
 #endif
-    return MainWindow.Create();
-});
+            return MainWindow.Create();
+        });
+        return ValueTask.FromResult(0);
+    }
+};
+
+return await commandApp.RunAsync(args).ConfigureAwait(false);

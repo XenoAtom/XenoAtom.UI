@@ -17,6 +17,7 @@
   <ItemGroup>
     <PackageReference Include="MSTest" />
     <PackageReference Include="Verify" />
+    <PackageReference Include="XenoAtom.CommandLine" />
     <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
     <Using Include="XenoAtom.Drawing" />
     <Using Include="XenoAtom.Reactive" />

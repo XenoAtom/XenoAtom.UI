@@ -17,7 +17,7 @@ internal static class DriverChecks
     /// <summary>The argument with which this program is the app. With <see cref="LosesArgument"/> its driver works at first.</summary>
     public const string AppArgument = "driver-app";
 
-    public const string LosesArgument = "loses";
+    public const string LosesArgument = "--loses";
 
     public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("no-driver", static _ => RunsWithoutADriver()), ("no-opengl", static _ => RunsWithoutOpenGL()), ("driver-lost-app", RunsAfterItsDriver), ("driver-lost", GoesOnAfterTheDriver), ("gpu-replaced", GoesOnWithTheNextGpu)];
 
@@ -100,7 +100,7 @@ internal static class DriverChecks
         EndsWithTheCpu(start);
     }
 
-    private static ProcessStartInfo CreateStart() => new(Environment.ProcessPath!) { RedirectStandardOutput = true, ArgumentList = { typeof(DriverChecks).Assembly.Location, AppArgument } };
+    private static ProcessStartInfo CreateStart() => new(Environment.ProcessPath!) { RedirectStandardOutput = true, ArgumentList = { typeof(DriverChecks).Assembly.Location, "--app", AppArgument } };
 
     private static void SkipWithoutGpu(CheckOptions options)
     {
