@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Layout;
@@ -276,7 +277,7 @@ public partial class CellGrid : IEditBarOwner
         _host.SetEditor(editor.Visual);
         editor.Visual.AddHandler(CellEditing.FinishedEvent, _onEditorFinished ??= OnEditorFinished);
         Edit = edit;
-        _point = null;
+        FieldHelper.Clear(ref _point);
         _host.Update();
         if (editor is CellTextEditor { Field: var field } text && _editBar is { } bar)
         {
@@ -347,7 +348,7 @@ public partial class CellGrid : IEditBarOwner
         edit.Window.KeyboardMoved -= OnKeyboardMoved;
         edit.Editor.Visual.RemoveHandler(CellEditing.FinishedEvent, _onEditorFinished!);
         Edit = null;
-        _point = null;
+        FieldHelper.Clear(ref _point);
         CloseRefusal();
         if (takesKeyboard && SystemWindow is not null)
         {
@@ -505,7 +506,7 @@ public partial class CellGrid : IEditBarOwner
             case Key.F2 when modifiers == KeyModifiers.None && isText:
                 e.IsHandled = true;
                 edit.Mode = edit.Mode == CellEditMode.Edit ? CellEditMode.Enter : CellEditMode.Edit;
-                _point = null;
+                FieldHelper.Clear(ref _point);
                 break;
             case Key.Up or Key.Down or Key.Left or Key.Right or Key.PageUp or Key.PageDown when edit.Mode == CellEditMode.Enter && (modifiers & KeyModifiers.Alt) == 0:
                 e.IsHandled = true;
@@ -524,7 +525,7 @@ public partial class CellGrid : IEditBarOwner
             default:
                 if (e.Key != Key.None)
                 {
-                    _point = null;
+                    FieldHelper.Clear(ref _point);
                 }
 
                 break;

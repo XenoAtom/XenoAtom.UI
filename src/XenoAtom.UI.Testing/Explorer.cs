@@ -9,6 +9,7 @@ using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
+using XenoAtom.UI.Tasks;
 
 namespace XenoAtom.UI.Testing;
 
@@ -415,11 +416,12 @@ internal sealed class Explorer(TestApplication app, UpdateCheck updates, bool lo
     }
 
     /// <summary>An application that rests shows no frame.</summary>
-    private void VerifyRest()
+    internal void VerifyRest()
     {
-        var frames = app.FrameCount;
+        // Work on a thread of its own tells how far it is, and that it has ended, whenever it likes.
+        var (frames, reports) = (app.FrameCount, CountReports());
         app.Turn();
-        if (app.FrameCount != frames)
+        if (app.FrameCount != frames && CountReports() == reports)
         {
             throw new TestFailedException("The application draws again although nothing has happened.");
         }
@@ -428,6 +430,9 @@ internal sealed class Explorer(TestApplication app, UpdateCheck updates, bool lo
         {
             updates.Verify(window, app.Platform.IsMoving(window));
         }
+
+        (int LiveRuns, int WorkingTasks) CountReports()
+            => (app.Application.Loop.LiveRuns, app.Application.Tasks is TaskBoard tasks ? tasks.All.Count(static task => task.IsWorking) : 0);
     }
 
     /// <summary>Who uses the keyboard has to see where it is.</summary>

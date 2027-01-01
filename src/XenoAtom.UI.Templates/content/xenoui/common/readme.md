@@ -23,6 +23,11 @@ dotnet publish "Starter.1" -c Release
 <!--#endif -->
 - `Starter.1.Tests`: tests that use the window as a person does.
 
-**For agents:** a Debug build has an endpoint, with which an agent on this computer sees and drives the app. A Release build does not have it. [AI agents](https://xenoatom.github.io/ui/docs/agents/) tells how to connect one.
+**For agents:** a Debug build has an endpoint, with which an agent on this computer sees and drives the app. A Release build does not have it. [AI agents](https://xenoatom.github.io/ui/docs/agents/) tells how to connect one. The packages also have skills, short texts that teach an agent the framework. This preview tool of the NuGet team copies them to `.agents/skills/`, where many agents look. For Claude Code, add `--destination .claude/skills`:
+
+```sh
+dotnet restore
+dnx --yes --prerelease dotnet-package-skills install
+```
 
 Before you ship it, change `com.example.starter-id` in `Program.cs` and `app.manifest` to a name of your own, and give the app an icon. [Ship your app](https://xenoatom.github.io/ui/docs/publish/) has the steps.

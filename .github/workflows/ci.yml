@@ -43,6 +43,25 @@ jobs:
           global-json-file: src/global.json
       - run: eng/templates/check.sh
 
+  # Looks for fields that .NET 11 clears in the wrong place (doc/development.md, "Fields that must not be set to null"). Only the machine code of ARM64 has them.
+  machine-code:
+    permissions:
+      contents: read
+    runs-on: 'ubuntu-24.04-arm'
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # MinVer finds the version in the tags
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: src/global.json
+      - run: | # For dotnet test, a test that is skipped or that it does not find is no failure. Here it is one.
+          dotnet test XenoAtom.UI.Docs.Tests -c Release --filter Name=NoField_IsClearedThroughAnAddressThatTheCollectorDoesNotKnow | tee result.txt
+          grep -q 'Passed: *1,' result.txt
+        shell: bash
+        working-directory: src
+
   # Opens real windows without a person and without a screen, on an X server and in a Wayland compositor. Vulkan is Lavapipe, which draws with the CPU.
   windows:
     permissions:

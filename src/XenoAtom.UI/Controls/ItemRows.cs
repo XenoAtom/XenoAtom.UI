@@ -4,6 +4,7 @@
 
 using System.Buffers;
 using System.Runtime.InteropServices;
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Phases;
 using XenoAtom.UI.Rendering;
 
@@ -223,7 +224,7 @@ internal sealed partial class ItemRows : Visual
         if (lifted is { Count: 0 } || (lifted is null && room.Lifted is not null))
         {
             // Nothing is left that could land.
-            _room = null;
+            FieldHelper.Clear(ref _room);
             _slot!.IsOpen = false;
         }
         else
@@ -280,7 +281,7 @@ internal sealed partial class ItemRows : Visual
         }
 
         KeepPlacesForDrop();
-        _room = null;
+        FieldHelper.Clear(ref _room);
         _slot!.IsOpen = false;
         OnRowsChanged();
     }
@@ -563,7 +564,7 @@ internal sealed partial class ItemRows : Visual
     }
 
     /// <summary>Forgets where the list wants to go.</summary>
-    public void Stay() => _way = null;
+    public void Stay() => FieldHelper.Clear(ref _way);
 
     /// <summary>Finds the rows again before the next frame.</summary>
     public void Invalidate() => _run?.Invalidate();
@@ -575,7 +576,10 @@ internal sealed partial class ItemRows : Visual
         _heights.Items.Reset(count, _fixedHeight);
         _others.Items.Reset(count, _fixedHeight);
         _hasNewHeaders = true;
-        (_anchor, _isAnchorAtEnd, _way, _kept, _changes) = (null, false, null, null, -1);
+        FieldHelper.Clear(ref _anchor);
+        FieldHelper.Clear(ref _way);
+        FieldHelper.Clear(ref _kept);
+        (_isAnchorAtEnd, _changes) = (false, -1);
         Viewer.NeededWidth = 0;
     }
 
@@ -915,7 +919,8 @@ internal sealed partial class ItemRows : Visual
         _arrival = null;
         _marking?.Stop();
         EndMark();
-        (_anchor, _way) = (null, null);
+        FieldHelper.Clear(ref _anchor);
+        FieldHelper.Clear(ref _way);
         _owner.TellNeed([], isShown: false);
     }
 
@@ -1476,7 +1481,8 @@ internal sealed partial class ItemRows : Visual
     private void Glide(double viewport)
     {
         var (seen, motion, isFew) = (Viewer.Scroller!.GetOffsetOnWay().Y, _wayOfDrop ?? _owner.Bind.RowMotion.Peek(), _wayOfDrop is not null || _changes is > 0 and <= MostGlides);
-        (_changes, _wayOfDrop) = (-1, null);
+        _changes = -1;
+        FieldHelper.Clear(ref _wayOfDrop);
         foreach (var row in _rows)
         {
             var (from, (top, left), height) = (row.GlidesFrom, GetSeenPlace(row.Bind.Index.Peek()), GetPlace(row.Bind.Index.Peek()).Height);
@@ -1518,7 +1524,7 @@ internal sealed partial class ItemRows : Visual
             return;
         }
 
-        _anchor = null;
+        FieldHelper.Clear(ref _anchor);
         _kept = HasSides && index < Count ? (index, Viewer.Bind.Offset.Peek().Y) : null;
         if (!Viewer.CanWriteOffset)
         {
@@ -1556,7 +1562,7 @@ internal sealed partial class ItemRows : Visual
         using var untracked = Run.Untracked();
         if (_way is { Offset: not double.NaN } && Viewer.Scroller is { } scroller && IsSame(scroller.GetOffsetOnWay().Y, Viewer.Bind.Offset.Peek().Y))
         {
-            _way = null;
+            FieldHelper.Clear(ref _way);
         }
     }
 
@@ -1576,7 +1582,7 @@ internal sealed partial class ItemRows : Visual
 
         if (index >= Count || !Viewer.CanWriteOffset)
         {
-            _way = null;
+            FieldHelper.Clear(ref _way);
             return;
         }
 
@@ -1585,7 +1591,7 @@ internal sealed partial class ItemRows : Visual
         if (!double.IsNaN(goal) && !IsSame(offset.Y, goal) && !IsSame(offset.Y, Math.Min(goal, viewer.PeekMaxOffset().Y)))
         {
             // Somebody has scrolled meanwhile.
-            _way = null;
+            FieldHelper.Clear(ref _way);
             return;
         }
 

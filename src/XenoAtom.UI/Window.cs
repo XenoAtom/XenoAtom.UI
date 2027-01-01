@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Phases;
@@ -547,7 +548,7 @@ public sealed partial class Window : Visual
             Look = (Look.Version, TimeSpan.Zero);
         }
 
-        _placesOfLook = null;
+        FieldHelper.Clear(ref _placesOfLook);
 
         if ((!isNew && !(_isOverlayInvalid && SceneNumber > 0)) || Group is null || View is not { } view)
         {
@@ -641,7 +642,7 @@ public sealed partial class Window : Visual
         if (_scrollsTo is var (wanted, _, _) && ReferenceEquals(wanted, visual))
         {
             // Somebody wanted to see the item before.
-            _scrollsTo = null;
+            FieldHelper.Clear(ref _scrollsTo);
         }
     }
 

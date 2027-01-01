@@ -7,7 +7,6 @@ title: Error handling
 Handle the errors you expect where they happen. For all others, listen to `Application.Failed`, or the app ends.
 
 <!-- given:
-Window window = null!;
 Task WriteAsync() => Task.CompletedTask;
 void Log(Exception error) { }
 -->
@@ -46,7 +45,12 @@ Tell the user what did not work, and what they can do. The message stays until s
 Application.Current.Failed += error =>
 {
     Log(error);
-    Toast.Show(window, "Something went wrong. Your last action may be incomplete.");
+    var windows = Application.Current.Windows;
+    var active = windows.FirstOrDefault(static w => w.IsActive);
+    if ((active ?? windows.FirstOrDefault()) is { } window)
+    {
+        Toast.Show(window, "Something went wrong. Your last action may be incomplete.");
+    }
 };
 ```
 

@@ -28,7 +28,12 @@ internal static class VisitPropertiesWriter
             text.Append($"{declaration}\n{{\n");
         }
 
-        text.Append("    /// <inheritdoc/>\n");
+        if (type.Modifiers.Contains("override"))
+        {
+            // The method of Visual inherits nothing. Its comment is at its declaration, and one here would take its place.
+            text.Append("    /// <inheritdoc/>\n");
+        }
+
         text.Append($"    {type.Modifiers} void {VisitedTypeModel.MethodName}(global::{VisitedTypeModel.VisitorName} visitor)\n    {{\n");
         text.Append(type.CallsBase
             ? $"        base.{VisitedTypeModel.MethodName}(visitor);\n"

@@ -4,6 +4,7 @@
 
 using DefaultValueAttribute = System.ComponentModel.DefaultValueAttribute;
 using System.Text;
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI.Controls;
@@ -130,7 +131,8 @@ public partial class CellGrid
         {
             e.IsHandled = true;
             _pull?.Stop();
-            (_pressed, HandTarget, HandLine) = (null, null, null);
+            FieldHelper.Clear(ref _pressed);
+            (HandTarget, HandLine) = (null, null);
             if (_hand == CellHand.Selects)
             {
                 Selection.CancelPress();
@@ -319,7 +321,7 @@ public partial class CellGrid
     /// <returns>Whether something else is selected now.</returns>
     private bool Go(CellPosition cell, bool extends)
     {
-        _tabbed = null;
+        FieldHelper.Clear(ref _tabbed);
         if (extends)
         {
             var isOther = Selection.ExtendTo(new CellRange(cell), cell);
@@ -623,7 +625,8 @@ public partial class CellGrid
         _pull?.Stop();
         if (_pressed is not null)
         {
-            (_pressed, HandTarget, HandLine) = (null, null, null);
+            FieldHelper.Clear(ref _pressed);
+            (HandTarget, HandLine) = (null, null);
             if (_hand == CellHand.Selects)
             {
                 Selection.EndPress();
@@ -648,7 +651,7 @@ public partial class CellGrid
     private bool Select(in PressedCells pressed, KeyModifiers modifiers)
     {
         var selection = Selection;
-        _tabbed = null;
+        FieldHelper.Clear(ref _tabbed);
         if ((modifiers & KeyModifiers.Shift) != 0 && selection.Active is not null)
         {
             _ = selection.ExtendTo(pressed.Range, pressed.Cell);

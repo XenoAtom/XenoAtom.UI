@@ -4,6 +4,7 @@
 
 using System.Collections.Immutable;
 using System.Runtime.Versioning;
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 
@@ -476,7 +477,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
             return;
         }
 
-        _frameRequest = null;
+        FieldHelper.Clear(ref _frameRequest);
         var start = _pace.Begin(due, now);
 
         // SDL does not tell when the display takes an image. What is drawn now is there at the next refresh.
@@ -485,7 +486,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
     private void Rest()
     {
-        _restAt = null;
+        FieldHelper.Clear(ref _restAt);
         _surface.Rest();
     }
 
@@ -890,7 +891,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
         if ((state & WindowState.Hidden) != 0)
         {
-            _frameRequest = null;
+            FieldHelper.Clear(ref _frameRequest);
             _pace.EndLate();
         }
         else if (!IsHidden)

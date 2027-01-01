@@ -58,7 +58,7 @@ if ((await rename.ShowAsync(window)).IsMain)
 
 ![A dialog with a name field and the buttons Rename and Cancel](../img/shots/dialogs-form-light.webp)
 
-- **`IsMain`** is the button for <kbd>Enter</kbd>.
+- **`IsMain`** is the button for <kbd>Enter</kbd> while the focus is in a field. A question without a field starts on the safe button, and <kbd>Enter</kbd> presses that one.
 - **`IsSafe`** is the button for <kbd>Esc</kbd>, where nothing happens. `DialogButton.Cancel` has it. The dialog also gives this answer when its window closes.
 - **`Check`** runs when the user chooses the button. If it returns `false`, the dialog stays open. The one of a [form](forms.md#required-fields) also shows what is missing.
 - **`CanChoose`** turns a button off instead, until it returns `true`.

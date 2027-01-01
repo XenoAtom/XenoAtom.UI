@@ -5,6 +5,7 @@
 using System.Globalization;
 using XenoAtom.Drawing.Text;
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Phases;
 using XenoAtom.UI.Rendering;
@@ -258,7 +259,7 @@ public sealed partial class ColorPanel : Control, IPasteTarget
         if (!isExact && point.IsAt(from.GetPoint(point.Model)))
         {
             // Who goes back has changed nothing.
-            _from = null;
+            FieldHelper.Clear(ref _from);
             Keep(from);
         }
         else
@@ -314,7 +315,7 @@ public sealed partial class ColorPanel : Control, IPasteTarget
             return;
         }
 
-        _from = null;
+        FieldHelper.Clear(ref _from);
         if (CanChange)
         {
             using var untracked = Run.Untracked();
@@ -449,7 +450,7 @@ public sealed partial class ColorPanel : Control, IPasteTarget
     {
         _commands?.Drop();
         _pipette.Leave();
-        _from = null;
+        FieldHelper.Clear(ref _from);
         base.OnDetached();
     }
 
@@ -529,7 +530,7 @@ public sealed partial class ColorPanel : Control, IPasteTarget
 
         if (_from is { } from && after.Equals(from.Point.Color))
         {
-            _from = null;
+            FieldHelper.Clear(ref _from);
             Keep(from);
         }
         else if (after.Equals(now.Point.Color))
@@ -564,7 +565,7 @@ public sealed partial class ColorPanel : Control, IPasteTarget
 
     private void Commit(bool hasChanged)
     {
-        _from = null;
+        FieldHelper.Clear(ref _from);
         if (hasChanged)
         {
             Raise(CommittedEvent);

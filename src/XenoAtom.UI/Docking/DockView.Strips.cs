@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Phases;
 
 namespace XenoAtom.UI.Docking;
@@ -72,7 +73,7 @@ public partial class DockView
     /// <summary>Gives the keyboard to the pane that had it last and is seen in the next frame.</summary>
     private void FocusBack()
     {
-        _focusNext = null;
+        FieldHelper.Clear(ref _focusNext);
         _focusesBack = true;
         Version++;
     }

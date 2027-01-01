@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Collections.Immutable;
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 
@@ -516,7 +517,7 @@ internal class PlayedPlatform(PlayedOptions options, PlayedClock clock) : IWindo
         {
             if (_request.Grip is not { } grip)
             {
-                _taken = null;
+                FieldHelper.Clear(ref _taken);
                 return;
             }
 

@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Scenes;
 
@@ -92,7 +93,8 @@ internal sealed class MovingPart(WindowMotions motions, int number, int part, Mo
             }
             else if (_scene != motions.Scenes.Before || motions.HasNoWays || motions.IsReduced || _hasNewShape)
             {
-                (_place, _lastStep) = (new MovingPlace(_target), null);
+                _place = new MovingPlace(_target);
+                FieldHelper.Clear(ref _lastStep);
             }
             else if (_isEven)
             {
@@ -110,7 +112,7 @@ internal sealed class MovingPart(WindowMotions motions, int number, int part, Mo
                 motions.Go(ref _place, _target, _motion, _speed);
             }
 
-            _start = null;
+            FieldHelper.Clear(ref _start);
             (_scene, _hasNewShape, _comes) = (motions.Scenes.Last, false, false);
         }
 

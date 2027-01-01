@@ -4,6 +4,7 @@
 
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI.Controls;
@@ -1154,7 +1155,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
     /// <summary>Forgets what waits for items to select them, because somebody has selected something else.</summary>
     private void EndLater()
     {
-        _selectsLater = null;
+        FieldHelper.Clear(ref _selectsLater);
         _rangeWork?.Cancel();
         _rangeWork = null;
     }
@@ -1166,7 +1167,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
         OnItemsLoaded();
         if (_selectsLater is var (index, selection, version) && (index != Bind.CurrentIndex.Peek() || _items.IsLoaded(index)))
         {
-            _selectsLater = null;
+            FieldHelper.Clear(ref _selectsLater);
             if (index == Bind.CurrentIndex.Peek() && IsStill(selection, version))
             {
                 SelectOnly(index);
@@ -1221,8 +1222,9 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
         }
         else if (isThere && _items.IsHeader(index))
         {
-            (CurrentItem, _currentKey, _currentGroup) = (default, default, _items.FindGroup(index)!.Value.Group.Name);
+            (CurrentItem, _currentGroup) = (default, _items.FindGroup(index)!.Value.Group.Name);
             (_isCurrentKnown, _isCurrentMissing) = (false, false);
+            FieldHelper.Clear(ref _currentKey);
             return;
         }
         else if (!isThere || !_isCurrentKnown || index != _currentRow)
@@ -1231,7 +1233,10 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
             CurrentItem = default;
             _isCurrentKnown = false;
             _isCurrentMissing &= !isThere;
-            _currentKey = _isCurrentMissing ? _currentKey : default;
+            if (!_isCurrentMissing)
+            {
+                FieldHelper.Clear(ref _currentKey);
+            }
         }
 
         _currentGroup = null;
