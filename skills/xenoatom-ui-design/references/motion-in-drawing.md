@@ -28,8 +28,10 @@ sealed class RoundSwitch : ControlRenderer<Switch>
 | `Looping(from, to, period)` | A piece that runs through again and again. Put `Clipping` around it |
 | `Loop(picture, rect, color)` | A `LoopPicture`: marks that turn, move and fade, as in a spinner |
 
+- What the hand drags does not glide: `control.IsPressed ? Motion.None : Motion.Eighth` as the last argument.
 - `part` is a number that you choose. It says which part it is in the next drawing.
 - A state fades when the control gives it a bit: `protected override int FadingStates => base.FadingStates | (IsOn ? 4 : 0)`. Hover has the 1, pressed the 2 of a `Pressable`.
+- In a test nothing moves, unless `TestOptions.HasMotion` is set.
 - These cost nothing in your code. `Clock.Seconds` runs your code in each frame: use it only when none of them fits.
 
 ## A spinner of your own

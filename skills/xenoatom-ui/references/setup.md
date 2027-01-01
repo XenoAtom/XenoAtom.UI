@@ -75,6 +75,9 @@ Application.Run(Desktop.Default.WithScreenReaders(), info, static () =>
 | `XenoAtom.UI.Input` | `Command`, `Key`, `KeyGesture`, `CursorShape`, events of pointer and keys |
 | `XenoAtom.UI.Accessibility` | `Role`, `Semantics` |
 | `XenoAtom.UI.Hosting` | `ApplicationInfo`, window systems |
+| `XenoAtom.UI.Rendering` | For your own drawing: `DrawContext`, `MeasureContext`, `ControlRenderer<T>`, `Skin`, looks |
+| `XenoAtom.UI.Docking` | `DockView` and its panes |
+| `XenoAtom.UI.Text` | `TextDocument`, and what an editor uses |
 | `XenoAtom.UI.Sdl` | `Desktop` |
 | `XenoAtom.Drawing` | `Color`, `RectF64`, `PointF64`, `SizeF64`, `InsetsF64`, `Bitmap` |
 | `XenoAtom.Drawing.Text` | `TextWrapping`, `FontCollection` |

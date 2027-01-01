@@ -27,6 +27,8 @@ new PersonCard().PersonName(() => person.Name);              // the fluent metho
 - `Build` runs once. Read what changes in functions.
 - There is no `OnXChanged`: compute from the property where it is used, or subscribe with `Effect` in a `Component`.
 
+Usings: `XenoAtom.Drawing`, `XenoAtom.UI`, `XenoAtom.UI.Controls`, `XenoAtom.UI.Input`, `XenoAtom.UI.Accessibility`, and `XenoAtom.UI.Rendering` for `MeasureContext`, `DrawContext` and renderers.
+
 ## Members of a drawn visual
 
 | Override | For |
@@ -113,6 +115,9 @@ public class LeverRenderer : ControlRenderer<Lever>
 }
 ```
 
-An app replaces the look with `.Use(new OtherLever())`, where `OtherLever : ControlRenderer<Lever>`.
+- A `Control` measures and draws only in its renderer: its own `OnMeasure` and `OnRender` are sealed.
+- The ring of the focus is drawn for you. Another shape: `protected override void DrawFocus(Lever control, DrawContext context)`.
+- An app replaces the look with `.Use(new OtherLever())`, where `OtherLever : ControlRenderer<Lever>`.
+- Dragged, turned, with a range: [example-knob](example-knob.md).
 
 Check it: `ControlContract.Verify(() => new Lever().Name("Pump"))` and `StateSheet.Capture`, skill `xenoatom-ui-testing`. More: <https://xenoatom.github.io/ui/docs/own-control.md>

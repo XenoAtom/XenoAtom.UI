@@ -57,6 +57,7 @@ sealed class FlatButton : TimbreButton                       // all behavior sta
 | Change how ready controls are drawn: renderers, looks, skins | [references/renderers.md](references/renderers.md) |
 | Write a control: properties, events, pointer, keys, meaning | [references/own-controls.md](references/own-controls.md) |
 | A whole drawn control to start from | [references/example-control.md](references/example-control.md) |
+| One that is dragged, with an arc, a needle and a renderer | [references/example-knob.md](references/example-knob.md) |
 | All drawing calls, text, paths, pixels, speed | [references/drawing.md](references/drawing.md) |
 | A panel with its own layout | [references/own-layout.md](references/own-layout.md) |
 | A diagram, floor plan, sketch: things to click, move, zoom | [references/canvas.md](references/canvas.md) |

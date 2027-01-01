@@ -43,7 +43,25 @@ new NumberColumn<Setting, int>("Value", static s => s.Value)
 };
 ```
 
-Enter, F2 or a double-click opens the cell, Tab goes to the next editable one. `EditsWithEnter = false` when Enter should activate. `Editor = value => new ComboBox(value, "A", "B")` gives the cell another control.
+Enter, F2 or a double-click opens the cell, Tab goes to the next editable one. `EditsWithEnter = false` when Enter should activate. A grid opens the cell with its current column, or else the first that can be edited.
+
+`Editor` of a `TextColumn` gives the cell another control. With a `Select` or `ComboBox`, end the edit when the user has chosen. Without that a `Select` opens its list again at Enter, and the value does not arrive:
+
+```csharp
+DataGrid<Order, int> grid = null!;
+grid = new DataGrid<Order, int>(orders, static o => o.Id)
+{
+    Name = "Orders",
+    Columns =
+    {
+        new TextColumn<Order>("Status", static o => o.Status)
+        {
+            Write = (order, status) => orders[orders.IndexOf(order)] = order with { Status = status },
+            Editor = value => new Select<string>(value, "Open", "Sent", "Paid").OnChosen(_ => grid.EndEdit(true)),
+        },
+    },
+};
+```
 
 ## Rows that open
 

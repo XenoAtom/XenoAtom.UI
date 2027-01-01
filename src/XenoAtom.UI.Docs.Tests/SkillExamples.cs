@@ -164,10 +164,12 @@ sealed class Feature(string name) { public string Name => name; public BindableL
 BindableList<Service> services = [];
 BindableList<Setting> settings = [];
 BindableList<Cost> budget = [];
+BindableList<Order> orders = [];
 void Open(Service service) { }
 sealed class Service { public string Name = "", StateText = ""; public double Memory; public LampState Lamp; public bool Restarts; }
 sealed record Setting(string Name, int Value);
 sealed record Cost(int Id, string Name, decimal Price, BindableList<Cost> Parts);
+sealed record Order(int Id, string Status);
 
 // only for: skills/xenoatom-ui-data/references/cell-grid.md
 CellGrid grid = null!;
@@ -196,7 +198,14 @@ State<string?> error = new(null);
 ChartData slowest = null!;
 LineChart first = null!, second = null!;
 BindableList<Service> services = [];
+BindableList<Order> orders = [];
+BindableList<Month> months = [];
+State<string> status = new("");
+BarChart<Month> chart = null!;
+List<Month> Sum(BindableList<Order> orders, string status) => [];
 sealed record Service(string Name, double Code, double Data);
+sealed record Order(int Id, string Status);
+sealed record Month(string Name, double Amount);
 
 // only for: skills/xenoatom-ui-data/references/logs.md
 LogDocument log = null!;
@@ -260,6 +269,9 @@ sealed partial class Person { [Bindable] public partial string Name { get; set; 
 
 // only for: skills/xenoatom-ui-design/references/example-control.md
 State<int> stars = new(3);
+
+// only for: skills/xenoatom-ui-design/references/example-knob.md
+State<double> gain = new(0);
 
 // only for: skills/xenoatom-ui-design/references/canvas.md
 State<string> selected = new("");

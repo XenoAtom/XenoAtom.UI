@@ -49,6 +49,17 @@ new BarChart<Service>(services, static service => service.Name)      // Bindable
 };
 ```
 
+The bars are a `BindableList<T>`. For sums of what a grid shows, compute them once and copy them into the list:
+
+```csharp
+var sums = new Computed<List<Month>>(() => Sum(orders, status.Value));       // reads the list and the filter
+chart.Watch(() => sums.Value, all =>
+{
+    months.Clear();
+    months.AddRange(all);
+});
+```
+
 There is no pie chart: use a stacked bar, or a `Meter` with `Parts`. Small curves in rows are a `Sparkline`, a moving one a `Scope`: [live-data](live-data.md). Other drawings: `Canvas`, skill `xenoatom-ui-design`.
 
 More: <https://xenoatom.github.io/ui/docs/charts.md>

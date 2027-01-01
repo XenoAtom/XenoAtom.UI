@@ -35,7 +35,8 @@ A node looks again each time you use it, so keep it and ask it after a click. Pr
 
 - `Click` scrolls the node into view, and fails when a person could not click there: covered, cut off, behind a dialog.
 - Commands have no node of their own: press their keys, or click their button or menu item.
-- Read: `Name`, `Value`, `Error`, `Help`, `IsEnabled`, `IsChecked`, `IsSelected`, `IsFocused`, `Bounds`.
+- `FindAll(Role.Row)` also has rows outside of the view, and some have no name yet: ask `IsVisible`.
+- Read: `Name`, `Value`, `Error`, `Help`, `IsEnabled`, `IsChecked`, `IsSelected`, `IsFocused`, `Bounds` (`Left`, `Top`, `Width`, `Height`, `Center`). The type is `TestNode`.
 
 ## Menus, lists, grids
 
@@ -46,6 +47,9 @@ app.Find(Role.MenuItem, "Delete").Click();
 app.Find(Role.List, "People").GoToItem(4000);            // rows that are scrolled away have no node before
 app.Find(Role.ColumnHeader, "Title").Click();            // sorts
 Assert.AreEqual("Dune, 412, No", app.FindAll(Role.Row, static r => r.Name is not null)[0].Name);
+
+row.Click();                                             // edits a cell of a DataGrid
+app.PressKey(Key.F2);
 
 var sheet = app.Find(Role.Grid, "Budget");               // a CellGrid has no nodes for its cells
 Assert.AreEqual("1,200", sheet.GetCellText(row: 6, column: 1));
