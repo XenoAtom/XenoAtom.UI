@@ -52,6 +52,7 @@ SwiftUI runs `body` again and compares the result. Here, `Build` runs once for e
 | `if` in a `body` | [`If`](changing-content.md) |
 | `ForEach` | [`ForEach`](changing-content.md), with a key |
 | `List`, `Table`, `OutlineGroup` | [`ListView`](lists.md), [`DataGrid`](grids.md), [`TreeView`](trees.md) |
+| `DisclosureTableRow` in a `Table` | [`DataGrid`](grids.md#rows-that-open-and-close) whose rows open and close |
 | `.frame(maxWidth: .infinity)` | `HorizontalAlignment.Stretch`, or `Grow(1)` in an `HStack` |
 | `ButtonStyle` | A [renderer](own-renderer.md), or [`ButtonStyle`](own-theme.md) for only the height and the corners |
 | `.environment`, `@Environment` | An argument, or [`Use`](themes.md) for looks |

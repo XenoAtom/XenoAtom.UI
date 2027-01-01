@@ -41,6 +41,9 @@ There is no property `Greeting` in between. The function reads `name`, so the te
 | `DataTemplate` | A function that creates a visual |
 | `ItemsControl` | [`ForEach`](changing-content.md) |
 | `ListBox`, `ListView`, `DataGrid`, `TreeView` | [`ListView`](lists.md), [`DataGrid`](grids.md), [`TreeView`](trees.md) |
+| `DataGridTemplateColumn` | `VisualColumn`, or a [column that draws](own-cells.md) |
+| `SelectionUnit="Cell"` of a `DataGrid` | [`SelectionUnit`](grids.md#select-cells-copy-and-paste) |
+| A grid of a spreadsheet, from another library | [`CellGrid`](cell-grids.md) |
 | `StackPanel`, `DockPanel`, `WrapPanel` | [`VStack`, `HStack`](layout.md), [`EdgeLayout`, `WrapStack`](panels.md) |
 | `Visibility.Collapsed` | `IsVisible(false)` |
 | `ControlTemplate` | A [renderer](own-renderer.md) |

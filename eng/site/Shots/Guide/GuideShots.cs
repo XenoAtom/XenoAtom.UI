@@ -160,6 +160,21 @@ internal static class GuideShots
         Part("many-items", new Example("many-items", 0, ("Task.FromResult(new Page", "start > 0 ? new TaskCompletionSource<Page<Customer>>().Task : Task.FromResult(new Page")), 420, 260, static app => app.Find(Role.List, "Customers").GoToItem(103)),
         Part("grids", new Example("grids", 0), 520, steps: static app => { app.Find(Role.ColumnHeader, "Memory").Click(); app.Find(Role.ColumnHeader, "Memory").Click(); app.LeavePointer(); }),
         Part("cell-grids", new Example("cell-grids", 1), 520, steps: static app => app.LeavePointer()),
+        Part("cell-editing", new Example("cell-editing", 0), 640, 200, static app =>
+        {
+            app.Find(Role.Grid, "Costs").Focus();
+            app.PressKey(Key.Right);
+            app.PressKey(Key.Down);
+            app.Type("72.5");
+        }),
+        Part("own-cells", new Example("own-cells", 1), 420, 190),
+        Part("own-cells-editor", new Example("own-cells", 3), 540, 190, static app =>
+        {
+            app.Find(Role.Grid, "Shifts").Focus();
+            app.PressKey(Key.Right);
+            app.PressKey(Key.Down);
+            app.PressKey(Key.F2);
+        }),
         Part("cell-grids-groups", new Example("cell-grids", 4), 420, 260, static app => app.LeavePointer()),
         Part("grids-totals", new Example("grids", 4), 420, steps: static app => app.LeavePointer()),
         Part("grids-tree", new Example("grids", 6), 420, steps: static app => { app.Find(Role.Row, "Stage, 60,350").Expand(); app.LeavePointer(); }),
