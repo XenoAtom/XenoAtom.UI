@@ -20,8 +20,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The same app is played in a test without a window. -->
+    <!-- Tests without a window use the same. -->
     <Compile Include="..\XenoAtom.UI.Tests\DocumentForm.cs" Link="DocumentForm.cs" />
+    <Compile Include="..\XenoAtom.UI.Sdl.Tests\OtherVulkan.cs" Link="OtherVulkan.cs" />
     <Compile Include="..\XenoAtom.UI.Mcp.Tests\AgentRound.cs" Link="AgentRound.cs" />
     <None Include="..\XenoAtom.UI.Mcp.Tests\Round.*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

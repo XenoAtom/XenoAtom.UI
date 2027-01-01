@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Runtime.InteropServices;
+using XenoAtom.Drawing;
 using XenoAtom.Graphics;
 
 namespace XenoAtom.UI.Sdl.Tests;
@@ -14,6 +15,7 @@ internal sealed partial class OtherVulkan : IDisposable
     private readonly GraphicsDevice _device;
     private readonly CommandBuffer _commands;
 
+    /// <exception cref="NotSupportedException">The GPU cannot share textures.</exception>
     public OtherVulkan()
     {
         _device = _manager.GetBestAdapter().CreateDevice(new GraphicsDeviceOptions());
@@ -22,7 +24,7 @@ internal sealed partial class OtherVulkan : IDisposable
         if (!_device.Adapter.TryGetExternalTextureProperties(Describe(new Size32(64, 64)), HandleType, null, out var properties) || !properties.IsExportable || !properties.IsImportable)
         {
             Dispose();
-            Assert.Inconclusive($"This GPU cannot share a texture as {HandleType}.");
+            throw new NotSupportedException($"This GPU cannot share a texture as {HandleType}.");
         }
     }
 

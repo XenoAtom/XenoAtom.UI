@@ -15,7 +15,7 @@ public sealed partial class VulkanTests
     public void AFeed_ShowsWhatIsFinished()
     {
         using var screen = new Screen();
-        using var feed = new PlayedFeed();
+        using var feed = new PlayedFeed(CreateOther());
         FeedChecks.ShowsWhatIsFinished(feed, screen.Options, screen.Read, () => screen.FrameCount);
     }
 
@@ -23,7 +23,7 @@ public sealed partial class VulkanTests
     public void AFeed_FollowsTheSize()
     {
         using var screen = new Screen();
-        using var feed = new PlayedFeed();
+        using var feed = new PlayedFeed(CreateOther());
         FeedChecks.FollowsTheSize(feed, screen.Options, screen.Read);
     }
 
@@ -31,7 +31,7 @@ public sealed partial class VulkanTests
     public void AFeedThatNeverFinishes_StopsNobody()
     {
         using var screen = new Screen();
-        using var feed = new PlayedFeed();
+        using var feed = new PlayedFeed(CreateOther());
         FeedChecks.ALostImage_StopsNobody(feed, screen.Options);
     }
 
@@ -39,7 +39,7 @@ public sealed partial class VulkanTests
     public void AnErrorInTheThreadOfAFeed_CostsItsView()
     {
         using var screen = new Screen();
-        using var feed = new PlayedFeed();
+        using var feed = new PlayedFeed(CreateOther());
         FeedChecks.AnErrorOfItsThread_CostsTheView(feed, screen.Options, screen.Read);
     }
 
@@ -47,7 +47,7 @@ public sealed partial class VulkanTests
     public void AToolGetsTheImageOfAFeed()
     {
         using var screen = new Screen();
-        using var feed = new PlayedFeed();
+        using var feed = new PlayedFeed(CreateOther());
         FeedChecks.AToolGetsTheImage(feed, screen.Options);
     }
 
@@ -56,14 +56,14 @@ public sealed partial class VulkanTests
     public void AFeedThatRuns_AllocatesNothing()
     {
         using var screen = new Screen();
-        using var feed = new PlayedFeed();
+        using var feed = new PlayedFeed(CreateOther());
         FeedChecks.WhileItRuns_NothingIsAllocated(feed, screen.Options, () => screen.Allocated);
     }
 
     [TestMethod]
     public void TheValidationOfVulkan_FindsNothingInAFeed() => RunWithLayers(static screen =>
     {
-        using var feed = new PlayedFeed();
+        using var feed = new PlayedFeed(CreateOther());
         RunThroughChanges(feed.Engine, screen, () =>
         {
             if (feed.IsBegun)
@@ -75,9 +75,21 @@ public sealed partial class VulkanTests
         Assert.AreEqual(feed.Images.Created, feed.Images.Released);
     });
 
-    private sealed class PlayedFeed : VulkanSceneFeed<(int Red, int Green, int Blue), VulkanSceneImage>, IPlayedFeed, IDisposable
+    private static OtherVulkan CreateOther()
     {
-        private readonly OtherVulkan _other = new();
+        try
+        {
+            return new OtherVulkan();
+        }
+        catch (NotSupportedException exception)
+        {
+            Assert.Inconclusive(exception.Message);
+            throw;
+        }
+    }
+
+    private sealed class PlayedFeed(OtherVulkan other) : VulkanSceneFeed<(int Red, int Green, int Blue), VulkanSceneImage>, IPlayedFeed, IDisposable
+    {
         private int _asked;
         private int _images;
         private int _releasedImages;
@@ -101,26 +113,28 @@ public sealed partial class VulkanTests
 
         public void Break(Exception exception) => Fail(exception);
 
+        public OtherVulkan Other => other;
+
         public bool Finish()
         {
             var image = _begun!;
             IsBegun = false;
             if (Lives.Created > Lives.Released)
             {
-                _other.Fill(image.Theirs.Texture, image.Theirs.Framebuffer, Last.Color);
+                other.Fill(image.Theirs.Texture, image.Theirs.Framebuffer, Last.Color);
             }
 
             return EndRender(image);
         }
 
-        public void Dispose() => _other.Dispose();
+        public void Dispose() => other.Dispose();
 
         protected override void Create(GraphicsDevice device) => _created++;
 
         protected override VulkanSceneImage CreateImage(Size32 size)
         {
             _images++;
-            return new Image(this, _other.CreateTexture(size), size);
+            return new Image(this, other.CreateTexture(size), size);
         }
 
         protected override void BeginRender(VulkanSceneImage image)
@@ -145,7 +159,7 @@ public sealed partial class VulkanTests
                 feed._releasedImages++;
                 theirs.Framebuffer.Dispose();
                 theirs.Texture.Dispose();
-                feed._other.Close(theirs.Handle);
+                feed.Other.Close(theirs.Handle);
             }
         }
     }
