@@ -135,6 +135,12 @@ public sealed class ExploreControlsTests
         sheet.Set(4, 0, "A text that goes over others", new CellTextStyle { Long = LongText.OverEmpty });
         var cellGrid = new CellGrid(sheet) { Name = "Sheet", Width = 260, Height = 150 }.ShowsLines(() => count.Value % 2 == 0).ShowsRowTitles(() => count.Value % 5 != 4)
             .Frozen(() => new CellPanes(count.Value % 3, count.Value / 2 % 2, count.Value / 3 % 2, count.Value / 4 % 2));
+        var notes = new CellEditingTests.Notes(40, 12) { LockedColumn = 3 };
+        notes.Fill(0, 0, "1 a .\n2 b .\n3 wrong x");
+        notes.Merges.Add(new CellRange(4, 0, 2, 2));
+        var notesBar = new TextArea { Name = "Cell", Width = 200, MinRows = 1, MaxRows = 3 };
+        var notesGrid = new CellGrid(notes) { Name = "Notes", Width = 260, Height = 150, EditBar = notesBar, History = new CellHistory() }
+            .Frozen(() => new CellPanes(count.Value % 2, count.Value / 2 % 2));
         var folder = new State<string?>("one/two/three/four");
         var breadcrumb = new Breadcrumb<string>(folder, static path => path.LastIndexOf('/') is > 0 and var end ? path[..end] : null, static path => path[(path.LastIndexOf('/') + 1)..])
         {
@@ -372,6 +378,8 @@ public sealed class ExploreControlsTests
                     tree,
                     twigGrid,
                     cellGrid,
+                    notesBar,
+                    notesGrid,
                     new Button("Insert a row").Click(() => sheet.Rows.Insert(count.Value % sheet.Rows.Count, 1)),
                     new Button("Write").Click(() => sheet.Set(count.Value % 9, 1, $"Count {count.Value}")),
                     new Button("Graft").Click(() => (twigs[0].Children is { IsLoaded: true } inner ? inner.Items : twigs).Insert(0, new Twig(1000 + next++, count))),

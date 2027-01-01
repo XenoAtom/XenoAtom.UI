@@ -1,0 +1,167 @@
+// Copyright (c) Alexandre Mutel. All rights reserved.
+// Licensed under the BSD-Clause 2 license.
+// See license.txt file in the project root for full license information.
+
+using System.Globalization;
+using XenoAtom.UI.Input;
+
+namespace XenoAtom.UI.Controls;
+
+/// <summary>
+/// One action of somebody on the cells of a <see cref="CellGrid"/>, whatever its size: a <see cref="CellSource"/> gets it with one call of <see cref="CellSource.Write"/>, and it is one step to take back.
+/// It has its own copy of all values, so a history can keep it.
+/// </summary>
+public sealed class CellChange
+{
+    private readonly Func<CellPosition, object?> _getValue;
+
+    /// <summary>Initializes a new instance of the <see cref="CellChange"/> class. The grid makes them for what its user does. A command of the app can make one for what it does by itself.</summary>
+    /// <param name="source">The sheet that gets the values.</param>
+    /// <param name="kind">What somebody does.</param>
+    /// <param name="targets">The cells that get another value.</param>
+    /// <param name="getValue">Gets the value of each of these cells: a text, or what the <see cref="CellEditor"/> of the source gives. It gives the same value each time.</param>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    public CellChange(CellSource source, CellChangeKind kind, IReadOnlyList<CellRange> targets, Func<CellPosition, object?> getValue)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(targets);
+        ArgumentNullException.ThrowIfNull(getValue);
+        (Source, Kind, Targets, _getValue) = (source, kind, targets, getValue);
+    }
+
+    /// <summary>Gets the sheet that gets the values.</summary>
+    public CellSource Source { get; }
+
+    /// <summary>Gets what somebody does.</summary>
+    public CellChangeKind Kind { get; }
+
+    /// <summary>Gets the cells that get another value, without those of hidden rows and columns. A whole column without hidden rows is one range that goes up to the end.</summary>
+    public IReadOnlyList<CellRange> Targets { get; }
+
+    /// <summary>Gets where the values come from when somebody moves, copies or fills cells, and otherwise <see langword="null"/>.</summary>
+    public CellRange? Origin { get; init; }
+
+    /// <summary>Gets the sheet of the <see cref="Origin"/>. It can be another one than <see cref="Source"/> when somebody has cut cells there.</summary>
+    public CellSource? OriginSource { get; init; }
+
+    /// <summary>Gets whether the cells of the <see cref="Origin"/> keep their values. Cells that are moved leave empty ones behind.</summary>
+    public bool KeepsOrigin { get; init; }
+
+    /// <summary>Gets what was in the clipboard for <see cref="CellChangeKind.Paste"/>: the text, and the <see cref="CellSource.PasteFormats"/> that were there. Otherwise it is <see langword="null"/>.</summary>
+    public ClipboardData? Clipboard { get; init; }
+
+    /// <summary>Gets in which direction the cells go on for <see cref="CellChangeKind.Fill"/>.</summary>
+    public CellDirection Direction { get; init; }
+
+    /// <summary>Gets whether <see cref="CellChangeKind.Fill"/> counts on, such as 1, 2, 3. Otherwise it repeats the cells.</summary>
+    public bool IsSeries { get; init; }
+
+    /// <summary>
+    /// Gets the cells that get another value, one after the other. For merged cells it is the first one. Where the targets go up to the end, it ends with the last cell in use, and
+    /// for <see cref="CellChangeKind.Clear"/> it leaves out empty cells.
+    /// </summary>
+    public IEnumerable<CellPosition> Cells
+    {
+        get
+        {
+            var (rows, columns, merges) = (Source.Rows, Source.Columns, Source.Merges);
+            var used = (Source.UsedRange ?? CellRange.All).Clamp(rows, columns);
+            var (rowEnd, columnEnd) = (used.RowEnd, used.ColumnEnd);
+            if (Origin is { } origin && OriginSource is { } other)
+            {
+                // What comes from the last row in use goes there.
+                var first = Targets.Count == 0 ? default : Targets[0].Start;
+                var last = (other.UsedRange ?? CellRange.All).Clamp(other.Rows, other.Columns);
+                (rowEnd, columnEnd) = (Math.Max(rowEnd, last.RowEnd + first.Row - origin.Row), Math.Max(columnEnd, last.ColumnEnd + first.Column - origin.Column));
+            }
+
+            foreach (var target in Targets)
+            {
+                var range = target.Clamp(rows, columns);
+                range = Kind == CellChangeKind.Clear
+                    ? range.Intersect(used) ?? default
+                    : CellRange.FromEnds(
+                        range.Row,
+                        range.Column,
+                        target.RowCount == CellRange.ToEnd ? Math.Max(range.Row, Math.Min(range.RowEnd, rowEnd)) : range.RowEnd,
+                        target.ColumnCount == CellRange.ToEnd ? Math.Max(range.Column, Math.Min(range.ColumnEnd, columnEnd)) : range.ColumnEnd);
+                for (var row = range.Row; row < range.RowEnd; row++)
+                {
+                    for (var column = range.Column; column < range.ColumnEnd; column++)
+                    {
+                        var cell = new CellPosition(row, column);
+                        if ((merges?.Find(cell) is not { } merged || merged.Start == cell) && (Kind != CellChangeKind.Clear || !Source.IsEmpty(cell)))
+                        {
+                            yield return cell;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>Gets the new value of a cell.</summary>
+    /// <param name="cell">One of the cells in the <see cref="Targets"/>.</param>
+    /// <returns>The value: a text, or what the <see cref="CellEditor"/> of the source has given. For an empty cell it is an empty text.</returns>
+    public object? GetValue(CellPosition cell) => _getValue(cell);
+
+    /// <summary>Gets the new value of a cell as somebody would write it.</summary>
+    /// <param name="cell">One of the cells in the <see cref="Targets"/>.</param>
+    /// <returns>The text.</returns>
+    public string GetText(CellPosition cell) => _getValue(cell) switch
+    {
+        null => "",
+        string text => text,
+        var value => Convert.ToString(value, CultureInfo.CurrentCulture) ?? "",
+    };
+
+    /// <summary>Writes it, and lets the grids draw the cells again.</summary>
+    /// <returns>What is wrong, or <see langword="null"/> when it is done.</returns>
+    internal string? Apply()
+    {
+        var (origin, isMoved) = (Origin, Kind == CellChangeKind.Move && !KeepsOrigin);
+        if (Source.Write(this) is { } error)
+        {
+            return error;
+        }
+
+        foreach (var target in Targets)
+        {
+            Source.Invalidate(target);
+        }
+
+        if (isMoved && origin is { } range)
+        {
+            OriginSource?.Invalidate(range);
+        }
+
+        return null;
+    }
+
+    /// <summary>Gets the cells of the <see cref="Origin"/> that become empty.</summary>
+    internal List<CellPosition> GetEmptied()
+    {
+        var cells = new List<CellPosition>();
+        if (Kind != CellChangeKind.Move || KeepsOrigin || Origin is not { } origin || OriginSource is not { } source)
+        {
+            return cells;
+        }
+
+        foreach (var cell in new CellChange(source, CellChangeKind.Clear, [origin], static _ => "").Cells)
+        {
+            var isTarget = false;
+            foreach (var target in Targets)
+            {
+                isTarget |= ReferenceEquals(source, Source) && target.Contains(cell);
+            }
+
+            // Nobody sees what is in hidden rows and columns, so it stays.
+            if (!isTarget && !source.Rows.IsHidden(cell.Row) && !source.Columns.IsHidden(cell.Column))
+            {
+                cells.Add(cell);
+            }
+        }
+
+        return cells;
+    }
+}

@@ -52,6 +52,14 @@ internal sealed partial class CellSurface : Visual
     /// <summary>Gets a part, or <see langword="null"/> when it has no cells.</summary>
     public CellPane? GetPane(CellPartKind rows, CellPartKind columns) => _panes[((int)rows * 4) + (int)columns];
 
+    /// <summary>Makes what has the editor of a cell, above all parts.</summary>
+    public CellEditHost AddHost()
+    {
+        var host = new CellEditHost(this);
+        AddChild(host);
+        return host;
+    }
+
     /// <summary>Finds what stands for the active cell.</summary>
     public Visual? FindActiveCell()
     {
@@ -168,6 +176,14 @@ internal sealed partial class CellSurface : Visual
                 context.Arrange(pane, RectF64.FromSize(columns.Place, rows.Place, columns.Length, rows.Length), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
             }
         }
+
+        if (Children is [.., CellEditHost host])
+        {
+            var place = host.Part is var (rows, columns)
+                ? RectF64.FromSize(Columns.Parts[(int)columns].Place, Rows.Parts[(int)rows].Place, Columns.Parts[(int)columns].Length, Rows.Parts[(int)rows].Length)
+                : context.Bounds;
+            context.Arrange(host, place, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        }
     }
 
     /// <inheritdoc/>
@@ -228,7 +244,7 @@ internal sealed partial class CellSurface : Visual
                     }
 
                     pane = new CellPane(this, rows, columns);
-                    AddChild(pane);
+                    InsertChild(Children is [.., CellEditHost] ? Children.Length - 1 : Children.Length, pane);
                     hasOtherBlocks = true;
                 }
 

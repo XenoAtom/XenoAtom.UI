@@ -324,6 +324,11 @@ public partial class CellGrid : Control, ICellTexts
         semantics.Role = Role.Grid;
         semantics.ItemCount = Source.Rows.Count;
         semantics.ActiveItem = _surface.FindActiveCell();
+        if (AcceptsTab && CanEditActive())
+        {
+            semantics.Help = semantics.Help is { Length: > 0 } help ? $"{help}. {UIStrings.Of(this).LeaveCellsWithTab}" : UIStrings.Of(this).LeaveCellsWithTab;
+        }
+
         if (semantics.ItemCount > 0)
         {
             semantics.Actions |= SemanticActions.GoToItem;
@@ -367,6 +372,7 @@ public partial class CellGrid : Control, ICellTexts
             // This one has got the keyboard before, and wanted to go to its first cell then.
             (_target, _start) = (null, null);
             Selection.CopyFrom(grid.Selection);
+            GoOnWith(grid);
         }
     }
 
@@ -431,6 +437,7 @@ public partial class CellGrid : Control, ICellTexts
         }
 
         _surface.Update(parts, Frozen, isOther);
+        _host?.Update();
     }
 
     /// <summary>Gets where the cells go when the app wants to see some of them.</summary>
@@ -485,7 +492,17 @@ public partial class CellGrid : Control, ICellTexts
     internal CursorShape? FindCursor(PointF64 position)
     {
         var axis = _held?.Axis ?? HitTestSurface(position).SeamAxis;
-        return axis is null ? null : ReferenceEquals(axis, _surface.Columns.Axis) ? CursorShape.ResizeHorizontal : CursorShape.ResizeVertical;
+        if (axis is null)
+        {
+            return (_pressed is not null ? _hand : FindHand(position)) switch
+            {
+                CellHand.Fills => CursorShape.Crosshair,
+                CellHand.Moves => CursorShape.Move,
+                _ => null,
+            };
+        }
+
+        return ReferenceEquals(axis, _surface.Columns.Axis) ? CursorShape.ResizeHorizontal : CursorShape.ResizeVertical;
     }
 
     internal void OnSurfacePressed(ref PointerEvent e)

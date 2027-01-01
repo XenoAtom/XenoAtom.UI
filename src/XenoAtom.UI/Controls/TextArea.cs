@@ -30,6 +30,8 @@ public sealed partial class TextArea : DocumentEditor, IHasError, ICanBeEmpty
 {
     private static readonly DocumentAccessor s_document = new();
 
+    // The grid whose active cell it shows.
+    private IEditBarOwner? _cell;
 
     // The last text of the app, and the document that has got it.
     private string? _known;
@@ -101,6 +103,14 @@ public sealed partial class TextArea : DocumentEditor, IHasError, ICanBeEmpty
     [Bindable]
     public partial bool EnterCommits { get; set; }
 
+    /// <summary>Gets whether it is the field in a cell of a <see cref="CellGrid"/>. There it has no well, its text is where the one of the cell is, and it is as wide as its longest line.</summary>
+    [Bindable]
+    public partial bool IsInCell { get; internal set; }
+
+    /// <summary>Gets or sets how high the cell is in which it is.</summary>
+    [Bindable]
+    internal partial double CellHeight { get; set; }
+
     /// <summary>Gets or sets the function of the app that knows what is wrong. It is bindable, so the error of another function is there at once.</summary>
     [Bindable]
     private partial Func<string, string?>? Validator { get; set; }
@@ -121,7 +131,7 @@ public sealed partial class TextArea : DocumentEditor, IHasError, ICanBeEmpty
 
     /// <inheritdoc/>
     private protected override bool CanWriteText
-        => Bind.Text.CanWrite || IsOwnDocument();
+        => Bind.Text.CanWrite || IsOwnDocument() || _cell is { CanWrite: true };
 
     /// <summary>Sets what the text must be.</summary>
     /// <param name="check">Gets the error of a text, or <see langword="null"/>. It says what is wrong and what works.</param>
@@ -157,6 +167,11 @@ public sealed partial class TextArea : DocumentEditor, IHasError, ICanBeEmpty
     /// <inheritdoc/>
     protected internal override bool OnAction(in SemanticRequest request)
     {
+        if (_cell is { CanWrite: true } cell && request.Action == SemanticActions.SetValue)
+        {
+            return request.Value is { } text && cell.SetText(text);
+        }
+
         if (!base.OnAction(request))
         {
             return false;
@@ -190,8 +205,70 @@ public sealed partial class TextArea : DocumentEditor, IHasError, ICanBeEmpty
     }
 
     /// <inheritdoc/>
+    internal override void OnPreviewKey(ref KeyEvent e) => _cell?.OnBarKey(ref e);
+
+    /// <inheritdoc/>
+    protected internal override void OnFocusGot()
+    {
+        base.OnFocusGot();
+        _cell?.OnBarFocused();
+    }
+
+    /// <summary>Shows the active cell of a grid, or the text that somebody writes in it.</summary>
+    /// <param name="cell">The grid, or <see langword="null"/> when it belongs to none any more.</param>
+    /// <param name="document">The text in work, or <see langword="null"/> while nobody writes.</param>
+    internal void SetCell(IEditBarOwner? cell, TextDocument? document)
+    {
+        _cell = cell;
+        _known = null;
+        Document = document ?? new TextDocument();
+        if (cell is null || document is not null)
+        {
+            BindToDocument();
+        }
+        else
+        {
+            Bind.Text.BindTo(new Computed<string>(cell.GetText));
+        }
+
+        (_isEdited, _isOfProgram) = (false, false);
+    }
+
+    /// <summary>For a renderer: gets how wide the longest line is, with a text in work of an input method.</summary>
+    internal double MeasureLines(in MeasureContext context)
+    {
+        // Nobody sees a whole text of that length in a cell.
+        const int Most = 2000;
+        _ = CaretsVersion;
+        var text = Document.Version >= 0 ? Document.ToString() : "";
+        if (text.Length > Most)
+        {
+            return double.PositiveInfinity;
+        }
+
+        if (ComposedText.Text is { Length: > 0 } composed)
+        {
+            text = text.Insert(Math.Clamp(CaretList.Main.Caret.Index, 0, text.Length), composed);
+        }
+
+        var width = 0d;
+        foreach (var line in text.AsSpan().EnumerateLines())
+        {
+            width = Math.Max(width, context.MeasureText(line, TextKind).Width);
+        }
+
+        return width;
+    }
+
+    /// <inheritdoc/>
     protected internal override void OnReloaded(Visual old)
     {
+        if (_cell is not null)
+        {
+            // The grid knows the text, and goes on with it.
+            return;
+        }
+
         // What somebody has written comes back over the text of the new code, and its source hears of it.
         ReadSource();
         base.OnReloaded(old);

@@ -183,6 +183,15 @@ enum View { Services, Log }
 // only for: src/XenoAtom.UI/Controls/CellGrid.cs
 CellGrid grid = new(CellSource.Create(40, 12, static cell => $"{cell.Row}, {cell.Column}"));
 
+// only for: src/XenoAtom.UI/Controls/CellGrid.Editing.cs
+CellSource source = CellSource.Create(40, 12, static cell => "", static (cell, text) => null);
+
+// only for: src/XenoAtom.UI/Controls/CellGrid.Hand.cs
+CellGrid grid = new(CellSource.Create(40, 12, static cell => $"{cell.Row}, {cell.Column}"));
+
+// only for: src/XenoAtom.UI/Controls/CellHistory.cs
+CellSource source = CellSource.Create(40, 12, static cell => "", static (cell, text) => null);
+
 // only for: src/XenoAtom.UI/Controls/CellSelection.cs
 CellGrid grid = new(CellSource.Create(40, 12, static cell => $"{cell.Row}, {cell.Column}"));
 

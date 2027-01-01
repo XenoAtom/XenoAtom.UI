@@ -8,7 +8,7 @@ using XenoAtom.UI.Controls;
 
 namespace Gallery.Samples;
 
-/// <summary>The rain of a year. A class says what is in a cell, and the grid draws only those that somebody sees.</summary>
+/// <summary>The rain of a year, in which somebody can write. A class says what is in a cell, and the grid draws only those that somebody sees.</summary>
 internal static class CellGridSample
 {
     private static readonly (string City, int[] Rain)[] s_cities =
@@ -23,6 +23,9 @@ internal static class CellGridSample
 
     private sealed class RainSheet() : CellSource(new CellAxis(s_cities.Length + 1, 26), new CellAxis(13, 56))
     {
+        /// <summary>The sum reads it, so it is right after each change.</summary>
+        public State<int> Changes { get; } = new(0);
+
         public override void Show(CellPosition cell, in CellWriter writer)
         {
             if (cell.Row == 0 || cell.Column == 0)
@@ -47,6 +50,21 @@ internal static class CellGridSample
             (_, 0) => s_cities[cell.Row - 1].City,
             _ => s_cities[cell.Row - 1].Rain[cell.Column - 1].ToString(CultureInfo.InvariantCulture),
         };
+
+        public override bool CanWrite(CellPosition cell) => cell is { Row: > 0, Column: > 0 };
+
+        /// <summary>Also for what somebody pastes, fills, moves and takes back.</summary>
+        public override string? SetText(CellPosition cell, string text)
+        {
+            if (!int.TryParse(text.Length == 0 ? "0" : text, NumberStyles.None, CultureInfo.InvariantCulture, out var rain) || rain > 9999)
+            {
+                return "Write the rain in millimeters, from 0 to 9999.";
+            }
+
+            s_cities[cell.Row - 1].Rain[cell.Column - 1] = rain;
+            Changes.Value++;
+            return null;
+        }
     }
 
     public static Visual Create()
@@ -55,14 +73,14 @@ internal static class CellGridSample
         sheet.Columns.SetSize(0, 1, 90);
 
         // The months and the cities stay while the others are scrolled.
-        var grid = new CellGrid(sheet) { Name = "Rain", Frozen = new CellPanes(Rows: 1, Columns: 1), Height = 230 };
+        var grid = new CellGrid(sheet) { Name = "Rain", Frozen = new CellPanes(Rows: 1, Columns: 1), Height = 230, History = new CellHistory() };
         grid.Selection.Set(new CellRange(row: 2, column: 1, rowCount: 2, columnCount: 3));
-        var sum = new TextBlock(() => $"{Sum(grid):N0} mm in the selected cells") { Margin = new InsetsF64(8, 4) };
+        var sum = new TextBlock(() => $"{Sum(grid, sheet.Changes.Value):N0} mm in the selected cells") { Margin = new InsetsF64(8, 4) };
         return new Plate(new VStack(grid, sum)) { Padding = new InsetsF64(4), HorizontalAlignment = HorizontalAlignment.Stretch };
     }
 
-    /// <summary>Runs again after each change of the selection, because it reads it.</summary>
-    private static int Sum(CellGrid grid)
+    /// <summary>Runs again after each change of the selection and of the rain, because it reads both.</summary>
+    private static int Sum(CellGrid grid, int _)
     {
         var sum = 0;
         foreach (var selected in grid.Selection.Ranges)

@@ -101,6 +101,90 @@ public abstract class CellSource
         return null;
     }
 
+    /// <summary>Gets whether somebody can write into a cell. By default nobody can.</summary>
+    /// <param name="cell">The cell.</param>
+    /// <returns>Whether it can have another value.</returns>
+    public virtual bool CanWrite(CellPosition cell) => false;
+
+    /// <summary>Gets the text that somebody gets to write on with, such as a formula where <see cref="GetText"/> is its result.</summary>
+    /// <param name="cell">The cell.</param>
+    /// <returns>The text. By default it is the one of <see cref="GetText"/>.</returns>
+    public virtual string GetEditText(CellPosition cell) => GetText(cell);
+
+    /// <summary>Makes what somebody writes with in a cell. By default it is a <see cref="CellTextEditor"/>.</summary>
+    /// <param name="cell">The cell.</param>
+    /// <param name="start">How the edit begins.</param>
+    /// <returns>The editor, or <see langword="null"/> when nobody can write now.</returns>
+    public virtual CellEditor? CreateEditor(CellPosition cell, CellEditStart start) => new CellTextEditor(start.Text ?? GetEditText(cell) ?? "");
+
+    /// <summary>Gives a cell another value. For a source whose cells are texts, this and <see cref="CanWrite"/> are all that editing, pasting, filling and clearing need.</summary>
+    /// <param name="cell">The cell.</param>
+    /// <param name="text">What somebody has written. It is empty for a cell that becomes empty.</param>
+    /// <returns><see langword="null"/> when it is done, and otherwise what is wrong, for the user. Then the cell still has its value.</returns>
+    /// <exception cref="NotSupportedException">The source says with <see cref="CanWrite"/> that somebody can write, and has neither this method nor <see cref="Write"/>.</exception>
+    public virtual string? SetText(CellPosition cell, string text)
+        => throw new NotSupportedException($"{GetType().Name} needs {nameof(SetText)} or {nameof(Write)}, because its {nameof(CanWrite)} says that somebody can write.");
+
+    /// <summary>
+    /// Writes all that somebody does at once: a value, the clipboard, a hundred cells that are filled. All of it is done, or nothing. The grid has asked <see cref="CanWrite"/> for each cell before.
+    /// </summary>
+    /// <param name="change">What somebody does.</param>
+    /// <returns><see langword="null"/> when it is done, and otherwise what is wrong, for the user.</returns>
+    /// <remarks>
+    /// The base class calls <see cref="SetText"/> for each cell, and when one is refused it writes the former texts back. A document that has more than texts, or its own steps of undo, overrides this. The
+    /// grid draws the cells again that the change names. For others that are different now, call <see cref="Invalidate(CellRange)"/>.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="change"/> is <see langword="null"/>.</exception>
+    public virtual string? Write(CellChange change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+
+        // All is read before the first write, because a range can be moved over a part of itself.
+        var texts = new List<(CellSource Source, CellPosition Cell, string Text)>();
+        foreach (var cell in change.GetEmptied())
+        {
+            texts.Add((change.OriginSource!, cell, ""));
+        }
+
+        foreach (var cell in change.Cells)
+        {
+            texts.Add((this, cell, change.GetText(cell)));
+        }
+
+        var before = new List<string>(texts.Count);
+        for (var i = 0; i < texts.Count; i++)
+        {
+            var (source, cell, text) = texts[i];
+            before.Add(source.GetEditText(cell) ?? "");
+            if (before[i] == text || source.SetText(cell, text) is not { } error)
+            {
+                continue;
+            }
+
+            for (i--; i >= 0; i--)
+            {
+                (source, cell, text) = texts[i];
+                if (before[i] != text)
+                {
+                    _ = source.SetText(cell, before[i]);
+                }
+            }
+
+            return error;
+        }
+
+        return null;
+    }
+
+    /// <summary>Gets what else than a text this source can read from the clipboard, by the names of the formats. The first ones are asked first, and each that is there comes with <see cref="CellChange.Clipboard"/>.</summary>
+    public virtual IReadOnlyList<string> PasteFormats => [];
+
+    /// <summary>Somebody presses a cell with the main button, before the grid does anything with it. A source that draws a check box or a link answers here.</summary>
+    /// <param name="cell">The cell, and for merged cells the first of them.</param>
+    /// <param name="press">Where and how.</param>
+    /// <returns>Whether it was for the cell. Then nothing is selected, and no edit begins.</returns>
+    public virtual bool Press(CellPosition cell, in CellPress press) => false;
+
     /// <summary>Gets whether a text can go over the empty cells beside it. When none does, nobody has to look for one that begins outside of the view.</summary>
     internal virtual bool HasLongTexts => true;
 
@@ -160,6 +244,40 @@ public abstract class CellSource
         return new TextSource(rows, columns, getText);
     }
 
+    /// <summary>Makes a source that shows the texts of a function, and in which somebody can write.</summary>
+    /// <param name="rows">The number of rows.</param>
+    /// <param name="columns">The number of columns.</param>
+    /// <param name="getText">Gets the text of a cell.</param>
+    /// <param name="setText">Gives a cell another value. It returns <see langword="null"/>, or what is wrong with the text, for the user.</param>
+    /// <returns>The source.</returns>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A number is negative.</exception>
+    /// <example>
+    /// <code>
+    /// var matrix = new double[10_000, 500];
+    /// var source = CellSource.Create(
+    ///     10_000,
+    ///     500,
+    ///     cell => matrix[cell.Row, cell.Column].ToString("0.00"),
+    ///     (cell, text) =>
+    ///     {
+    ///         if (!double.TryParse(text.Length == 0 ? "0" : text, out var value))
+    ///         {
+    ///             return "Write a number.";
+    ///         }
+    ///
+    ///         matrix[cell.Row, cell.Column] = value;
+    ///         return null;
+    ///     });
+    /// </code>
+    /// </example>
+    public static CellSource Create(int rows, int columns, Func<CellPosition, string> getText, Func<CellPosition, string, string?> setText)
+    {
+        ArgumentNullException.ThrowIfNull(getText);
+        ArgumentNullException.ThrowIfNull(setText);
+        return new TextSource(rows, columns, getText) { Setter = setText };
+    }
+
     /// <summary>Lets the current run hear of each change.</summary>
     internal void Watch() => _ = _version.Value;
 
@@ -184,7 +302,13 @@ public abstract class CellSource
 
     private sealed class TextSource(int rows, int columns, Func<CellPosition, string> getText) : CellSource(new CellAxis(rows, 24), new CellAxis(columns, 88))
     {
+        public Func<CellPosition, string, string?>? Setter { get; init; }
+
         internal override bool HasLongTexts => false;
+
+        public override bool CanWrite(CellPosition cell) => Setter is not null;
+
+        public override string? SetText(CellPosition cell, string text) => Setter!(cell, text);
 
         public override void Show(CellPosition cell, in CellWriter writer) => writer.Text(getText(cell));
 
