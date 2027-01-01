@@ -12,11 +12,12 @@ namespace XenoAtom.UI.Sdl;
 /// Writes into the console of the process that has started this one. A program with <c>OutputType</c> <c>WinExe</c> has no console on Windows, so its texts would be lost.
 /// </summary>
 /// <remarks>
-/// The program belongs to the console only while it writes. Otherwise Ctrl+C there, or closing the terminal, would end the application with it.
+/// The program belongs to the console only while it writes. Otherwise Ctrl+C there, or closing the terminal, would always end the application with it. In the moment of a write it still does.
 /// </remarks>
 [SupportedOSPlatform("windows")]
 internal sealed partial class ParentConsole : TextWriter
 {
+    private const int InputHandle = -10;
     private const int OutputHandle = -11;
     private const int ErrorHandle = -12;
     private const uint AnyParent = uint.MaxValue;
@@ -28,6 +29,7 @@ internal sealed partial class ParentConsole : TextWriter
     private const int MaxLength = 8192;
 
     private static readonly Lock s_lock = new();
+    private static bool s_isUsed;
     private static bool s_hasWritten;
 
     private readonly int _name;
@@ -41,7 +43,7 @@ internal sealed partial class ParentConsole : TextWriter
     public static void Use()
     {
         // A program with a console of its own writes there.
-        if (GetConsoleCP() != 0)
+        if (GetConsoleCP() != 0 || Interlocked.Exchange(ref s_isUsed, true))
         {
             return;
         }
@@ -83,7 +85,7 @@ internal sealed partial class ParentConsole : TextWriter
         lock (s_lock)
         {
             // Attaching replaces the handles of the process, and they lead nowhere after it. A process that starts later would get them.
-            var (output, error) = (GetStdHandle(OutputHandle), GetStdHandle(ErrorHandle));
+            var (input, output, error) = (GetStdHandle(InputHandle), GetStdHandle(OutputHandle), GetStdHandle(ErrorHandle));
             if (!AttachConsole(AnyParent))
             {
                 // The one that has started this process is gone, or has no console.
@@ -127,6 +129,7 @@ internal sealed partial class ParentConsole : TextWriter
             finally
             {
                 FreeConsole();
+                SetStdHandle(InputHandle, input);
                 SetStdHandle(OutputHandle, output);
                 SetStdHandle(ErrorHandle, error);
             }

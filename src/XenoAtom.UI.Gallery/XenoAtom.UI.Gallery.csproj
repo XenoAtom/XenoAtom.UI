@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The package of samples/Gallery: dnx XenoAtom.UI.Gallery. It has the same pages, and a start of its own that gives the terminal back. -->
+  <Import Project="..\Library.props" />
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>xenoatom-ui-gallery</ToolCommandName>
+    <Description>Try all controls of XenoAtom.UI, the reactive UI framework for desktop apps in .NET: change their properties, see each theme, and copy the code. Start it with: dnx XenoAtom.UI.Gallery</Description>
+    <PackageTags>ui;gui;desktop;gallery;controls;reactive</PackageTags>
+    <!-- Nobody calls it from code. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <IsTrimmable>false</IsTrimmable>
+    <ApplicationIcon>..\..\img\XenoAtom.UI.ico</ApplicationIcon>
+    <ApplicationManifest>..\..\samples\Gallery\app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="XenoAtom.Drawing" />
+    <Using Include="XenoAtom.Reactive" />
+    <Compile Include="..\..\samples\Gallery\*\*.cs" Exclude="..\..\samples\Gallery\bin\**;..\..\samples\Gallery\obj\**" Link="Gallery\%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\samples\Gallery\Samples\*.cs" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\samples\Gallery\Svg\*.svg" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\XenoAtom.UI\Text\Recursive.ttf" LogicalName="Recursive.ttf" />
+  </ItemGroup>
+
+  <!-- nuget.org shows a page about the gallery, and not the one of the library. -->
+  <ItemGroup>
+    <None Remove="$(MSBuildThisFileDirectory)../../readme.md" />
+    <None Update="readme.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="XenoAtom.CommandLine" />
+    <PackageReference Include="XenoAtom.Drawing.Svg" />
+    <ProjectReference Include="..\..\samples\Studio\Studio.csproj" />
+    <ProjectReference Include="..\XenoAtom.UI\XenoAtom.UI.csproj" />
+    <ProjectReference Include="..\XenoAtom.UI.AccessKit\XenoAtom.UI.AccessKit.csproj" />
+    <ProjectReference Include="..\XenoAtom.UI.Mcp\XenoAtom.UI.Mcp.csproj" />
+    <ProjectReference Include="..\XenoAtom.UI.Sdl\XenoAtom.UI.Sdl.csproj" />
+    <ProjectReference Include="..\XenoAtom.UI.Generators\XenoAtom.UI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <!-- Nobody listens unless the person asks for it with an option of the command line, see Program.cs. -->
+  <PropertyGroup>
+    <AllowMcpEndpointInRelease>true</AllowMcpEndpointInRelease>
+  </PropertyGroup>
+
+  <Import Project="..\..\samples\Pictures\GalleryPictures.targets" />
+  <Import Project="..\Tool.targets" />
+</Project>

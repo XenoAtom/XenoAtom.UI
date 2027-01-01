@@ -49,7 +49,11 @@ public static class Desktop
     /// A <c>WinExe</c> gives the terminal back at once, but has no console: the help, a wrong option, an error and the lines of a trace would be lost. After this call they are in the
     /// terminal, below the next prompt. An unhandled exception is there too. Output that goes to a file or to another program stays as it is.
     /// </para>
-    /// <para>The application does not belong to the terminal. It goes on when somebody closes the terminal or presses Ctrl+C there. On macOS and Linux this does nothing.</para>
+    /// <para>
+    /// The application goes on when somebody closes the terminal or presses Ctrl+C there. Only while it writes does it belong to the terminal, so an application that writes all the time can
+    /// end with it. On macOS and Linux this does nothing.
+    /// </para>
+    /// <para>Call it first: it replaces a writer that <see cref="Console.SetOut"/> or <see cref="Console.SetError"/> has set before. A second call does nothing.</para>
     /// <code>
     /// Desktop.UseParentConsole();
     /// Application.Run(Desktop.Default, () => new Window("Hello") { Content = "Hello" });
