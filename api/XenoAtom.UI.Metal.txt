@@ -16,6 +16,7 @@ sealed class MetalGraphics : IDisposable
   Metal.MTLDeviceProtocol Device { get; }
   [SupportedOSPlatformGuard("macos26.0")] static bool IsSupported { get; }
   string Name { get; }
+  event Action FrameFailed
   event Action Restarted
   void Dispose()
   void Prepare()

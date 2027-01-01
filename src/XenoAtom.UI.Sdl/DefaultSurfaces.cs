@@ -24,6 +24,7 @@ internal sealed class DefaultSurfaces(WindowSurfaces gpu) : WindowSurfaces
     public override void Start(string? cacheFolder)
     {
         _gpu.Lost += OnLost;
+        _gpu.FrameFailed += OnFrameFailed;
         _gpu.Start(cacheFolder);
     }
 

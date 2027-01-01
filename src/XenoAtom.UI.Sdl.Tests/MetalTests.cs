@@ -324,6 +324,10 @@ public sealed partial class MetalTests
         window.WaitForGpu();
 
         // The GPU has two frames when it tells that one of them has failed.
+        using var failed = new ManualResetEventSlim();
+        graphics.FrameFailed += failed.Set;
+        var signal = graphics.Device.NewSharedEvent();
+        window.Waited = signal.AsMTLEventProtocol;
         for (var i = 1; i <= 2; i++)
         {
             window.Failing = i == failing ? pass : null;
@@ -331,8 +335,12 @@ public sealed partial class MetalTests
             window.Show();
         }
 
-        window.Failing = null;
-        Assert.IsTrue(SpinWait.SpinUntil(() => graphics.CurrentRenderer!.FailureCount > 0, TimeSpan.FromSeconds(20)));
+        (window.Failing, window.Waited) = (null, default);
+        Assert.IsFalse(failed.IsSet);
+        signal.SetSignaledValue(1);
+        objc_release(signal);
+        Assert.IsTrue(failed.Wait(TimeSpan.FromSeconds(20)), "A window at rest would keep the old picture.");
+        Assert.AreEqual(1, graphics.CurrentRenderer!.FailureCount, "The renderer hears of it first, and then draws its tiles again.");
         window.Show();
         Assert.AreEqual(4, window.Presenter.FrameCount, "The picture is the same, but nobody knows what the window has.");
         window.ShowsItsPicture("the frame again");
@@ -370,6 +378,142 @@ public sealed partial class MetalTests
 
         Assert.AreEqual(1, restarts);
         Assert.AreEqual(0, graphics.CurrentRenderer!.FailureCount);
+    }
+
+    [TestMethod]
+    [Timeout(60_000)]
+    public void AGpuThatDrawsNothingTwice_IsAnError()
+    {
+        using var graphics = CreateGraphics();
+        using var pass = new FailingPass(graphics.Device);
+        using var window = new LayerWindow(graphics) { Failing = pass };
+        var restarts = 0;
+        graphics.Restarted += () => restarts++;
+        Assert.ThrowsExactly<MetalDeviceLostException>(() =>
+        {
+            for (var i = 0; i < 200; i++)
+            {
+                window.Place = i % 100;
+                window.PresentWithImage();
+                window.WaitForGpu(mayFail: true);
+            }
+        });
+        Assert.AreEqual(2, restarts);
+    }
+
+    [TestMethod]
+    [Timeout(60_000)]
+    public void AFailureNowAndThen_LeavesTheGpuToAllWindows()
+    {
+        using var graphics = CreateGraphics();
+        using var pass = new FailingPass(graphics.Device);
+        using var first = new LayerWindow(graphics);
+        using var second = new LayerWindow(graphics);
+        graphics.Restarted += () => Assert.Fail("The GPU draws nearly all frames.");
+        for (var failure = 0; failure < 3; failure++)
+        {
+            first.Failing = pass;
+            first.Place++;
+            first.Show();
+            first.WaitForGpu(mayFail: true);
+            first.Failing = null;
+            for (var frame = 0; frame < 8; frame++)
+            {
+                first.Place++;
+                first.Show();
+                first.WaitForGpu();
+            }
+
+            // This window has few frames, and hears of a failure in nearly each one.
+            second.Place++;
+            second.Show();
+            second.WaitForGpu();
+        }
+    }
+
+    [TestMethod]
+    [Timeout(60_000)]
+    public void WindowsThatCloseAfterAFrame_DoNotHideABrokenGpu()
+    {
+        using var graphics = CreateGraphics();
+        using var pass = new FailingPass(graphics.Device);
+        var restarts = 0;
+        graphics.Restarted += () => restarts++;
+        for (var i = 0; i < 10 && restarts == 0; i++)
+        {
+            using var window = new LayerWindow(graphics) { Failing = pass };
+            window.PresentWithImage();
+            window.WaitForGpu(mayFail: true);
+        }
+
+        Assert.AreEqual(1, restarts);
+    }
+
+    [TestMethod]
+    [Timeout(60_000)]
+    public void AWindowWithoutAnImage_DoesNotWaitForABrokenGpu()
+    {
+        using var graphics = CreateGraphics();
+        using var pass = new FailingPass(graphics.Device);
+        using var window = new LayerWindow(graphics);
+        window.Show();
+        window.WaitForGpu();
+        using (var other = new LayerWindow(graphics) { Failing = pass })
+        {
+            for (var i = 0; !graphics.Frames.IsBroken; i++)
+            {
+                Assert.IsLessThan(200, i);
+                other.Place = i % 100;
+                Assert.AreEqual(PresentResult.Shown, other.PresentWithImage());
+                other.WaitForGpu(mayFail: true);
+            }
+        }
+
+        var images = window.TakeAllImages();
+        Assert.AreEqual(PresentResult.Again, window.Present());
+        foreach (var image in images)
+        {
+            objc_release(new ObjCObject(image));
+        }
+    }
+
+    [TestMethod]
+    public void FramesInARow_TellWhenTheGpuIsBroken()
+    {
+        var failures = 0;
+        using var frames = new GpuFrames(_ => failures++);
+        for (var i = 0; i < 3; i++)
+        {
+            frames.OnGiven();
+        }
+
+        // The two that the GPU has at the first failure fail for the same reason.
+        frames.OnCompleted(hasFailed: true);
+        frames.OnCompleted(hasFailed: true);
+        frames.OnCompleted(hasFailed: true);
+        for (var i = 1; i < GpuFrames.MaxFailures; i++)
+        {
+            Give(hasFailed: true);
+        }
+
+        Assert.AreEqual((false, false, 6), (frames.IsBroken, frames.HasDrawn, frames.FailureCount));
+        Give(hasFailed: false);
+        Assert.IsTrue(frames.HasDrawn);
+        for (var i = 0; i < GpuFrames.MaxFailures; i++)
+        {
+            Give(hasFailed: true);
+        }
+
+        Assert.IsFalse(frames.IsBroken, "One frame was drawn between.");
+        Give(hasFailed: true);
+        Assert.IsTrue(frames.IsBroken);
+        Assert.AreEqual(11, failures);
+
+        void Give(bool hasFailed)
+        {
+            frames.OnGiven();
+            frames.OnCompleted(hasFailed);
+        }
     }
 
     [TestMethod]
@@ -615,6 +759,9 @@ public sealed partial class MetalTests
         /// <summary>Gets or sets what the GPU cannot do in each frame.</summary>
         public FailingPass? Failing { get; set; }
 
+        /// <summary>Gets or sets what the GPU waits for before each frame.</summary>
+        public MTLEventProtocol Waited { get; set; }
+
         /// <summary>Gets or sets whether each frame is copied, so that a test can read it.</summary>
         public bool IsRead { get; set; }
 
@@ -725,6 +872,11 @@ public sealed partial class MetalTests
             }
 
             Keep(commands);
+            if (Waited.Handle != 0)
+            {
+                commands.EncodeWaitForEventValue(Waited, 1);
+            }
+
             Failing?.Record(commands);
             if (IsRead)
             {

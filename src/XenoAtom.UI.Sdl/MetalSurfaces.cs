@@ -83,6 +83,7 @@ internal sealed class MetalSurfaces(Func<MetalGraphics> create) : WindowSurfaces
             }
 
             _graphics.Restarted += OnLost;
+            _graphics.FrameFailed += OnFrameFailed;
             Graphics = new GraphicsInfo(_graphics.Name, IsCpu: false);
         }
 

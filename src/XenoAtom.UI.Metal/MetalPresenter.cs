@@ -48,10 +48,8 @@ public sealed class MetalPresenter : IDisposable
     private MTLTextureProtocol _picture;
     private int _pictureAge;
 
-    // What the renderer has counted, and the frames after which this has grown for the first and for the last time. Without a failure for some frames the next one is the first again.
+    // How many frames of all windows had failed at the last frame of this one.
     private int _failureCount;
-    private long _firstFailure = Never;
-    private long _lastFailure = Never;
 
     // The frame after which the device was lost.
     private long _lostFrame = Never;
@@ -173,8 +171,8 @@ public sealed class MetalPresenter : IDisposable
         }
         catch (MetalDeviceLostException)
         {
-            // When it is lost for a second time without a frame between, the GPU does not come back. Another window does not count.
-            var isRetry = FrameCount - _lostFrame <= MaxFrames;
+            // When it is lost for a second time without a frame between, the GPU does not come back. Another window counts only when the GPU has told that no frame was drawn.
+            var isRetry = FrameCount - _lostFrame <= MaxFrames || _graphics.IsHopeless;
             _lostFrame = isRetry ? Never : FrameCount;
             if (!_graphics.Restart() || isRetry)
             {
@@ -307,6 +305,7 @@ public sealed class MetalPresenter : IDisposable
 
     private void Show(MTLCommandBufferProtocol commands, MTLDrawableProtocol image)
     {
+        _graphics.Frames.Watch(commands);
         if (_isInTransaction)
         {
             // The system changes the size of the window when this event ends, and the picture comes with it.
@@ -319,7 +318,6 @@ public sealed class MetalPresenter : IDisposable
             commands.PresentDrawable(image);
             commands.Commit();
         }
-
     }
 
     /// <summary>Gives the layer the device, the size, and the way in which its images come to the screen.</summary>
@@ -344,7 +342,6 @@ public sealed class MetalPresenter : IDisposable
             _layer.SetDisplaySyncEnabled(true);
             _layer.SetPresentsWithTransaction(_isInTransaction);
             _isConnected = true;
-            _failureCount = renderer.FailureCount;
         }
 
         if (size != _size)
@@ -369,27 +366,23 @@ public sealed class MetalPresenter : IDisposable
     /// <exception cref="MetalDeviceLostException">The next frame needs a new device.</exception>
     private void CheckFailures()
     {
-        // The count is the one of all windows. One that draws everything again for nothing does no harm.
-        if (!_isConnected || _graphics.CurrentRenderer is not { } renderer || renderer.FailureCount is var count && count == _failureCount)
+        if (_graphics.CurrentRenderer is not { } renderer)
         {
             return;
         }
 
-        _failureCount = count;
-        if (FrameCount - _lastFailure > MaxFrames)
-        {
-            _firstFailure = FrameCount;
-        }
-
-        // After some failures, macOS ignores all that comes from a queue. The frames that the GPU had at the first one can fail for the same reason, and count as one.
-        _lastFailure = FrameCount;
-        if (renderer.IsDeviceLost || FrameCount - _firstFailure > MaxFrames)
+        if (renderer.IsDeviceLost || _graphics.Frames.IsBroken)
         {
             throw new MetalDeviceLostException("The GPU could not draw the last frames.");
         }
 
-        ReleasePicture();
-        _history.Invalidate();
+        // The failure of another window counts too: both can use the same glyphs and tiles, which are then drawn again.
+        if (_graphics.Frames.FailureCount is var count && count != _failureCount)
+        {
+            _failureCount = count;
+            ReleasePicture();
+            _history.Invalidate();
+        }
     }
 
     private void ReleasePicture()

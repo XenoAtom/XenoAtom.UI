@@ -19,7 +19,9 @@ public sealed class MetalGraphics : IDisposable
     private readonly bool _ownsQueue;
     private readonly List<MetalPresenter> _presenters = [];
     private MetalRenderer? _renderer;
-    private bool _isDisposed;
+    private volatile GpuFrames _frames;
+    private bool _isReplacement;
+    private volatile bool _isDisposed;
 
     /// <summary>Initializes a new instance of the <see cref="MetalGraphics"/> class with the GPU of the computer.</summary>
     /// <exception cref="MetalException">There is no GPU that can draw.</exception>
@@ -28,6 +30,7 @@ public sealed class MetalGraphics : IDisposable
     {
         ThrowIfNotSupported();
         _ownsQueue = true;
+        _frames = new GpuFrames(OnFrameFailed);
         Create();
     }
 
@@ -45,6 +48,7 @@ public sealed class MetalGraphics : IDisposable
             throw new ArgumentNullException(nameof(queue));
         }
 
+        _frames = new GpuFrames(OnFrameFailed);
         _renderer = new MetalRenderer(queue);
     }
 
@@ -58,6 +62,11 @@ public sealed class MetalGraphics : IDisposable
 
     /// <summary>Called when the device was lost and all windows need their last frame again, inside of <see cref="MetalPresenter.Present"/>. Do not draw in it.</summary>
     public event Action? Restarted;
+
+    /// <summary>
+    /// Called when the GPU could not draw a frame, which it tells only later, on another thread. Present the last frame of each window again, or one that rests keeps its old picture.
+    /// </summary>
+    public event Action? FrameFailed;
 
     /// <summary>Gets the queue that all frames go through. After a loss it is another one.</summary>
     /// <exception cref="MetalException">The last device was lost, and there is no other one.</exception>
@@ -83,6 +92,12 @@ public sealed class MetalGraphics : IDisposable
 
     /// <summary>Gets the renderer, or <see langword="null"/> while there is none because the last device was lost.</summary>
     internal MetalRenderer? CurrentRenderer => _renderer;
+
+    /// <summary>Gets what has become of the frames of <see cref="CurrentRenderer"/>.</summary>
+    internal GpuFrames Frames => _frames;
+
+    /// <summary>Gets whether the GPU has drawn nothing after the last loss, and a further renderer would not help.</summary>
+    internal bool IsHopeless => _isReplacement && _frames is { IsBroken: true, HasDrawn: false };
 
     /// <summary>Gets what measures the frames of all windows. It is made when somebody asks for the first time.</summary>
     internal GpuMeter Meter => field ??= new GpuMeter();
@@ -134,6 +149,7 @@ public sealed class MetalGraphics : IDisposable
         {
             _isDisposed = true;
             Release();
+            _frames.Dispose();
         }
     }
 
@@ -156,6 +172,8 @@ public sealed class MetalGraphics : IDisposable
         }
 
         Release();
+        _frames.Dispose();
+        (_frames, _isReplacement) = (new GpuFrames(OnFrameFailed), true);
         Restarted?.Invoke();
         return true;
     }
@@ -178,6 +196,15 @@ public sealed class MetalGraphics : IDisposable
         description.SetStorageMode(MTLStorageMode.MTLStorageModePrivate);
         var texture = device.NewTextureWithDescriptor(description);
         return texture.Handle != 0 ? texture : throw new MetalException($"There is no memory for a picture of {size.Width} × {size.Height} pixels.");
+    }
+
+    private void OnFrameFailed(GpuFrames frames)
+    {
+        // A frame of a renderer that was lost has come again already.
+        if (ReferenceEquals(frames, _frames) && !_isDisposed)
+        {
+            FrameFailed?.Invoke();
+        }
     }
 
     private static void ThrowIfNotSupported()

@@ -70,6 +70,24 @@ public sealed class DefaultSurfacesTests
     }
 
     [TestMethod]
+    public void AFrameThatHasFailed_IsWantedAgainFromAllWindows()
+    {
+        var gpu = new PlayedGpu();
+        using var test = new Setup(gpu);
+        var second = test.Open();
+        Assert.AreEqual(PresentResult.Shown, test.Present(test.First));
+        Assert.AreEqual(PresentResult.Shown, test.Present(second));
+        test.Platform.Wait(false);
+        test.Exposed = 0;
+        gpu.Fail();
+        Assert.AreEqual(0, test.Exposed, "Only the window thread asks the windows.");
+        test.Platform.Wait(true);
+        Assert.AreEqual(2, test.Exposed);
+        test.Platform.Wait(false);
+        Assert.AreEqual(2, test.Exposed);
+    }
+
+    [TestMethod]
     public void WhatTheWindowWantsToHear_GoesToTheCpuToo()
     {
         var gpu = new PlayedGpu();
@@ -229,6 +247,9 @@ public sealed class DefaultSurfacesTests
         public int Frames { get; private set; }
 
         public bool IsDisposed { get; private set; }
+
+        /// <summary>The GPU tells on another thread that it could not draw a frame.</summary>
+        public void Fail() => Task.Run(OnFrameFailed).Wait();
 
         public override SDL_WindowFlags WindowFlags => 0;
 

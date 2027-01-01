@@ -66,6 +66,9 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     private Action? _closeRequests;
     private bool _areRequestsClosed;
 
+    // The GPU has told that the pixels of a frame are missing.
+    private volatile bool _hasFailedFrame;
+
     public SdlPlatform(WindowSurfaces surfaces) : this(surfaces, NativeSettings.Start)
     {
     }
@@ -75,12 +78,11 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     {
         _startSettings = startSettings;
         Surfaces = surfaces;
-        surfaces.Lost += () =>
+        surfaces.Lost += AskForFrames;
+        surfaces.FrameFailed += () =>
         {
-            foreach (var window in _windows)
-            {
-                window.Sink.Exposed();
-            }
+            _hasFailedFrame = true;
+            Wake();
         };
     }
 
@@ -351,9 +353,23 @@ internal sealed partial class SdlPlatform : IWindowPlatform
     private void TellFrames()
     {
         _runRequests?.Invoke();
+        if (_hasFailedFrame)
+        {
+            _hasFailedFrame = false;
+            AskForFrames();
+        }
+
         foreach (var window in _windows)
         {
             window.TellFrameDue();
+        }
+    }
+
+    private void AskForFrames()
+    {
+        foreach (var window in _windows)
+        {
+            window.Sink.Exposed();
         }
     }
 

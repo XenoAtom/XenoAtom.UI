@@ -43,6 +43,9 @@ internal abstract class WindowSurfaces : IDisposable
     /// <summary>Called when all windows have lost their pixels, inside of the frame of one of them.</summary>
     public event Action? Lost;
 
+    /// <summary>Called when the GPU could not draw a frame that a window already has, on any thread. All windows then need their last frame again.</summary>
+    public event Action? FrameFailed;
+
     /// <summary>Creates what shows the frames of a window.</summary>
     /// <param name="window">The window of SDL.</param>
     /// <param name="isTransparent">Whether it was made to show what is behind it.</param>
@@ -55,6 +58,8 @@ internal abstract class WindowSurfaces : IDisposable
     public abstract void Dispose();
 
     protected void OnLost() => Lost?.Invoke();
+
+    protected void OnFrameFailed() => FrameFailed?.Invoke();
 }
 
 /// <summary>Shows the frames of one window.</summary>
