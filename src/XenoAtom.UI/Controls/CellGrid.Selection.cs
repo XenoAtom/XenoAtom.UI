@@ -112,7 +112,7 @@ public partial class CellGrid
         {
             e.IsHandled = true;
             _pull?.Stop();
-            (_pressed, HandTarget) = (null, null);
+            (_pressed, HandTarget, HandLine) = (null, null, null);
             if (_hand == CellHand.Selects)
             {
                 Selection.CancelPress();
@@ -478,6 +478,7 @@ public partial class CellGrid
         }
 
         var hand = FindHand(e.GetPosition(_surface));
+        hand = hand == CellHand.MovesLines && e.Modifiers != KeyModifiers.None ? CellHand.Selects : hand;
         if (e.ClickCount == 2 && e.Modifiers == KeyModifiers.None && (hand == CellHand.Fills || pressed.Area == CellArea.Cells))
         {
             if (hand == CellHand.Fills)
@@ -501,7 +502,7 @@ public partial class CellGrid
         if (hand != CellHand.Selects)
         {
             // What moves is taken where the hand is, so it stays under it.
-            (_taken, _pressed, _pointer, _canPull) = (pressed.Cell, (CellArea.Cells, pressed.IsRowScrolled, pressed.IsColumnScrolled), e.PositionInWindow, default);
+            (_taken, _pressed, _pointer, _canPull) = (pressed.Cell, (hand == CellHand.MovesLines ? pressed.Area : CellArea.Cells, pressed.IsRowScrolled, pressed.IsColumnScrolled), e.PositionInWindow, default);
             return;
         }
 
@@ -581,7 +582,7 @@ public partial class CellGrid
         _pull?.Stop();
         if (_pressed is not null)
         {
-            (_pressed, HandTarget) = (null, null);
+            (_pressed, HandTarget, HandLine) = (null, null, null);
             if (_hand == CellHand.Selects)
             {
                 Selection.EndPress();

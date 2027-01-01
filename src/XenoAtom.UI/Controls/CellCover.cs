@@ -58,6 +58,11 @@ internal sealed class CellCover(CellPane pane, CellSurface surface) : CellStrip
             return;
         }
 
+        if (surface.Grid.HandLine is var (isRow, line) && Area != (isRow ? CellArea.ColumnTitles : CellArea.RowTitles))
+        {
+            DrawDropLine(context, renderer, place, isRow, line);
+        }
+
         switch (Area)
         {
             case CellArea.Cells:
@@ -146,6 +151,19 @@ internal sealed class CellCover(CellPane pane, CellSurface surface) : CellStrip
         if (grid.HandTarget is { } target && FindFrame(place, target) is { } there)
         {
             renderer.DrawMark(this, context, there, ThemeColor.Accent, isDashed: true, hasGround: false);
+        }
+    }
+
+    /// <summary>Draws where the hand would leave the rows or columns that it holds.</summary>
+    private void DrawDropLine(DrawContext context, CellRenderer renderer, RectF64 place, bool isRow, int line)
+    {
+        const double Half = 1;
+        var (part, start, length) = isRow ? (pane.RowPart, place.Top, place.Height) : (pane.ColumnPart, place.Left, place.Width);
+        var edge = part.GetPlace(line) - start;
+        if (edge >= -Half && edge <= length + Half)
+        {
+            edge = Math.Clamp(edge, Half, Math.Max(Half, length - Half));
+            renderer.DrawDropLine(this, context, Mirror(isRow ? new RectF64(0, edge - Half, place.Width, edge + Half) : new RectF64(edge - Half, 0, edge + Half, place.Height), place.Width));
         }
     }
 

@@ -153,6 +153,12 @@ public abstract class CellRenderer : ControlRenderer<CellStrip>
         context.Outline(place, 0, isActive ? 2 : 1, control.HasKeyboard ? ThemeColor.Accent : ThemeColor.InkFaint);
     }
 
+    /// <summary>Draws the line between two rows or columns of a <see cref="CellGrid"/> where the hand would leave the ones that it holds.</summary>
+    /// <param name="control">What is above the cells.</param>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="place">The place of the line.</param>
+    protected internal virtual void DrawDropLine(CellStrip control, DrawContext context, RectF64 place) => context.Fill(place, ThemeColor.Accent);
+
     /// <summary>Draws a frame around cells of a <see cref="CellGrid"/> that are marked: a <see cref="CellMark"/> of the app, what was cut, or the place to which the hand moves cells.</summary>
     /// <param name="control">What is above the cells.</param>
     /// <param name="context">What it draws with.</param>

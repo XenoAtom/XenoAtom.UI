@@ -502,7 +502,7 @@ public partial class CellGrid : Control, ICellTexts
             return (_pressed is not null ? _hand : FindHand(position)) switch
             {
                 CellHand.Fills => CursorShape.Crosshair,
-                CellHand.Moves => CursorShape.Move,
+                CellHand.Moves or CellHand.MovesLines => CursorShape.Move,
                 _ => null,
             };
         }

@@ -203,6 +203,21 @@ public abstract class CellSource
         return true;
     }
 
+    /// <summary>Gets whether somebody can move rows or columns to another place. By default nobody can. When somebody can, the titles of selected ones are held and dragged.</summary>
+    /// <param name="axis">Either <see cref="Rows"/> or <see cref="Columns"/>.</param>
+    /// <returns>Whether <see cref="MoveLines"/> can do it.</returns>
+    public virtual bool CanMoveLines(CellAxis axis) => false;
+
+    /// <summary>Somebody brings rows or columns to another place. The source moves what is in them, and calls <see cref="CellAxis.Move"/> in the same step.</summary>
+    /// <param name="axis">Either <see cref="Rows"/> or <see cref="Columns"/>.</param>
+    /// <param name="first">The first one.</param>
+    /// <param name="count">The number of them.</param>
+    /// <param name="newIndex">Where the first one of them is after that. It is never the same place, and never one that would tear merged cells.</param>
+    /// <returns><see langword="null"/> when it is done, and otherwise what is wrong, for the user. Then everything is where it was.</returns>
+    /// <exception cref="NotSupportedException">The source says with <see cref="CanMoveLines"/> that somebody can do it, and does not have this method.</exception>
+    public virtual string? MoveLines(CellAxis axis, int first, int count, int newIndex)
+        => throw new NotSupportedException($"{GetType().Name} needs {nameof(MoveLines)}, because its {nameof(CanMoveLines)} says that somebody can move lines.");
+
     /// <summary>Says that cells have another content. What nobody sees costs next to nothing, so call it for each one that has changed.</summary>
     /// <param name="range">The cells.</param>
     /// <remarks>What <see cref="Show"/> reads from a <see cref="State{T}"/> or a bindable property needs no call: the grid hears of it by itself.</remarks>

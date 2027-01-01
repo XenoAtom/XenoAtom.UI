@@ -1576,6 +1576,7 @@ class CellGrid : Control
   void GoTo(CellPosition cell)
   CellHit HitTest(PointF64 point)
   SizeHints MeasureCells(MeasureContext context, SizeF64 natural)
+  bool MoveLines(CellAxis axis, int first, int count, int newIndex)
   bool MoveTo(CellPosition target, bool copies)
   Task<bool> PasteAsync(CancellationToken cancellationToken = default)
   void ScrollTo(CellRange range)
@@ -1679,6 +1680,7 @@ abstract class CellSource
   virtual IReadOnlyList<string> PasteFormats { get; }
   CellAxis Rows { get; }
   virtual CellRange? UsedRange { get; }
+  virtual bool CanMoveLines(CellAxis axis)
   virtual bool CanWrite(CellPosition cell)
   static CellSource Create(int rows, int columns, Func<CellPosition, string> getText)
   static CellSource Create(int rows, int columns, Func<CellPosition, string> getText, Func<CellPosition, string, string?> setText)
@@ -1690,6 +1692,7 @@ abstract class CellSource
   void Invalidate(CellPosition cell)
   void Invalidate(CellRange range)
   virtual bool IsEmpty(CellPosition cell)
+  virtual string? MoveLines(CellAxis axis, int first, int count, int newIndex)
   virtual bool Press(CellPosition cell, in CellPress press)
   virtual bool ResizeLines(CellAxis axis, int first, int count, double size)
   virtual string? SetText(CellPosition cell, string text)
@@ -4852,6 +4855,7 @@ abstract class CellRenderer : ControlRenderer<CellStrip>
   protected virtual void DrawBorder(CellStrip control, DrawContext context, RectF64 place, CellEdges edges, ThemeColor color, CellLine line)
   protected abstract void DrawCheck(CellStrip control, DrawContext context, RectF64 place, bool isOn, bool canChange)
   protected abstract void DrawCurrent(CellStrip control, DrawContext context, RectF64 place)
+  protected virtual void DrawDropLine(CellStrip control, DrawContext context, RectF64 place)
   protected virtual void DrawFill(CellStrip control, DrawContext context, RectF64 place, ThemeColor color)
   protected virtual void DrawFillHandle(CellStrip control, DrawContext context, PointF64 corner)
   protected virtual void DrawGridLine(CellStrip control, DrawContext context, RectF64 place, bool isEdge)

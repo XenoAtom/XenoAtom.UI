@@ -66,6 +66,10 @@ public partial class CellGrid
     [Bindable]
     internal partial CellRange? HandTarget { get; private set; }
 
+    /// <summary>Gets the rows or columns before which the hand would leave the ones that it holds.</summary>
+    [Bindable]
+    internal partial (bool IsRow, int Line)? HandLine { get; private set; }
+
     [Bindable]
     private partial bool HasMarks { get; set; }
 
@@ -85,6 +89,12 @@ public partial class CellGrid
     private CellHand FindHand(PointF64 point)
     {
         using var untracked = Run.Untracked();
+        if (GetHeldLines() is var (axis, first, count) && HitTestSurface(point) is { SeamAxis: null, Area: var area, Cell: var (row, column) } && area == (ReferenceEquals(axis, Source.Rows) ? CellArea.RowTitles : CellArea.ColumnTitles)
+            && (area == CellArea.RowTitles ? row : column) is var line && line >= first && line < first + count)
+        {
+            return CellHand.MovesLines;
+        }
+
         if (HandleRange is not { IsEmpty: false } range || _surface.Rows.Axis is null)
         {
             return CellHand.Selects;
@@ -106,6 +116,35 @@ public partial class CellGrid
         var isInside = x >= start - FrameReach && x <= end + FrameReach && point.Y >= top - FrameReach && point.Y <= bottom + FrameReach;
         var isNear = Math.Min(Math.Min(Math.Abs(x - start), Math.Abs(x - end)), Math.Min(Math.Abs(point.Y - top), Math.Abs(point.Y - bottom))) <= FrameReach;
         return isInside && isNear ? CellHand.Moves : CellHand.Selects;
+    }
+
+    /// <summary>Gets the selected rows or columns when the hand can move them by their titles.</summary>
+    private (CellAxis Axis, int First, int Count)? GetHeldLines()
+    {
+        if (IsEditing || Selection.Ranges is not [var range] || range.IsWholeRows == range.IsWholeColumns)
+        {
+            return null;
+        }
+
+        var (axis, first, end) = range.IsWholeRows ? (Source.Rows, range.Row, range.RowEnd) : (Source.Columns, range.Column, range.ColumnEnd);
+        end = Math.Min(end, axis.Count);
+        return first < end && end - first < axis.Count && Source.CanMoveLines(axis) ? (axis, first, end - first) : null;
+    }
+
+    /// <summary>Finds between which lines the hand would leave the ones that it holds: where the next edge is.</summary>
+    private (bool IsRow, int Line)? FindDropLine(in PressedCells pressed, PointF64 point)
+    {
+        if (GetHeldLines() is not var (axis, first, count))
+        {
+            return null;
+        }
+
+        var isRow = pressed.Area == CellArea.RowTitles;
+        var (line, end) = isRow ? (pressed.Range.Row, pressed.Range.RowEnd) : (pressed.Range.Column, pressed.Range.ColumnEnd);
+        var offset = ScrollPart.Bind.Offset.Peek();
+        var place = isRow ? point.Y : Bind.IsRightToLeft.Peek() ? ScrollPart.Bind.Viewport.Peek().Width - point.X : point.X;
+        line = GetPlace(isRow ? _surface.Rows : _surface.Columns, line, end, isRow ? offset.Y : offset.X) is var (start, stop) && place > (start + stop) / 2 ? Math.Min(end, axis.Count) : line;
+        return (line >= first && line <= first + count) || Source.Merges?.IsTornBy(axis, first, count, line > first ? line - count : line) == true ? null : (isRow, line);
     }
 
     /// <summary>Lets the source do something with a press.</summary>
@@ -170,6 +209,9 @@ public partial class CellGrid
             case CellHand.Moves:
                 HandTarget = FindMoved(pressed.Cell);
                 break;
+            case CellHand.MovesLines:
+                HandLine = FindDropLine(pressed, point);
+                break;
             case CellHand.Fills:
                 HandTarget = FindFilled(pressed.Cell, point);
                 break;
@@ -213,8 +255,8 @@ public partial class CellGrid
     /// <summary>The hand has let go of what it held.</summary>
     private void Drop(in PointerEvent e)
     {
-        var (hand, target, isDragged) = (_hand, Bind.HandTarget.Peek(), e.IsDragging);
-        HandTarget = null;
+        var (hand, target, line, isDragged) = (_hand, Bind.HandTarget.Peek(), Bind.HandLine.Peek(), e.IsDragging);
+        (HandTarget, HandLine) = (null, null);
         if (hand == CellHand.Points)
         {
             return;
@@ -223,9 +265,19 @@ public partial class CellGrid
         if (!isDragged)
         {
             // It was a click after all.
-            if (hand == CellHand.Moves && FindPressed(e.GetPosition(_surface), null) is { } pressed)
+            if (hand is CellHand.Moves or CellHand.MovesLines && FindPressed(e.GetPosition(_surface), null) is { } pressed)
             {
                 _ = Select(pressed, e.Modifiers);
+            }
+
+            return;
+        }
+
+        if (hand == CellHand.MovesLines)
+        {
+            if (line is var (_, before) && GetHeldLines() is var (axis, first, count))
+            {
+                _ = MoveLines(axis, first, count, before > first ? before - count : before);
             }
 
             return;
