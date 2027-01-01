@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Globalization;
 using XenoAtom.Reactive;
 
 namespace Sheets.Model;
@@ -59,6 +60,29 @@ public sealed class Workbook
         }
 
         return null;
+    }
+
+    /// <summary>Gets why a sheet cannot have a name, or <see langword="null"/>.</summary>
+    /// <param name="name">The name.</param>
+    /// <param name="sheet">The sheet that gets it, or <see langword="null"/> for a new one.</param>
+    public string? CheckName(string name, Sheet? sheet)
+        => name.Trim() is not { Length: > 0 } text ? "A sheet needs a name."
+            : text.Length > 60 ? "This name is too long for a tab."
+            : text.Any(char.IsControl) ? "A name has one line."
+            : _sheets.Any(other => !ReferenceEquals(other, sheet) && string.Equals(other.Name, text, StringComparison.OrdinalIgnoreCase)) ? "Another sheet has this name."
+            : null;
+
+    /// <summary>Gets a name that no sheet has yet.</summary>
+    /// <param name="wanted">The name, which gets a number when there is one already.</param>
+    public string GetFreeName(string wanted)
+    {
+        var name = wanted;
+        for (var i = 2; CheckName(name, null) is not null; i++)
+        {
+            name = string.Create(CultureInfo.InvariantCulture, $"{wanted} {i}");
+        }
+
+        return name;
     }
 
     /// <summary>Begins a step that somebody can take back as a whole.</summary>

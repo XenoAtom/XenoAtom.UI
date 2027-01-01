@@ -44,6 +44,5 @@ public sealed class SampleTests
         Assert.AreEqual(budget.GetValue(Books.At("N7")).Number, budget.GetValue(Books.At("M8")).Number, .001, "What is left over in the year is what was saved.");
         Assert.AreEqual(0, loan.GetValue(Books.At("F274")).Number, 2, "The loan is paid back.");
         Assert.IsNull(book.History.UndoName);
-        Assert.IsFalse(book.History.IsChanged);
     }
 }

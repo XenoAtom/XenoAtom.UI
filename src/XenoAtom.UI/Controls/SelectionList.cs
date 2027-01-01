@@ -199,9 +199,9 @@ public sealed partial class SelectionList<T, TKey> : ItemsView<T, TKey>, ICheckL
         {
             _counted = (chosen, chosen.Version, ItemsVersion);
             var count = 0;
-            for (var i = 0; i < Bind.RowCount.Peek(); i++)
+            for (var i = 0; i < Bind.ItemCount.Peek(); i++)
             {
-                count += GetKind(i) == RowKind.Item && chosen.Contains(GetKey(i)) ? 1 : 0;
+                count += chosen.Contains(GetKey(GetItemByNumber(i))) ? 1 : 0;
             }
 
             CheckedCount = count;
@@ -242,8 +242,8 @@ public sealed partial class SelectionList<T, TKey> : ItemsView<T, TKey>, ICheckL
         Sync();
         var chosen = Bind.Checked.Peek();
 
-        // The keys are those of now, whatever somebody does who hears of the change.
-        TKey[] keys = [.. GetKeys(0, RowCount - 1)];
+        // The keys are those of now, whatever somebody does who hears of the change. Those in closed groups are there too.
+        TKey[] keys = [.. Enumerable.Range(0, Bind.ItemCount.Peek()).Select(i => GetKey(GetItemByNumber(i)))];
         if (Array.TrueForAll(keys, chosen.Contains))
         {
             chosen.Remove(keys);

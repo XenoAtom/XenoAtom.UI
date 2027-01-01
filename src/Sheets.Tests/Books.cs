@@ -30,6 +30,12 @@ internal static class Books
         return reference!.Range.Start;
     }
 
+    public static CellRange Range(string name)
+    {
+        Assert.IsTrue(FormulaReference.TryRead(name, 0, out var reference), name);
+        return reference!.Range;
+    }
+
     public static void Write(this Sheet sheet, string start, string block)
     {
         using var edit = sheet.Book.Edit("Write");

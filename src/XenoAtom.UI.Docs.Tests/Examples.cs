@@ -152,6 +152,9 @@ State<Kind> kind = new(default);
 string text = "";
 enum Kind { Text, File }
 
+// only for: src/XenoAtom.UI/Controls/DataGridCellEditor.cs
+sealed class Song { public int Rating; }
+
 // only for: src/XenoAtom.UI/Controls/Dial.cs
 State<double> gain = new(0), balance = new(0), angle = new(0);
 
@@ -225,6 +228,10 @@ void Open(string file) { }
 
 // only for: src/XenoAtom.UI/Controls/MenuBar.cs
 Command quit = null!, details = null!;
+
+// only for: src/XenoAtom.UI/Controls/MixedColumn.cs
+enum Kind { Number, Check, Title }
+sealed class Setting { public Kind Kind; public double Number; public bool IsOn; }
 
 // only for: src/XenoAtom.UI/Controls/NavigationList.cs
 Page[] pages = null!;

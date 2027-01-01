@@ -29,9 +29,15 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
     private readonly List<int> _again = [];
     private readonly List<ListChange> _changes = [];
 
-    // The groups in their order, and after some changes the number of items before each one.
+    // The groups in their order, and after some changes the number of items before each one, and the row of its header.
     private readonly List<ListGroup> _groups = [];
     private readonly List<int> _starts = [];
+    private readonly List<int> _headers = [];
+    private ItemSelection<string>? _closed;
+    private int _count;
+
+    // A closed group has another number of items, and no row tells of it.
+    private bool _hasOtherCount;
     private ItemsQuery<T> _query;
     private bool _isOld = true;
     private int _sourceCount;
@@ -39,7 +45,7 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
     private long _position;
 
     /// <inheritdoc/>
-    public override int Count => _shown.Count + _groups.Count;
+    public override int Count => _groups.Count == 0 ? _shown.Count : _count;
 
     /// <inheritdoc/>
     public override int ItemCount => _shown.Count;
@@ -48,7 +54,27 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
     public override T this[int index] => source[_shown[GetItemsBefore(index)]];
 
     /// <inheritdoc/>
-    public override bool IsHeader(int index) => _groups.Count > 0 && FindGroupIndex(index) is var group && _starts[group] + group == index;
+    public override T GetItem(int item) => source[_shown[item]];
+
+    /// <inheritdoc/>
+    public override bool IsHeader(int index) => _groups.Count > 0 && _headers[FindGroupIndex(index)] == index;
+
+    /// <inheritdoc/>
+    public override bool IsLoaded(int index) => !IsHeader(index);
+
+    /// <inheritdoc/>
+    public override int FindHeader(string name)
+    {
+        for (var i = 0; i < _groups.Count; i++)
+        {
+            if (_groups[i].Name == name)
+            {
+                return _headers[i];
+            }
+        }
+
+        return -1;
+    }
 
     /// <inheritdoc/>
     public override (ListGroup Group, int First, int End)? FindGroup(int index)
@@ -59,12 +85,12 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
         }
 
         var group = FindGroupIndex(index);
-        var first = _starts[group] + group;
-        return (_groups[group], first, first + 1 + _groups[group].Count);
+        var first = _headers[group];
+        return (_groups[group], first, first + 1 + _groups[group].ShownCount);
     }
 
     /// <inheritdoc/>
-    public override int GetItemsBefore(int index) => _groups.Count == 0 ? index : FindGroupIndex(index) is var group && _starts[group] + group == index ? _starts[group] : index - group - 1;
+    public override int GetItemsBefore(int index) => _groups.Count == 0 ? index : FindGroupIndex(index) is var group && _headers[group] == index ? _starts[group] : _starts[group] + index - _headers[group] - 1;
 
     /// <inheritdoc/>
     public override int GetRow(int item)
@@ -75,12 +101,16 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
         }
 
         var found = _starts.BinarySearch(item);
-        return item + (found >= 0 ? found : ~found - 1) + 1;
+        var group = found >= 0 ? found : ~found - 1;
+        return _groups[group].IsClosed ? _headers[group] : _headers[group] + 1 + item - _starts[group];
     }
 
     /// <summary>Says which items are there. The next <see cref="TryGetChanges"/> looks at them.</summary>
-    public void Set(in ItemsQuery<T> query)
+    /// <param name="query">The query.</param>
+    /// <param name="closed">The names of the groups that show only their header, or <see langword="null"/>.</param>
+    public void Set(in ItemsQuery<T> query, ItemSelection<string>? closed)
     {
+        _closed = closed;
         if (query != _query)
         {
             (_query, _isOld) = (query, true);
@@ -91,13 +121,16 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
     public override bool TryGetChanges(ref long position, out ReadOnlySpan<ListChange> changes)
     {
         var isKnown = source.TryGetChanges(ref _sourcePosition, out var news);
+        _ = _closed?.Keys;
 
         // The filter and the order are code of the app. What they read is not what the list depends on, and after an error everything is looked at again.
         using var untracked = Run.Untracked();
         var wasOld = _isOld;
         _isOld = true;
+        _hasOtherCount = false;
         _changes.Clear();
         _starts.Clear();
+        _headers.Clear();
         try
         {
             isKnown = isKnown && !wasOld && TryFollow(news);
@@ -105,6 +138,11 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
             {
                 _changes.Clear();
                 Begin();
+            }
+            else if (!TryTurnGroups())
+            {
+                _changes.Clear();
+                isKnown = false;
             }
         }
         catch
@@ -114,17 +152,41 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
             throw;
         }
 
-        var start = 0;
+        var (start, row) = (0, 0);
         foreach (var group in _groups)
         {
             _starts.Add(start);
-            start += group.Count;
+            _headers.Add(row);
+            (start, row) = (start + group.Count, row + 1 + group.ShownCount);
         }
 
+        _count = row;
         _isOld = false;
-        _position += isKnown && _changes.Count == 0 ? 0 : 1;
+        _position += isKnown && _changes.Count == 0 && !_hasOtherCount ? 0 : 1;
         position = _position;
         changes = CollectionsMarshal.AsSpan(_changes);
+        return isKnown;
+    }
+
+    private ListGroup CreateGroup(string name, int count) => new(name, count) { IsClosed = _closed?.Contains(name) == true };
+
+    /// <summary>Hides the items of the groups that somebody has closed, and shows those of the others. All items stay where they are.</summary>
+    /// <returns>Whether the list can follow. Otherwise all rows can be other ones.</returns>
+    private bool TryTurnGroups()
+    {
+        var (row, isKnown) = (0, true);
+        foreach (ref var group in CollectionsMarshal.AsSpan(_groups))
+        {
+            row++;
+            if (_closed?.Contains(group.Name) == true != group.IsClosed)
+            {
+                group = group with { IsClosed = !group.IsClosed };
+                isKnown = isKnown && TryAdd(new ListChange(group.IsClosed ? ListChangeKind.Remove : ListChangeKind.Insert, row, group.Count, 0));
+            }
+
+            row += group.ShownCount;
+        }
+
         return isKnown;
     }
 
@@ -202,7 +264,7 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
                 CollectionsMarshal.AsSpan(numbers).Sort(new Comparer(items, order));
             }
 
-            _groups.Add(new ListGroup(name, numbers.Count));
+            _groups.Add(CreateGroup(name, numbers.Count));
             _shown.AddRange(numbers);
         }
     }
@@ -508,57 +570,60 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
 
     private bool TryTellRows(in ListChange change, Func<T, string> getName)
     {
+        // The group, the number of items before it, and the row of its header.
+        var (group, start, row) = (0, 0, 0);
         switch (change.Kind)
         {
             case ListChangeKind.Insert:
                 {
-                    var (name, group, start) = (GetName(getName, source[_shown[change.Index]]), 0, 0);
+                    var name = GetName(getName, source[_shown[change.Index]]);
                     while (group < _groups.Count && start + _groups[group].Count < change.Index)
                     {
-                        start += _groups[group++].Count;
+                        GoOn();
                     }
 
                     // Between two groups it belongs to one of them, or to a new one.
                     if (group < _groups.Count && _groups[group].Name != name && start + _groups[group].Count == change.Index)
                     {
-                        start += _groups[group++].Count;
+                        GoOn();
                     }
 
                     if (group < _groups.Count && _groups[group].Name == name)
                     {
                         _groups[group] = _groups[group] with { Count = _groups[group].Count + 1 };
-                        return TryAdd(change with { Index = change.Index + group + 1 });
+                        return TryAddItems(change with { Index = row + 1 + change.Index - start }, _groups[group]);
                     }
 
-                    _groups.Insert(group, new ListGroup(name, 1));
-                    return TryAdd(new ListChange(ListChangeKind.Insert, change.Index + group, 2, 0));
+                    var added = CreateGroup(name, 1);
+                    _groups.Insert(group, added);
+                    return TryAdd(new ListChange(ListChangeKind.Insert, row, 1 + added.ShownCount, 0));
                 }
 
             case ListChangeKind.Remove:
                 {
                     // From the last group on, so the rows before are still where they were.
-                    var (group, start, end) = (0, 0, change.Index + change.Count);
+                    var end = change.Index + change.Count;
                     while (start + _groups[group].Count < end)
                     {
-                        start += _groups[group++].Count;
+                        GoOn();
                     }
 
                     while (true)
                     {
-                        var first = Math.Max(start, change.Index);
+                        var (first, old) = (Math.Max(start, change.Index), _groups[group]);
                         var count = end - first;
-                        if (count == _groups[group].Count)
+                        if (count == old.Count)
                         {
                             _groups.RemoveAt(group);
-                            if (!TryAdd(new ListChange(ListChangeKind.Remove, start + group, count + 1, 0)))
+                            if (!TryAdd(new ListChange(ListChangeKind.Remove, row, 1 + old.ShownCount, 0)))
                             {
                                 return false;
                             }
                         }
                         else
                         {
-                            _groups[group] = _groups[group] with { Count = _groups[group].Count - count };
-                            if (!TryAdd(new ListChange(ListChangeKind.Remove, first + group + 1, count, 0)))
+                            _groups[group] = old with { Count = old.Count - count };
+                            if (!TryAddItems(new ListChange(ListChangeKind.Remove, row + 1 + first - start, count, 0), old))
                             {
                                 return false;
                             }
@@ -570,22 +635,33 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
                         }
 
                         end = start;
-                        start -= _groups[--group].Count;
+                        group--;
+                        (start, row) = (start - _groups[group].Count, row - 1 - _groups[group].ShownCount);
                     }
                 }
 
             default:
+                // It has stayed in its group.
+                while (start + _groups[group].Count <= change.Index)
                 {
-                    // It has stayed in its group.
-                    var (group, start) = (0, 0);
-                    while (start + _groups[group].Count <= change.Index)
-                    {
-                        start += _groups[group++].Count;
-                    }
-
-                    return TryAdd(change with { Index = change.Index + group + 1 });
+                    GoOn();
                 }
+
+                return TryAddItems(change with { Index = row + 1 + change.Index - start }, _groups[group]);
         }
+
+        void GoOn()
+        {
+            (start, row) = (start + _groups[group].Count, row + 1 + _groups[group].ShownCount);
+            group++;
+        }
+    }
+
+    /// <summary>Tells of a change of some items in a group, which have no rows while it is closed.</summary>
+    private bool TryAddItems(in ListChange change, in ListGroup group)
+    {
+        _hasOtherCount |= group.IsClosed;
+        return group.IsClosed || TryAdd(change);
     }
 
     /// <summary>Gets whether an item still has the name of the group in which it is.</summary>
@@ -642,7 +718,7 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
         while (end - first > 1)
         {
             var middle = (first + end) / 2;
-            (first, end) = _starts[middle] + middle <= index ? (middle, end) : (first, middle);
+            (first, end) = _headers[middle] <= index ? (middle, end) : (first, middle);
         }
 
         return first;

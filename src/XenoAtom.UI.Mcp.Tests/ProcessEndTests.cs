@@ -104,6 +104,7 @@ public sealed class ProcessEndTests
         var ending = await StartAsync(apps, "linger", "30000");
         var other = await StartAsync(apps);
         await PressCrashAsync(apps, ending);
+        await WaitForLingerAsync();
         var list = apps.ListAsync(TestContext.CancellationToken);
         await (await apps.ConnectAsync(other, TestContext.CancellationToken)).GetInfoAsync(TestContext.CancellationToken);
         Assert.IsFalse(list.IsCompleted, "The list waits for the end of the first app, and the call to the other one does not.");
@@ -127,6 +128,7 @@ public sealed class ProcessEndTests
             },
         };
         await PressCrashAsync(apps, await StartAsync(apps, "linger", "30000"));
+        await WaitForLingerAsync();
         Assert.IsEmpty(await apps.ListAsync(TestContext.CancellationToken));
     }
 
@@ -172,6 +174,15 @@ public sealed class ProcessEndTests
         }
         catch (JsonRpcException)
         {
+        }
+    }
+
+    /// <summary>Waits until the process has its file again. Its connection ends a moment before, and without the file no list knows the app.</summary>
+    private async Task WaitForLingerAsync()
+    {
+        while (!Directory.EnumerateFiles(_folder, "*.lingers").Any())
+        {
+            await Task.Delay(5, TestContext.CancellationToken);
         }
     }
 

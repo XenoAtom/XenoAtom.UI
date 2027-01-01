@@ -160,7 +160,9 @@ internal static class GuideShots
         Part("many-items", new Example("many-items", 0, ("Task.FromResult(new Page", "start > 0 ? new TaskCompletionSource<Page<Customer>>().Task : Task.FromResult(new Page")), 420, 260, static app => app.Find(Role.List, "Customers").GoToItem(103)),
         Part("grids", new Example("grids", 0), 520, steps: static app => { app.Find(Role.ColumnHeader, "Memory").Click(); app.Find(Role.ColumnHeader, "Memory").Click(); app.LeavePointer(); }),
         Part("cell-grids", new Example("cell-grids", 1), 520, steps: static app => app.LeavePointer()),
-        Part("grids-tree", new Example("grids", 3), 420, steps: static app => { app.Find(Role.Row, "Stage, 60,350").Expand(); app.LeavePointer(); }),
+        Part("cell-grids-groups", new Example("cell-grids", 4), 420, 260, static app => app.LeavePointer()),
+        Part("grids-totals", new Example("grids", 3), 420, steps: static app => app.LeavePointer()),
+        Part("grids-tree", new Example("grids", 5), 420, steps: static app => { app.Find(Role.Row, "Stage, 60,350").Expand(); app.LeavePointer(); }),
         Part("grids-edit", new Example("grids", 1,
             ("new NumberColumn<Service, int>(\"Priority\"", "new DataGrid<Service, string>(services, static s => s.Name) { Name = \"Services\", Columns = { new TextColumn<Service>(\"Name\", static s => s.Name) { Width = Track.Share(1) }, new NumberColumn<Service, int>(\"Priority\""),
             (" : \"Use 0 to 9.\",\n}", " : \"Use 0 to 9.\",\n} } }")), 420, steps: static app =>

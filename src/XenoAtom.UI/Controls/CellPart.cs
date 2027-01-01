@@ -18,6 +18,9 @@ internal enum CellPartKind
 
     /// <summary>Those that stay at the end.</summary>
     End,
+
+    /// <summary>The levels of the groups, before the titles.</summary>
+    Outlines,
 }
 
 /// <summary>Some rows or columns of a <see cref="CellGrid"/> that go together, in one direction, and the blocks of them near the view.</summary>
@@ -28,7 +31,10 @@ internal sealed class CellPart(CellLines owner, CellPartKind kind)
 
     public CellPartKind Kind => kind;
 
-    /// <summary>Gets the rows or the columns. Those of the titles are others.</summary>
+    /// <summary>Gets whether these are rows or columns of the cells, and not of what is beside them.</summary>
+    public bool HasCells => kind is CellPartKind.Start or CellPartKind.Scrolled or CellPartKind.End;
+
+    /// <summary>Gets the rows or the columns. Those of the titles and of the groups are others.</summary>
     public CellAxis Axis { get; private set; } = null!;
 
     /// <summary>Gets the number of the first line, when only those count that are not hidden.</summary>

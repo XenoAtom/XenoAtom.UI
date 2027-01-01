@@ -46,6 +46,15 @@ internal sealed class SheetActions
         Paste = new Command("Paste", () => grid.PasteAsync()) { Icon = Icons.Paste };
         Clear = new Command("Clear", () => { _ = grid.Clear(); }) { Icon = Icons.Trash };
         NewSheet = new Command("New sheet", view.AddSheet) { Icon = Icons.Plus };
+        InsertRows = new Command("Insert rows above", () => view.InsertLines(isRow: true)) { Icon = SheetIcons.InsertRows, CanExecute = () => view.CanChangeLines(isRow: true) };
+        InsertColumns = new Command("Insert columns before", () => view.InsertLines(isRow: false)) { Icon = SheetIcons.InsertColumns, CanExecute = () => view.CanChangeLines(isRow: false) };
+        RemoveRows = new Command("Delete rows", () => view.RemoveLines(isRow: true)) { Icon = SheetIcons.RemoveRows, CanExecute = () => view.CanChangeLines(isRow: true) };
+        RemoveColumns = new Command("Delete columns", () => view.RemoveLines(isRow: false)) { Icon = SheetIcons.RemoveColumns, CanExecute = () => view.CanChangeLines(isRow: false) };
+        SortUp = new Command("Sort ascending", () => view.Sort(isDescending: false)) { Icon = SheetIcons.SortUp, CanExecute = () => !grid.IsEditing };
+        SortDown = new Command("Sort descending", () => view.Sort(isDescending: true)) { Icon = SheetIcons.SortDown, CanExecute = () => !grid.IsEditing };
+        AddChart = new Command("Put the chart on the sheet", view.AddChart) { Icon = Icons.Pin, CanExecute = () => !grid.IsEditing && view.Chart is not null };
+        Open = new Command("Open a CSV file", view.OpenAsync) { Icon = Icons.FolderOpen, Gesture = KeyGesture.Primary(Key.O), CanExecute = () => !grid.IsEditing };
+        Save = new Command("Save the sheet as CSV", view.SaveAsync) { Icon = Icons.Save, Gesture = KeyGesture.Primary(Key.S), CanExecute = () => !grid.IsEditing };
     }
 
     public Command Undo { get; }
@@ -82,8 +91,26 @@ internal sealed class SheetActions
 
     public Command NewSheet { get; }
 
+    public Command InsertRows { get; }
+
+    public Command InsertColumns { get; }
+
+    public Command RemoveRows { get; }
+
+    public Command RemoveColumns { get; }
+
+    public Command SortUp { get; }
+
+    public Command SortDown { get; }
+
+    public Command AddChart { get; }
+
+    public Command Open { get; }
+
+    public Command Save { get; }
+
     /// <summary>Gets what changes the cells.</summary>
-    public IEnumerable<Command> OfCells => [Undo, Redo, Sum, Bold, Fewer, More, Left, Center, Right, Wrap, Merge, Clear];
+    public IEnumerable<Command> OfCells => [Undo, Redo, Sum, Bold, Fewer, More, Left, Center, Right, Wrap, Merge, Clear, InsertRows, InsertColumns, RemoveRows, RemoveColumns, SortUp, SortDown, AddChart];
 
     /// <summary>Makes the row of tools.</summary>
     /// <param name="last">What stands at the end.</param>
@@ -114,7 +141,12 @@ internal sealed class SheetActions
 
         bar.BeginGroup();
         bar.Add(Sum);
+        bar.Add(SortUp);
+        bar.Add(SortDown);
         bar.Add(Freeze);
+        bar.BeginGroup();
+        bar.Add(Open);
+        bar.Add(Save);
         bar.BeginGroup();
         foreach (var command in last)
         {
@@ -125,7 +157,26 @@ internal sealed class SheetActions
     }
 
     /// <summary>Makes the menu of the cells.</summary>
-    public Menu CreateMenu() => new(new MenuItem(Cut), new MenuItem(Copy), new MenuItem(Paste), new MenuItem(Clear), new MenuSeparator(), new MenuItem(Sum), new MenuItem(Bold), new MenuItem(Merge), new MenuItem(Freeze));
+    public Menu CreateMenu() => new(new MenuItem(Cut), new MenuItem(Copy), new MenuItem(Paste), new MenuItem(Clear), new MenuSeparator(),
+        new MenuItem(InsertRows), new MenuItem(InsertColumns), new MenuItem(RemoveRows), new MenuItem(RemoveColumns), new MenuSeparator(),
+        new MenuItem(SortUp), new MenuItem(SortDown), new MenuSeparator(),
+        new MenuItem(Sum), new MenuItem(Bold), new MenuItem(Merge), new MenuItem(Freeze));
+
+    /// <summary>Makes the menu of the tab of a sheet.</summary>
+    public Menu CreateMenu(Sheet sheet)
+    {
+        var colors = new MenuItem("Color");
+        foreach (var color in Enum.GetValues<SheetColor>())
+        {
+            colors.Submenu!.Add(new MenuItem(new Command(Swatch.GetName(color), () => _view.SetColor(sheet, color)) { CheckedWhen = () => sheet.Color == color }));
+        }
+
+        return new Menu(
+            new MenuItem("Rename", () => _view.RenameAsync(sheet)) { Icon = Icons.Edit },
+            colors,
+            new MenuSeparator(),
+            new MenuItem(new Command("Delete", () => _view.RemoveSheet(sheet)) { Icon = Icons.Trash, CanExecute = () => !_view.Grid.IsEditing && _view.Book.Sheets.Count > 1 }) { IsDanger = true });
+    }
 
     private static string GetName(NumberKind kind) => kind switch
     {
@@ -232,6 +283,9 @@ internal sealed class Swatch(SheetColor color, Func<bool> isOn, Action press) : 
         (semantics.Role, semantics.Name) = (XenoAtom.UI.Accessibility.Role.ToggleButton, s_names[(int)color]);
         semantics.Toggle = isOn() ? XenoAtom.UI.Accessibility.SemanticToggle.On : XenoAtom.UI.Accessibility.SemanticToggle.Off;
     }
+
+    /// <summary>Gets what somebody reads for a color.</summary>
+    public static string GetName(SheetColor color) => s_names[(int)color];
 
     private ThemeColor? Hue => color == SheetColor.None ? null : SheetHues.Get(color);
 

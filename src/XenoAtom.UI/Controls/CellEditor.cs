@@ -45,17 +45,3 @@ public abstract class CellEditor
     {
     }
 }
-
-/// <summary>What writes in a cell of a <see cref="DataGrid{T, TKey}"/>.</summary>
-/// <param name="visual">The visual that takes the place of the cell.</param>
-internal abstract class CellEditor<T>(Visual visual)
-{
-    public Visual Visual => visual;
-
-    /// <summary>Gets whether the app can take the value.</summary>
-    public abstract bool IsValid { get; }
-
-    /// <summary>Gives the value to the app, when it is another one than before.</summary>
-    /// <param name="item">The item as it is now.</param>
-    public abstract void Write(T item);
-}

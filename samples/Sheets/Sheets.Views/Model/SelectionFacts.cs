@@ -219,4 +219,15 @@ public sealed record SelectionChart(ChartName[] Names, (string Name, double[] Va
 
     /// <summary>Gets whether a line says more than bars: for many points.</summary>
     public bool IsLine => Names.Length > MostBars;
+
+    /// <summary>Gets what it is about: the names of its series.</summary>
+    public string Title => string.Join(", ", Series.Select(static one => one.Name));
+
+    /// <summary>Returns whether another one looks the same, so that nobody draws it again.</summary>
+    public bool Equals(SelectionChart? other)
+        => other is not null && Symbol == other.Symbol && IsPercent == other.IsPercent && Names.AsSpan().SequenceEqual(other.Names) && Series.Length == other.Series.Length
+            && Series.Zip(other.Series).All(static pair => pair.First.Name == pair.Second.Name && pair.First.Values.AsSpan().SequenceEqual(pair.Second.Values));
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => HashCode.Combine(Names.Length, Series.Length, Symbol);
 }

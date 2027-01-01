@@ -54,10 +54,16 @@ internal readonly record struct CellAxisChange(CellAxisChangeKind Kind, int Firs
         }
     }
 
-    /// <summary>Gets the first part of a range after the change, or an empty one when all of it has gone.</summary>
+    /// <summary>Gets a range in one piece after the change, or an empty one when all of it has gone.</summary>
     public CellRange Map(CellRange range, bool isRows)
     {
         Span<(int First, int End)> parts = stackalloc (int, int)[4];
+        if (Kind == CellAxisChangeKind.Move && !range.IsEmpty && !(isRows ? range.IsWholeColumns : range.IsWholeRows))
+        {
+            var (start, stop) = isRows ? MapMoved(range.Row, range.RowEnd) : MapMoved(range.Column, range.ColumnEnd);
+            return isRows ? CellRange.FromEnds(start, range.Column, stop, range.ColumnEnd) : CellRange.FromEnds(range.Row, start, range.RowEnd, stop);
+        }
+
         if (range.IsEmpty || (isRows ? Map(range.Row, range.RowEnd, parts) : Map(range.Column, range.ColumnEnd, parts)) == 0)
         {
             return default;
@@ -107,6 +113,20 @@ internal readonly record struct CellAxisChange(CellAxisChangeKind Kind, int Firs
                 parts[0] = (first, end);
                 return 1;
         }
+    }
+
+    /// <summary>Gets where neighboring lines are after a move, for something that stays in one piece: a visual that lies on them, or a group. Lines that are taken out of it no longer belong to it.</summary>
+    public (int First, int End) MapMoved(int first, int end)
+    {
+        if (first >= First && end <= First + Count)
+        {
+            return (Map(first), Map(first) + end - first);
+        }
+
+        Span<(int First, int End)> part = stackalloc (int, int)[4];
+        _ = new CellAxisChange(CellAxisChangeKind.Remove, First, Count).Map(first, end, part);
+        (first, end) = part[0];
+        return (first >= NewIndex ? first + Count : first, end > NewIndex && end != int.MaxValue ? end + Count : end);
     }
 
     private void AddMapped(Span<(int First, int End)> parts, ref int count, int first, int end)

@@ -84,6 +84,9 @@ public abstract partial class ItemRow : Control
     /// <summary>Gets whether somebody writes in the row, where the buttons would be in the way.</summary>
     internal virtual bool IsEdited => false;
 
+    /// <summary>Gets a color behind the row, or <see langword="null"/>.</summary>
+    internal virtual ThemeColor? Face => null;
+
     /// <summary>Gives the row its buttons, or takes them away.</summary>
     internal void SetStrip(ActionStrip? strip)
     {

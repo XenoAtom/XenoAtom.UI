@@ -2,7 +2,6 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-using System.Globalization;
 using Sheets.Model;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
@@ -10,7 +9,7 @@ using XenoAtom.UI.Controls;
 namespace Sheets.Views;
 
 /// <summary>What all parts of a window share: the document, the grid that shows one of its sheets, and what somebody does to the selected cells.</summary>
-internal sealed class BookView
+internal sealed partial class BookView
 {
     private const long MostCells = 200_000;
 
@@ -20,6 +19,7 @@ internal sealed class BookView
     private readonly State<long> _version = new(0);
     private readonly Computed<CellLook> _look;
     private readonly Computed<SelectionFacts> _facts;
+    private readonly Computed<SelectionChart?> _chart;
 
     public BookView(Workbook book, TextArea bar)
     {
@@ -42,6 +42,8 @@ internal sealed class BookView
             return SelectionFacts.Read(Sheet, Grid.Selection.Ranges);
         });
 
+        _chart = new Computed<SelectionChart?>(() => Facts.FindChart());
+
         Grid.EditEnded += (_, e) =>
         {
             // Who took cells of another sheet goes back to where the formula is.
@@ -50,6 +52,8 @@ internal sealed class BookView
                 Show(source.Sheet);
             }
         };
+
+        Grid.Watch(() => Sheet.Charts.Select(static chart => (chart, chart.Place)).ToArray(), UpdateCharts);
 
         // The cells that a formula reads have a frame, in the color that they have in its text.
         Grid.Watch(() => Grid.Editor is CellTextEditor editor ? (editor.Text, true) : (Facts.Ranges is [var range] && (range.IsOneCell || IsMerged) ? Active.EditText : "", false), UpdateMarks);
@@ -282,13 +286,13 @@ internal sealed class BookView
     public void AddSheet()
     {
         var number = Book.Sheets.Count + 1;
-        while (Book.FindSheet($"Sheet {number}", Sheet) is not null)
+        while (Book.CheckName($"Sheet {number}", null) is not null)
         {
             number++;
         }
 
         using var edit = Book.Edit("New sheet");
-        var sheet = edit.AddSheet(string.Create(CultureInfo.InvariantCulture, $"Sheet {number}"), SheetColor.Grey, Book.Sheets.Count);
+        var sheet = edit.AddSheet($"Sheet {number}", SheetColor.Grey, Book.Sheets.Count);
         edit.Commit();
         Show(sheet);
     }

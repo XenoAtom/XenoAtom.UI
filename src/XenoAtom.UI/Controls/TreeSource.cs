@@ -379,6 +379,52 @@ internal sealed class TreeSource<T, TKey>(TreeItems<T> roots, Func<T, TreeItems<
     /// <param name="parents">Gets the items around those that match.</param>
     public void Search(Func<T, bool> search, Func<T, bool>? filter, HashSet<TKey> hidden, HashSet<TKey> parents) => Search(roots, search, filter, hidden, parents, 0, isInMatch: false);
 
+    /// <summary>Gives all items that match to a function, open or not. The run that calls it hears of changes in all lists.</summary>
+    /// <param name="search">What somebody looks for, or <see langword="null"/>.</param>
+    /// <param name="filter">What each level shows at most, or <see langword="null"/>. What is in an item that it hides does not count.</param>
+    /// <param name="found">Gets the items.</param>
+    /// <exception cref="InvalidOperationException">Some items come in pages.</exception>
+    public void Visit(Func<T, bool>? search, Func<T, bool>? filter, Action<T> found) => Visit(roots, search, filter, found, 0);
+
+    private void Visit(TreeItems<T> items, Func<T, bool>? search, Func<T, bool>? filter, Action<T> found, int level)
+    {
+        if (items.Paged is not null)
+        {
+            throw new InvalidOperationException($"{_owner} loads items when somebody looks at them, so it has no total of all. Use {nameof(DataGridColumn.Footer)} for what the server says.");
+        }
+
+        if (items.List is not { } list)
+        {
+            return;
+        }
+
+        VerifyLevel(level);
+        for (var i = 0; i < list.Count; i++)
+        {
+            var item = list[i];
+            TreeItems<T> children;
+            using (Run.Untracked())
+            {
+                if (filter is not null && !filter(item))
+                {
+                    continue;
+                }
+
+                if (search is null || search(item))
+                {
+                    found(item);
+                }
+
+                children = getChildren(item);
+            }
+
+            if (!children.IsNone)
+            {
+                Visit(children, search, filter, found, level + 1);
+            }
+        }
+    }
+
     /// <returns>Whether one of the items or one in them matches.</returns>
     private bool Search(TreeItems<T> items, Func<T, bool> search, Func<T, bool>? filter, HashSet<TKey> hidden, HashSet<TKey> parents, int level, bool isInMatch)
     {
@@ -1337,7 +1383,7 @@ internal sealed class TreeSource<T, TKey>(TreeItems<T> roots, Func<T, TreeItems<
                 if (!tree._query.IsEmpty)
                 {
                     var view = new ViewedItems<T>(View);
-                    view.Set(tree._query);
+                    view.Set(tree._query, closed: null);
                     View = view;
                 }
             }
