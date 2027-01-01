@@ -45,6 +45,9 @@ public sealed class DataGridRow : ItemRow, ITreeItemRow
     internal IDataGrid Grid { get; }
 
     /// <inheritdoc/>
+    internal override bool IsEdited => ScrolledPart.Edited is not null || FrozenPart?.Edited is not null;
+
+    /// <inheritdoc/>
     internal override void MakeParts()
     {
         if (Grid.Columns.Bind.Places.Peek() is not null)
