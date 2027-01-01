@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
 using XenoAtom.UI.Hosting;
 
 namespace XenoAtom.UI;
@@ -15,7 +16,7 @@ public partial class Window
     private Func<(List<SeenPart> Parts, bool CanBeSeen)>? _getContent;
 
     /// <summary>Gets when the person has done what is handled now, or <see langword="null"/> when nothing is, or a program has done it.</summary>
-    internal TimeSpan? PersonActedAt { get; set; }
+    internal TimeSpan? PersonActedAt { get; [MethodImpl(MethodImplOptions.NoInlining)] set; } // Not inlined: see FieldHelper
 
     /// <summary>
     /// Begins to watch whether a person could see what the window shows, for a question that matters. The window can still be closed. Dispose the watch when

@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Globalization;
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Phases;
 using XenoAtom.UI.Rendering;
@@ -210,7 +211,7 @@ public sealed partial class NavigationList<T> : ItemsView<T, T>
         Select(value);
         if (value is null || IndexOf(value) is not (>= 0 and var index))
         {
-            _shown = default;
+            FieldHelper.Clear(ref _shown);
             return;
         }
 

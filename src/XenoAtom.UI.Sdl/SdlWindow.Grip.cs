@@ -2,6 +2,8 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Helpers;
+
 namespace XenoAtom.UI.Sdl;
 
 /// <summary>The part for a window that goes with the pointer while the user holds a button.</summary>
@@ -30,7 +32,7 @@ internal sealed partial class SdlWindow
 
         if (!IsHeld)
         {
-            _taken = null;
+            FieldHelper.Clear(ref _taken);
             AcceptKeyboard();
         }
         else if (_request.Grip is { IsCanceled: true })

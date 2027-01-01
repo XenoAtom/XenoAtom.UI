@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Scenes;
 
@@ -47,7 +48,7 @@ public partial class Window
             return false;
         }
 
-        _scrollsTo = null;
+        FieldHelper.Clear(ref _scrollsTo);
         if (!ReferenceEquals(visual.SystemWindow, this) || !visual.IsEffectivelyVisible)
         {
             return false;

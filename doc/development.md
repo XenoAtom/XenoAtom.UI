@@ -20,7 +20,7 @@ dotnet test -c Release
 | `XenoAtom.UI.Sdl.Checks` | Checks SDL on real windows, without a person: see [below](#real-windows) |
 | `XenoAtom.UI.Testing` | Runs an app in a test |
 | `XenoAtom.UI.Templates` | What `dotnet new xenoui` creates: see [below](#the-template) |
-| `XenoAtom.UI.Docs.Tests` | Compiles the code of the docs and follows their links: see [below](#code-in-the-docs). It also compares the packages with the files of their [public API](#the-public-api) |
+| `XenoAtom.UI.Docs.Tests` | Compiles the code of the docs and follows their links: see [below](#code-in-the-docs). It also compares the packages with the files of their [public API](#the-public-api), and looks into their [machine code](#fields-that-must-not-be-set-to-null) |
 | `XenoAtom.UI.Checked.Tests` | The tests of `XenoAtom.UI` once more, with a check for updates that were forgotten |
 | `XenoAtom.UI.Benchmarks` | Measures what a change costs in a window with 10,000 visuals |
 
@@ -83,6 +83,14 @@ When the two differ, a window shows an old value, and nothing tells. So `XenoAto
 The compiler of the runtime can leave out an object that nobody keeps, such as the list in `foreach (var mark in _marks ?? [])`. It does so on one processor and not on another one, so a test that counts allocations passes on one computer and fails on the next. `XenoAtom.UI.Checked.Tests` runs with [this optimization turned off](../src/XenoAtom.UI.Checked.Tests/Checked.runsettings), and sees each allocation on every computer.
 
 To go through a list that can be null, use `if (_marks is { } marks)`. An empty array is free, an empty `List<T>` is not.
+
+## Fields that must not be set to null
+
+On ARM64, .NET 11 and NativeAOT have [a fault](https://github.com/dotnet/runtime/issues/134067). `_place = null` can write its zeros to where the object was before the garbage collector moved it. They damage what is there now, and the process ends later and somewhere else, with an `AccessViolationException`. It needs a struct of more than 8 bytes, far from the start of an object. Controls are large objects, so most of these fields are there.
+
+Write `FieldHelper.Clear(ref _place)` for them. You do not need to look for them: `MachineCodeTests` in `XenoAtom.UI.Docs.Tests` compiles all methods of the packages, reads the machine code and names each method that does it, with the offset of the field, in a few seconds. It only runs on a computer with ARM64, such as a Mac, and in the job `machine-code` of `ci.yml`. Generic code is compiled for a class and for structs of three sizes, so it can miss a place that only another type makes.
+
+.NET 12 has the repair, and [this change](https://github.com/dotnet/runtime/pull/139630) is for .NET 11. Once we support no older runtime, the helper and the test can go. Until then, the controls of an app can have the fault too.
 
 ## The public API
 

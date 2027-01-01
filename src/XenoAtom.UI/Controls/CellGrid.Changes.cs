@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 
@@ -391,7 +392,8 @@ public partial class CellGrid
     private bool EndCut()
     {
         var hadCut = _cut is not null;
-        (_cut, CutMark) = (null, null);
+        FieldHelper.Clear(ref _cut);
+        CutMark = null;
         return hadCut;
     }
 

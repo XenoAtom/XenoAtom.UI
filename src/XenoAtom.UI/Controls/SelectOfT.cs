@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI.Controls;
@@ -75,7 +76,17 @@ public sealed partial class Select<T> : Select
 
     internal override bool CanChoose(int index) => Choices is { } choices && (uint)index < (uint)choices.Count && Filter?.Invoke(choices[index]) != false;
 
-    internal override void KeepChoice(int index) => (_kept, _hasKept) = index >= 0 ? (Choices![index], true) : (default, false);
+    internal override void KeepChoice(int index)
+    {
+        if (index >= 0)
+        {
+            (_kept, _hasKept) = (Choices![index], true);
+            return;
+        }
+
+        FieldHelper.Clear(ref _kept);
+        _hasKept = false;
+    }
 
     internal override int FindKept(int current)
         => _hasKept && Choices is { } choices && (uint)current < (uint)choices.Count && EqualityComparer<T>.Default.Equals(choices[current], _kept) ? current : _hasKept ? IndexOf(_kept!) : -1;

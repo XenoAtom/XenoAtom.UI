@@ -2,6 +2,8 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Helpers;
+
 namespace XenoAtom.UI.Sdl;
 
 /// <summary>
@@ -61,7 +63,11 @@ internal struct TitleClicks
     }
 
     /// <summary>What came before is no part of a double click: the window has moved, or the user has pressed in the content.</summary>
-    public void Forget() => (_first, _second) = (null, null);
+    public void Forget()
+    {
+        FieldHelper.Clear(ref _first);
+        FieldHelper.Clear(ref _second);
+    }
 
     private static bool IsNear(SDL_Point a, SDL_Point b) => Math.Abs(a.x - b.x) <= Distance && Math.Abs(a.y - b.y) <= Distance;
 }

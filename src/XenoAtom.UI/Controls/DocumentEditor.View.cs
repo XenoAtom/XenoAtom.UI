@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Rendering;
 using XenoAtom.UI.Text;
 
@@ -74,7 +75,7 @@ public abstract partial class DocumentEditor
         _padding = padding;
         if (CornerPart is null)
         {
-            _corner = default;
+            FieldHelper.Clear(ref _corner);
             SetPadding(padding);
         }
 
@@ -225,7 +226,7 @@ public abstract partial class DocumentEditor
         {
             Lines.SetLook(look);
             _folds?.HideLines();
-            _kept = null;
+            FieldHelper.Clear(ref _kept);
             return;
         }
 
@@ -278,7 +279,8 @@ public abstract partial class DocumentEditor
     /// <summary>Shows another text from its start.</summary>
     private void ForgetView()
     {
-        (_kept, _reveals) = (null, false);
+        FieldHelper.Clear(ref _kept);
+        _reveals = false;
         if (ScrollPart.CanWriteOffset && ScrollPart.Bind.Offset.Peek() != default)
         {
             ScrollPart.ScrollTo(default, Motion.None);
@@ -325,7 +327,7 @@ public abstract partial class DocumentEditor
         isOther |= x != offset.X;
         if (isOther)
         {
-            _kept = null;
+            FieldHelper.Clear(ref _kept);
             viewer.ScrollTo(new PointF64(x, y), Motion.None);
         }
 
@@ -396,7 +398,7 @@ public abstract partial class DocumentEditor
         var moves = last.Moves;
         if (Math.Abs(Shift) * scale < .5)
         {
-            _kept = null;
+            FieldHelper.Clear(ref _kept);
         }
         else
         {
@@ -439,7 +441,7 @@ public abstract partial class DocumentEditor
         }
 
         var by = Shift;
-        _kept = null;
+        FieldHelper.Clear(ref _kept);
         if (!ScrollPart.CanWriteOffset || Math.Abs(by) * Lines.Look.Scale < .5 || GetSeenTop() is not { } seen)
         {
             return;

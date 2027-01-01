@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI;
@@ -77,7 +78,7 @@ public partial class Window
     /// <summary>Uses the second key of a sequence. Also when no command has it, it is not for the visual with the keyboard: the user meant a command.</summary>
     private void EndSequence(KeyGesture first, in KeyEvent e)
     {
-        _firstKey = null;
+        FieldHelper.Clear(ref _firstKey);
         if (KeyGesture.Find(e) is not { } pressed)
         {
             return;
