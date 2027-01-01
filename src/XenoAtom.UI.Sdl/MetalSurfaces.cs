@@ -143,6 +143,8 @@ internal sealed class MetalSurfaces : WindowSurfaces
             return isRead;
         }
 
+        public override bool CanRest => _presenter.CanRest;
+
         public override void Rest() => _presenter.Rest();
 
         public override void Invalidate() => _presenter.Invalidate();

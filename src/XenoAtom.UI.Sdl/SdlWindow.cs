@@ -66,6 +66,12 @@ internal sealed partial class SdlWindow : IPlatformWindow
     // An image is free after there was none. The thread that waits for it sets this.
     private volatile bool _isImageReady;
 
+    // A window that has given no frame for so long is at rest. A caret that blinks is none.
+    private static readonly TimeSpan s_restAfter = TimeSpan.FromSeconds(2);
+
+    // When the surface gives back what only the next frame needs, if it has something.
+    private TimeSpan? _restAt;
+
     // Only for a window that is not transparent.
     private WindowBackground? _background;
     private Color? _backgroundColor;
@@ -212,6 +218,9 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
     /// <summary>Gets when it is time for the next frame, or <see langword="null"/> when nobody wants one.</summary>
     public TimeSpan? FrameDueAt => _frameRequest is not { } requested ? null : IsGiven(_metrics.Pixels) ? _givenEnd : _pace.GetNext(requested);
+
+    /// <summary>Gets when this window has something to do: its next frame, or to give back what it does not need at rest.</summary>
+    public TimeSpan? WakeAt => FrameDueAt is { } frame && !(_restAt < frame) ? frame : _restAt;
 
     /// <summary>
     /// Gets the units of the layout in one step of the coordinates of SDL. Those are pixels on Windows and with X11, and points on macOS and with Wayland.
@@ -437,6 +446,11 @@ internal sealed partial class SdlWindow : IPlatformWindow
     {
         _pace.EndTurn();
         UpdateUnseen();
+        if (_restAt <= Now)
+        {
+            Rest();
+        }
+
         if (_isImageReady)
         {
             _isImageReady = false;
@@ -462,6 +476,12 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
         // SDL does not tell when the display takes an image. What is drawn now is there at the next refresh.
         Sink.FrameDue(new FrameTiming(start + _pace.Interval, _pace.Interval) { IsEstimated = true });
+    }
+
+    private void Rest()
+    {
+        _restAt = null;
+        _surface.Rest();
     }
 
     private void OnImageReady()
@@ -574,6 +594,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
             _pictureSize = frame.Metrics.Pixels;
             var now = Now;
             _pace.OnPresented(given, now, _surface.LastWait, waiting);
+            _restAt = _surface.CanRest ? now + s_restAfter : null;
             _presented[_surface.FrameCount % _presented.Length] = (_surface.FrameCount, frame.FrameId, now, _pace.Refreshes);
         }
         else if (result != PresentResult.Later)
@@ -854,7 +875,7 @@ internal sealed partial class SdlWindow : IPlatformWindow
 
         if ((state & (WindowState.Hidden | WindowState.Covered)) != 0)
         {
-            _surface.Rest();
+            Rest();
         }
 
         if ((state & WindowState.Hidden) != 0)

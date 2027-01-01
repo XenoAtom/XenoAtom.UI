@@ -148,6 +148,8 @@ internal sealed class DefaultSurfaces(WindowSurfaces gpu) : WindowSurfaces
             set => _inner.ImageReady = value;
         }
 
+        public override bool CanRest => _inner.CanRest;
+
         public override void Rest() => _inner.Rest();
 
         public override IFrameMeter Meter => this;

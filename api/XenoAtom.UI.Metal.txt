@@ -23,6 +23,7 @@ sealed class MetalGraphics : IDisposable
 sealed class MetalPresenter : IDisposable
   MetalPresenter(MetalGraphics graphics, QuartzCore.CAMetalLayer layer)
   MetalPresenter(MetalGraphics graphics, QuartzCore.CAMetalLayer layer, bool isTransparent)
+  bool CanRest { get; }
   long FrameCount { get; }
   Action? ImageReady { get; set; }
   bool IsTransparent { get; }

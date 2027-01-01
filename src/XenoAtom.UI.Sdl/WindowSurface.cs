@@ -83,7 +83,10 @@ internal abstract class WindowSurface : IDisposable
     /// <summary>Gets or sets what is called when an image is free after <see cref="PresentResult.Later"/>. It is called on any thread. A surface that does not know it never calls it.</summary>
     public virtual Action? ImageReady { get; set; }
 
-    /// <summary>Nobody sees the window now. The surface can give back what only the next frame needs.</summary>
+    /// <summary>Gets whether <see cref="Rest"/> would give something back.</summary>
+    public virtual bool CanRest => false;
+
+    /// <summary>The window needs no frame for some time, or nobody sees it. The surface gives back what only the next frame needs.</summary>
     public virtual void Rest()
     {
     }

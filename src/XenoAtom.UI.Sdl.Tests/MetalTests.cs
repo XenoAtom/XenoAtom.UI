@@ -27,7 +27,7 @@ public sealed partial class MetalTests
         using var window = new LayerWindow(graphics) { IsRead = true };
         window.Show();
         window.ShowsItsPicture("the first frame");
-        Assert.IsFalse(window.Presenter.HasPicture, "The first frame is drawn right into the image.");
+        Assert.IsFalse(window.Presenter.CanRest, "The first frame is drawn right into the image.");
 
         // Small changes go through the picture, and some images leave frames out.
         for (var i = 0; i < 12; i++)
@@ -35,7 +35,7 @@ public sealed partial class MetalTests
             window.Place = 1 + (i * 7);
             window.Show();
             window.ShowsItsPicture($"small change {i}");
-            Assert.IsTrue(window.Presenter.HasPicture);
+            Assert.IsTrue(window.Presenter.CanRest);
             Assert.IsFalse(window.Presenter.LastChanges.IsEverything);
         }
     }
@@ -48,7 +48,7 @@ public sealed partial class MetalTests
         window.Show();
         window.Place = 3;
         window.Show();
-        Assert.IsTrue(window.Presenter.HasPicture);
+        Assert.IsTrue(window.Presenter.CanRest);
 
         // The picture is old after a frame that did not go into it, and has to get all that has changed since then.
         var random = new Random(27);
@@ -82,15 +82,15 @@ public sealed partial class MetalTests
         Assert.AreEqual(1, window.Presenter.FrameCount, "The layer still has the frame, and there is no picture that it needs again.");
         window.Place = 10;
         window.Show();
-        Assert.IsTrue(window.Presenter.HasPicture);
+        Assert.IsTrue(window.Presenter.CanRest);
         window.Presenter.Rest();
-        Assert.IsFalse(window.Presenter.HasPicture);
+        Assert.IsFalse(window.Presenter.CanRest);
         for (var i = 1; i <= 3; i++)
         {
             window.Place += 10;
             window.Show();
             window.ShowsItsPicture($"frame {i} after the rest");
-            Assert.AreEqual(i > 1, window.Presenter.HasPicture);
+            Assert.AreEqual(i > 1, window.Presenter.CanRest);
         }
     }
 

@@ -76,6 +76,40 @@ public sealed partial class SdlPaceTests
         Assert.AreEqual(2, test.Surface.Rests);
     }
 
+    [TestMethod]
+    [Timeout(30_000)]
+    public void AWindowAtRest_GivesBackWhatOnlyAFrameNeeds_AndThenSleepsWithoutATime()
+    {
+        using var test = new Setup();
+        test.Surface.CanRestAfterFrame = true;
+        for (var i = 0; i < 3; i++)
+        {
+            test.Present(PresentResult.Shown);
+            Assert.AreEqual(test.Platform.Now + TimeSpan.FromSeconds(2), test.Window.WakeAt);
+            test.Time.Advance(TimeSpan.FromSeconds(1.9));
+            test.Platform.Wait(false);
+            Assert.AreEqual(0, test.Surface.Rests, "Each frame moves the time, so a caret that blinks keeps the picture.");
+        }
+
+        test.Time.Advance(TimeSpan.FromSeconds(.1));
+        test.Platform.Wait(false);
+        Assert.AreEqual(1, test.Surface.Rests);
+        Assert.IsNull(test.Window.WakeAt);
+
+        // There is nothing to give back.
+        test.Surface.CanRestAfterFrame = false;
+        test.Present(PresentResult.Shown);
+        Assert.IsNull(test.Window.WakeAt);
+
+        // A window that is hidden has done it already.
+        test.Surface.CanRestAfterFrame = true;
+        test.Present(PresentResult.Shown);
+        test.Push(SDL_EventType.SDL_EVENT_WINDOW_MINIMIZED);
+        test.Platform.Wait(false);
+        Assert.AreEqual(2, test.Surface.Rests);
+        Assert.IsNull(test.Window.WakeAt);
+    }
+
     private sealed class Setup : IPlatformSink, IWindowSink, IDisposable
     {
         private readonly PlayedSurface _surface = new();
@@ -211,8 +245,13 @@ public sealed partial class SdlPaceTests
 
         public bool Fails { get; set; }
 
-        /// <summary>Gets how often the window has told that nobody sees it.</summary>
+        /// <summary>Gets how often the window has told that it needs no frame for some time.</summary>
         public int Rests { get; private set; }
+
+        /// <summary>Gets or sets whether there is something to give back after the next frame.</summary>
+        public bool CanRestAfterFrame { get; set; }
+
+        public override bool CanRest => CanRestAfterFrame;
 
         public override void Rest() => Rests++;
 

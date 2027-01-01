@@ -109,8 +109,8 @@ public sealed class MetalPresenter : IDisposable
     /// <summary>Gets or sets what is called with the image of each frame before the GPU gets it, so that a test can copy it, or play an error.</summary>
     internal Action<MTLCommandBufferProtocol, MTLTextureProtocol>? Showing { get; set; }
 
-    /// <summary>Gets whether this window has a picture of its own, from which the images are copied.</summary>
-    internal bool HasPicture => _picture.Handle != 0;
+    /// <summary>Gets whether <see cref="Rest"/> would give memory back: a picture of this object, which has the size of the window.</summary>
+    public bool CanRest => _picture.Handle != 0;
 
     /// <summary>Gets whether what is behind the window is seen through a transparent part of a frame.</summary>
     public bool IsTransparent { get; }
@@ -189,7 +189,7 @@ public sealed class MetalPresenter : IDisposable
     public void Rest()
     {
         _images.Drop();
-        if (HasPicture)
+        if (CanRest)
         {
             ReleasePicture();
             _history.Invalidate();
