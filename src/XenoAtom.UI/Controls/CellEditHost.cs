@@ -57,8 +57,8 @@ internal sealed class CellEditHost(CellSurface surface) : CellHost(surface)
         SetSeen(place);
         var (rows, columns, cell) = (place.Rows, place.Columns, place.Cells);
 
-        // It can be larger than the cell, up to the edge of the cells that are seen with it.
-        var offset = Surface.Grid.ScrollPart.Bind.Offset.Peek();
+        // It can be larger than the cell, up to the edge of the cells that are seen with it. This edge is somewhere else after scrolling.
+        var offset = Surface.Grid.ScrollPart.Offset;
         var room = new SizeF64(
             Math.Max(cell.Width, columns.Seen.End - columns.Place - cell.Left + (columns.Kind == CellPartKind.Scrolled ? offset.X : 0)),
             Math.Max(cell.Height, rows.Seen.End - rows.Place - cell.Top + (rows.Kind == CellPartKind.Scrolled ? offset.Y : 0)));

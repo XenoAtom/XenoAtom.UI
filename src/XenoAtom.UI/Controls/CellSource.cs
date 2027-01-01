@@ -160,24 +160,24 @@ public abstract class CellSource
     /// <param name="change">What somebody does.</param>
     /// <returns><see langword="null"/> when it is done, and otherwise what is wrong, for the user.</returns>
     /// <remarks>
-    /// The base class calls <see cref="SetText"/> for each cell, and when one is refused it writes the former texts back. A document that has more than texts, or its own steps of undo, overrides this. The
-    /// grid draws the cells again that the change names. For others that are different now, call <see cref="Invalidate(CellRange)"/>.
+    /// The base class calls <see cref="SetText"/> for each cell, and when one is refused it writes the former texts back. So <see cref="SetText"/> has to take each text that a cell has had. A document that has
+    /// more than texts, or its own steps of undo, overrides this. The grid draws the cells again that the change names. For others that are different now, call <see cref="Invalidate(CellRange)"/>.
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="change"/> is <see langword="null"/>.</exception>
     public virtual string? Write(CellChange change)
     {
         ArgumentNullException.ThrowIfNull(change);
 
-        // All is read before the first write, because a range can be moved over a part of itself.
+        // All is read before the first write, because a range can be moved over a part of itself. The origin becomes empty at the end: when a text is refused at its new place, it is still at the old one.
         var texts = new List<(CellSource Source, CellPosition Cell, string Text)>();
-        foreach (var cell in change.GetEmptied())
-        {
-            texts.Add((change.OriginSource!, cell, ""));
-        }
-
         foreach (var cell in change.Cells)
         {
             texts.Add((this, cell, change.GetText(cell)));
+        }
+
+        foreach (var cell in change.GetEmptied())
+        {
+            texts.Add((change.OriginSource!, cell, ""));
         }
 
         var before = new List<string>(texts.Count);
@@ -195,7 +195,9 @@ public abstract class CellSource
                 (source, cell, text) = texts[i];
                 if (before[i] != text)
                 {
+                    // The source can refuse a text that it has had from the start.
                     _ = source.SetText(cell, before[i]);
+                    source.Invalidate(cell);
                 }
             }
 
