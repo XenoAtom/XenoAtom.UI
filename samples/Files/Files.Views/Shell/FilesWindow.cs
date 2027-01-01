@@ -141,9 +141,26 @@ public sealed class FilesWindow
     internal TreeView<Folder, long> Tree => _tree.Tree;
 
     /// <summary>Gets the pane in which the keys work.</summary>
-    internal PaneView Active => (_open.FirstOrDefault(static tab => tab.Tab.IsSelected) ?? _open[0]).Active;
+    internal PaneView Active => (Selected ?? _open[0]).Active;
 
-    private bool HasTwo => _open.Any(static tab => tab.Tab.IsSelected && tab.Second is not null);
+    /// <summary>Gets the tab in front. The signs of all folders ask for it when they are drawn, so it is found without an allocation.</summary>
+    private OpenTab? Selected
+    {
+        get
+        {
+            for (var i = 0; i < _open.Count; i++)
+            {
+                if (_open[i].Tab.IsSelected)
+                {
+                    return _open[i];
+                }
+            }
+
+            return null;
+        }
+    }
+
+    private bool HasTwo => Selected?.Second is not null;
 
     private bool HasNames => _room.Value >= (HasTwo ? RoomForNamesBesideTwo : RoomForNames);
 
@@ -231,9 +248,8 @@ public sealed class FilesWindow
         var content = new Splitter(
             new ZStack(tab.First.Visual).IsVisible(() => hasRoom.Value || tab.Active == tab.First),
             new ComputedVisual(() => hasRoom.Value || tab.Active == tab.Second ? tab.Second?.Visual : null));
-        tab.Tab = new Tab("", content) { Mark = new HStack(Drawing.ForFolder(_context, () => tab.First.Pane.Current, 17), new If(() => isTwo.Value, () => Drawing.ForFolder(_context, () => tab.Second?.Pane.Current, 17))) { Spacing = 3 } };
+        tab.Tab = new Tab("", content) { Mark = new HStack(Drawing.ForFolder(_context, () => tab.First.Pane.Current, 15), new If(() => isTwo.Value, () => Drawing.ForFolder(_context, () => tab.Second?.Pane.Current, 15))) { Spacing = 5 } };
         tab.Tab.Text(() => tab.Second?.Pane.Current is { } beside ? VisibleText.Of($"{tab.First.Pane.Current?.Name} | {beside.Name}") : VisibleText.Of(tab.First.Pane.Current?.Name ?? "Files"));
-        tab.Tab.Tint(() => FileHues.Get(tab.First.Pane.Current?.Color ?? FolderColor.Blue));
         tab.Tab.CanClose(() => _open.Count > 1);
         tab.Tab.Closed += (_, _) => Close(tab);
         _actions.AttachDrop(tab.Tab, () => tab.Active.Pane.Current);
@@ -252,7 +268,6 @@ public sealed class FilesWindow
             Open,
             () => tab.SetActive(view!),
             () => HasPreview,
-            () => view == tab.First && _tabs.Tabs is [var first, ..] && first == tab.Tab && HasSide,
             () => tab.Second is null ? null : tab.Active == view);
         return view;
     }

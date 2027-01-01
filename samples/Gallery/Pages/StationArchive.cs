@@ -38,7 +38,7 @@ internal sealed class StationArchive
         {
             Name = "Measurements",
             RowHeight = 28,
-            Height = 300,
+            Height = 28 * 10,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             ItemText = static row => row.Text,
             ItemIcon = static row => row.Key.Hour >= 0 ? null : row.Key.Year > 0 ? Icons.Calendar : Icons.Folder,

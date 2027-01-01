@@ -26,11 +26,10 @@
     Button "Back"
     Button "Forward" (Disabled)
     Button "Up"
+    Text "10 items   41.6 MB   newest: Yesterday 21:18"
     Navigation "Way"
       Link "Ada"
       Link "Documents" (Selected)
-    Text "Documents"
-    Text "10 items   41.6 MB   newest: Yesterday 21:18"
     Button "New folder" help "New folder"
     Button "Sort: By name"
     SearchBox "Search" = ""
@@ -53,7 +52,6 @@
         Row "Recipe for bread.txt, Document, TXT, 151 B, June 23", 8 of 10
         Row "Talk about kettles.pptx, Document, PPTX, 18.4 MB, July 05", 9 of 10
         Row "Travel plan.docx, Document, DOCX, 386 KB, July 03", 10 of 10
-        ScrollBar = 0 in 0..6
       Row
         ColumnHeader "Picture", 1 of 4
         ColumnHeader "Name" = "Sorted ascending", 2 of 4

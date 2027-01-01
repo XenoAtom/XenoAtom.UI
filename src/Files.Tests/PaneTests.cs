@@ -210,36 +210,32 @@ public sealed class PaneTests
         Assert.HasCount(3, bench.Names);
     }
 
+    /// <summary>A narrow head has a line of its own for what is in the folder. Only a low window leaves it out there, because the files need the room.</summary>
     [TestMethod]
-    public void TheHead_GetsSmallWhenSomebodyReadsOn_AndNoFileMoves()
+    [DataRow(1200, 800, true)]
+    [DataRow(420, 700, true)]
+    [DataRow(420, 400, false)]
+    public void TheHead_SaysWhatIsInTheFolder(int width, int height, bool isThere)
     {
-        using var bench = new FilesBench(new SizeF64(1200, 800), create: static time =>
-        {
-            var disk = new Files.Sources.PracticeFiles(time);
-            for (var i = 0; i < 200; i++)
-            {
-                disk.AddFile($"Many/File {i:000}.txt", i);
-            }
+        using var bench = new FilesBench(new SizeF64(width, height));
+        bench.Open("Letters");
+        bench.App.FinishMotion();
+        Assert.AreEqual(isThere, bench.App.GetTree().Contains("newest: ", StringComparison.Ordinal));
+    }
 
-            return disk;
-        });
-        bench.Open("Many");
-        bench.App.FinishMotion();
-        var title = bench.Files.Active.Head.Title;
-        var height = title.Size.Height;
-        Assert.IsGreaterThan(20, height);
-        bench.App.Run(() => bench.List.ScrollPart.ScrollTo(new PointF64(0, 30), Motion.None));
-        bench.App.FinishMotion();
-        Assert.IsTrue(title.IsVisible, "A small step changes nothing.");
-        var (row, before) = (bench.Row("File 010.txt"), bench.Row("File 010.txt").Bounds.Top);
-        bench.App.Run(() => bench.List.ScrollPart.ScrollTo(new PointF64(0, 130), Motion.None));
-        bench.App.FinishMotion();
-        Assert.IsFalse(title.IsVisible);
-        Assert.AreEqual(before - 100, bench.Row("File 010.txt").Bounds.Top, 1, "It is where it is without the change.");
-        Assert.IsNotNull(row);
-        bench.App.Run(() => bench.List.ScrollPart.ScrollTo(default, Motion.None));
-        bench.App.FinishMotion();
-        Assert.IsTrue(title.IsVisible);
+    [TestMethod]
+    public void AFolder_HasOnlyTheColorThatSomebodyGaveIt_AndThoseInItToo()
+    {
+        using var bench = new FilesBench();
+        bench.Open("Letters");
+        var folder = bench.Pane.Current!;
+        Assert.IsNull(folder.Color, "The color of the theme is not one of the folder.");
+        bench.App.Run(() => bench.Session.SetColor(folder.Parent!, FolderColor.Rose));
+        Assert.AreEqual(FolderColor.Rose, folder.Color);
+        bench.App.Run(() => bench.Session.SetColor(folder, FolderColor.Green));
+        Assert.AreEqual(FolderColor.Green, folder.Color);
+        bench.App.Run(() => bench.Session.SetColor(folder, null));
+        Assert.AreEqual(FolderColor.Rose, folder.Color);
     }
 
     /// <summary>In each view, and in the folder on the other side, which becomes the active one.</summary>
@@ -340,7 +336,7 @@ public sealed class PaneTests
         Assert.IsTrue(next.Files.Tabs.Tabs[1].IsSelected);
         next.App.Run(() => next.Files.Tabs.SelectedTab = next.Files.Tabs.Tabs[0]);
         next.WaitForFiles();
-        Assert.AreEqual((FilesView.Tiles, FolderColor.Rose), (next.Pane.Look.View, next.Pane.Current!.Color));
+        Assert.AreEqual((FilesView.Tiles, (FolderColor?)FolderColor.Rose), (next.Pane.Look.View, next.Pane.Current!.Color));
         Assert.AreEqual(240, next.Session.Options.TileWidth);
         Assert.IsTrue(next.Session.Options.IsCompact);
         CollectionAssert.AreEqual((string[])["Code"], next.Session.Pins.Select(static folder => folder.Name).ToArray());

@@ -51,7 +51,7 @@
     .lead { max-width: 30rem; text-wrap: pretty; margin: 1.3rem 0 0; font-size: 1.2rem; line-height: 1.55; font-weight: 400; color: var(--text); }
     .hero .actions { margin: 1.9rem 0 0; }
     .hero .button, .front-end .button, .front-controls .button { padding: .8rem 1.45rem; border-radius: 10px; font-size: 1.05rem; }
-    .hero .state { max-width: 32rem; margin: 1.2rem 0 0; font-size: .92rem; color: var(--faint); }
+    .hero .state { max-width: 32rem; margin: 1.2rem 0 0; font-size: .92rem; color: var(--faint); code { white-space: nowrap; } }
 
     /* The windows end inside, each with its own lower edge. On most screens they go on below the first one */
     .hero .line { padding-top: 212px; font-size: 86px; }
@@ -65,7 +65,7 @@
     .stage .bands .bands-shadow { animation: appear .6s .8s ease-out backwards; }
 
     /* Below: few sections with air between them */
-    .section { max-width: 1296px; margin: 0 auto; padding: clamp(4.5rem, 10vw, 9rem) 48px 0; }
+    .section { display: flow-root; max-width: 1296px; margin: 0 auto; padding: clamp(4.5rem, 10vw, 9rem) 48px 0; }
     .section h2 { margin: 0; font-family: var(--title); font-weight: 600; font-size: clamp(2.1rem, 4.4vw, 3.4rem); letter-spacing: -.02em; line-height: 1.08; }
     .section h3 { margin: 0; font-family: var(--title); font-weight: 600; font-size: 1.45rem; letter-spacing: -.01em; }
     .intro p { max-width: 38rem; margin: 1rem 0 0; font-size: 1.15rem; text-wrap: pretty; }
@@ -88,24 +88,29 @@
     /* The screens: a row from one edge of the page to the other. The one in the middle is the current one */
     .section.front-screens { max-width: none; padding-inline: 0; }
     .front-screens .intro { max-width: 1296px; margin: 0 auto; padding-inline: 48px; }
-    .screens { --screen: min(960px, 80vw, 150vh); position: relative; }
-    .screen-row { display: flex; gap: clamp(16px, 2.6vw, 40px); margin: 0; padding: 2.6rem calc(50% - var(--screen) / 2) 3.4rem; list-style: none; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
+    /* The window, its text and the buttons fit on the screen together: all but the window needs 380px */
+    .screens { --screen: min(960px, 80vw, max(520px, 156.25vh - 594px)); position: relative; }
+    .screen-row { display: flex; gap: clamp(16px, 2.6vw, 40px); margin: 0; padding: 2.2rem calc(50% - var(--screen) / 2) 3.4rem; list-style: none; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: calc(50% - var(--screen) / 2 - 4px); scrollbar-width: none; }
     .screen-row::-webkit-scrollbar { display: none; }
     .screen-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
-    .screen { flex: none; transition: opacity .25s; width: var(--screen); scroll-snap-align: center; scroll-snap-stop: always; }
+    .screen { flex: none; transition: opacity .25s; width: var(--screen); scroll-snap-align: center; scroll-snap-stop: always; scroll-margin-top: calc(var(--header-height) + 1rem); }
     .screen .shot { aspect-ratio: 1.5625; object-fit: cover; object-position: top; }
     .screen-text { display: flex; align-items: baseline; gap: 1.1rem; margin-top: 1.5rem; }
+    .screen-text h3 { flex: none; }
     .screen-text p { margin: 0; }
-    .is-aside { opacity: .5; .window { cursor: pointer; } }
-    .is-aside:focus-within { opacity: 1; }
+    .screen-text a { text-decoration: underline; text-underline-offset: .2em; }
+    .screen-text { transition: opacity .25s; }
+    .is-aside:not(:focus-within) { opacity: .5; .screen-text { opacity: 0; } }
+    [data-bs-theme="dark"] & .is-aside:not(:focus-within) { opacity: .7; }
+    .is-aside .window { cursor: pointer; }
 
     /* The script adds these. Below the picture of a shadow, which needs the room of the row */
-    .screen-keys { display: flex; justify-content: center; align-items: center; gap: .9rem; margin: -1rem 0 1.4rem; }
+    .screen-keys { display: flex; justify-content: center; align-items: center; gap: .9rem; margin: -2.3rem 0 1.4rem; }
     .screen-place { min-width: 4.5rem; text-align: center; font-variant-numeric: tabular-nums; color: var(--faint); }
     .screen-key { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 99px; background: var(--card); color: var(--ink); }
     .screen-key:hover { background: var(--well); }
     .screen-key:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .screen-key[aria-disabled="true"] { opacity: .35; cursor: default; }
+    .screen-key[aria-disabled="true"] { background: none; color: color-mix(in srgb, var(--faint) 50%, transparent); cursor: default; }
     .screen-names { display: flex; flex-wrap: wrap; justify-content: center; gap: .25rem; padding-inline: 20px; }
     .screen-names a { padding: .45rem .95rem; border-radius: 99px; font-weight: 550; color: var(--text); text-decoration: none; }
     .screen-names a:hover { background: var(--well); }
@@ -117,18 +122,22 @@
     .pair > * { min-width: 0; }
     #lunet & .pair pre { margin: 0; }
 
-    .six { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3rem 3.5rem; margin-top: 3.2rem; }
-    .six > div { padding-top: 1.4rem; border-top: 1px solid var(--line); }
-    .six h3 { font-size: 1.3rem; line-height: 1.25; text-wrap: balance; }
-    .six p { margin: .7rem 0 0; }
+    .points { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2.5rem; margin-top: 3.2rem; }
+    .points > div { padding-top: 1.4rem; border-top: 1px solid var(--line); }
+    .points :is(h3, h4) { margin: 0; font-family: var(--title); font-weight: 600; letter-spacing: -.01em; font-size: 1.3rem; line-height: 1.25; text-wrap: balance; }
+    .points p { margin: .7rem 0 0; }
 
-    .front-facts dl { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2rem; margin: 3rem 0 2rem; }
-    .front-facts dt { font-family: var(--title); font-weight: 500; font-size: 2.9rem; letter-spacing: -.02em; line-height: 1; color: var(--ink); white-space: nowrap; }
-    .front-facts small { margin-left: .25rem; font-size: 1.15rem; letter-spacing: 0; color: var(--faint); }
-    .front-facts dd { margin: .6rem 0 0; font-size: .97rem; }
-    .front-facts > p { max-width: 46rem; font-size: .97rem; color: var(--faint); }
+    .front-speed dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3rem 2.5rem; margin: 3.2rem 0 0; }
+    .front-speed dt { font-family: var(--title); font-weight: 600; font-size: clamp(2.9rem, 6vw, 4.8rem); letter-spacing: -.03em; line-height: 1; color: var(--ink); white-space: nowrap; }
+    .front-speed small { margin-left: .3rem; font-size: 1.5rem; font-weight: 500; letter-spacing: 0; color: var(--faint); }
+    .front-speed dd { max-width: 20rem; margin: .8rem 0 0; text-wrap: pretty; }
+    .front-speed dd strong { display: block; font-weight: 650; color: var(--ink); }
+    .front-speed .why { margin-top: 4.5rem; }
+    .front-speed .why + .points { margin-top: 1.8rem; }
+    .front-speed .source { max-width: 52rem; margin: 2.8rem 0 0; font-size: .97rem; color: var(--faint); }
+    .front-speed .source a { text-decoration: underline; text-underline-offset: .2em; }
 
-    .front-end { position: relative; max-width: none; margin-top: clamp(4rem, 9vw, 8rem); padding: 0 48px; height: 600px; overflow: hidden; text-align: center; }
+    .front-end { position: relative; max-width: none; margin-top: clamp(1rem, 3vw, 3.4rem); padding: 0 48px; height: 600px; overflow: hidden; text-align: center; }
     .front-end h2 { position: relative; padding-top: 90px; }
     .front-end .actions { position: relative; justify-content: center; margin: 2rem 0 0; }
     .bands-end { position: absolute; left: calc(50% - 1300px); top: 0; }
@@ -136,13 +145,15 @@
     @media (max-width: 1239.98px) {
         .hero { display: flex; flex-direction: column; height: auto; }
         .words { width: 100%; padding: 0 32px; }
-        .stage { position: relative; inset: auto; left: 0; order: 1; height: 1030px; }
-        .hero .stage > * { margin-left: calc(50vw - 860px); margin-top: -90px; }
+        .stage { position: relative; inset: auto; left: 0; order: 1; height: 1066px; }
+        .hero .stage > * { margin-left: calc(50vw - 860px); margin-top: -54px; }
         .hero .line { padding-top: 130px; }
         .section { padding-inline: 32px; }
         .front-screens .intro { padding-inline: 32px; }
-        .six { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        .front-facts dl { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .points { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 1099.98px) {
+        .pair { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
     }
     @media (max-width: 767.98px) {
         .words, .section { padding-inline: 20px; }
@@ -152,12 +163,13 @@
         .hero .stage { width: 0; transform: scale(.56); transform-origin: 0 0; }
         .hero .stage > * { margin-left: -570px; margin-top: -60px; }
         .front-screens .intro { padding-inline: 20px; }
-        .screens { --screen: 88vw; }
+        .screens { --screen: 84vw; }
+        .screen-row { gap: 12px; }
         .screen-text { display: block; p { margin-top: .4rem; } }
         .screen-names { flex-wrap: nowrap; justify-content: start; overflow-x: auto; a { white-space: nowrap; } }
         .has-keys .screen-names { display: none; }
-        .pair, .six { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
-        .front-facts dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .points { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+        .front-speed dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.2rem 1.4rem; }
         .look-pictures .shot { width: 185%; max-width: none; }
         .look-keys label { padding: .4rem .8rem; font-size: .95rem; }
         .front-end { height: 420px; }

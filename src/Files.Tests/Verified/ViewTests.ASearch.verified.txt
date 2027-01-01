@@ -30,10 +30,9 @@
     Button "Back" (Disabled)
     Button "Forward" (Disabled)
     Button "Up"
+    Text "21 items found"
     Navigation "Way"
       Link "Ada" (Selected)
-    Text "Ada"
-    Text "21 items found"
     Button "New folder" help "New folder"
     Button "Sort: By name"
     SearchBox "Search" = "in"
@@ -67,7 +66,9 @@
         Row "Lake in the morning.jpg, 1600 × 1067, Pictures, 250 KB, Today 11:16", 13 of 21
         Row "Machine hall.jpg, 1600 × 1067, Pictures, 239 KB, Yesterday 12:18", 14 of 21
         Row "Rain on the roof.wav, 3:05, Music, 8.2 MB, July 01", 15 of 21
-        ScrollBar = 0 in 0..588
+        Row "Setup of the printer.pkg, PKG file, Downloads, 147 MB, April 12", 16 of 21
+        Row "The wedding.mp4, Film, MP4, Films, 14.7 GB, 05/15/2025", 17 of 21
+        ScrollBar = 0 in 0..513
       Row
         ColumnHeader "Picture", 1 of 5
         ColumnHeader "Name" = "Sorted ascending", 2 of 5

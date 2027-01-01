@@ -71,6 +71,17 @@ public sealed partial class TreeRow : ItemRow, ITreeItemRow
     [Bindable(Kind = PropertyKind.Picture)]
     public partial double LineCenter { get; set; }
 
+    /// <summary>Gets or sets which parts have no room. A renderer that gives them their places sets it, so that the keyboard and a screen reader do not find what nobody sees.</summary>
+    [Bindable(Kind = PropertyKind.Picture)]
+    internal partial (bool Badge, bool End, bool Actions) HasNoRoom { get; set; }
+
+    /// <inheritdoc/>
+    internal override bool ShowsChild(Visual child)
+        => ReferenceEquals(child, EndPart) ? !HasNoRoom.End : ReferenceEquals(child, BadgePart) ? !HasNoRoom.Badge : !ReferenceEquals(child, Bind.ActionsPart.Peek()) || !HasNoRoom.Actions;
+
+    /// <inheritdoc/>
+    internal override bool HasOwnPress(Visual pressed) => base.HasOwnPress(pressed) || CheckPart?.IsSelfOrAround(pressed) == true;
+
     /// <inheritdoc/>
     internal override bool LetsActionsFloat => false;
 

@@ -14,11 +14,12 @@ namespace XenoAtom.UI.Controls;
 ///     ? new Menu(new MenuItem("Copy the path", () =&gt; Copy(file)), new MenuItem("Delete", () =&gt; Delete(items)))
 ///     : new Menu(new MenuItem($"Delete {items.Count} files", () =&gt; Delete(items))));
 /// </code>
+/// The menu closes when one of its items goes. When the app puts another object with the same key into the list, the function has still got the old one.
 /// </remarks>
 public sealed class ItemMenu<T>
 {
     /// <summary>Initializes a new instance of the <see cref="ItemMenu{T}"/> class.</summary>
-    /// <param name="create">Makes the menu, each time when somebody opens it. With <see langword="null"/> none opens.</param>
+    /// <param name="create">Makes the menu, each time when somebody opens it. With <see langword="null"/> there are only the actions of the row.</param>
     /// <exception cref="ArgumentNullException"><paramref name="create"/> is <see langword="null"/>.</exception>
     public ItemMenu(Func<IReadOnlyList<T>, Menu?> create)
     {

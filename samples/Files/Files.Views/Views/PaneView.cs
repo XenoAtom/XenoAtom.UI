@@ -13,11 +13,7 @@ namespace Files.Views;
 /// <summary>An open folder with its head, its files, and what somebody can do with the selected ones.</summary>
 internal sealed class PaneView : IDisposable
 {
-    // Below, the head is small from the start. In units with texts of 100 %.
-    private const double LowHeight = 520;
-
     private readonly Action<FileEntry, bool> _open;
-    private readonly State<bool> _isScrolled = new(false);
 
     /// <summary>Initializes a new instance of the <see cref="PaneView"/> class.</summary>
     /// <param name="context">What the window shares.</param>
@@ -26,13 +22,12 @@ internal sealed class PaneView : IDisposable
     /// <param name="open">Opens a file or a folder, and says whether apart from what is open.</param>
     /// <param name="activate">Says that the keys work here from now on.</param>
     /// <param name="hasPreview">Whether the preview is there, which has the actions for one file.</param>
-    /// <param name="isJoined">Whether the open tab is just above the first corner.</param>
     /// <param name="isActive">Whether this is the one of two panes in which the keys work, or <see langword="null"/> when there is only one.</param>
-    public PaneView(FilesContext context, FolderPane pane, FileActions actions, Action<FileEntry, bool> open, Action activate, Func<bool> hasPreview, Func<bool> isJoined, Func<bool?> isActive)
+    public PaneView(FilesContext context, FolderPane pane, FileActions actions, Action<FileEntry, bool> open, Action activate, Func<bool> hasPreview, Func<bool?> isActive)
     {
         (Pane, _open) = (pane, open);
         List = new FilesList(context, pane, open, (entry, name) => actions.RenameFile(pane.View, entry, name), () => Visual!.Size.Width >= 700 * context.TextScale) { TryAgain = context.Session.RefreshAll, NewFolder = actions.NewFolder };
-        Head = new FolderHead(context, pane, actions.NewFolder, () => Visual!.Size.Width, () => _isScrolled.Value || Visual!.Size.Height < LowHeight * context.TextScale, isJoined, isActive);
+        Head = new FolderHead(context, pane, actions.NewFolder, () => Visual!.Size.Width, () => Visual!.Size.Height, isActive);
         var selected = new Computed<int>(() => pane.View.GetSelected().Count);
         var hasBar = new Computed<bool>(() => selected.Value > 1 || (selected.Value == 1 && !hasPreview()));
         Visual = new Plate(new Grid { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }.Columns(Track.Share(1)).Rows(Track.Auto, Track.Share(1), Track.Auto)
@@ -43,8 +38,7 @@ internal sealed class PaneView : IDisposable
         Visual.PreviewKeyDown += (Visual _, ref KeyEvent _) => activate();
         actions.Attach(this);
         Visual.Watch(() => List.Current, list => Head.Search.Results = list)
-            .Watch(() => hasBar.Value, _ => ShowCurrent())
-            .Watch(() => (Offset: List.Current.ScrollPart.Offset.Y, Title: Head.TitleRoom), state => FollowScroll(state.Offset, state.Title));
+            .Watch(() => hasBar.Value, _ => ShowCurrent());
     }
 
     /// <summary>Gets the folder.</summary>
@@ -71,21 +65,6 @@ internal sealed class PaneView : IDisposable
     /// <summary>Opens a file as somebody does who presses it twice.</summary>
     public void Open(FileEntry entry, bool isApart) => _open(entry, isApart);
 
-    /// <summary>While somebody reads further down, the head gives its room to the files. The list goes back by the same way, so no file moves on the screen.</summary>
-    private void FollowScroll(double offset, double title)
-    {
-        if (offset <= 0)
-        {
-            _isScrolled.Value = false;
-        }
-        else if (!_isScrolled.Peek() && title > 0 && offset > title)
-        {
-            _isScrolled.Value = true;
-            var scroll = List.Current.ScrollPart;
-            scroll.Offset = new PointF64(scroll.Offset.X, offset - title);
-        }
-    }
-
     /// <summary>The bar takes room from the list, often just where somebody has pressed a file.</summary>
     private void ShowCurrent()
     {
@@ -107,10 +86,10 @@ internal sealed class PaneView : IDisposable
         var hasRoom = new Computed<bool>(() => Visual.Size.Width >= 640 * context.TextScale);
         var none = new Command("Select nothing", view.Selection.Clear) { Icon = Icons.Close };
 
-        Visual Act(Command command) => new If(hasRoom, () => new Button(command), () => Button.IconOnly(command));
+        Visual Act(Command command, ButtonKind kind = ButtonKind.Normal) => new If(hasRoom, () => new Button(command) { Kind = kind }, () => Button.IconOnly(command).Kind(kind));
         return new SelectionPlate(new EdgeLayout()
             .Left(new Drawing(context, new SizeF64(20, 20), static (draw, place) => draw.DrawChip(place, ThemeColor.Accent, Icons.Check)) { Margin = new InsetsF64(0, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center })
-            .Right(new HStack(Button.IconOnly(context.Preview).IsVisible(() => !hasPreview()), Act(actions.Copy), Act(actions.Rename), Act(actions.Delete), Button.IconOnly(none).Kind(ButtonKind.Quiet)) { Spacing = 6, Margin = new InsetsF64(18, 0, 0, 0) })
+            .Right(new HStack(Button.IconOnly(context.Preview).IsVisible(() => !hasPreview()), Act(actions.Copy), Act(actions.Rename), Act(actions.Delete, ButtonKind.Danger), Button.IconOnly(none).Kind(ButtonKind.Quiet)) { Spacing = 6, Margin = new InsetsF64(18, 0, 0, 0) })
             .Center(new HStack(
                 new TextBlock(() => $"{selected.Value.Count:N0} selected") { Kind = TextKind.LabelStrong, MaxLines = 1 },
                 new TextBlock(() => $"{(selected.Value.Size > 0 ? FileTexts.GetSize(selected.Value.Size) : "")}") { Kind = TextKind.Caption, Color = ThemeColor.InkFaint, MaxLines = 1 }.IsVisible(hasRoom)) { Spacing = 9, VerticalAlignment = VerticalAlignment.Center }))

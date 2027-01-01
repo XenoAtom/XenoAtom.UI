@@ -66,7 +66,7 @@ When a control changes how it looks, the test names the pictures to take again, 
 2. When no shot has its picture yet, add a line to `All` in the same file. The window has the shape of the others, as small as its content allows, so that its texts can be read on the page.
 3. Run `take <name of the shot>`, then `data`.
 
-Keep to ten or so, and begin with a light one: the first two load with the page.
+Keep to ten or so, and begin with a light one: the first two or three load with the page.
 
 ## The controls
 

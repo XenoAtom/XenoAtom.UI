@@ -30,11 +30,10 @@
     Button "Back"
     Button "Forward" (Disabled)
     Button "Up"
+    Text "19 items   512 MB   newest: Today 12:07"
     Navigation "Way"
       Link "Ada"
       Link "Pictures" (Selected)
-    Text "Pictures"
-    Text "19 items   512 MB   newest: Today 12:07"
     Button "New folder" help "New folder"
     Button "Sort: Newest first"
     SearchBox "Search" = "" help "Search Pictures"
@@ -70,7 +69,12 @@
         Heading "This week 2"
         ListItem "Steel bridge.jpg 244 KB", 13 of 19
         ListItem "Winter pass.jpg 240 KB", 14 of 19
-        ScrollBar = 0 in 0..798
+        Heading "This month 4"
+        ListItem "Waves.mov 96.0 MB", 15 of 19
+        ListItem "Breaking wave.jpg 238 KB", 16 of 19
+        ListItem "Blue hour.jpg 246 KB", 17 of 19
+        ListItem "Green valley.jpg 239 KB", 18 of 19
+        ScrollBar = 0 in 0..725
   ScrollArea "Preview"
     Image "Sunrise on a snowy peak."
     Text "First light.jpg"
@@ -87,5 +91,5 @@
     Text "COLORS IN IT"
     Button "Open"
     Button "Copy" help "Copy"
-    Button "Copy path" help "Copy path"
-    Button "Move to trash" help "Move to trash"
+    Button "Copy path"
+    Button "Move to trash"

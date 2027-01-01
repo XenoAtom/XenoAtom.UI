@@ -50,6 +50,9 @@ internal sealed partial class OverflowRow : Panel
     /// <summary>Gets what tells whether the last visual can stand for one that is left out. Without this it can for each one. When it can for none of them, it is not there.</summary>
     public Func<Visual, bool>? CanStandFor { get; init; }
 
+    /// <summary>Gets what tells whether the last visual is there also when it stands for no other one, because it has something of its own.</summary>
+    public Func<bool>? KeepsMore { get; init; }
+
     /// <summary>Gets all visuals, also those that are left out.</summary>
     public ReadOnlySpan<Visual> Items => _more is null ? Children : Children[..^1];
 
@@ -264,6 +267,11 @@ internal sealed partial class OverflowRow : Panel
 
         width += Gap is var (_, gap) ? context.Round(gap) + spacing : 0;
         var more = _more is null ? default : context.Measure(_more, LayoutConstraints.Unbounded).Natural;
+        if (KeepsMore?.Invoke() == true)
+        {
+            (width, height) = (width + more.Width + (hasBefore ? spacing : 0), Math.Max(height, more.Height));
+        }
+
         return new SizeHints
         {
             Min = new SizeF64(Math.Min(width, more.Width), height),
@@ -374,16 +382,18 @@ internal sealed partial class OverflowRow : Panel
         var width = GetWidth(context, items, next, spacing, widths) + taken;
 
         // The least important ones go until the others fit beside what stands for them.
-        var hasLeftOut = !FitsInto(width, all);
-        var showsMore = hasLeftOut && CanStandForSome(items);
-        var room = showsMore ? all - context.Measure(_more!, LayoutConstraints.Unbounded).Natural.Width - spacing : all;
+        var keepsMore = KeepsMore?.Invoke() == true;
+        var forMore = _more is null ? 0 : context.Measure(_more, LayoutConstraints.Unbounded).Natural.Width + spacing;
+        var hasLeftOut = !FitsInto(width, keepsMore && width > 0 ? all - forMore : all);
+        var showsMore = keepsMore || (hasLeftOut && CanStandForSome(items));
+        var room = showsMore ? all - forMore : all;
         if (hasLeftOut)
         {
             LeaveOut(context, items, next, spacing, width - taken, room - taken, widths);
             width = GetWidth(context, items, next, spacing, widths) + taken;
         }
 
-        if (showsMore && !LeavesOut(items, next) && FitsInto(GetWidth(context, items, next, spacing, ofMin: true), all))
+        if (showsMore && !keepsMore && !LeavesOut(items, next) && FitsInto(GetWidth(context, items, next, spacing, ofMin: true), all))
         {
             // Only one is there, and it gets narrower. Nothing has to stand for others.
             (showsMore, room) = (false, all);

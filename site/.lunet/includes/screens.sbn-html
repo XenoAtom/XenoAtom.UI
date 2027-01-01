@@ -2,7 +2,7 @@
   # The row of screens on the front page. The list with its texts is in eng/site/Shots/ScreenShots.cs, which writes site.data.screens.
   # Without a script it is a row that scrolls, and the names below go to their screen.
 ~}}
-<div class="screens" role="region" aria-roledescription="carousel" aria-labelledby="screens">
+<div class="screens">
 <ul class="screen-row" tabindex="0" aria-label="Screens">
 {{~
   for screen in site.data.screens
@@ -14,13 +14,13 @@
       words = (string.starts_with screen.link "docs/") ? "Read the guide" : "See the control"
     end
 ~}}
-<li class="screen" id="screen-{{ screen.name | string.handleize }}"><div class="window">{{ include "shot.sbn-html" screen.shot screen.alt "(max-width: 1200px) 88vw, 960px" }}</div>
-<div class="screen-text"><h3>{{ screen.name }}</h3><p>{{ screen.text }} <a href="{{ address }}" aria-label="{{ words }}: {{ screen.name }}">{{ words }}</a></p></div></li>
+<li class="screen" id="screen-{{ screen.id }}"><div class="window">{{ include "shot.sbn-html" screen.shot (screen.alt | html.escape) "(max-width: 767.98px) 84vw, min(960px, 80vw, max(520px, 156.25vh - 594px))" }}</div>
+<div class="screen-text"><h3>{{ screen.name | html.escape }}</h3><p>{{ screen.text | html.escape }} <a href="{{ address }}" aria-label="{{ words }}: {{ screen.name | html.escape }}">{{ words }}</a></p></div></li>
 {{~ end ~}}
 </ul>
-<nav class="screen-names" aria-label="Screens">
+<nav class="screen-names" aria-label="Choose a screen">
 {{~ for screen in site.data.screens ~}}
-<a href="#screen-{{ screen.name | string.handleize }}">{{ screen.name }}</a>
+<a href="#screen-{{ screen.id }}">{{ screen.name | html.escape }}</a>
 {{~ end ~}}
 </nav>
 </div>

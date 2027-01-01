@@ -19,11 +19,10 @@
     Button "Back"
     Button "Forward" (Disabled)
     Button "Up"
+    ToggleButton "Pin this folder" = off
     Navigation "Way"
       Link "Practice disk"
       Link "Letters" (Selected)
-    Text "Letters"
-    ToggleButton "Pin this folder" = off
     Text "3 documents   184 KB   newest: March 14"
     Button "New folder" help "New folder"
     Button "Sort: By name"

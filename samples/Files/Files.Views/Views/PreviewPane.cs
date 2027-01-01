@@ -69,7 +69,7 @@ internal sealed class PreviewPane
         {
             if (Preview.Entry is { } entry)
             {
-                context.DrawChip(place, entry.IsFolder ? _context.GetColor(entry, _getPane().Current) : FileHues.Get(FileTypes.Get(entry)), FileHues.GetIcon(FileTypes.Get(entry)));
+                context.Icon(FileHues.GetIcon(FileTypes.Get(entry)), place, entry.IsFolder ? _context.GetColor(entry, _getPane().Current) ?? ThemeColor.InkSoft : FileHues.Get(FileTypes.Get(entry)));
             }
         }),
         new TextBlock(() => VisibleText.OfLines(Preview.Content?.Note ?? "")) { Color = ThemeColor.InkSoft, Wrapping = TextWrapping.Wrap }.IsVisible(() => Preview.Content?.Note is not null),
@@ -87,7 +87,7 @@ internal sealed class PreviewPane
 
     private VStack CreateSeveral() => CreateBody(
         new Stack(this),
-        CreateTitle(() => $"{FileTexts.GetCount(_selected.Value.Count, "item", "items")}", static (context, place) => context.DrawChip(place, ThemeColor.Accent, Icons.Check)),
+        CreateTitle(() => $"{FileTexts.GetCount(_selected.Value.Count, "item", "items")}", static (context, place) => context.Icon(Icons.Layers, place, ThemeColor.InkSoft)),
         new VStack(
             CreateFact("Size", () => FileTexts.GetSize(_selected.Value.Sum(static entry => entry.IsFolder ? 0 : entry.Size))),
             CreateFact("Kind", () => _selected.Value.Select(FileTypes.Get).Distinct().Take(3).ToArray() is { Length: > 0 and < 3 } types ? string.Join(", ", types.Select(FileTypes.GetName)) : "Several kinds"),
@@ -103,7 +103,7 @@ internal sealed class PreviewPane
             {
                 if (_getPane().Current is { } folder)
                 {
-                    context.DrawChip(place, FileHues.Get(folder.Color), FileHues.GetIcon(folder));
+                    context.Icon(FileHues.GetIcon(folder), place, FileHues.Get(folder) ?? ThemeColor.InkSoft);
                 }
             }),
             new VStack(
@@ -131,7 +131,7 @@ internal sealed class PreviewPane
     }
 
     private EdgeLayout CreateTitle(Func<string> getText, Action<DrawContext, RectF64> draw) => new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
-        .Left(new Drawing(_context, new SizeF64(26, 26), draw) { Margin = new InsetsF64(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Top })
+        .Left(new Drawing(_context, new SizeF64(18, 18), draw) { Margin = new InsetsF64(0, 1, 10, 0), VerticalAlignment = VerticalAlignment.Top })
         .Center(new TextBlock(() => $"{getText()}") { Kind = TextKind.Heading, Wrapping = TextWrapping.Wrap, MaxLines = 3, Trimming = TextTrimming.Middle, VerticalAlignment = VerticalAlignment.Center });
 
     private Visual CreateFact(string text, Func<string?> get)
@@ -164,11 +164,11 @@ internal sealed class PreviewPane
         return [.. sizes.Select((size, type) => new MeterPart(FileTypes.GetName((FileType)type), size / sum, FileHues.Get((FileType)type)))];
     }
 
-    private VStack CreateActions() => new(
-        new Button(_actions.Open) { Kind = ButtonKind.Primary, HorizontalAlignment = HorizontalAlignment.Stretch },
-        new WrapStack(new Button(_actions.Copy), new Button(_actions.CopyPath), new Button(_actions.Delete) { Kind = ButtonKind.Quiet }) { Spacing = 6, LineSpacing = 6 }) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
+    private EdgeLayout CreateActions() => new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch }
+        .Left(new HStack(new Button(_actions.Open) { Kind = ButtonKind.Primary }, new Button(_actions.Copy), Button.IconOnly(_actions.CopyPath)) { Spacing = 6 })
+        .Right(Button.IconOnly(_actions.Delete).Kind(ButtonKind.Danger));
 
-    /// <summary>The content of a file from edge to edge: a picture, the wave of a sound, the first lines of a text, or its shape on a ground in its color.</summary>
+    /// <summary>The content of a file from edge to edge: a picture, the wave of a sound, the first lines of a text, or its page on a quiet ground.</summary>
     private sealed class Art : Visual
     {
         private readonly PreviewPane _pane;
@@ -219,7 +219,6 @@ internal sealed class PreviewPane
                 return;
             }
 
-            var hue = entry.IsFolder ? _pane._context.GetColor(entry, _pane._getPane().Current) : FileHues.Get(FileTypes.Get(entry));
             using var ground = context.ClipToPlate();
             if (Picture is { } picture)
             {
@@ -233,22 +232,25 @@ internal sealed class PreviewPane
                 context.Recorder.FillRect(context.Bounds, context.GetColor(ThemeColor.Well), context.Transform);
                 using var clip = context.Recorder.Clip(context.Bounds, context.Transform);
                 context.Draw(_text);
+                DrawEnd(context);
                 return;
             }
 
-            context.Recorder.FillRect(context.Bounds, context.Theme.GetTint(hue), context.Transform);
+            context.Fill(context.Bounds, context.Theme.GetGround());
             if (_pane.Preview.Content?.Folder is { Pictures.IsEmpty: false } folder)
             {
                 DrawCollage(context, context.Bounds, folder.Pictures, _pane._context.Contents);
             }
             else if (_pane.Known is { Wave.Length: > 0 } sound)
             {
-                context.DrawWave(context.Bounds.Deflate(new InsetsF64(18, context.Bounds.Height * .22)), sound.Wave, hue);
+                context.DrawWave(context.Bounds.Deflate(new InsetsF64(18, context.Bounds.Height * .22)), sound.Wave, FileHues.Get(FileType.Sound));
             }
             else
             {
-                context.DrawEntry(context.Bounds.Deflate(context.Bounds.Height * .2), entry, null, hue, 0);
+                context.DrawEntry(context.Bounds.Deflate(context.Bounds.Height * .24), entry, null, _pane._context.GetColor(entry, _pane._getPane().Current), 0);
             }
+
+            DrawEnd(context);
         }
 
         // A picture that is much higher or wider than its place is shown whole.
@@ -299,11 +301,11 @@ internal sealed class PreviewPane
             {
                 var entry = entries[i];
                 var place = RectF64.FromSize(24 + (i * step), ((context.Bounds.Height - height) / 2) + ((i % 2 == 0 ? -1 : 1) * height * .12), width, height);
-                var hue = entry.IsFolder ? pane._context.GetColor(entry, pane._getPane().Current) : FileHues.Get(FileTypes.Get(entry));
                 context.Fill(place.Inflate(new InsetsF64(3)), 9, ThemeColor.Plate);
-                context.Recorder.FillRoundedRect(new RoundedRectF64(place, 7), context.Theme.GetTint(hue), context.Transform);
+                context.Fill(place, 7, context.Theme.GetGround());
+                context.Outline(place, 7, 1, ThemeColor.Line);
                 var content = pane._context.Contents.Get(entry, FileContents.LargeSide);
-                context.DrawEntry(content?.Picture is not null && !entry.IsFolder ? place : place.Deflate(height * .14), entry, content, hue, 7);
+                context.DrawEntry(content?.Picture is not null && !entry.IsFolder ? place : place.Deflate(height * .14), entry, content, pane._context.GetColor(entry, pane._getPane().Current), 7);
             }
         }
     }
@@ -317,15 +319,15 @@ internal sealed class PreviewPane
         {
             using var ground = context.ClipToPlate();
             var folder = pane._getPane().Current;
-            var hue = FileHues.Get(folder?.Color ?? FolderColor.Blue);
-            context.Recorder.FillRect(context.Bounds, context.Theme.GetTint(hue), context.Transform);
+            context.Fill(context.Bounds, context.Theme.GetGround());
             if (pane._getPane().View.Summary.Pictures is { IsEmpty: false } pictures)
             {
                 DrawCollage(context, context.Bounds, pictures, pane._context.Contents);
             }
             else if (folder is not null)
             {
-                context.DrawFolder(context.Bounds.Deflate(context.Bounds.Height * .2), hue, null, folder.Place is null ? null : FileHues.GetIcon(folder));
+                context.DrawFolder(context.Bounds.Deflate(context.Bounds.Height * .24), FileHues.Get(folder), null, folder.Place is null ? null : FileHues.GetIcon(folder));
+                DrawEnd(context);
             }
         }
     }
@@ -335,6 +337,9 @@ internal sealed class PreviewPane
 
     private static SizeHints MeasureArt(MeasureContext context, double width, double height)
         => new(context.RoundUp(new SizeF64(width, height))) { GrowX = 1, ShrinkX = 1 };
+
+    /// <summary>Draws the line between something without a photo and the texts below it.</summary>
+    private static void DrawEnd(DrawContext context) => context.Fill(new RectF64(0, context.Bounds.Height - 1, context.Bounds.Width, context.Bounds.Height), 0, ThemeColor.Line);
 
     private static void DrawCollage(DrawContext context, RectF64 place, ImmutableArray<FileEntry> pictures, FileContents contents)
     {

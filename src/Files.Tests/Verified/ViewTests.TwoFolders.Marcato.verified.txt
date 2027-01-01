@@ -33,7 +33,6 @@
     Navigation "Way"
       Link "Ada"
       Link "Pictures" (Selected)
-    Text "Pictures"
     Text "19 items   512 MB   newest: Today 12:07"
     Button "New folder"
     Button "Sort: Newest first"
@@ -58,14 +57,14 @@
         ListItem "Red dunes.jpg 238 KB", 6 of 19
         ListItem "Harbor at dusk.jpg 245 KB", 7 of 19
         ListItem "Fog in the forest.jpg 237 KB", 8 of 19
-        ScrollBar = 0 in 0..1629
+        ListItem "Northern light.jpg 243 KB", 9 of 19
+        ScrollBar = 0 in 0..1587
     Button "Back"
     Button "Forward" (Disabled)
     Button "Up"
     Navigation "Way"
       Link "Ada"
       Link "Music" (Selected)
-    Text "Music"
     Text "5 items   68.6 MB   newest: Today 07:48"
     Button "New folder"
     Button "Sort: By name"
@@ -88,7 +87,7 @@
         ColumnHeader "Picture", 1 of 3
         ColumnHeader "Name" = "Sorted ascending", 2 of 3
         ColumnHeader "Size", 3 of 3
-    Splitter "Resize" = 0.5 in 0.24107142857142858..0.7589285714285714
+    Splitter "Resize" = 0.5 in 0.23883928571428573..0.7611607142857143
   ScrollArea "Preview"
     Text "Music"
     Text "In it"

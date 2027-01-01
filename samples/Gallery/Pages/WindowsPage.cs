@@ -42,13 +42,13 @@ internal sealed class WindowsPage
     private Visual CreateContent()
     {
         var openers = new WrapStack { Spacing = 8, LineSpacing = 8 };
-        Add("Picture", "Its title has a button of the app", Icons.Image, "#2F7DE1", () => Open("Picture", _windows.CreatePicture));
-        Add("Photos", "A tool of the picture: it stays above it, and chooses the photo", Icons.Grid, "#C2489B", () => OpenPalette());
-        Add("Letters", "With a search on its title", Icons.Mail, "#1E8E6A", () => Open("Letters", DeskWindows.CreateLetters));
-        Add("Note", "It has no title: drag the paper", Icons.Pin, "#B97A00", () => Open("Note", DeskWindows.CreateNote));
-        Add("Player", "It stays above all others", Icons.Play, "#7A55D6", () => Open("Player", DeskWindows.CreatePlayer));
-        Add("Question", "The picture waits for the answer, and the others do not", Icons.Help, "#D4522A", () => _ = _windows.AskCopiesAsync(Open("Picture", _windows.CreatePicture)));
-        Add("Start", "The picture that an app shows while it starts", Icons.Star, "#0C7F93", () => Open("Start", DeskWindows.CreateStart));
+        Add("Picture", "Its title has a button of the app", Icons.Image, () => Open("Picture", _windows.CreatePicture));
+        Add("Photos", "A tool of the picture: it stays above it, and chooses the photo", Icons.Grid, () => OpenPalette());
+        Add("Letters", "With a search on its title", Icons.Mail, () => Open("Letters", DeskWindows.CreateLetters));
+        Add("Note", "It has no title: drag the paper", Icons.Pin, () => Open("Note", DeskWindows.CreateNote));
+        Add("Player", "It stays above all others", Icons.Play, () => Open("Player", DeskWindows.CreatePlayer));
+        Add("Question", "The picture waits for the answer, and the others do not", Icons.Help, () => _ = _windows.AskCopiesAsync(Open("Picture", _windows.CreatePicture)));
+        Add("Start", "The picture that an app shows while it starts", Icons.Star, () => Open("Start", DeskWindows.CreateStart));
 
         var tools = new WrapStack { Spacing = 8, LineSpacing = 8 };
         if ((Application.Current.Features & PlatformFeatures.SeveralWindows) != 0)
@@ -61,8 +61,8 @@ internal sealed class WindowsPage
         tools.Add(new Button("Close all").Kind(ButtonKind.Quiet).Click(CloseAll).IsEnabled(() => _open.Count > 0));
         return new VStack(openers, new Plate(_area) { Padding = default, HorizontalAlignment = HorizontalAlignment.Stretch }.Use(DeskPlate.Default), tools) { Spacing = 12, HorizontalAlignment = HorizontalAlignment.Stretch };
 
-        void Add(string name, string text, IconData icon, string color, Action open)
-            => openers.Add(new Button(new HStack(new Badge(icon, Color.Parse(color)), new TextBlock(name).Kind(TextKind.LabelStrong)) { Spacing = 10 }).Name(name).Tooltip(text).Click(open).Use(OpenerButton.Default));
+        void Add(string name, string text, IconData icon, Action open)
+            => openers.Add(new Button(new HStack(new Icon(icon) { Color = ThemeColor.AccentInk }, new TextBlock(name)) { Spacing = 8 }).Name(name).Tooltip(text).Click(open));
     }
 
     private Window OpenPalette()
