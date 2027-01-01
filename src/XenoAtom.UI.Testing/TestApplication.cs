@@ -111,9 +111,9 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         var info = new ApplicationInfo { TimeProvider = _clock, ShowsFailedParts = options.ShowsFailedParts, KeyboardStyle = options.KeyboardStyle, Culture = options.Culture, IsStill = !options.HasMotion };
         Func<Window> createWindow = () =>
         {
-            if (options.WaitsForImages)
+            if (options.WaitsForImages && window is null)
             {
-                // The pictures of two runs are then the same
+                // The pictures of two runs are then the same. Hot reload creates the window again, and keeps the images.
                 Application.Current.Images = new Controls.ImageCache(isInOrder: true);
             }
 
@@ -382,7 +382,8 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
 
         bool Ready(Visual visual)
         {
-            if (visual.IsCollapsed)
+            // An image that nobody sees does not load, such as one in a tile that waits to be used again
+            if (!visual.IsEffectivelyVisible)
             {
                 return true;
             }
