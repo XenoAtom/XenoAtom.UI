@@ -46,7 +46,7 @@ public sealed class NumberColumn<T, TValue> : ValueColumn<T, TValue>
     private protected override bool HasOrder => true;
 
     /// <inheritdoc/>
-    protected internal override void Show(T item, in DataGridCell cell)
+    protected internal override void Show(T item, in CellWriter cell)
     {
         if (HasValue?.Invoke(item) == false)
         {

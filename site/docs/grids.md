@@ -50,7 +50,7 @@ A click on a title sorts by this column, and another click turns the order aroun
 
 Use a `VisualColumn` only if no other column can do it. The grid draws the others itself, without a visual for each cell.
 
-- **`Width`** is a [track](panels.md#grid), as in a `Grid`. Without it, a column is as wide as its title and the widest cell seen so far.
+- **`Width`** is a [track](panels.md#grid), as in a `Grid`. Without it, a column is as wide as its title and the first cells need. It gets wider when a value in view changes or a new item comes, but never because the user scrolls. A double-click on the edge of its title, or `grid.Fit(column)`, makes it fit what is in view.
 - **`Priority`** says which columns disappear first when there is not enough space. Those with 0 always stay.
 - **`FrozenColumns`** on the grid keeps the first columns visible while the others scroll sideways.
 

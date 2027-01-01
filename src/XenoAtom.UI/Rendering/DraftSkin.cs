@@ -41,7 +41,7 @@ public class DraftSkin : Skin
     public override ControlRenderer<WaitingRow> GetWaitingRow(WaitingRow row) => DraftWaitingRow.Default;
 
     /// <inheritdoc/>
-    public override CellRenderer GetDataGridCells(DataGridCells cells) => DraftDataGridCells.Default;
+    public override CellRenderer GetCells(CellStrip cells) => DraftCells.Default;
 
     /// <inheritdoc/>
     public override ControlRenderer<DataGridHeader> GetDataGridHeader(DataGridHeader header) => DraftDataGridHeader.Default;

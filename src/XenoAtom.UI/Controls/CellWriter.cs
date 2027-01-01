@@ -7,21 +7,24 @@ using XenoAtom.UI.Rendering;
 namespace XenoAtom.UI.Controls;
 
 /// <summary>
-/// Takes what is in a cell of a <see cref="DataGrid{T, TKey}"/>, from the start to the end: a lamp and then a text, for example. A column writes the cell with it, and the renderer of the grid says how
-/// it looks.
+/// Takes what is in a cell of a grid, from the start to the end: a lamp and then a text, for example. A column of a <see cref="DataGrid{T, TKey}"/> writes its cells with it, and a
+/// <see cref="CellRenderer"/> says how they look.
 /// </summary>
 /// <remarks>Such a cell is no visual, so a grid with thousands of them stays fast.</remarks>
-public readonly ref struct DataGridCell
+public readonly ref struct CellWriter
 {
-    private readonly DataGridCells _cells;
+    /// <summary>The space after a mark, such as a lamp.</summary>
+    internal const double Gap = 9;
+
+    private readonly CellStrip _cells;
     private readonly CellRenderer? _renderer;
     private readonly DrawContext _context;
 
     /// <summary>For the size of the cell.</summary>
-    internal DataGridCell(DataGridCells cells) => _cells = cells;
+    internal CellWriter(CellStrip cells) => _cells = cells;
 
     /// <summary>For the picture of the cell.</summary>
-    internal DataGridCell(DataGridCells cells, CellRenderer renderer, DrawContext context)
+    internal CellWriter(CellStrip cells, CellRenderer renderer, DrawContext context)
     {
         _cells = cells;
         _renderer = renderer;
@@ -30,6 +33,21 @@ public readonly ref struct DataGridCell
 
     /// <summary>Gets the sizes of the theme, such as <see cref="ThemeSizes.Icon"/> for a <see cref="Drawing"/> that grows with the texts.</summary>
     public ThemeSizes Sizes => _cells.Sizes;
+
+    /// <summary>Gives the cell a ground. Begin with it: it covers what is in the cell already. The mark of a selected row stays visible above it.</summary>
+    /// <param name="color">The color, such as <see cref="ThemeColor.CautionSoft"/>. A text has to be readable on it in a light and in a dark theme.</param>
+    public void Fill(ThemeColor color) => _renderer?.DrawFill(_cells, _context, _cells.CellPlace, color);
+
+    /// <summary>Draws thin lines at edges of the cell.</summary>
+    /// <param name="edges">The edges.</param>
+    /// <param name="color">The color.</param>
+    public void Border(CellEdges edges, ThemeColor color) => Border(edges, color, CellLine.Thin);
+
+    /// <summary>Draws lines at edges of the cell.</summary>
+    /// <param name="edges">The edges.</param>
+    /// <param name="color">The color.</param>
+    /// <param name="line">What the lines look like.</param>
+    public void Border(CellEdges edges, ThemeColor color, CellLine line) => _renderer?.DrawBorder(_cells, _context, _cells.CellPlace, edges, color, line);
 
     /// <summary>Writes a text in the usual color. It is one line, and what has no room is an ellipsis.</summary>
     /// <param name="text">The text.</param>
@@ -79,10 +97,10 @@ public readonly ref struct DataGridCell
     /// <param name="state">What the function gets. So it can be a static one, and costs no memory for each cell.</param>
     /// <param name="draw">Draws it into a place of this size.</param>
     /// <exception cref="ArgumentNullException"><paramref name="draw"/> is <see langword="null"/>.</exception>
-    public void Drawing<TState>(SizeF64 size, TState state, DataGridDrawing<TState> draw)
+    public void Drawing<TState>(SizeF64 size, TState state, CellDrawing<TState> draw)
     {
         ArgumentNullException.ThrowIfNull(draw);
-        var place = _cells.Take(size.Width, size.Height, DataGridCells.LampGap);
+        var place = _cells.Take(size.Width, size.Height, Gap);
         if (_renderer is not null)
         {
             draw(_context, place, state);
@@ -109,7 +127,7 @@ public readonly ref struct DataGridCell
     public void Lamp(LampState state)
     {
         var size = _cells.Sizes.Lamp;
-        var place = _cells.Take(size, size, DataGridCells.LampGap);
+        var place = _cells.Take(size, size, Gap);
         _renderer?.DrawLamp(_cells, _context, place, state);
     }
 
@@ -121,7 +139,7 @@ public readonly ref struct DataGridCell
     {
         ArgumentNullException.ThrowIfNull(icon);
         var size = _cells.Sizes.Icon;
-        var place = _cells.Take(size, size, DataGridCells.LampGap);
+        var place = _cells.Take(size, size, Gap);
         if (_renderer is not null)
         {
             _context.Icon(icon, place, _cells.IsEffectivelyEnabled ? color : ThemeColor.InkOff);
@@ -134,14 +152,14 @@ public readonly ref struct DataGridCell
     public void Check(bool isOn, bool canChange)
     {
         var size = _cells.Sizes.Icon;
-        var place = _cells.Take(size, size, DataGridCells.LampGap);
+        var place = _cells.Take(size, size, Gap);
         _renderer?.DrawCheck(_cells, _context, place, isOn, canChange);
     }
 }
 
-/// <summary>Draws a part of a cell. See <see cref="DataGridCell.Drawing{TState}"/>.</summary>
+/// <summary>Draws a part of a cell. See <see cref="CellWriter.Drawing{TState}"/>.</summary>
 /// <typeparam name="TState">What the function needs.</typeparam>
 /// <param name="context">What it draws with.</param>
 /// <param name="place">Where it draws.</param>
 /// <param name="state">What it needs.</param>
-public delegate void DataGridDrawing<in TState>(DrawContext context, RectF64 place, TState state);
+public delegate void CellDrawing<in TState>(DrawContext context, RectF64 place, TState state);

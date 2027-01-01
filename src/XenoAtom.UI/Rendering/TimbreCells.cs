@@ -7,16 +7,16 @@ using XenoAtom.UI.Controls;
 namespace XenoAtom.UI.Rendering;
 
 /// <summary>The cells of a grid in the design system Timbre. A lamp and a check box look as the controls do.</summary>
-public class TimbreDataGridCells : CellRenderer
+public class TimbreCells : CellRenderer
 {
     /// <summary>Gets the renderer.</summary>
-    public static TimbreDataGridCells Default { get; } = new();
+    public static TimbreCells Default { get; } = new();
 
     /// <inheritdoc/>
-    protected internal override void DrawLamp(DataGridCells control, DrawContext context, RectF64 place, LampState state) => LampShape.Draw(context, place, state);
+    protected internal override void DrawLamp(CellStrip control, DrawContext context, RectF64 place, LampState state) => LampShape.Draw(context, place, state);
 
     /// <inheritdoc/>
-    protected internal override void DrawCheck(DataGridCells control, DrawContext context, RectF64 place, bool isOn, bool canChange)
+    protected internal override void DrawCheck(CellStrip control, DrawContext context, RectF64 place, bool isOn, bool canChange)
     {
         ArgumentNullException.ThrowIfNull(control);
         const double Radius = 4;
@@ -43,6 +43,6 @@ public class TimbreDataGridCells : CellRenderer
     }
 
     /// <inheritdoc/>
-    protected internal override void DrawCurrent(DataGridCells control, DrawContext context, RectF64 place)
+    protected internal override void DrawCurrent(CellStrip control, DrawContext context, RectF64 place)
         => context.Outline(place.Deflate(1), context.Theme.Sizes.ChoiceRadius, 1.5, ThemeColor.Accent);
 }

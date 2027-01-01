@@ -53,6 +53,13 @@ public sealed class DataGridRow : ItemRow, ITreeItemRow
         }
     }
 
+    /// <inheritdoc/>
+    internal override void OnOtherItem()
+    {
+        ScrolledPart.OnOtherItem();
+        FrozenPart?.OnOtherItem();
+    }
+
     /// <summary>Makes what the columns of now need. It runs before the row is measured.</summary>
     internal void UpdateParts()
     {

@@ -1442,6 +1442,32 @@ sealed class CanvasNodeMovedEventArgs : RoutedEventArgs
   RectF64 From { get; }
   RectF64 To { get; }
 
+delegate void CellDrawing<in TState>(DrawContext context, RectF64 place, TState state)
+
+[Flags] enum CellEdges { None, Start, Top, End = 4, Bottom = 8, All = 15 }
+
+enum CellLine { Thin, Medium, Thick, Double, Dashed }
+
+abstract class CellStrip : Control
+  virtual bool HasKeyboard { get; }
+  virtual bool IsPointed { get; }
+  virtual bool IsSelected { get; }
+
+readonly ref struct CellWriter
+  ThemeSizes Sizes { get; }
+  void Border(CellEdges edges, ThemeColor color)
+  void Border(CellEdges edges, ThemeColor color, CellLine line)
+  void Check(bool isOn, bool canChange)
+  void Drawing<TState>(SizeF64 size, TState state, CellDrawing<TState> draw)
+  void Fill(ThemeColor color)
+  void Icon(IconData icon, ThemeColor color)
+  void Lamp(LampState state)
+  void Number(ReadOnlySpan<char> text, string? unit)
+  void Text(ReadOnlySpan<char> text)
+  void Text(ReadOnlySpan<char> text, ThemeColor color)
+  void Text(ReadOnlySpan<char> text, ThemeColor color, TextKind kind)
+  void Text(ReadOnlySpan<char> text, ThemeColor color, TextKind kind, ReadOnlySpan<char> detail)
+
 abstract class Chart : Control
   Visual? Header { get; set; }
   Visual KeysPart { get; }
@@ -1689,6 +1715,7 @@ sealed class DataGrid<T, TKey> : ItemsView<T, TKey> where TKey : notnull
   void ExpandTo(int level)
   DataGrid<T, TKey> Filter(Func<Func<T, bool>?> filter)
   DataGrid<T, TKey> Filter(Func<T, bool> filter)
+  void Fit(DataGridColumn<T> column)
   DataGrid<T, TKey> GroupBy(Func<Func<T, string>?> group)
   DataGrid<T, TKey> GroupBy(Func<T, string> group)
   DataGrid<T, TKey> Order(Comparison<T> order)
@@ -1696,19 +1723,7 @@ sealed class DataGrid<T, TKey> : ItemsView<T, TKey> where TKey : notnull
   Task<bool> RevealAsync(IReadOnlyList<TKey> path)
   Task<bool> RevealAtAsync(IReadOnlyList<TreeStep<TKey>> path)
 
-readonly ref struct DataGridCell
-  ThemeSizes Sizes { get; }
-  void Check(bool isOn, bool canChange)
-  void Drawing<TState>(SizeF64 size, TState state, DataGridDrawing<TState> draw)
-  void Icon(IconData icon, ThemeColor color)
-  void Lamp(LampState state)
-  void Number(ReadOnlySpan<char> text, string? unit)
-  void Text(ReadOnlySpan<char> text)
-  void Text(ReadOnlySpan<char> text, ThemeColor color)
-  void Text(ReadOnlySpan<char> text, ThemeColor color, TextKind kind)
-  void Text(ReadOnlySpan<char> text, ThemeColor color, TextKind kind, ReadOnlySpan<char> detail)
-
-abstract class DataGridCells : Control
+abstract class DataGridCells : CellStrip
   bool IsFrozen { get; }
   DataGridRow Row { get; }
 
@@ -1729,9 +1744,7 @@ abstract class DataGridColumn<T> : DataGridColumn
   protected DataGridColumn(string name)
   Comparison<T>? Order { get; init; }
   protected abstract string GetText(T item)
-  protected abstract void Show(T item, in DataGridCell cell)
-
-delegate void DataGridDrawing<in TState>(DrawContext context, RectF64 place, TState state)
+  protected abstract void Show(T item, in CellWriter cell)
 
 sealed class DataGridHeader : Control // only the library creates one
   void ArrangeTitles(ArrangeContext context)
@@ -1752,7 +1765,7 @@ sealed class DataGridRow : ItemRow // only the library creates one
 readonly record struct DataGridSort(DataGridColumn Column, bool IsDescending)
 
 sealed class DataGridTitle : Pressable // only the library creates one
-  DataGridColumn Column { get; }
+  [Bindable] DataGridColumn Column { get; }
   bool? IsDescending { get; }
   [Bindable] bool IsMoving { get; }
   Visual Label { get; }
@@ -4420,12 +4433,14 @@ readonly ref struct CanvasContext
 
 delegate void CanvasPainter(CanvasContext context)
 
-abstract class CellRenderer : ControlRenderer<DataGridCells>
+abstract class CellRenderer : ControlRenderer<CellStrip>
   protected CellRenderer()
-  protected virtual void DrawArrow(DataGridCells control, DrawContext context, RectF64 place, bool isExpanded)
-  protected abstract void DrawCheck(DataGridCells control, DrawContext context, RectF64 place, bool isOn, bool canChange)
-  protected abstract void DrawCurrent(DataGridCells control, DrawContext context, RectF64 place)
-  protected abstract void DrawLamp(DataGridCells control, DrawContext context, RectF64 place, LampState state)
+  protected virtual void DrawArrow(CellStrip control, DrawContext context, RectF64 place, bool isExpanded)
+  protected virtual void DrawBorder(CellStrip control, DrawContext context, RectF64 place, CellEdges edges, ThemeColor color, CellLine line)
+  protected abstract void DrawCheck(CellStrip control, DrawContext context, RectF64 place, bool isOn, bool canChange)
+  protected abstract void DrawCurrent(CellStrip control, DrawContext context, RectF64 place)
+  protected virtual void DrawFill(CellStrip control, DrawContext context, RectF64 place, ThemeColor color)
+  protected abstract void DrawLamp(CellStrip control, DrawContext context, RectF64 place, LampState state)
 
 class ChannelMeterLook : MeterLook
   ChannelMeterLook()
@@ -4468,6 +4483,10 @@ class DraftButton : ControlRenderer<Button>
 class DraftCalendarDay : TimbreCalendarDay
   DraftCalendarDay()
   static DraftCalendarDay Default { get; }
+
+class DraftCells : TimbreCells
+  DraftCells()
+  static DraftCells Default { get; }
 
 class DraftChartKey : TimbreChartKey
   DraftChartKey()
@@ -4525,10 +4544,6 @@ class DraftCommandRow : TimbreCommandRow
 class DraftCompletionRow : TimbreCompletionRow
   DraftCompletionRow()
   static DraftCompletionRow Default { get; }
-
-class DraftDataGridCells : TimbreDataGridCells
-  DraftDataGridCells()
-  static DraftDataGridCells Default { get; }
 
 class DraftDataGridHeader : TimbreDataGridHeader
   DraftDataGridHeader()
@@ -4978,6 +4993,7 @@ class Skin
   virtual ControlRenderer<BreadcrumbPart> GetBreadcrumbPart(BreadcrumbPart part)
   virtual ControlRenderer<Button> GetButton(Button button)
   virtual ControlRenderer<CalendarDay> GetCalendarDay(CalendarDay day)
+  virtual CellRenderer GetCells(CellStrip cells)
   virtual ControlRenderer<ChartKey> GetChartKey(ChartKey key)
   virtual ControlRenderer<ChartTable> GetChartTable(ChartTable table)
   virtual ControlRenderer<CheckBox> GetCheckBox(CheckBox box)
@@ -4992,7 +5008,6 @@ class Skin
   virtual ControlRenderer<ComboRow> GetComboRow(ComboRow row)
   virtual ControlRenderer<CommandRow> GetCommandRow(CommandRow row)
   virtual ControlRenderer<CompletionRow> GetCompletionRow(CompletionRow row)
-  virtual CellRenderer GetDataGridCells(DataGridCells cells)
   virtual ControlRenderer<DataGridHeader> GetDataGridHeader(DataGridHeader header)
   virtual ControlRenderer<DataGridRow> GetDataGridRow(DataGridRow row)
   virtual ControlRenderer<DataGridTitle> GetDataGridTitle(DataGridTitle title)
@@ -5149,6 +5164,10 @@ class TimbreCalendarDay : ControlRenderer<CalendarDay>
   protected virtual void DrawToday(CalendarDay control, DrawContext context)
   protected virtual ThemeColor GetInk(CalendarDay control)
 
+class TimbreCells : CellRenderer
+  TimbreCells()
+  static TimbreCells Default { get; }
+
 class TimbreChartKey : ControlRenderer<ChartKey>
   TimbreChartKey()
   static TimbreChartKey Default { get; }
@@ -5234,10 +5253,6 @@ class TimbreCompletionRow : ControlRenderer<CompletionRow>
   static TimbreCompletionRow Default { get; }
   protected virtual InsetsF64 Padding { get; }
   protected virtual void DrawFace(CompletionRow control, DrawContext context)
-
-class TimbreDataGridCells : CellRenderer
-  TimbreDataGridCells()
-  static TimbreDataGridCells Default { get; }
 
 class TimbreDataGridHeader : ControlRenderer<DataGridHeader>
   TimbreDataGridHeader()
