@@ -41,7 +41,7 @@ internal static class EditPages
             ],
             Sample = ("TextBoxSample.cs", TextBoxSample.Create),
             Keys = [("Enter", "Takes the text"), ("Esc", "Brings the last one back"), ("Shift + arrows", "Selects"), ("Double click", "Selects a word"), ("Right button, Menu key", "Undo, copy, paste and the rest")],
-            Doc = "site/docs/text-fields.md",
+            Guide = Guide.TextFields,
         },
         new("Text area", Group, Icons.Message, "Several lines of text, such as a description or a message. It grows with the text up to a limit, then scrolls.")
         {
@@ -68,7 +68,7 @@ internal static class EditPages
             ],
             Sample = ("TextAreaSample.cs", TextAreaSample.Create),
             Keys = [("Enter", "Begins a new line"), ("Tab", "Goes to the next control"), ("Ctrl+Enter", "Takes the text"), ("Shift + arrows", "Selects"), ("Triple click", "Selects a line"), ("Right button, Menu key", "Undo, copy, paste and the rest")],
-            Doc = "site/docs/text-fields.md",
+            Guide = Guide.TextFields,
         },
         new("Search box", Group, Icons.Search, "A field to search in. It waits a moment after the last key, and shows how many results there are.")
         {
@@ -84,7 +84,7 @@ internal static class EditPages
             },
             Sample = ("SearchBoxSample.cs", SearchBoxSample.Create),
             Keys = [("Esc", "Empties the field, and then goes to the results"), ("Down", "Goes to the results"), ("Enter", "Searches at once")],
-            Doc = "site/docs/filter-and-group.md",
+            Guide = Guide.FilterAndGroup,
         },
         new("Number box", Group, Icons.Calculator, "A number to type, drag or change in steps. It calculates 1024/3, and invalid text never becomes a value.")
         {
@@ -108,7 +108,7 @@ internal static class EditPages
             ],
             Sample = ("NumberSample.cs", NumberSample.Create),
             Keys = [("Up, Down", "One step"), ("Page Up, Page Down", "Ten steps"), ("Drag", "Changes the number, with Shift ten times as fast"), ("Wheel", "Changes the number that has the keyboard"), ("Esc", "Goes back while the hand holds it")],
-            Doc = "site/docs/buttons.md",
+            Guide = Guide.Buttons,
         },
         new("Date picker", Group, Icons.Calendar, "A date to type, change in steps, or pick from a month. The order, the names and the calendar follow the culture of the user.")
         {
@@ -133,7 +133,7 @@ internal static class EditPages
             ],
             Sample = ("DateSample.cs", DateSample.Create),
             Keys = [("Up, Down", "Changes the day, the month or the year with the caret"), ("Alt+Down", "Opens the month"), ("Arrows", "Another day in the month"), ("Page Up, Page Down", "Another month, with Shift another year"), ("Home, End", "The ends of the week"), ("Enter, Space", "Chooses the day"), ("Esc", "Closes the month")],
-            Doc = "site/docs/pickers.md",
+            Guide = Guide.Pickers,
         },
         new("Time picker", Group, Icons.Clock, "A time to type, change in steps, or pick from a list. Short forms such as 9 and 905 work too.")
         {
@@ -159,7 +159,7 @@ internal static class EditPages
             ],
             Sample = ("TimeSample.cs", TimeSample.Create),
             Keys = [("Up, Down", "Changes the hour or the minute with the caret"), ("Alt+Down", "Opens the list"), ("Digits", "Go to a time in the list"), ("Enter", "Chooses the time"), ("Esc", "Closes the list")],
-            Doc = "site/docs/pickers.md",
+            Guide = Guide.Pickers,
         },
         new("Color picker", Group, Icons.Palette, "A color from an area, sliders, numbers or text, in RGB, HSL, HSV and OKLCH. Paste a web color such as #4BB6FF with Ctrl+V, even while the panel is closed.")
         {
@@ -193,7 +193,7 @@ internal static class EditPages
             ],
             Sample = ("ColorSample.cs", ColorSample.Create),
             Keys = [("Enter, Space, Down", "Opens the panel"), ("Ctrl+V, Ctrl+C", "Pastes a color such as #4BB6FF, and copies it"), ("Tab", "Goes from the text to the area, the faders and the numbers"), ("Arrows", "Move the handle or the fader a little"), ("Page Up, Page Down", "Move it ten times as far"), ("Esc", "Takes a drag back, else closes the panel")],
-            Doc = "site/docs/pickers.md",
+            Guide = Guide.Pickers,
         },
         new("Field", Group, Icons.List, "A label, a control, and a line below for help or an error. In a form, all labels have the same width.")
         {
@@ -216,7 +216,7 @@ internal static class EditPages
                     new Field("Password", new PasswordBox())) { Width = 180 }),
             ],
             Sample = ("FieldSample.cs", FieldSample.Create),
-            Doc = "site/docs/forms.md",
+            Guide = Guide.Forms,
         },
         new("Property grid", Group, Icons.Settings, "Names and values, each with an editor that fits its type. Click the dot to go back to the default.")
         {
@@ -246,7 +246,7 @@ internal static class EditPages
             ],
             Sample = ("PropertyGridSample.cs", PropertyGridSample.Create),
             Keys = [("Tab", "Goes to the next value, and to the dot of a changed one"), ("Enter, Space", "Open and close a group. On a dot, they bring the default back"), ("Left, Right", "On the line between names and values, move it")],
-            Doc = "site/docs/forms.md",
+            Guide = Guide.Forms,
         },
         new("Masked input", Group, Icons.Tag, "Text in a fixed format, such as a serial number. The separators are filled in, and pasting keeps what fits.")
         {
@@ -261,7 +261,7 @@ internal static class EditPages
                     Knob.Switch("IsEnabled", field.Bind.IsEnabled));
             },
             Sample = ("MaskedSample.cs", MaskedSample.Create),
-            Doc = "site/docs/text-fields.md",
+            Guide = Guide.TextFields,
         },
         new("Password box", Group, Icons.Key, "Text that nobody sees, and that is never a string in memory. Screen readers and tools only learn that it is a password.")
         {
@@ -271,7 +271,7 @@ internal static class EditPages
                 return new Stage(box, Knob.Value("Length", () => $"{box.Length}"), Knob.Switch("IsEnabled", box.Bind.IsEnabled));
             },
             Sample = ("PasswordSample.cs", PasswordSample.Create),
-            Doc = "site/docs/text-fields.md",
+            Guide = Guide.TextFields,
         },
     ];
 }

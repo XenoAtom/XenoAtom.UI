@@ -218,7 +218,7 @@ new("Lever", Group, Icons.Power, "Turns something on or off, and shows it from f
     Examples = [new("Off", "A lever without a body cannot be moved.", static () => new Lever { Name = "Locked", IsEnabled = false })],
     Sample = ("LeverSample.cs", LeverSample.Create),
     Keys = [("Space", "Moves the lever")],
-    Doc = "site/docs/levers.md",
+    Guide = new WebPage("docs/levers/", "Levers"),
 }
 ```
 
@@ -226,6 +226,7 @@ new("Lever", Group, Icons.Power, "Turns something on or off, and shows it from f
 - **Values are words.** A person reads `Not set` (`Knob.NotSet`), or what an empty value means there, such as `Automatic`. `null`, `NaN` and `true` belong into the code of the sample, and `GalleryTests` fails when a page shows them.
 - **`Examples`** show its kinds and its states.
 - **`Sample`** is a file in `Samples/`. It compiles, and the page shows its text, so write it as an app would.
+- **`Guide`** is the page of the guide about it, from the list in `Shell/Website.cs`. The page also links to the page of the control on the website, except when it sets `IsControl = false`.
 - **`GalleryTests`** draws the page in all themes, densities, skins and directions, uses it at random, and checks the contract of the stage. It fails for a control without a page.
 - **The page finds its columns itself.** In a wide window the code stands beside the control, and the examples stand beside each other. So give a control only a `Width` when it needs one, and not to make the page look right.
 - **`GalleryWidthTests`** opens the page in windows from 420 to 2,800 units, and fails when it leaves room or cuts something off.

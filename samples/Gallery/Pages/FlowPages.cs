@@ -49,7 +49,7 @@ internal static class FlowPages
                 ("Tab", "Goes to the links and controls near the view"),
                 ("Esc", "Selects nothing"),
             ],
-            Doc = "site/docs/documents.md",
+            Guide = Guide.Documents,
         },
     ];
 

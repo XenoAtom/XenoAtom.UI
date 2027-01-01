@@ -2457,7 +2457,7 @@
         "address": "XenoAtom.UI.Controls.Paragraph"
       }
     ],
-    "code": "var guide = new Uri(\"https://xenoatom.github.io\");\nreturn new VStack(\n    new TextBlock(\"Before the first build\").Kind(TextKind.Subheading),\n    new Paragraph(\n        \"Install the \",\n        new ParagraphRun(\"SDK\") { IsStrong = true },\n        \" and run \",\n        new ParagraphRun(\"dotnet build\") { IsCode = true },\n        \" once. The \",\n        new ParagraphRun(\"guide\") { Link = guide },\n        \" says what to do when it fails. It takes \",\n        new ParagraphRun(\"ten\") { IsStruck = true },\n        \" four minutes.\")\n    {\n        IsSelectable = true,\n        MaxWidth = 420,\n    }) { Spacing = 8 };",
+    "code": "var guide = new Uri(\"https://xenoatom.github.io/ui/docs/\");\nreturn new VStack(\n    new TextBlock(\"Before the first build\").Kind(TextKind.Subheading),\n    new Paragraph(\n        \"Install the \",\n        new ParagraphRun(\"SDK\") { IsStrong = true },\n        \" and run \",\n        new ParagraphRun(\"dotnet build\") { IsCode = true },\n        \" once. The \",\n        new ParagraphRun(\"guide\") { Link = guide },\n        \" says what to do when it fails. It takes \",\n        new ParagraphRun(\"ten\") { IsStruck = true },\n        \" four minutes.\")\n    {\n        IsSelectable = true,\n        MaxWidth = 420,\n    }) { Spacing = 8 };",
     "states": [],
     "examples": [],
     "properties": [
@@ -2509,7 +2509,7 @@
         "text": "Selects nothing"
       }
     ],
-    "tree": "Text \"Before the first build\"\nParagraph \"Install the SDK and run dotnet build once. The guide says what to do when it fails. It takes ten four minutes.\" (ReadOnly)\n  Link \"guide\" help \"https://xenoatom.github.io/\""
+    "tree": "Text \"Before the first build\"\nParagraph \"Install the SDK and run dotnet build once. The guide says what to do when it fails. It takes ten four minutes.\" (ReadOnly)\n  Link \"guide\" help \"https://xenoatom.github.io/ui/docs/\""
   },
   {
     "name": "Text selection area",
@@ -2522,7 +2522,7 @@
         "address": "XenoAtom.UI.Controls.TextSelectionArea"
       }
     ],
-    "code": "var details = new Grid { ColumnSpacing = 16, RowSpacing = 4 }\n    .Columns(Track.Auto, Track.Auto)\n    .Cell(0, 0, new TextBlock(\"Version\"))\n    .Cell(0, 1, new TextBlock(\"2.4.1\"))\n    .Cell(1, 0, new TextBlock(\"System\"))\n    .Cell(1, 1, new TextBlock(\"macOS 27.3\"))\n    .Cell(2, 0, new TextBlock(\"Memory\"))\n    .Cell(2, 1, new TextBlock(\"32 GiB\"));\nreturn new TextSelectionArea(new VStack(\n    new TextBlock(\"About this program\").Kind(TextKind.Subheading),\n    new Paragraph(\"Send these lines with a \",\n        new ParagraphRun(\"report\") { Link = new Uri(\"https://xenoatom.github.io\") }, \".\"),\n    details) { Spacing = 8 });",
+    "code": "var details = new Grid { ColumnSpacing = 16, RowSpacing = 4 }\n    .Columns(Track.Auto, Track.Auto)\n    .Cell(0, 0, new TextBlock(\"Version\"))\n    .Cell(0, 1, new TextBlock(\"2.4.1\"))\n    .Cell(1, 0, new TextBlock(\"System\"))\n    .Cell(1, 1, new TextBlock(\"macOS 27.3\"))\n    .Cell(2, 0, new TextBlock(\"Memory\"))\n    .Cell(2, 1, new TextBlock(\"32 GiB\"));\nreturn new TextSelectionArea(new VStack(\n    new TextBlock(\"About this program\").Kind(TextKind.Subheading),\n    new Paragraph(\"Send these lines with a \",\n        new ParagraphRun(\"report\") { Link = new Uri(\n        \"https://xenoatom.github.io/ui/docs/\") }, \".\"),\n    details) { Spacing = 8 });",
     "states": [],
     "examples": [
       {
@@ -2561,7 +2561,7 @@
         "text": "Selects nothing"
       }
     ],
-    "tree": "Document (ReadOnly)\n  Text \"About this program\"\n  Paragraph \"Send these lines with a report.\"\n    Link \"report\" help \"https://xenoatom.github.io/\"\n  Text \"Version\"\n  Text \"2.4.1\"\n  Text \"System\"\n  Text \"macOS 27.3\"\n  Text \"Memory\"\n  Text \"32 GiB\""
+    "tree": "Document (ReadOnly)\n  Text \"About this program\"\n  Paragraph \"Send these lines with a report.\"\n    Link \"report\" help \"https://xenoatom.github.io/ui/docs/\"\n  Text \"Version\"\n  Text \"2.4.1\"\n  Text \"System\"\n  Text \"macOS 27.3\"\n  Text \"Memory\"\n  Text \"32 GiB\""
   },
   {
     "name": "Key cap",

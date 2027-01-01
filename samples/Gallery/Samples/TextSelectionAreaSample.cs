@@ -22,7 +22,7 @@ internal static class TextSelectionAreaSample
             .Cell(2, 1, new TextBlock("32 GiB"));
         return new TextSelectionArea(new VStack(
             new TextBlock("About this program").Kind(TextKind.Subheading),
-            new Paragraph("Send these lines with a ", new ParagraphRun("report") { Link = new Uri("https://xenoatom.github.io") }, "."),
+            new Paragraph("Send these lines with a ", new ParagraphRun("report") { Link = new Uri("https://xenoatom.github.io/ui/docs/") }, "."),
             details) { Spacing = 8 });
     }
 }

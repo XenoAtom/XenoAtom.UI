@@ -57,7 +57,7 @@ internal static class CodePages
                 ("Ctrl + K, Ctrl + I", "Shows what there is to say about the word at the caret"),
                 ("Esc", "Goes back to one caret. Then Tab leaves the editor"),
             ],
-            Doc = "site/docs/code-editor.md",
+            Guide = Guide.CodeEditor,
         },
     ];
 }
