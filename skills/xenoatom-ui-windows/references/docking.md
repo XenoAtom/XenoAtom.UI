@@ -31,7 +31,15 @@ dock.Show("notes.md", DockPlace.Documents);                               // als
 new TextBlock(() => dock.ActiveDocument?.Title ?? "No document");         // stays while a tool has the focus
 ```
 
-`dock.Find(key)`, `dock.Panes`, `dock.ActivePane`, `dock.Undo()`.
+`dock.Find(key)`, `dock.ActivePane`, `dock.Undo()`. `dock.Panes` has those that are open, and `Find` also a closed tool.
+
+A command that hides a tool and brings it back:
+
+```csharp
+new Command("Files", () => dock.Layout = dock.Panes.Any(static pane => pane.Key.Name == "files")
+    ? dock.Layout.Close("files")
+    : dock.Layout.Show("files"));
+```
 
 ## Unsaved documents
 
@@ -45,7 +53,7 @@ dock.Closing += async e =>                                                // onc
 window.Closing += async e => e.IsCanceled = !await AskToSaveAsync(dock.Panes.Where(static pane => pane.IsChanged).ToList());
 ```
 
-The dock is not asked when the window closes: do both.
+The dock is not asked when the main window closes: do both. It is asked when the user closes a window that one of its panes has for itself. `dock.Layout.Close` in code asks nobody.
 
 Limits: `IsLocked`, `Accepts = (pane, layout) => …`, and `CanMove`, `CanClose`, `MinWidth` of a pane. The user drags tabs, double-clicks to maximize, and has all of it in the menu of a tab too.
 
