@@ -282,6 +282,9 @@ namespace XenoAtom.UI.Benchmarks
             }
         }
 
+        /// <summary>Gets whether there is something to do now.</summary>
+        public bool HasWork => _platform.HasWork;
+
         public void Turn()
         {
             do

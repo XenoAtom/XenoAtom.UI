@@ -135,6 +135,35 @@ public sealed class ArrangingTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void TheRowsThatAreSeen_AreFoundWithoutTheKeysOfAllItems(bool isHidden)
+    {
+        var asked = 0;
+        var items = new BindableList<Item>(Enumerable.Range(0, 20_000).Select(static i => new Item(i, i * 7919 % 20_011, i % 3)));
+        var grid = new DataGrid<Item, int>(items, item =>
+        {
+            asked++;
+            return item.Number;
+        })
+        {
+            Columns = { new NumberColumn<Item, int>("Value", static item => item.Value) },
+        };
+        using var app = TestApplication.Show(grid);
+        app.Run(() => grid.GoTo(3));
+        asked = 0;
+        app.Run(() =>
+        {
+            // The current item and others on the screen stay, or go with the filter.
+            grid.ItemFilter = isHidden ? static item => item.Group == 1 : static item => item.Group == 0;
+            grid.Sorts.Add(new DataGridSort(grid.Columns[0], IsDescending: true));
+        });
+        app.WaitUntil(() => !grid.IsArranging);
+        Assert.IsLessThan(2000, asked);
+        Assert.AreEqual(!isHidden, grid.TryGetCurrent(out var current) && current.Number == 3);
+    }
+
+    [TestMethod]
     public void AnotherFilter_GivesUpTheFormerOne()
     {
         var asked = 0;

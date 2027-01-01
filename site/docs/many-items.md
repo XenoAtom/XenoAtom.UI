@@ -61,6 +61,10 @@ customers.AddRange(
     Enumerable.Range(1, 100_000).Select(static i => new Customer(i, $"Customer {i}")));
 ```
 
+You can sort, filter and group a million of them too. With more than 10,000 items, the list does this in small parts, and the window stays responsive. The user sees the former rows until the new order is there, and then all rows change at once. `IsArranging` is `true` in the meantime, for example to show a [spinner](progress.md).
+
+Sorting by a column of a `DataGrid` is the fastest way, because another thread does most of the work. A `Comparison<T>` of your own runs on the UI thread, in parts. In a tree, each level is sorted at once.
+
 Load the items on any thread, but add them on the UI thread, as with [every value that a window shows](two-threads.md).
 
 ## Next step

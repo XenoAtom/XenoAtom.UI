@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using XenoAtom.UI.Helpers;
 
@@ -138,6 +139,30 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
 
     /// <summary>Gets whether what is shown is not what was asked for yet.</summary>
     public override bool IsArranging => _work is not null;
+
+    /// <summary>Gets whether the next <see cref="TryGetChanges"/> shows a result that has come late.</summary>
+    public bool HasResult => _work is { IsDone: true };
+
+    /// <summary>Gets the index in the source of the item in a row, or -1 for a header.</summary>
+    public int GetNumber(int index) => IsHeader(index) ? -1 : _shown[GetItemsBefore(index)];
+
+    /// <summary>Finds an item by its index in the source. With very many items that is much faster than to look for its key, because nobody has to ask them.</summary>
+    /// <param name="number">The index in the source.</param>
+    /// <param name="item">The item that is there now.</param>
+    /// <param name="index">Its row, or that of the header of its closed group, or -1 when it is not shown.</param>
+    public bool TryFind(int number, [MaybeNullWhen(false)] out T item, out int index)
+    {
+        (item, index) = (default, -1);
+        if ((uint)number >= (uint)source.Count)
+        {
+            return false;
+        }
+
+        item = source[number];
+        var place = _shown.IndexOf(number);
+        index = place < 0 ? -1 : GetRow(place);
+        return true;
+    }
 
     /// <summary>Gets or sets the application, in whose frames very many items are arranged in parts, or <see langword="null"/> to do everything at once.</summary>
     public Application? Application { get; set; }

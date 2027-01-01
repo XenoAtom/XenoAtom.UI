@@ -48,6 +48,9 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
     // The keys that are looked for after a change, and where they are. It is used again and again.
     private Dictionary<TKey, int>? _wanted;
 
+    // Where the source has the items of the rows that are seen, while their new order comes.
+    private readonly List<int> _seenNumbers = [];
+
     // Shows the actions of the rows, when the app has some.
     private RowActions<T>? _actions;
 
@@ -499,6 +502,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
     {
         var isSame = UseView();
         var last = _position;
+        FindSeenNumbers();
         var isKnown = _items.TryGetChanges(ref _position, out var changes) && isSame;
         IsArranging = _items.IsArranging;
         if (_items.ItemCount > 0 || !IsArranging)
@@ -533,6 +537,32 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
 
         OrderVersion += isKnown ? 0 : 1;
         FindAgain(first, end, isReset: !isKnown, old, range, top);
+    }
+
+    /// <summary>Before very many items get their new order, this keeps where the source has those that are found again after it.</summary>
+    private void FindSeenNumbers()
+    {
+        _seenNumbers.Clear();
+        if (_view is not { HasResult: true })
+        {
+            return;
+        }
+
+        using var untracked = Run.Untracked();
+        Add(Bind.CurrentIndex.Peek());
+        Add(RangeStart);
+        foreach (var row in Rows.Rows)
+        {
+            Add(row.Bind.Index.Peek());
+        }
+
+        void Add(int index)
+        {
+            if ((uint)index < (uint)_view.Count && _view.GetNumber(index) is >= 0 and var number && !_seenNumbers.Contains(number))
+            {
+                _seenNumbers.Add(number);
+            }
+        }
     }
 
     /// <summary>Gets a number that changes when items have come, gone or moved. A page that is loaded changes none of this.</summary>
@@ -672,7 +702,19 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
                 }
             }
 
-            for (var (i, missing) = (_items.FindLoaded(first), wanted.Count); i < end && missing > 0; i = _items.FindLoaded(i + 1))
+            var missing = wanted.Count;
+            foreach (var number in _seenNumbers)
+            {
+                // The source can have changed in the same frame. Then the item has another key, and is looked for below.
+                if (_view!.TryFind(number, out var item, out var index) && GetKey(item) is var key && wanted.TryGetValue(key, out var place) && place < 0)
+                {
+                    // One that is in a closed group has no row.
+                    wanted[key] = index < 0 || _items.IsHeader(index) ? -1 : index;
+                    missing--;
+                }
+            }
+
+            for (var i = _items.FindLoaded(first); i < end && missing > 0; i = _items.FindLoaded(i + 1))
             {
                 if (_items.IsHeader(i))
                 {
