@@ -61,7 +61,7 @@ public sealed class ExploreTests
     [TestMethod]
     public void AReportOfABackgroundTask_IsNoFrameWithoutAReason()
     {
-        var (text, begun, told) = (new State<string>("One"), new SemaphoreSlim(0), new SemaphoreSlim(0));
+        var (text, begun, told, done) = (new State<string>("One"), new SemaphoreSlim(0), new SemaphoreSlim(0), new SemaphoreSlim(0));
         using var app = new TestApplication(() => new Window("Test") { Content = new VStack(new TextBlock(() => text.Value), new TaskList()) });
         var explorer = new Explorer(app, new UpdateCheck(app.Inspector), looksAtFocus: false);
         app.Run(() => BackgroundTask.Start(app.Window, "Copy", async task =>
@@ -69,9 +69,13 @@ public sealed class ExploreTests
             await begun.WaitAsync(task.CancellationToken);
             task.Report(.5);
             told.Release();
-            await Task.Delay(Timeout.Infinite, task.CancellationToken);
+            await done.WaitAsync(task.CancellationToken);
         }));
         explorer.VerifyRest();
+
+        // The work is still silent, so it is no reason.
+        text.Value = "Two";
+        Assert.ThrowsExactly<TestFailedException>(explorer.VerifyRest);
 
         // The thread of the work tells it between an action and the look whether the application is quiet.
         var frames = app.FrameCount;
@@ -80,12 +84,13 @@ public sealed class ExploreTests
         explorer.VerifyRest();
         Assert.IsGreaterThan(frames, app.FrameCount);
 
-        // Without such work, nobody can have a reason.
-        app.Run(static () => Application.Current.BackgroundTasks[0].Cancel());
-        app.WaitUntil(static () => Application.Current.BackgroundTasks.All(static task => task.State == BackgroundTaskState.Canceled));
+        // Its end comes in the same way.
+        var loop = app.Application.Loop;
+        (frames, var posts) = (app.FrameCount, loop.OtherPosts);
+        done.Release();
+        Assert.IsTrue(SpinWait.SpinUntil(() => loop.OtherPosts != posts, TimeSpan.FromSeconds(30)));
         explorer.VerifyRest();
-        text.Value = "Two";
-        Assert.ThrowsExactly<TestFailedException>(explorer.VerifyRest);
+        Assert.IsGreaterThan(frames, app.FrameCount);
     }
 
     [TestMethod]

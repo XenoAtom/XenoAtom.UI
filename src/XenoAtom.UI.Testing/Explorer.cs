@@ -417,11 +417,10 @@ internal sealed class Explorer(TestApplication app, UpdateCheck updates, bool lo
     /// <summary>An application that rests shows no frame.</summary>
     internal void VerifyRest()
     {
-        // Work on a thread of its own tells how far it is whenever it likes.
-        var hasWork = app.Application.Tasks is TaskBoard tasks && tasks.All.Any(static task => task.IsWorking);
-        var frames = app.FrameCount;
+        // Work on a thread of its own tells how far it is, and that it has ended, whenever it likes.
+        var (frames, reports) = (app.FrameCount, CountReports());
         app.Turn();
-        if (app.FrameCount != frames && !hasWork)
+        if (app.FrameCount != frames && CountReports() == reports)
         {
             throw new TestFailedException("The application draws again although nothing has happened.");
         }
@@ -430,6 +429,9 @@ internal sealed class Explorer(TestApplication app, UpdateCheck updates, bool lo
         {
             updates.Verify(window, app.Platform.IsMoving(window));
         }
+
+        (int LiveRuns, int WorkingTasks) CountReports()
+            => (app.Application.Loop.LiveRuns, app.Application.Tasks is TaskBoard tasks ? tasks.All.Count(static task => task.IsWorking) : 0);
     }
 
     /// <summary>Who uses the keyboard has to see where it is.</summary>
