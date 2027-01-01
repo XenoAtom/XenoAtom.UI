@@ -21,10 +21,10 @@ public sealed class CheckColumn<T> : ValueColumn<T, bool>
     }
 
     /// <inheritdoc/>
-    internal override bool CanEdit => false;
+    protected internal override bool CanEdit(T item) => false;
 
     /// <inheritdoc/>
-    internal override bool IsToggle => Write is not null;
+    protected internal override bool CanToggle(T item) => base.CanEdit(item);
 
     private protected override TextAlign DefaultAlign => TextAlign.Center;
 
@@ -33,7 +33,7 @@ public sealed class CheckColumn<T> : ValueColumn<T, bool>
     private protected override bool HasFilter => false;
 
     /// <inheritdoc/>
-    protected internal override void Show(T item, in CellWriter cell) => cell.Check(Get(item), canChange: Write is not null);
+    protected internal override void Show(T item, in CellWriter cell) => cell.Check(Get(item), canChange: CanToggle(item));
 
     /// <inheritdoc/>
     /// <remarks>It is a word that spreadsheets know.</remarks>
@@ -51,7 +51,18 @@ public sealed class CheckColumn<T> : ValueColumn<T, bool>
     }
 
     /// <inheritdoc/>
-    internal override void Toggle(T item)
+    internal override bool TryAddKeys(CultureInfo language, bool isDescending, List<SortKeys<T>> keys)
+    {
+        if (Order is null)
+        {
+            keys.Add(new ValueKeys<T, bool>(Get, isMissing: null, !isDescending));
+        }
+
+        return Order is null;
+    }
+
+    /// <inheritdoc/>
+    protected internal override void Toggle(T item)
     {
         var value = !Get(item);
         if (Validate?.Invoke(value) is null)
@@ -61,4 +72,15 @@ public sealed class CheckColumn<T> : ValueColumn<T, bool>
     }
 
     private protected override Visual CreateEditor(State<bool> value) => throw new NotSupportedException();
+
+    private protected override bool TryRead(string text, UIStrings words, out bool value, out string? error)
+    {
+        var word = text.Trim();
+        value = word == "1" || Is(word, "TRUE") || Is(word, words.Yes);
+        var isKnown = value || word == "0" || Is(word, "FALSE") || Is(word, words.No);
+        error = isKnown ? null : words.InvalidCheck;
+        return isKnown;
+
+        static bool Is(string word, string other) => string.Equals(word, other, StringComparison.CurrentCultureIgnoreCase);
+    }
 }

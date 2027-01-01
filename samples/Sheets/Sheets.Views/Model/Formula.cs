@@ -14,13 +14,17 @@ public sealed class Formula
 {
     private readonly FormulaNode _root;
 
-    private Formula(string text, FormulaNode root, FormulaReference[] references, bool isVolatile) => (Text, _root, References, IsVolatile) = (text, root, references, isVolatile);
+    private Formula(string text, FormulaNode root, FormulaParser parser)
+        => (Text, _root, References, Reads, IsVolatile) = (text, root, [.. parser.References], [.. parser.References.Except(parser.NotRead), .. parser.OtherReads], parser.IsVolatile);
 
     /// <summary>Gets the text, without the equals sign.</summary>
     public string Text { get; }
 
-    /// <summary>Gets the cells that it reads, from left to right.</summary>
+    /// <summary>Gets the cells that are written in it, from left to right.</summary>
     public IReadOnlyList<FormulaReference> References { get; }
+
+    /// <summary>Gets all cells on which its result depends. These can be others than those that are written in it.</summary>
+    internal IReadOnlyList<FormulaReference> Reads { get; }
 
     /// <summary>Gets whether it has another result tomorrow, such as one with TODAY.</summary>
     public bool IsVolatile { get; }
@@ -75,7 +79,7 @@ public sealed class Formula
             return false;
         }
 
-        formula = new Formula(text, root, [.. parser.References], parser.IsVolatile);
+        formula = new Formula(text, root, parser);
         return true;
     }
 
@@ -125,6 +129,11 @@ public interface IFormulaCells
     /// <param name="sheet">The name of the sheet, or <see langword="null"/> for the one of the formula.</param>
     /// <param name="range">The range.</param>
     IEnumerable<(CellPosition Cell, CellValue Value)> GetValues(string? sheet, CellRange range);
+
+    /// <summary>Gets why a range cannot be read, or <see langword="null"/> when it can.</summary>
+    /// <param name="sheet">The name of the sheet, or <see langword="null"/> for the one of the formula.</param>
+    /// <param name="range">The range.</param>
+    CellError? FindError(string? sheet, CellRange range);
 }
 
 /// <summary>Makes the tree of a formula.</summary>
@@ -138,6 +147,12 @@ internal sealed class FormulaParser(string text)
     private int _depth;
 
     public List<FormulaReference> References { get; } = [];
+
+    /// <summary>Gets what functions read in the place of <see cref="NotRead"/>.</summary>
+    public List<FormulaReference> OtherReads { get; } = [];
+
+    /// <summary>Gets the references that only say where the cells begin that a function reads.</summary>
+    public List<FormulaReference> NotRead { get; } = [];
 
     public string? Error { get; private set; }
 
@@ -223,7 +238,7 @@ internal sealed class FormulaParser(string text)
                 References.Add(token.Reference!);
                 return new ReferenceNode(token.Reference!);
             case FormulaTokenKind.Lost:
-                return new ConstantNode(CellError.Reference);
+                return new LostNode();
             case FormulaTokenKind.Name:
                 return ParseName(token);
             case FormulaTokenKind.Open:
@@ -296,6 +311,12 @@ internal sealed class FormulaParser(string text)
         }
 
         IsVolatile |= function.IsVolatile;
+        if (function.FindRead(arguments) is var (written, read))
+        {
+            NotRead.Add(written);
+            OtherReads.Add(read);
+        }
+
         return arguments.Count < function.Least || arguments.Count > function.Most ? Fail($"{name} is written as {function.Signature}.") : new CallNode(function, [.. arguments]);
     }
 

@@ -1,0 +1,5 @@
+{{~
+  # A card that leads to the page of a sample: include "sample-card.sbn-html" <entry of samples.json>
+~}}
+<a class="card-link sample-card" href="{{ site.basepath }}/samples/{{ $1.slug }}/"><div class="sample-view">{{ include "shot.sbn-html" $1.shot "" "(max-width: 700px) 92vw, 390px" }}</div>
+<div class="sample-text"><img src="{{ site.basepath }}/img/samples/{{ $1.slug }}.png" alt="" width="40" height="40" loading="lazy"><div><strong>{{ $1.name }}</strong><p>{{ $1.summary | html.escape }}</p></div></div></a>

@@ -59,17 +59,23 @@ The selection stays with its items, even with those that the filter hides. Think
 new ListView<Service, string>(services, static s => s.Name)
 {
     ItemContent = (service, _) => CreateRow(service),
+    ClosedGroups = new(),
 }
     .GroupBy(static s => s.Machine)
 ```
 
-![Two groups, Server and Studio, each with two services](../img/shots/filter-and-group-groups-light.webp)
+![Two groups, Server and Studio, with an arrow in their headers, and two services in each](../img/shots/filter-and-group-groups-light.webp)
 
 Items with the same name of a group get one header. The header of the group you are looking at stays at the top while you scroll.
 
 - **`Order`** sorts the items inside each group.
 - **`GroupOrder`** sorts the groups. Without it, they are in alphabetical order.
 - **`GroupHeader`** creates your own header, for example with a button.
+- **`ClosedGroups`** lets the user close and open groups, with a click on the header, or with <kbd>←</kbd>, <kbd>→</kbd> and <kbd>Space</kbd>. Without it, all groups stay open.
+
+`ClosedGroups` has the names of the closed groups. Your app can change it too: `Add("Studio")` closes one, `SetAll()` closes all, also those that come later, and `Clear()` opens them. Save its `Keys` to have the same groups closed at the next start.
+
+Items in a closed group are like those that a filter hides: they have no row, and they stay selected.
 
 ## What works where
 

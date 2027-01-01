@@ -1,7 +1,7 @@
 <Project>
   <!--
     What the packages that show frames with a GPU have in common. Each one compiles these files itself, so there is no package for it. It says with aliases what they stand for there:
-    GpuGraphics, GpuRenderer, GpuFrameTime and GpuLostException.
+    GpuGraphics, GpuRenderer and GpuLostException.
   -->
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)*.cs" LinkBase="Gpu" />

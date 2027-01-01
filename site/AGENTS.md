@@ -13,7 +13,9 @@ The public website, <https://xenoatom.github.io/ui>, built with [lunet](https://
 | `index.sbn-html` | The front page, in HTML |
 | `docs/*.md` | The user guide |
 | `controls/` | A page for each control, see below |
+| `samples/` | A page for each sample, see below |
 | `docs/menu.yml`, `menu.yml` | The menu of the guide, and the one at the top. A new page needs an entry |
+| `img/samples/` | The icons of the samples. `../eng/site/Shots` draws them |
 | `img/shots/` | The pictures of apps. `../eng/site/Shots` takes them. Nobody edits one by hand |
 | `fonts/` | Recursive, the font of the framework, from `../artifacts/timbre`, and Outfit, the font of the logo, for headings |
 | `.lunet/layouts`, `.lunet/css`, `.lunet/js` | The look, over the [template of XenoAtom](https://github.com/XenoAtom/lunet_template). The page is white, or dark, with one accent from [Timbre](../artifacts/timbre/DESIGN.md) for links and buttons. Other colors come from the pictures and from the bands of the logo |
@@ -52,7 +54,7 @@ A page names the light picture of a shot: `![Files with a folder of photos](../i
 ```sh
 dotnet run --project eng/site/Shots -c Release -- take              # from the root of the repository: all pictures, in half a minute. It needs the program cwebp
 dotnet run --project eng/site/Shots -c Release -- take files look   # only these shots
-dotnet run --project eng/site/Shots -c Release -- data              # no pictures, only the data and the menu of the controls, and the code on the front page
+dotnet run --project eng/site/Shots -c Release -- data              # no pictures, only the data and the menus of the controls and the samples, and the code on the front page
 dotnet test src/XenoAtom.UI.Site.Tests -c Release    # fails for a picture that is old, missing or that no page shows
 ```
 
@@ -85,6 +87,14 @@ Keep to ten or so, and begin with a light one: the first two or three load with 
 | Which control fits better | `controls/<name>.md`, by hand |
 
 A new control needs an entry in the list and this file. The test fails until both are there.
+
+## The samples
+
+`../eng/site/Shots/SampleList.cs` names each sample with its picture and its icon. The layout `sample.sbn-html` shows them with the summary and the command, and `samples/<name>.md` has what is written by hand: what to try, two to four short pieces of its code, and where to read more. Mark each piece with `<!-- file: … -->`, so that a test finds it in the sample.
+
+A new sample needs a project in `../src/Demos`, an entry in the list and this file. Then run `take <its shot>`, `icons` and `data`. The test fails until all are there.
+
+The packages are not on nuget.org yet. Once they are, `demos-before-release.sbn-html` and `gallery-before-release.md` in `.lunet/includes` can go, with their uses and the sentence in `front.sbn-html`.
 
 ## Parts of the guide
 

@@ -143,6 +143,7 @@ public abstract partial class Select : ChoiceControl
         // Who hears of the choice sees the control as it is after it.
         Close();
         Choose(index);
+        Raise(CellEditing.FinishedEvent);
         return true;
     }
 

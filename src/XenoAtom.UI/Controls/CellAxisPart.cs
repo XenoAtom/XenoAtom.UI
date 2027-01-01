@@ -4,7 +4,7 @@
 
 namespace XenoAtom.UI.Controls;
 
-/// <summary>Rows or columns that were taken out of a <see cref="CellAxis"/>, with their sizes and which of them are hidden. A history keeps it, and <see cref="CellAxis.Insert(int, CellAxisPart)"/> brings them back.</summary>
+/// <summary>Rows or columns that were taken out of a <see cref="CellAxis"/>, with their sizes, their groups, and which of them are hidden. A history keeps it, and <see cref="CellAxis.Insert(int, CellAxisPart)"/> brings them back.</summary>
 public sealed class CellAxisPart
 {
     private readonly CellAxisRun[] _runs;
@@ -20,21 +20,12 @@ public sealed class CellAxisPart
 /// <summary>Neighboring rows or columns that are the same.</summary>
 /// <param name="Count">How many there are.</param>
 /// <param name="Size">The size of each, or 0 for the default one.</param>
-/// <param name="Hidden">Why nobody sees them.</param>
-internal readonly record struct CellAxisRun(int Count, double Size, CellHiding Hidden)
+/// <param name="IsHidden">Whether the user or the app has hidden them. Opening a group does not show them.</param>
+/// <param name="Level">In how many groups they are, one in the other.</param>
+/// <param name="Closed">A bit for each of these groups that is closed, the lowest one for the outermost group.</param>
+internal readonly record struct CellAxisRun(int Count, double Size, bool IsHidden = false, byte Level = 0, byte Closed = 0)
 {
-    public bool IsLike(in CellAxisRun other) => Size == other.Size && Hidden == other.Hidden;
-}
+    public bool IsVisible => !IsHidden && Closed == 0;
 
-/// <summary>Why a row or a column is hidden. One reason does not undo another.</summary>
-[Flags]
-internal enum CellHiding : byte
-{
-    None = 0,
-
-    /// <summary>The user or the app has hidden it.</summary>
-    ByHand = 1,
-
-    /// <summary>It is in a group that is closed.</summary>
-    ByOutline = 2,
+    public bool IsLike(in CellAxisRun other) => Size == other.Size && IsHidden == other.IsHidden && Level == other.Level && Closed == other.Closed;
 }

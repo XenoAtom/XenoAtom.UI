@@ -65,6 +65,7 @@ public sealed class ServicesTests
         // The numbers go down, so the first services come to the end.
         app.Find(Role.ColumnHeader, "Number").Click();
         app.Find(Role.ColumnHeader, "Number").Click();
+        app.WaitUntil(() => !grid.IsArranging);
         Assert.AreEqual((7, Count - 8), (GetCurrent(), grid.CurrentIndex));
         app.PressKey(Key.Enter);
         app.PressKey(Key.PageUp);

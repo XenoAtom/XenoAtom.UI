@@ -10,7 +10,7 @@
     <ProjectReference Include="..\..\samples\Studio\Studio.csproj" />
     <ProjectReference Include="..\XenoAtom.UI.AccessKit\XenoAtom.UI.AccessKit.csproj" />
     <!-- The check gallery-tool starts its program. -->
-    <ProjectReference Include="..\XenoAtom.UI.Gallery\XenoAtom.UI.Gallery.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\Demos\XenoAtom.UI.Demo.Gallery\XenoAtom.UI.Demo.Gallery.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\XenoAtom.UI.Inspector\XenoAtom.UI.Inspector.csproj" />
     <ProjectReference Include="..\XenoAtom.UI.Sdl\XenoAtom.UI.Sdl.csproj" />
     <ProjectReference Include="..\XenoAtom.UI.Testing\XenoAtom.UI.Testing.csproj" />

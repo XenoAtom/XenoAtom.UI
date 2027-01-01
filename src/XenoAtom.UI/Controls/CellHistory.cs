@@ -47,12 +47,12 @@ public sealed class CellHistory
         var before = new List<Cell>();
         foreach (var cell in change.Cells)
         {
-            before.Add(new Cell(source, cell, source.GetEditText(cell) ?? "", ""));
+            before.Add(new Cell(source, cell, source.GetEditText(cell) ?? "", "", source.CanWrite(cell)));
         }
 
         foreach (var cell in emptied)
         {
-            before.Add(new Cell(origin!, cell, origin!.GetEditText(cell) ?? "", ""));
+            before.Add(new Cell(origin!, cell, origin!.GetEditText(cell) ?? "", "", origin.CanWrite(cell)));
         }
 
         if (change.Apply() is { } error)
@@ -89,12 +89,12 @@ public sealed class CellHistory
     }
 
     /// <summary>Takes the last change back.</summary>
-    /// <returns>What was written, or <see langword="null"/> when there is nothing to take back, or when the source refuses it.</returns>
-    public CellChange? Undo() => _position == 0 ? null : Restore(_steps[_position - 1], isUndone: true);
+    /// <returns>What was written, or <see langword="null"/> when there is nothing to take back, when the source refuses it, when one of the cells is locked or covered by merged ones since then, or when one is not loaded now. Then the step stays.</returns>
+    public CellChange? Undo() => Restore(isUndone: true, out _);
 
     /// <summary>Does the last change again that was taken back.</summary>
-    /// <returns>What was written, or <see langword="null"/> when there is nothing, or when the source refuses it.</returns>
-    public CellChange? Redo() => _position == _steps.Count ? null : Restore(_steps[_position], isUndone: false);
+    /// <returns>What was written, or <see langword="null"/> when there is nothing, when the source refuses it, when one of the cells is locked or covered by merged ones since then, or when one is not loaded now. Then the step stays.</returns>
+    public CellChange? Redo() => Restore(isUndone: false, out _);
 
     /// <summary>Forgets all steps, for example after another file was opened, or after rows were inserted: it does not follow them.</summary>
     public void Clear()
@@ -105,10 +105,29 @@ public sealed class CellHistory
         _version.Value = _version.Peek() + 1;
     }
 
-    private CellChange? Restore(Step step, bool isUndone)
+    /// <summary>Takes a step back, or does it again.</summary>
+    /// <param name="isUndone">Whether it is taken back.</param>
+    /// <param name="refused">A cell that is locked, not loaded or covered by merged ones, so that nothing is written.</param>
+    internal CellChange? Restore(bool isUndone, out CellAddress? refused)
     {
         _version.VerifyAccess();
         using var untracked = Run.Untracked();
+        refused = null;
+        if (_position == (isUndone ? 0 : _steps.Count))
+        {
+            return null;
+        }
+
+        var step = _steps[isUndone ? _position - 1 : _position];
+        foreach (var cell in step.Cells)
+        {
+            // The app can write where the user cannot, and take it back.
+            if (!cell.Source.IsLoaded(cell.Position) || (cell.WasOpen && !cell.Source.CanWrite(cell.Position)) || IsCovered(cell.Source, cell.Position))
+            {
+                refused = new CellAddress(cell.Source, cell.Position);
+                return null;
+            }
+        }
 
         // Cells that went from one sheet to another are two changes.
         CellChange? first = null;
@@ -135,6 +154,9 @@ public sealed class CellHistory
         _version.Value = _version.Peek() + 1;
         return first;
     }
+
+    /// <summary>Gets whether a cell is part of merged ones, and not the first of them. Nobody would see what is in it.</summary>
+    internal static bool IsCovered(CellSource source, CellPosition cell) => source.Merges?.Find(cell) is { } merged && merged.Start != cell;
 
     private static CellChange Create(CellSource source, IEnumerable<Cell> cells, bool isUndone)
     {
@@ -193,5 +215,5 @@ public sealed class CellHistory
 
     private sealed record Step(List<Cell> Cells);
 
-    private readonly record struct Cell(CellSource Source, CellPosition Position, string Before, string After);
+    private readonly record struct Cell(CellSource Source, CellPosition Position, string Before, string After, bool WasOpen);
 }

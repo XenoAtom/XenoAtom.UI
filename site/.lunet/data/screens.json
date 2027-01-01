@@ -12,7 +12,7 @@
     "name": "Docking",
     "text": "Drag panes side by side, or into windows of their own.",
     "alt": "The app Editor: a build has failed, and a file shows its changes",
-    "link": "samples/Editor",
+    "link": "samples/editor/",
     "id": "docking"
   },
   {
@@ -36,7 +36,7 @@
     "name": "Spreadsheets",
     "text": "Write formulas in a million rows, and see what the selected cells are together.",
     "alt": "The app Sheets: the budget of a household. Two selected rows have their sum and their chart beside them",
-    "link": "samples/Sheets",
+    "link": "samples/sheets/",
     "id": "spreadsheets"
   },
   {
@@ -68,7 +68,7 @@
     "name": "Live data",
     "text": "Follow processes and services that change every second.",
     "alt": "The app System: gauges and curves of the processor and the memory",
-    "link": "samples/System",
+    "link": "samples/system/",
     "id": "live-data"
   },
   {

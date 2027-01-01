@@ -56,7 +56,7 @@ public abstract partial class ItemsView : Control, IItemList
         _rows = new ItemRows(this);
         ScrollPart = new ScrollViewer(_rows) { LeavesKeys = true, TellsMinHeight = true };
         AddChild(ScrollPart);
-        EmptyPart = new If(() => ItemCount == 0 && (EmptyContent is not null || HasEmptyState), CreateEmpty);
+        EmptyPart = new If(() => HasNoItems && (EmptyContent is not null || HasEmptyState), CreateEmpty);
         AddChild(EmptyPart);
     }
 
@@ -67,6 +67,18 @@ public abstract partial class ItemsView : Control, IItemList
     /// <summary>Gets or sets how many items can be selected. By default one.</summary>
     [Bindable]
     public partial SelectionMode SelectionMode { get; set; } = SelectionMode.One;
+
+    /// <summary>Gets how rows are selected now. A grid in which somebody selects cells has no selected rows.</summary>
+    internal SelectionMode RowSelection => SelectsCells ? SelectionMode.None : SelectionMode;
+
+    /// <summary>Gets whether the keys and the pointer select cells, and no rows.</summary>
+    internal virtual bool SelectsCells => false;
+
+    /// <summary>Called when somebody has gone to a row with a key or a press while they select cells.</summary>
+    /// <param name="extends">Whether what is selected goes on up to this row.</param>
+    private protected virtual void OnWentWithCells(bool extends)
+    {
+    }
 
     /// <summary>
     /// Gets or sets whether one click uses an item, as a double click and Enter do. By default a click only selects it. It is for a list that opens what somebody presses, such as in a side bar. The
@@ -104,6 +116,22 @@ public abstract partial class ItemsView : Control, IItemList
     public partial ListHeaderKind GroupHeaderKind { get; set; }
 
     /// <summary>
+    /// Gets or sets the names of the groups that are closed, so that only their header is there, or <see langword="null"/> when nobody can close a group. That is the default. With a set the headers
+    /// have an arrow. A click on a header closes and opens its group, and the keys go to it too: Left closes it, Right opens it, and Space does both, and so does Enter in a list that uses it (<see cref="ItemsView{T, TKey}.Activated"/>).
+    /// </summary>
+    /// <remarks>
+    /// The app can read and change it, keep it for the next time, and share it between two lists. <see cref="ItemSelection{TKey}.SetAll"/> closes all groups, also those that come later.
+    /// An item in a closed group is there as one that a filter hides: it stays selected, and it has no row, so <see cref="ItemsView{T, TKey}.IndexOf"/> does not find it.
+    /// </remarks>
+    /// <example>
+    /// <code>
+    /// new DataGrid&lt;Service, string&gt;(services, static service => service.Name) { ClosedGroups = new() }.GroupBy(static service => service.State);
+    /// </code>
+    /// </example>
+    [Bindable]
+    public partial ItemSelection<string>? ClosedGroups { get; set; }
+
+    /// <summary>
     /// Gets or sets what makes the visual that the list shows while it has no items, or <see langword="null"/>. It says what belongs here, and has the action that brings it.
     /// </summary>
     [Bindable]
@@ -117,6 +145,18 @@ public abstract partial class ItemsView : Control, IItemList
     [Bindable]
     public partial int ItemCount { get; private set; }
 
+    /// <summary>Gets whether the list has looked at its items, and there are none. While it still looks, it says nothing about them.</summary>
+    [Bindable]
+    private protected partial bool HasNoItems { get; set; }
+
+    /// <summary>
+    /// Gets whether the list still shows its former items in their former order, because it sorts, filters or groups more than 10,000 of them. It does this in parts, so that the window goes on
+    /// meanwhile, and then all rows change at once. What the list says about its rows is true for those that it shows.
+    /// </summary>
+    /// <remarks>A test waits for it: <c>app.WaitUntil(() => !list.IsArranging)</c>.</remarks>
+    [Bindable]
+    public partial bool IsArranging { get; private protected set; }
+
     /// <summary>Gets the number of rows. An index of the list is one of a row: with groups each header is a row too.</summary>
     /// <remarks>After a change of the items it is another one from the next frame on, or as soon as the list is asked for a row, such as with <see cref="GoTo"/>.</remarks>
     [Bindable]
@@ -127,6 +167,9 @@ public abstract partial class ItemsView : Control, IItemList
 
     /// <summary>Gets what stands above the rows and does not go up and down with them, such as the titles of columns, or <see langword="null"/>. A renderer gives it its place, and draws it last.</summary>
     public Visual? HeaderPart { get; private protected init; }
+
+    /// <summary>Gets what stands below the rows and does not go up and down with them, such as the sums of columns, or <see langword="null"/>. A renderer gives it its place, and draws it last.</summary>
+    public Visual? FooterPart { get; private protected init; }
 
     /// <summary>Gets what shows the <see cref="EmptyContent"/>. A renderer gives it its place.</summary>
     public Visual EmptyPart { get; }
@@ -166,7 +209,7 @@ public abstract partial class ItemsView : Control, IItemList
     CultureInfo IItemList.Language => UIStrings.Of(this).Language;
 
     /// <summary>Makes an item the current one, and scrolls to it. It is not selected by this.</summary>
-    /// <param name="index">The index of its row. For the header of a group, the first item of the group is taken.</param>
+    /// <param name="index">The index of its row. For the header of a group, the first item of the group is taken, unless <see cref="ClosedGroups"/> lets the keys go to headers.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is not in the list.</exception>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
     public void GoTo(int index)
@@ -204,7 +247,7 @@ public abstract partial class ItemsView : Control, IItemList
 
     int IItemList.ItemCount => RowCount;
 
-    bool IItemList.CanUse(int index) => CanUse(index);
+    bool IItemList.CanUse(int index) => CanUse(index) || CanTurnGroups;
 
     string IItemList.GetText(int index) => GetItemText(index) ?? "";
 
@@ -228,8 +271,29 @@ public abstract partial class ItemsView : Control, IItemList
     /// <summary>Gets the text by which somebody finds an item.</summary>
     private protected abstract string? GetItemText(int index);
 
-    /// <summary>Gets whether a row can be the current one. The header of a group cannot.</summary>
+    /// <summary>Gets whether a row has an item, which somebody can select, use and drag. The header of a group has none.</summary>
     private bool CanUse(int index) => !IsHeader(index);
+
+    /// <summary>Gets whether the headers of groups close and open them. Then the keys go to the headers too. A line has no room for an arrow.</summary>
+    internal bool CanTurnGroups => HasClosableGroups && HeaderLook != ListHeaderKind.Line;
+
+    /// <summary>Gets whether the app lets somebody close groups.</summary>
+    internal abstract bool HasClosableGroups { get; }
+
+    /// <summary>Gets whether a row is the header of a closed group.</summary>
+    internal abstract bool IsClosedHeader(int index);
+
+    /// <summary>Closes or opens a group, and goes to its header.</summary>
+    /// <param name="index">The row of the header.</param>
+    /// <param name="isOpen">Whether it is open afterwards, or <see langword="null"/> for the other way around.</param>
+    /// <returns>Whether that has changed something.</returns>
+    internal abstract bool TurnGroup(int index, bool? isOpen);
+
+    /// <summary>Gets whether Left and Right close and open a group. Where the items are beside each other, they go to the next one.</summary>
+    private protected virtual bool ArrowsTurnGroups => true;
+
+    /// <summary>Goes to a row and shows it.</summary>
+    private protected void ShowRow(int index) => SetCurrent(index, ControlMotions.Scroll);
 
     /// <summary>Gets whether a row is the header of a group.</summary>
     internal abstract bool IsHeader(int index);
@@ -389,9 +453,9 @@ public abstract partial class ItemsView : Control, IItemList
         OnCurrentChanged();
     }
 
-    /// <summary>Gets the row to which the keys go when the current item has gone. By default it is what comes at its place.</summary>
+    /// <summary>Gets the row to which the keys go when the current item has gone. By default it is what comes at its place, or the header of its group when this was closed.</summary>
     /// <param name="index">The row at its place. It can be behind the last one.</param>
-    private protected virtual int FindSuccessor(int index) => index;
+    private protected virtual int FindSuccessor(int index) => CanTurnGroups && IsClosedHeader(index - 1) ? index - 1 : index;
 
     /// <summary>Makes an item the current one without scrolling to it.</summary>
     private protected void SetCurrentIndex(int index)
@@ -458,7 +522,7 @@ public abstract partial class ItemsView : Control, IItemList
                 waiting.HasFailed = HasFailed(index);
             }
 
-            row.IsSelected = !row.IsHeader && SelectionMode != SelectionMode.None && IsItemSelected(index);
+            row.IsSelected = !row.IsHeader && RowSelection != SelectionMode.None && IsItemSelected(index);
         }
 
         CurrentRow = current >= 0 ? _rows.Find(current) : null;
@@ -500,8 +564,13 @@ public abstract partial class ItemsView : Control, IItemList
     /// <summary>Goes to the row whose menu opens. The menu is about what is selected, or about this row.</summary>
     private void GoForMenu(int index)
     {
+        if (SelectsCells && IsMenuForCells(index))
+        {
+            return;
+        }
+
         SetCurrent(index, motion: null);
-        if (SelectionMode != SelectionMode.None && !IsSelectedNow(index))
+        if (RowSelection != SelectionMode.None && !IsSelectedNow(index))
         {
             RangeStart = index;
             SelectOnly(index);
@@ -519,7 +588,7 @@ public abstract partial class ItemsView : Control, IItemList
     {
         Sync();
         var index = row.Bind.Index.Peek();
-        if (SelectionMode == SelectionMode.None || (uint)index >= (uint)RowCount || !CanUse(index))
+        if (RowSelection == SelectionMode.None || (uint)index >= (uint)RowCount || !CanUse(index))
         {
             return false;
         }
@@ -554,6 +623,7 @@ public abstract partial class ItemsView : Control, IItemList
         semantics.Role = Role.List;
         semantics.ItemCount = ItemCount;
         semantics.ActiveItem = CurrentRow;
+        semantics.States |= IsArranging ? SemanticStates.Busy : 0;
         if (ItemCount > 0)
         {
             semantics.Actions |= SemanticActions.GoToItem;
@@ -622,7 +692,23 @@ public abstract partial class ItemsView : Control, IItemList
             return;
         }
 
-        var canDraw = e.Button == PointerButton.Left && e.Kind != PointerKind.Touch && SelectionMode == SelectionMode.Several;
+        if (CanTurnGroups && e is { Button: PointerButton.Left, Modifiers: KeyModifiers.None } && IsHeader(index))
+        {
+            e.IsHandled = true;
+            if (e.Kind == PointerKind.Touch)
+            {
+                // The finger can want to scroll.
+                _waiting = row;
+            }
+            else
+            {
+                TurnGroup(index, isOpen: null);
+            }
+
+            return;
+        }
+
+        var canDraw = e.Button == PointerButton.Left && e.Kind != PointerKind.Touch && RowSelection == SelectionMode.Several;
         if (index < 0 || !CanUse(index))
         {
             if (canDraw && IsEmptyPlace(row, e))
@@ -657,14 +743,20 @@ public abstract partial class ItemsView : Control, IItemList
         }
 
         e.IsHandled = true;
-        if (e.Modifiers == PrimaryKey && SelectionMode != SelectionMode.Several && HasActivationApart)
+        if (e.Modifiers == PrimaryKey && RowSelection != SelectionMode.Several && HasActivationApart)
         {
             // Where only one item is selected, this has no other meaning.
             _waiting = row;
             return;
         }
 
-        var isDraggable = RowDrag is { CanDrag: true };
+        // Where somebody selects cells, the pointer draws a range of them.
+        var isDraggable = !SelectsCells && RowDrag is { CanDrag: true };
+        if (SelectsCells)
+        {
+            RowDrag?.Press(-1);
+        }
+
         if (canDraw && e.ClickCount == 1 && (!isDraggable || (IsFreePart(row!, e) && !IsSelectedNow(index))))
         {
             // Nobody drags the item from here. What is selected already is dragged from everywhere.
@@ -717,7 +809,11 @@ public abstract partial class ItemsView : Control, IItemList
         if (row.Bind.Index.Peek() is >= 0 and var index)
         {
             e.IsHandled = true;
-            if (e.Button == PointerButton.Middle || (e.Modifiers == PrimaryKey && SelectionMode != SelectionMode.Several && HasActivationApart))
+            if (IsHeader(index))
+            {
+                TurnGroup(index, isOpen: null);
+            }
+            else if (e.Button == PointerButton.Middle || (e.Modifiers == PrimaryKey && RowSelection != SelectionMode.Several && HasActivationApart))
             {
                 // What is open stays as it is, and so does the selection.
                 ActivateApart(index);
@@ -802,6 +898,11 @@ public abstract partial class ItemsView : Control, IItemList
             return;
         }
 
+        if (IsFocused && CanTurnGroups && IsHeader(current) && OnHeaderKey(ref e, current))
+        {
+            return;
+        }
+
         if (!IsFocused)
         {
             // A control in a row leaves only the ways to other rows to the list. A letter that it writes finds no item.
@@ -810,7 +911,7 @@ public abstract partial class ItemsView : Control, IItemList
 
         switch (e.Key)
         {
-            case Key.A when modifiers == PrimaryKey && SelectionMode == SelectionMode.Several:
+            case Key.A when modifiers == PrimaryKey && RowSelection == SelectionMode.Several:
                 e.IsHandled = true;
                 SelectAll();
                 break;
@@ -850,6 +951,41 @@ public abstract partial class ItemsView : Control, IItemList
         }
     }
 
+    /// <summary>Handles a key while the header of a group is the current row.</summary>
+    /// <returns>Whether it was for the header.</returns>
+    private protected bool OnHeaderKey(ref KeyEvent e, int header)
+    {
+        if (e.Modifiers != KeyModifiers.None)
+        {
+            return false;
+        }
+
+        switch (e.Key)
+        {
+            case Key.Enter when HasActivation: // Otherwise it belongs to what is around the list, as at a row with an item.
+            case Key.Space when !_typed.IsTyping(e.Time):
+                e.IsHandled = true;
+                if (!e.IsRepeat)
+                {
+                    TurnGroup(header, isOpen: null);
+                }
+
+                return true;
+            case Key.Left or Key.Right when ArrowsTurnGroups:
+                e.IsHandled = true;
+                var isOpen = (e.Key == Key.Right) != IsRightToLeft;
+                if (!TurnGroup(header, isOpen) && isOpen)
+                {
+                    // It is open already, so the key goes into it.
+                    Go(header + 1, KeyModifiers.None);
+                }
+
+                return true;
+            default:
+                return false;
+        }
+    }
+
     /// <summary>Gets whether somebody is writing a text that finds an item. Then a space belongs to it.</summary>
     private protected bool IsTyping(TimeSpan time) => _typed.IsTyping(time);
 
@@ -869,7 +1005,7 @@ public abstract partial class ItemsView : Control, IItemList
     }
 
     /// <summary>Gets whether a press on a row would take it, or others, out of the selection.</summary>
-    private bool WouldTakeOut(int index, bool toggles) => SelectionMode != SelectionMode.None && IsSelectedNow(index) && (toggles || HasSeveralSelected);
+    private bool WouldTakeOut(int index, bool toggles) => RowSelection != SelectionMode.None && IsSelectedNow(index) && (toggles || HasSeveralSelected);
 
     private bool IsSelectedNow(int index)
     {
@@ -953,17 +1089,35 @@ public abstract partial class ItemsView : Control, IItemList
 
         _ways++;
         var from = _rangeStart >= 0 ? _rangeStart : Bind.CurrentIndex.Peek();
-        SetCurrent(index, ControlMotions.Scroll);
-        if (SelectionMode == SelectionMode.Several && (modifiers & KeyModifiers.Shift) != 0)
+        SetCurrent(index, ControlMotions.Scroll, keepsCells: true);
+        if (SelectsCells)
+        {
+            SelectCellsTo(from, index, modifiers);
+        }
+        else if (RowSelection == SelectionMode.Several && (modifiers & KeyModifiers.Shift) != 0)
         {
             RangeStart = from >= 0 ? from : index;
             SelectRange(_rangeStart, index, keepsOthers: (modifiers & PrimaryKey) != 0);
         }
-        else if (SelectionMode != SelectionMode.None && (modifiers & PrimaryKey) == 0)
+        else if (RowSelection != SelectionMode.None && (modifiers & PrimaryKey) == 0)
         {
             RangeStart = index;
             SelectOnly(index);
         }
+    }
+
+    /// <summary>Gets whether the menu that opens is about the selected cells. Otherwise it is about the cell that was pressed, which is the current one then.</summary>
+    /// <param name="index">The row that was pressed.</param>
+    private protected virtual bool IsMenuForCells(int index) => false;
+
+    /// <summary>Called when a drag has begun: its end is no click on an item.</summary>
+    private protected void ForgetClick() => _click = null;
+
+    private void SelectCellsTo(int from, int index, KeyModifiers modifiers)
+    {
+        var extends = (modifiers & KeyModifiers.Shift) != 0;
+        RangeStart = extends && from >= 0 ? from : index;
+        OnWentWithCells(extends);
     }
 
     /// <summary>Called when somebody has pressed a row, after it was selected.</summary>
@@ -985,14 +1139,18 @@ public abstract partial class ItemsView : Control, IItemList
             (_click, _clickRow, activation) = (activation, row, null);
         }
 
-        SetCurrent(index, ControlMotions.Scroll);
+        SetCurrent(index, ControlMotions.Scroll, keepsCells: true);
         var isPrimary = (modifiers & PrimaryKey) != 0;
-        if (SelectionMode == SelectionMode.Several && (modifiers & KeyModifiers.Shift) != 0)
+        if (SelectsCells)
+        {
+            SelectCellsTo(from, index, modifiers);
+        }
+        else if (RowSelection == SelectionMode.Several && (modifiers & KeyModifiers.Shift) != 0)
         {
             RangeStart = from >= 0 ? from : index;
             SelectRange(_rangeStart, index, isPrimary);
         }
-        else if (SelectionMode != SelectionMode.None)
+        else if (RowSelection != SelectionMode.None)
         {
             Choose(index, isPrimary);
         }
@@ -1013,7 +1171,7 @@ public abstract partial class ItemsView : Control, IItemList
     private void Choose(int index, bool toggles)
     {
         RangeStart = index;
-        if (toggles && (SelectionMode == SelectionMode.Several || IsSelectedNow(index)))
+        if (toggles && (RowSelection == SelectionMode.Several || IsSelectedNow(index)))
         {
             Toggle(index);
         }
@@ -1024,30 +1182,36 @@ public abstract partial class ItemsView : Control, IItemList
     }
 
     /// <summary>Gets whether Space does something with the current item.</summary>
-    private protected virtual bool TakesSpace => SelectionMode != SelectionMode.None;
+    private protected virtual bool TakesSpace => RowSelection != SelectionMode.None;
 
     /// <summary>Does what Space does with an item.</summary>
     private protected virtual void PressSpace(int index, KeyModifiers modifiers)
     {
-        if (SelectionMode == SelectionMode.Several && (modifiers & KeyModifiers.Shift) != 0)
+        if (RowSelection == SelectionMode.Several && (modifiers & KeyModifiers.Shift) != 0)
         {
             RangeStart = _rangeStart >= 0 ? _rangeStart : index;
             SelectRange(_rangeStart, index, keepsOthers: true);
             return;
         }
 
-        Choose(index, toggles: SelectionMode == SelectionMode.Several || (modifiers & PrimaryKey) != 0);
+        Choose(index, toggles: RowSelection == SelectionMode.Several || (modifiers & PrimaryKey) != 0);
     }
 
     /// <summary>Makes an item the current one.</summary>
     /// <param name="index">The index.</param>
     /// <param name="motion">How the list scrolls to it, or <see langword="null"/> when it stays where it is.</param>
-    private void SetCurrent(int index, Motion? motion)
+    /// <param name="keepsCells">Whether selected cells stay so, because the caller says what is selected then.</param>
+    private protected void SetCurrent(int index, Motion? motion, bool keepsCells = false)
     {
         if (Bind.CurrentIndex.Peek() != index)
         {
             CurrentIndex = index;
             OnCurrentChanged();
+            if (SelectsCells && !keepsCells)
+            {
+                RangeStart = index;
+                OnWentWithCells(extends: false);
+            }
         }
 
         if (index >= 0 && motion is { } way)

@@ -4,6 +4,7 @@
 
 using System.Runtime.ExceptionServices;
 using XenoAtom.UI.Controls;
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Rendering;
 
@@ -236,7 +237,7 @@ public partial class Window
     /// <summary>Gets whether the app has said how wide or how high the window can be.</summary>
     internal bool HasLargestSize => LargestSize != default;
 
-    /// <summary>Gets or sets the icon, or <see langword="null"/> for the one of the program.</summary>
+    /// <summary>Gets or sets the icon, which a <see cref="Controls.TitleBar"/> shows too, or <see langword="null"/> for the one of the application: <see cref="ApplicationInfo.Icon"/>, or that of the program.</summary>
     [Bindable]
     public partial Bitmap? Icon { get; set; }
 
@@ -513,7 +514,9 @@ public partial class Window
     [Bindable]
     internal partial WindowGrip? Grip { get; set; }
 
-    internal WindowRequest CreateRequest()
+    /// <summary>Gets what the system should know when the window opens.</summary>
+    /// <param name="application">The application that opens the window. The window itself does not know it yet.</param>
+    internal WindowRequest CreateRequest(Application application)
     {
         return _request = new WindowRequest(Title, Seen is { } last && !SizeToContent ? last.Place.Size : new SizeF64(Choose(Width, 960), Choose(Height, 640)))
         {
@@ -524,7 +527,7 @@ public partial class Window
             IsModal = IsModal && Owner is not { IsInner: true },
             MinSize = LeastSize,
             MaxSize = LargestSize,
-            Icon = Icon,
+            Icon = Icon ?? application.Info.Icon,
             State = _wantedState,
             Frame = NativeParent is not null ? WindowFrameKind.None : FrameKind,
             SizeToContent = SizeToContent,
@@ -582,7 +585,7 @@ public partial class Window
             _askedAt = size;
             if (_sizeRounds <= MaxSizeRounds)
             {
-                _refusedSize = default;
+                FieldHelper.Clear(ref _refusedSize);
                 AskForSize(View!, _contentSize);
             }
             else
@@ -607,7 +610,8 @@ public partial class Window
     {
         if (_refusedSize == _contentSize && View is { } view)
         {
-            (_hasAskedAgain, _refusedSize) = (true, default);
+            _hasAskedAgain = true;
+            FieldHelper.Clear(ref _refusedSize);
             AskForSize(view, _contentSize);
         }
     }
@@ -654,7 +658,7 @@ public partial class Window
 
     /// <summary>Gets what the system should know now. The size stays, because the user or the content chooses it.</summary>
     private WindowRequest GetNewRequest()
-        => _request with { Title = Title, MinSize = LeastSize, MaxSize = LargestSize, Icon = Icon, SizeToContent = SizeToContent, Frame = NativeParent is not null ? WindowFrameKind.None : FrameKind, TakesDrops = TakesDrops, HasFixedSize = !CanResize, IsAlwaysOnTop = IsAlwaysOnTop, Grip = Grip };
+        => _request with { Title = Title, MinSize = LeastSize, MaxSize = LargestSize, Icon = Icon ?? Application?.Info.Icon, SizeToContent = SizeToContent, Frame = NativeParent is not null ? WindowFrameKind.None : FrameKind, TakesDrops = TakesDrops, HasFixedSize = !CanResize, IsAlwaysOnTop = IsAlwaysOnTop, Grip = Grip };
 
     /// <summary>Tells the application that the window has closed. An error of a handler comes out.</summary>
     internal void TellClosed()
@@ -681,7 +685,10 @@ public partial class Window
     private void LeaveHosting()
     {
         _isHidden = false;
-        (_contentSize, _askedAt, _refusedSize, _sizeRounds, _hasAskedAgain) = (default, default, default, 0, false);
+        FieldHelper.Clear(ref _contentSize);
+        FieldHelper.Clear(ref _askedAt);
+        FieldHelper.Clear(ref _refusedSize);
+        (_sizeRounds, _hasAskedAgain) = (0, false);
         _sizeTimer?.Stop();
         SystemDialog?.Cancel();
         SystemDialog = null;

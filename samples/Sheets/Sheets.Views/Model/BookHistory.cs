@@ -13,7 +13,6 @@ public sealed class BookHistory
 
     private readonly List<BookEdit> _steps = [];
     private readonly State<int> _position = new(0);
-    private readonly State<int> _saved = new(0);
 
     internal BookHistory()
     {
@@ -24,9 +23,6 @@ public sealed class BookHistory
 
     /// <summary>Gets what the next redo does, or <see langword="null"/> when there is nothing.</summary>
     public string? RedoName => _position.Value is var position && position < _steps.Count ? _steps[position].Name : null;
-
-    /// <summary>Gets whether something has changed since the document was saved.</summary>
-    public bool IsChanged => _position.Value != _saved.Value;
 
     /// <summary>Takes the last step back.</summary>
     /// <returns>The step, or <see langword="null"/> when there is none.</returns>
@@ -62,27 +58,17 @@ public sealed class BookHistory
     public void Clear()
     {
         _steps.Clear();
-        (_position.Value, _saved.Value) = (0, 0);
+        _position.Value = 0;
     }
-
-    /// <summary>Remembers that the document is saved as it is now.</summary>
-    public void SetSaved() => _saved.Value = _position.Peek();
 
     internal void Push(BookEdit step)
     {
         var position = _position.Peek();
-        if (_saved.Peek() > position)
-        {
-            // What was saved can never come back.
-            _saved.Value = -1;
-        }
-
         _steps.RemoveRange(position, _steps.Count - position);
         _steps.Add(step);
         if (_steps.Count > MostSteps)
         {
             _steps.RemoveAt(0);
-            _saved.Value = _saved.Peek() is > 0 and var saved ? saved - 1 : -1;
             _position.Value = -1;
         }
 

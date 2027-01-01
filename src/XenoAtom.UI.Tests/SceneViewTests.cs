@@ -184,6 +184,7 @@ public sealed class SceneViewTests
     [TestMethod]
     [DataRow(200d, 40d, DisplayName = "low")]
     [DataRow(90d, 60d, DisplayName = "narrow")]
+    [DataRow(20d, 40d, DisplayName = "narrower than a word")]
     [DataRow(400d, 300d, DisplayName = "large")]
     public void TryAgain_IsInSight_WhenItGetsTheKeyboard(double width, double height)
     {
@@ -197,7 +198,7 @@ public sealed class SceneViewTests
         var button = app.Find(Role.Button, "Try again");
         Assert.IsTrue(button.IsFocused);
         var (place, room) = (button.Bounds, app.Find(Role.Group, "Scene").Bounds);
-        Assert.IsTrue(place.Top >= room.Top - .5 && place.Bottom <= room.Bottom + .5, $"The button is at {place}, the scene at {room}.");
+        Assert.IsTrue(place.Top >= room.Top - .5 && place.Bottom <= room.Bottom + .5 && place.Left >= room.Left - .5 && place.Right <= room.Right + .5 && place.Width > 10, $"The button is at {place}, the scene at {room}.");
         app.PressKey(Key.Enter);
         app.WaitUntil(() => engine.ReleaseCount == 2);
     }

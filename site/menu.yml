@@ -2,4 +2,5 @@ home:
   - {path: index.sbn-html, title: "Home", self: true}
   - {path: docs/readme.md, title: "Guide", folder: true}
   - {path: controls/readme.md, title: "Controls", folder: true}
+  - {path: samples/readme.md, title: "Samples", folder: true}
   - {path: api/readme.md, title: "API", folder: true, optional: true}

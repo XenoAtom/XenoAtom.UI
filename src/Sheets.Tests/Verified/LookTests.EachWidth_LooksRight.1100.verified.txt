@@ -30,10 +30,12 @@
     ToggleButton "Merge cells" = off (Disabled)
     Separator
     Button "Sum"
+    Button "Sort ascending"
+    Button "Sort descending"
     ToggleButton "Keep titles in view" = on
     Separator
-    ToggleButton "Show sums and chart" = on
-    Button "Run a command"
+    Button "Open a CSV file"
+    Button "More"
   TextBox "Name of the cells" = "B7"
   TextBox "Formula" = "=ROUND(B4*(B5/12)/(1-(1+B5/12)^(-B6*12)),2)"
     ScrollArea

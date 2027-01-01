@@ -22,8 +22,8 @@ public sealed class FormulaFunction
         new("COUNTA", "values\u2026", "How many are not empty", 1, Many, static (cells, all) => Count(cells, all, static value => !value.IsEmpty)),
         new("COUNTIF", "cells, condition", "How many fit, such as \">25\"", 2, 2, CountIf),
         new("SUMIF", "cells, condition, [sum]", "Adds those that fit", 2, 3, SumIf),
-        new("IF", "condition, then, [otherwise]", "One of two values", 2, 3, static (cells, all) => TryGetTruth(all[0].Evaluate(cells), out var truth, out var error) ? truth ? all[1].Evaluate(cells) : all.Length > 2 ? all[2].Evaluate(cells) : false : error),
-        new("IFERROR", "value, otherwise", "Another value for an error", 2, 2, static (cells, all) => all[0].Evaluate(cells) is { Error: null } value ? value : all[1].Evaluate(cells)),
+        new("IF", "condition, then, [otherwise]", "One of two values", 2, 3, static (cells, all) => TryGetTruth(all[0].Evaluate(cells), out var truth, out var error) ? truth ? all[1].Evaluate(cells) : all.Length > 2 ? all[2].Evaluate(cells) : false : error) { IsChoice = true },
+        new("IFERROR", "value, otherwise", "Another value for an error", 2, 2, static (cells, all) => all[0].Evaluate(cells) is { Error: null } value ? value : all[1].Evaluate(cells)) { IsChoice = true },
         new("AND", "conditions\u2026", "Whether all are true", 1, Many, static (cells, all) => Join(cells, all, isAnd: true)),
         new("OR", "conditions\u2026", "Whether one is true", 1, Many, static (cells, all) => Join(cells, all, isAnd: false)),
         new("NOT", "condition", "The opposite", 1, 1, static (cells, all) => TryGetTruth(all[0].Evaluate(cells), out var truth, out var error) ? !truth : error),
@@ -64,10 +64,38 @@ public sealed class FormulaFunction
     /// <summary>Gets whether it has another result without a change of a cell.</summary>
     public bool IsVolatile { get; private init; }
 
+    /// <summary>Gets whether it may not need all its arguments, so that an error in one of them is not always its own.</summary>
+    private bool IsChoice { get; init; }
+
     /// <summary>Finds a function.</summary>
     public static FormulaFunction? Find(string name) => s_names.GetValueOrDefault(name);
 
-    internal CellValue Run(IFormulaCells cells, FormulaNode[] arguments) => _run(cells, arguments);
+    internal CellValue Run(IFormulaCells cells, FormulaNode[] arguments)
+    {
+        foreach (var argument in arguments)
+        {
+            // Cells that were deleted are an error everywhere, also where a function only counts.
+            if (!IsChoice && (argument is LostNode ? CellError.Reference : argument is ReferenceNode { Reference: var reference } ? cells.FindError(reference.Sheet, reference.Range) : null) is { } error)
+            {
+                return error;
+            }
+        }
+
+        return _run(cells, arguments);
+    }
+
+    /// <summary>Gets a reference in the text whose cells are not those that the function reads, and what it reads there, or <see langword="null"/>. SUMIF(A1:A9, 1, B1) adds the cells of B1:B9.</summary>
+    internal (FormulaReference Written, FormulaReference Read)? FindRead(IReadOnlyList<FormulaNode> arguments)
+        => Name == "SUMIF" && arguments is [ReferenceNode { Reference: var tested }, _, ReferenceNode { Reference: var added }] && GetAdded(tested, added) is var range && range != added.Range ? (added, FormulaReference.Of(added.Sheet, range)) : null;
+
+    /// <summary>Gets the cells that SUMIF adds: as many as it tests, from the first one on that is written.</summary>
+    private static CellRange GetAdded(FormulaReference tested, FormulaReference added)
+    {
+        var (start, size) = (added.Range.Start, tested.Range);
+        return new CellRange(start.Row, start.Column, GetCount(size.RowCount, Sheet.RowCount - start.Row), GetCount(size.ColumnCount, Sheet.ColumnCount - start.Column));
+
+        static int GetCount(int count, int room) => Math.Max(1, Math.Min(count, room));
+    }
 
     /// <summary>Gets the values of an argument: all filled cells of a range, or its one value.</summary>
     private static IEnumerable<CellValue> GetValues(IFormulaCells cells, FormulaNode node)
@@ -129,7 +157,16 @@ public sealed class FormulaFunction
         }
 
         var fits = CreateCondition(condition);
-        return range.GetValues(cells).Count(pair => fits(pair.Value));
+        var (filled, count) = (0L, 0L);
+        foreach (var (_, value) in range.GetValues(cells))
+        {
+            filled++;
+            count += fits(value) ? 1 : 0;
+        }
+
+        // Empty cells fit too, for example to "" and to "<>Food".
+        var size = range.Reference.Range;
+        return count + (fits(default) ? ((long)Math.Min(size.RowCount, Sheet.RowCount) * Math.Min(size.ColumnCount, Sheet.ColumnCount)) - filled : 0);
     }
 
     private static CellValue SumIf(IFormulaCells cells, FormulaNode[] arguments)
@@ -145,22 +182,23 @@ public sealed class FormulaFunction
             return error;
         }
 
-        var (fits, sum, start) = (CreateCondition(condition), 0d, range.Reference.Range.Start);
-        var added = arguments.Length > 2 ? ((ReferenceNode)arguments[2]).Reference : null;
-        foreach (var (cell, value) in range.GetValues(cells))
+        // It goes through the cells that it adds: the others can be empty and fit all the same.
+        var (fits, sum, tested) = (CreateCondition(condition), 0d, range.Reference);
+        var added = arguments.Length > 2 ? ((ReferenceNode)arguments[2]).Reference : tested;
+        var (from, to) = (added.Range.Start, tested.Range.Start);
+        foreach (var (cell, value) in cells.GetValues(added.Sheet, GetAdded(tested, added)))
         {
-            if (!fits(value))
+            if (!fits(cells.GetValue(tested.Sheet, new CellPosition(to.Row + cell.Row - from.Row, to.Column + cell.Column - from.Column))))
             {
                 continue;
             }
 
-            var other = added is null ? value : cells.GetValue(added.Sheet, new CellPosition(added.Range.Row + cell.Row - start.Row, added.Range.Column + cell.Column - start.Column));
-            if (other.Error is { } wrong)
+            if (value.Error is { } wrong)
             {
                 return wrong;
             }
 
-            sum += other.Kind == CellValueKind.Number ? other.Number : 0;
+            sum += value.Kind == CellValueKind.Number ? value.Number : 0;
         }
 
         return sum;
@@ -169,14 +207,16 @@ public sealed class FormulaFunction
     /// <summary>Reads a condition such as "Food", 12 or "&gt;=25".</summary>
     private static Func<CellValue, bool> CreateCondition(CellValue condition)
     {
-        var (name, wanted) = ("=", condition);
+        // An empty cell as the condition means 0, as everywhere in a formula.
+        var (name, wanted) = ("=", condition.IsEmpty ? 0 : condition);
         if (condition.Text is { } text)
         {
             name = text.StartsWith("<>", StringComparison.Ordinal) ? "<>" : text.StartsWith("<=", StringComparison.Ordinal) ? "<=" : text.StartsWith(">=", StringComparison.Ordinal) ? ">=" : text is ['<' or '>' or '=', ..] ? text[..1] : "";
             wanted = InputReader.Read(text[name.Length..], CultureInfo.CurrentCulture).Value;
         }
 
-        return value => value.Kind == wanted.Kind
+        // "" means everything that looks empty.
+        return value => name.Length == 0 && wanted.IsEmpty ? value.IsEmpty || value.Text is "" : value.Kind == wanted.Kind
             ? BinaryNode.Compare(value, wanted) is var order && name switch { "<" => order < 0, ">" => order > 0, "<=" => order <= 0, ">=" => order >= 0, "<>" => order != 0, _ => order == 0 }
             : name == "<>";
     }

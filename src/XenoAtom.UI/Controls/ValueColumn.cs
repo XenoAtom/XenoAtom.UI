@@ -27,6 +27,9 @@ public abstract class ValueColumn<T, TValue> : DataGridColumn<T>
     /// <summary>Gets what takes a value that the user has written, or <see langword="null"/> when nobody can write.</summary>
     public Action<T, TValue>? Write { get; init; }
 
+    /// <summary>Gets what says whether the user can write in the cell of an item, or <see langword="null"/> when they can in all. Without <see cref="Write"/> they can in none.</summary>
+    public Func<T, bool>? CanWrite { get; init; }
+
     /// <summary>Gets what says why a value cannot be taken, or <see langword="null"/> when it can.</summary>
     public Func<TValue, string?>? Validate { get; init; }
 
@@ -34,10 +37,10 @@ public abstract class ValueColumn<T, TValue> : DataGridColumn<T>
     private protected Func<T, TValue> Get { get; }
 
     /// <inheritdoc/>
-    internal override bool CanEdit => Write is not null;
+    protected internal override bool CanEdit(T item) => Write is not null && CanWrite?.Invoke(item) != false;
 
     /// <inheritdoc/>
-    internal sealed override CellEditor<T> CreateEditor(T item)
+    protected internal sealed override DataGridCellEditor<T> CreateEditor(T item)
     {
         var value = Get(item);
         var state = new State<TValue>(value);
@@ -45,6 +48,27 @@ public abstract class ValueColumn<T, TValue> : DataGridColumn<T>
     }
 
     private protected abstract Visual CreateEditor(State<TValue> value);
+
+    /// <summary>Reads a value from a text, or says why it is none.</summary>
+    private protected abstract bool TryRead(string text, UIStrings words, out TValue value, out string? error);
+
+    /// <inheritdoc/>
+    protected internal sealed override Action<T>? ReadText(T item, in PastedText text, out string? error)
+    {
+        error = null;
+        if (Write is null || CanWrite?.Invoke(item) == false || !TryRead(text.Text, text.Words, out var value, out error) || (error = Validate?.Invoke(value)) is not null)
+        {
+            return null;
+        }
+
+        return current =>
+        {
+            if (CanWrite?.Invoke(current) != false)
+            {
+                TryWrite(current, value);
+            }
+        };
+    }
 
     /// <summary>Gives a value to the app when it is another one.</summary>
     private protected void TryWrite(T item, TValue value)
@@ -55,10 +79,10 @@ public abstract class ValueColumn<T, TValue> : DataGridColumn<T>
         }
     }
 
-    private sealed class ValueEditor(ValueColumn<T, TValue> column, Visual visual, State<TValue> state, TValue before) : CellEditor<T>(visual)
+    private sealed class ValueEditor(ValueColumn<T, TValue> column, Visual visual, State<TValue> state, TValue before) : DataGridCellEditor<T>(visual)
     {
         /// <inheritdoc/>
-        public override bool IsValid => Visual is not TextField { Error: not null } && column.Validate?.Invoke(state.Value) is null;
+        public override string? Error => (Visual as TextField)?.Error ?? column.Validate?.Invoke(state.Value);
 
         /// <inheritdoc/>
         public override void Write(T item)

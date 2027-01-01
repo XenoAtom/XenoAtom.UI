@@ -17,10 +17,17 @@ internal sealed partial class CellSurface : Visual
     // So little is missing between two parts of a text that nobody sees it.
     private const double Joined = 4;
 
-    private readonly CellPane?[] _panes = new CellPane?[16];
+    // The kinds of parts in one direction.
+    private const int Kinds = (int)CellPartKind.Outlines + 1;
 
-    // What one of the four kinds of parts shows, and how far its changes are known.
-    private readonly (CellSource? Source, long Changes, bool HadMerges)[] _sources = new (CellSource?, long, bool)[4];
+    private readonly CellPane?[] _panes = new CellPane?[Kinds * Kinds];
+
+    // What lies on the cells, above all parts and below the editor.
+    private List<CellPinHost>? _pins;
+    private int _paneCount;
+
+    // What the parts show, by CellPane.Slot, and how far its changes are known.
+    private readonly (CellSource? Source, long Changes, bool HadMerges)[] _sources = new (CellSource?, long, bool)[CellPane.SlotCount];
     private UpdateRun? _run;
 
     // Where there are cells near the view, for what lies above them.
@@ -38,6 +45,7 @@ internal sealed partial class CellSurface : Visual
     public CellLines Rows { get; } = new();
 
     public CellLines Columns { get; } = new();
+    private CellLoader? _loader;
 
     /// <summary>Gets a list for the tile that is drawn now.</summary>
     public List<CellRange> Merges { get; } = [];
@@ -53,11 +61,17 @@ internal sealed partial class CellSurface : Visual
     /// <inheritdoc/>
     protected internal override bool IsPointerTarget => true;
 
+    /// <summary>Gets what asks for cells that come late. Most grids have no such cells, and then there is none.</summary>
+    public CellLoader Loader => _loader ??= new CellLoader(this);
+
+    /// <summary>Gets the parts, some of which can be missing.</summary>
+    public ReadOnlySpan<CellPane?> Panes => _panes;
+
     /// <summary>Finds the cells again before the next frame.</summary>
     public void Invalidate() => _run?.Invalidate();
 
     /// <summary>Gets a part, or <see langword="null"/> when it has no cells.</summary>
-    public CellPane? GetPane(CellPartKind rows, CellPartKind columns) => _panes[((int)rows * 4) + (int)columns];
+    public CellPane? GetPane(CellPartKind rows, CellPartKind columns) => _panes[((int)rows * Kinds) + (int)columns];
 
     /// <summary>Makes what has the editor of a cell, above all parts.</summary>
     public CellEditHost AddHost()
@@ -65,6 +79,55 @@ internal sealed partial class CellSurface : Visual
         var host = new CellEditHost(this);
         AddChild(host);
         return host;
+    }
+
+    /// <summary>Shows the pins that are near the view.</summary>
+    public void UpdatePins(BindableList<CellPin> pins)
+    {
+        var (shown, source) = (_pins ??= [], Grid.Source);
+        for (var i = shown.Count - 1; i >= 0; i--)
+        {
+            // One with the keyboard or the pointer stays while somebody looks at something else.
+            var (host, pin) = (shown[i], shown[i].Pin);
+            if (!pins.Contains(pin) || !ReferenceEquals(pin.Source, source) || !(CellPinHost.IsNear(this, pin) || host.IsInUse))
+            {
+                shown.RemoveAt(i);
+                RemoveChild(host);
+                host.Release();
+            }
+        }
+
+        var at = 0;
+        foreach (var pin in pins)
+        {
+            if (at < shown.Count && ReferenceEquals(shown[at].Pin, pin))
+            {
+                at++;
+            }
+            else if (ReferenceEquals(pin.Source, source) && CellPinHost.IsNear(this, pin))
+            {
+                // With another order in the list, the same pin can be further behind.
+                for (var i = at + 1; i < shown.Count; i++)
+                {
+                    if (shown[i] is var moved && ReferenceEquals(moved.Pin, pin))
+                    {
+                        shown.RemoveAt(i);
+                        RemoveChild(moved);
+                        moved.Release();
+                        break;
+                    }
+                }
+
+                var host = new CellPinHost(this, pin);
+                InsertChild(_paneCount + at, host);
+                shown.Insert(at++, host);
+            }
+        }
+
+        foreach (var host in shown)
+        {
+            host.Update();
+        }
     }
 
     /// <summary>Finds what stands for the active cell.</summary>
@@ -90,8 +153,8 @@ internal sealed partial class CellSurface : Visual
         var viewer = Grid.ScrollPart;
         var (viewport, zoom, scale) = (viewer.Viewport.Size, Scope!.Sizes.TextScale, window.Scale);
         var source = parts.Cells;
-        var isOtherRow = Rows.Sync(source.Rows, parts.ColumnTitles?.Rows, frozen.Rows, frozen.RowsAtEnd, viewport.Height, zoom, scale, out var down);
-        var isOtherColumn = Columns.Sync(source.Columns, parts.RowTitles?.Columns, frozen.Columns, frozen.ColumnsAtEnd, viewport.Width, zoom, scale, out var across);
+        var isOtherRow = Rows.Sync(source.Rows, parts.ColumnTitles?.Rows, parts.Outlines?.RowsOfColumns, frozen.Rows, frozen.RowsAtEnd, viewport.Height, zoom, scale, out var down);
+        var isOtherColumn = Columns.Sync(source.Columns, parts.RowTitles?.Columns, parts.Outlines?.ColumnsOfRows, frozen.Columns, frozen.ColumnsAtEnd, viewport.Width, zoom, scale, out var across);
         viewer.FixedExtent = new SizeF64(Columns.Extent, Rows.Extent);
         var offset = viewer.Offset;
         if (isOtherSource)
@@ -148,7 +211,7 @@ internal sealed partial class CellSurface : Visual
         Invalidate(Rows.FirstMoved, Columns.FirstMoved);
         for (var i = 0; i < _sources.Length; i++)
         {
-            InvalidateChanges((CellArea)(i + 1));
+            InvalidateChanges(i);
         }
     }
 
@@ -164,6 +227,7 @@ internal sealed partial class CellSurface : Visual
     {
         _run?.Dispose();
         _run = null;
+        _loader?.Stop();
     }
 
     /// <inheritdoc/>
@@ -185,12 +249,12 @@ internal sealed partial class CellSurface : Visual
             }
         }
 
-        if (Children is [.., CellEditHost host])
+        foreach (var child in Children[_paneCount..])
         {
-            var place = host.Part is var (rows, columns)
+            var place = child is CellHost { Part: var (rows, columns) }
                 ? RectF64.FromSize(Columns.Parts[(int)columns].Place, Rows.Parts[(int)rows].Place, Columns.Parts[(int)columns].Length, Rows.Parts[(int)rows].Length)
                 : context.Bounds;
-            context.Arrange(host, place, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+            context.Arrange(child, place, HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         }
     }
 
@@ -213,6 +277,20 @@ internal sealed partial class CellSurface : Visual
         return Grid.FindCursor(new PointF64(position.X - origin.X, position.Y - origin.Y));
     }
 
+    /// <summary>Draws some cells again whose content is still the same.</summary>
+    public void Redraw(CellSource source, CellRange range)
+    {
+        using var untracked = Run.Untracked();
+        range = source.Merges is { Count: > 0 } merges && range != CellRange.All ? merges.Close(range) : range;
+        foreach (var pane in _panes)
+        {
+            foreach (var tile in pane is null || !ReferenceEquals(pane.Source, source) ? [] : pane.Tiles)
+            {
+                tile.Invalidate(range);
+            }
+        }
+    }
+
     /// <summary>Gives each part what it shows.</summary>
     /// <returns>Whether one shows something else.</returns>
     private bool SetSources(in CellGridParts parts)
@@ -220,12 +298,17 @@ internal sealed partial class CellSurface : Visual
         var isOther = false;
         for (var i = 0; i < _sources.Length; i++)
         {
-            var source = (CellArea)(i + 1) switch
+            var source = i switch
             {
-                CellArea.Cells => parts.Cells,
-                CellArea.ColumnTitles => parts.ColumnTitles,
-                CellArea.RowTitles => parts.RowTitles,
-                _ => parts.Corner,
+                (int)CellArea.Cells => parts.Cells,
+                (int)CellArea.ColumnTitles => parts.ColumnTitles,
+                (int)CellArea.RowTitles => parts.RowTitles,
+                (int)CellArea.Corner => parts.Corner,
+                (int)CellArea.RowOutlines => parts.Outlines?.RowLines,
+                (int)CellArea.ColumnOutlines => parts.Outlines?.ColumnLines,
+                CellPane.RowNumbersSlot => parts.Outlines?.RowNumbers,
+                CellPane.ColumnNumbersSlot => parts.Outlines?.ColumnNumbers,
+                _ => parts.Outlines?.Corner,
             };
             if (!ReferenceEquals(source, _sources[i].Source))
             {
@@ -243,7 +326,7 @@ internal sealed partial class CellSurface : Visual
         {
             foreach (var columns in Columns.Parts)
             {
-                ref var pane = ref _panes[((int)rows.Kind * 4) + (int)columns.Kind];
+                ref var pane = ref _panes[((int)rows.Kind * Kinds) + (int)columns.Kind];
                 if (pane is null)
                 {
                     if (rows.Blocks.Count == 0 || columns.Blocks.Count == 0)
@@ -252,11 +335,11 @@ internal sealed partial class CellSurface : Visual
                     }
 
                     pane = new CellPane(this, rows, columns);
-                    InsertChild(Children is [.., CellEditHost] ? Children.Length - 1 : Children.Length, pane);
+                    InsertChild(_paneCount++, pane);
                     hasOtherBlocks = true;
                 }
 
-                if (_sources[(int)pane.Area - 1].Source is { } source)
+                if (_sources[pane.Slot].Source is { } source)
                 {
                     pane.SetSource(source);
                 }
@@ -288,9 +371,9 @@ internal sealed partial class CellSurface : Visual
         }
     }
 
-    private void InvalidateChanges(CellArea area)
+    private void InvalidateChanges(int slot)
     {
-        ref var known = ref _sources[(int)area - 1];
+        ref var known = ref _sources[slot];
         if (known.Source is not { } source)
         {
             return;
@@ -303,7 +386,7 @@ internal sealed partial class CellSurface : Visual
         {
             foreach (var pane in _panes)
             {
-                foreach (var tile in pane is null || pane.Area != area ? [] : pane.Tiles)
+                foreach (var tile in pane is null || pane.Slot != slot ? [] : pane.Tiles)
                 {
                     tile.InvalidateMerged(source);
                 }
@@ -316,9 +399,11 @@ internal sealed partial class CellSurface : Visual
             return;
         }
 
+        Grid.OnCellsChanged(source, isKnown, changes);
+
         foreach (var pane in _panes)
         {
-            if (pane is null || pane.Area != area)
+            if (pane is null || pane.Slot != slot)
             {
                 continue;
             }
@@ -334,7 +419,7 @@ internal sealed partial class CellSurface : Visual
                 foreach (var range in changes)
                 {
                     // What is in the first of merged cells is drawn in all tiles that they reach.
-                    tile.Invalidate(hasMerges && range != CellRange.All ? source.Merges!.Close(range) : range);
+                    tile.Invalidate(hasMerges && range != CellRange.All && source.Merges is { } merges ? merges.Close(range) : range);
                 }
             }
         }
@@ -363,4 +448,4 @@ internal sealed partial class CellSurface : Visual
 }
 
 /// <summary>What the parts of a <see cref="CellGrid"/> show.</summary>
-internal readonly record struct CellGridParts(CellSource Cells, CellSource? ColumnTitles, CellSource? RowTitles, CellSource? Corner);
+internal readonly record struct CellGridParts(CellSource Cells, CellSource? ColumnTitles, CellSource? RowTitles, CellSource? Corner, CellOutlineBars? Outlines = null);

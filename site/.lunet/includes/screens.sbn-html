@@ -6,12 +6,12 @@
 <ul class="screen-row" tabindex="0" aria-label="Screens">
 {{~
   for screen in site.data.screens
-    if string.starts_with screen.link "samples/"
+    if string.ends_with screen.link ".cs"
       address = "https://github.com/XenoAtom/XenoAtom.UI/tree/main/" + screen.link
       words = "Get the code"
     else
       address = site.basepath + "/" + screen.link
-      words = (string.starts_with screen.link "docs/") ? "Read the guide" : "See the control"
+      words = (string.starts_with screen.link "docs/") ? "Read the guide" : (string.starts_with screen.link "samples/") ? "See the sample" : "See the control"
     end
 ~}}
 <li class="screen" id="screen-{{ screen.id }}"><div class="window">{{ include "shot.sbn-html" screen.shot (screen.alt | html.escape) "(max-width: 767.98px) 84vw, min(960px, 80vw, max(520px, 156.25vh - 594px))" }}</div>

@@ -233,6 +233,9 @@ public class UIStrings
     /// <summary>Gets what a field for a number says while its text is none.</summary>
     public virtual string InvalidNumber => "Use a number.";
 
+    /// <summary>Gets what a grid says when somebody pastes a text into a cell with a check box, and it is none of the words for it.</summary>
+    public virtual string InvalidCheck => "Use Yes or No.";
+
     /// <summary>Gets what a field for a number says while the number is too small or too large.</summary>
     /// <param name="minimum">The smallest number, as it is written, or <see langword="null"/> when there is none.</param>
     /// <param name="maximum">The largest one, or <see langword="null"/>.</param>
@@ -759,6 +762,9 @@ public class UIStrings
     /// <summary>Gets what a <see cref="CellGrid"/> says when something would go over a part of merged cells.</summary>
     public virtual string MergedCellsInTheWay => "Merged cells are in the way.";
 
+    /// <summary>Gets what is wrong when somebody moves cells over hidden ones that are not empty.</summary>
+    public virtual string HiddenCellsInTheWay => "Hidden cells with something in them are in the way.";
+
     /// <summary>Gets what a <see cref="CellGrid"/> says when what somebody pastes or moves goes beyond the last row or column.</summary>
     /// <param name="rows">How many rows it has.</param>
     /// <param name="columns">How many columns it has.</param>
@@ -766,6 +772,12 @@ public class UIStrings
 
     /// <summary>Gets what a <see cref="CellGrid"/> says when somebody wants to change more cells at once than it does.</summary>
     public virtual string TooManyCells => "These are too many cells at once.";
+
+    /// <summary>Gets what a <see cref="CellGrid"/> says when somebody wants to change or to cut cells that are not loaded yet.</summary>
+    public virtual string CellsAreLoading => "These cells are not loaded yet.";
+
+    /// <summary>Gets what a <see cref="CellGrid"/> says when somebody copies cells that could not be loaded.</summary>
+    public virtual string CellsNotLoaded => "These cells could not be loaded.";
 
     /// <summary>Gets the words for a visual: those that are the nearest to it. A run that asks runs again when they change.</summary>
     /// <param name="visual">The visual. One that is in no window yet has the English words, and one that goes to a part with other words has to ask again.</param>

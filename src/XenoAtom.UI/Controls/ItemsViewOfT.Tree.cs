@@ -12,6 +12,10 @@ namespace XenoAtom.UI.Controls;
 internal interface ITreeControl<T, TKey>
     where TKey : notnull
 {
+    /// <summary>Gets the part of a row that has the arrows.</summary>
+    /// <param name="row">The place of the row.</param>
+    RectF64 GetTreePlace(in RectF64 row) => row;
+
     /// <summary>Gets which items are open.</summary>
     ItemSelection<TKey> Expanded { get; }
 
@@ -43,10 +47,10 @@ internal interface ITreePart<TKey>
     void ExpandTo(int level);
 
     /// <inheritdoc cref="TreeView{T, TKey}.RevealAsync"/>
-    Task<bool> RevealAsync(IReadOnlyList<TKey> path);
+    Task<bool> RevealAsync(IReadOnlyList<TKey> path, CancellationToken cancellationToken);
 
     /// <inheritdoc cref="TreeView{T, TKey}.RevealAtAsync"/>
-    Task<bool> RevealAtAsync(IReadOnlyList<TreeStep<TKey>> path);
+    Task<bool> RevealAtAsync(IReadOnlyList<TreeStep<TKey>> path, CancellationToken cancellationToken);
 
     /// <summary>Selects the rows. What is in a closed item is not meant, because nobody sees it.</summary>
     /// <returns>Whether it did. When items come in pages, nobody knows the keys of all rows.</returns>
@@ -93,6 +97,9 @@ internal interface ITreePart<TKey>
     /// <summary>Opens the item of a row when it is closed, and the other way round.</summary>
     void Toggle(ItemRow row);
 
+    /// <summary>Lets the user move the items to other places in the tree while a function says so.</summary>
+    void LetMove(Func<bool> canMove);
+
     /// <summary>Reads again what is in an item, after it was not possible.</summary>
     void TryAgain(TreeWaitingRow row);
 
@@ -123,6 +130,12 @@ public abstract partial class ItemsView<T, TKey>
 
         // The last call of RevealAsync.
         private int _reveal;
+
+        /// <summary>Gets the items.</summary>
+        public TreeSource<T, TKey> Items => _tree;
+
+        /// <inheritdoc/>
+        public void LetMove(Func<bool> canMove) => _list.Drags.SetMove(_tree, (_, _) => canMove());
 
         public TreePart(ItemsView<T, TKey> list, TreeSource<T, TKey> tree)
         {
@@ -196,17 +209,18 @@ public abstract partial class ItemsView<T, TKey>
         }
 
         /// <inheritdoc/>
-        public async Task<bool> RevealAsync(IReadOnlyList<TKey> path)
+        public async Task<bool> RevealAsync(IReadOnlyList<TKey> path, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(path);
-            return await RevealAtAsync([.. path.Select(static key => new TreeStep<TKey>(key))]);
+            return await RevealAtAsync([.. path.Select(static key => new TreeStep<TKey>(key))], cancellationToken);
         }
 
         /// <inheritdoc/>
-        public async Task<bool> RevealAtAsync(IReadOnlyList<TreeStep<TKey>> path)
+        public async Task<bool> RevealAtAsync(IReadOnlyList<TreeStep<TKey>> path, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(path);
             _list.VerifyAccess();
+            cancellationToken.ThrowIfCancellationRequested();
             var (reveal, ways, selection, window) = (++_reveal, _list.Ways, _list.Bind.Selection.Peek(), _list.SystemWindow);
             var version = selection.Version;
             PageHold<T>? hold = null;
@@ -227,7 +241,7 @@ public abstract partial class ItemsView<T, TKey>
                     hold = _tree.Hold(parent, path[i].Place ?? 0);
                     if (hold is not null)
                     {
-                        await hold.Loaded;
+                        await hold.Loaded.WaitAsync(cancellationToken);
                         if (!IsStillWanted())
                         {
                             return false;
@@ -252,7 +266,7 @@ public abstract partial class ItemsView<T, TKey>
                     PeekExpanded().Add(path[i].Key);
                     if (lazy is { IsLoaded: false })
                     {
-                        await lazy.LoadAsync();
+                        await lazy.LoadAsync().WaitAsync(cancellationToken);
                         if (!IsStillWanted() || !lazy.IsLoaded)
                         {
                             return false;

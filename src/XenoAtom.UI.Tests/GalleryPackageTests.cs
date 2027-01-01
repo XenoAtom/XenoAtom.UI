@@ -6,7 +6,7 @@ using Gallery.Shell;
 
 namespace XenoAtom.UI.Tests;
 
-/// <summary>The command line of the package XenoAtom.UI.Gallery has more options than the sample.</summary>
+/// <summary>The command line of the package XenoAtom.UI.Demo.Gallery has more options than the sample.</summary>
 [TestClass]
 public sealed class GalleryPackageTests
 {
@@ -17,7 +17,7 @@ public sealed class GalleryPackageTests
     public void OnlyThePackage_HasTheOption(string option)
     {
         Assert.IsTrue(GalleryOptions.CreateCommandApp().Parse([option]).HasErrors);
-        Assert.IsFalse(GalleryOptions.CreateCommandApp(tool: "xenoatom-ui-gallery").Parse([option]).HasErrors);
+        Assert.IsFalse(GalleryOptions.CreateCommandApp(tool: "xenoatom-ui-demo-gallery").Parse([option]).HasErrors);
     }
 
     [TestMethod]

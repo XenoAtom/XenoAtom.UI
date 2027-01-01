@@ -104,7 +104,7 @@ public sealed class DataReviewTests
             grid.Selection.SetAll();
         });
         app.PressKey(Key.C, KeyModifiers.Control);
-        Assert.AreEqual("\nb\n", app.System.Clipboard.Text);
+        Assert.AreEqual("\nb\n\n", app.System.Clipboard.Text);
     }
 
     [TestMethod]
@@ -607,9 +607,9 @@ public sealed class DataReviewTests
         var items = new BindableList<string>(["a1", "b1", "b2"]);
         var fails = true;
         var view = new ViewedItems<string>(new ListItems<string>(items));
-        view.Set(new ItemsQuery<string>(null, (a, b) => fails && a[0] == 'b' ? throw new NotSupportedException() : string.CompareOrdinal(a, b), static s => s[..1], null, null, 0));
+        view.Set(new ItemsQuery<string>(null, (a, b) => fails && a[0] == 'b' ? throw new NotSupportedException() : string.CompareOrdinal(a, b), static s => s[..1], null, null, 0), closed: null);
         var position = 0L;
-        Assert.ThrowsExactly<InvalidOperationException>(() => view.TryGetChanges(ref position, out _));
+        Assert.ThrowsExactly<NotSupportedException>(() => view.TryGetChanges(ref position, out _));
         for (var i = 0; i < view.Count; i++)
         {
             Assert.IsFalse(view.IsHeader(i));

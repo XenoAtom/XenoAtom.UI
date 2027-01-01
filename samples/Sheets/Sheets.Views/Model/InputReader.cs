@@ -29,6 +29,11 @@ public static class InputReader
         }
 
         var part = text.AsSpan().Trim();
+        if (part.Length == 0)
+        {
+            return (text, null);
+        }
+
         if (part.Equals("TRUE", StringComparison.OrdinalIgnoreCase) || part.Equals("FALSE", StringComparison.OrdinalIgnoreCase))
         {
             return (part.Length == 4, null);

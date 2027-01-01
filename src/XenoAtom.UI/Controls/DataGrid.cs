@@ -48,6 +48,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
 
     // The cell in which somebody writes.
     private CellEdit? _edit;
+    private EventHandler<RoutedEventArgs>? _onEditorFinished;
 
     // The order of the items for which the columns have their places.
     private int _order = -1;
@@ -91,7 +92,15 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
     {
     }
 
-    private DataGrid(TreeSource<T, TKey> tree, Func<T, TKey> getKey) : this((ItemsSource<T>)tree, getKey) => _tree = new TreePart(this, tree);
+    private DataGrid(TreeSource<T, TKey> tree, Func<T, TKey> getKey) : this((ItemsSource<T>)tree, getKey)
+    {
+        _tree = new TreePart(this, tree);
+        _columns.Totals = new ColumnTotals<T>(Columns, found =>
+        {
+            var control = (ITreeControl<T, TKey>)this;
+            tree.Visit(control.Search, control.LevelQuery.Filter, found);
+        });
+    }
 
     private DataGrid(ItemsSource<T> source, Func<T, TKey> getKey) : base(source, getKey)
     {
@@ -100,6 +109,10 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
         ScrollPart.GetWidthAcross = width => BesideColumns is var around ? _columns.GetTotal(Math.Max(0, width - around)) + around : 0;
         HeaderPart = new DataGridHeader(this, _columns);
         AddChild(HeaderPart);
+        _columns.Totals = new ColumnTotals<T>(this, Columns, () => (Query.Filter, Refreshes), () => (source as ListItems<T>)?.Items
+            ?? throw new InvalidOperationException($"{this} loads its items when somebody looks at them, so it has no total of all. Use {nameof(DataGridColumn.Footer)} for what the server says."));
+        FooterPart = new DataGridFooter(this, _columns).IsVisible(() => ShowsFooter);
+        AddChild(FooterPart);
     }
 
     /// <summary>Gets the room at both sides of the columns, in the whole pixels that the rows and the titles leave free.</summary>
@@ -120,9 +133,20 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
     [Bindable]
     public partial int FrozenColumns { get; set; }
 
+    /// <summary>
+    /// Gets or sets how many of the last columns stay at the end while the others are scrolled to the side, such as one with a sum. When there is no room for others beside them and the
+    /// <see cref="FrozenColumns"/>, these are scrolled first. A negative number is as 0.
+    /// </summary>
+    [Bindable]
+    public partial int FrozenColumnsAtEnd { get; set; }
+
     /// <summary>Gets or sets whether there is a field below each title in which the user filters the column.</summary>
     [Bindable]
     public partial bool ShowsFilters { get; set; }
+
+    /// <summary>Gets or sets whether there is a row below all others with the <see cref="DataGridColumn.Footer"/> or the <see cref="NumberColumn{T, TValue}.Summary"/> of each column.</summary>
+    [Bindable]
+    public partial bool ShowsFooter { get; set; }
 
     /// <summary>
     /// Gets or sets whether the grid puts its items into the order of <see cref="Sorts"/>. With <see langword="false"/> the app does it, for example on another thread because there are very many:
@@ -154,6 +178,13 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
     /// <summary>Gets or sets what the <see cref="ItemsView{T, TKey}.ItemFilter"/> does in a tree. The filters of the columns are always a search. Without a tree it does nothing.</summary>
     [Bindable]
     public partial TreeFilterMode FilterMode { get; set; }
+
+    /// <summary>
+    /// Gets or sets what gets the ground of a row, such as <see cref="ThemeColor.FaultSoft"/> for an item that needs somebody, or <see langword="null"/> for all without one. For a row with the usual
+    /// ground it returns <see langword="null"/>. A cell can have another one, see <see cref="CellWriter.Fill"/>. Not everybody sees colors, so a text or an icon says it too.
+    /// </summary>
+    [Bindable]
+    public partial Func<T, ThemeColor?>? RowFill { get; set; }
 
     /// <summary>Gets whether somebody writes in a cell.</summary>
     [Bindable]
@@ -193,7 +224,8 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
                 return query;
             }
 
-            return query with { Filter = Join(query.Filter, _columns.Filter), Order = (SortsItems ? _columns.Order : null) ?? query.Order };
+            var order = SortsItems ? _columns.Order : null;
+            return query with { Filter = Join(query.Filter, _columns.Filter), Order = order ?? query.Order, CreateKeys = order is null ? null : _columns.KeyMaker };
         }
     }
 
@@ -227,11 +259,16 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
     {
         VerifyAccess();
         Sync();
+        if (!TryPeekCurrent(out var item))
+        {
+            return false;
+        }
+
         var places = _columns.Bind.Places.Peek();
-        var column = _columns.PeekCurrent() is { CanEdit: true } current ? current : null;
+        var column = _columns.PeekCurrent() is DataGridColumn<T> current && current.CanEdit(item) ? current : null;
         for (var i = 0; column is null && i < places?.Items.Length; i++)
         {
-            column = places.Items[i].Column is { CanEdit: true } first ? first : null;
+            column = places.Items[i].Column is DataGridColumn<T> first && first.CanEdit(item) ? first : null;
         }
 
         return column is not null && Begin(column);
@@ -263,7 +300,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
     /// <exception cref="ArgumentNullException"><paramref name="column"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">The column is not one of this grid.</exception>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread, or the width is bound to a value that cannot be written.</exception>
-    public void Fit(DataGridColumn<T> column)
+    public void Fit(DataGridColumn column)
     {
         VerifyAccess();
         ArgumentNullException.ThrowIfNull(column);
@@ -283,17 +320,21 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
 
     /// <summary>Opens one item of a tree after the other and goes to the last one, which is selected then. It waits for what has to be read on the way.</summary>
     /// <param name="path">The keys of the items: first one that is in no other one, and each next one in the one before.</param>
+    /// <param name="cancellationToken">Ends the waiting. What is open then stays open.</param>
     /// <returns>Whether the last one was found. See <see cref="TreeView{T, TKey}.RevealAsync"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="path"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread, or the grid is no tree.</exception>
-    public Task<bool> RevealAsync(IReadOnlyList<TKey> path) => GetTree().RevealAsync(path);
+    /// <exception cref="OperationCanceledException">Somebody has ended it with the <paramref name="cancellationToken"/>.</exception>
+    public Task<bool> RevealAsync(IReadOnlyList<TKey> path, CancellationToken cancellationToken = default) => GetTree().RevealAsync(path, cancellationToken);
 
     /// <summary>Does the same as <see cref="RevealAsync"/>, for items whose places are known. So it finds them also in <see cref="PagedItems{T}"/>, and loads only their pages.</summary>
     /// <param name="path">The items: first one that is in no other one, and each next one in the one before.</param>
+    /// <param name="cancellationToken">Ends the waiting. What is open then stays open.</param>
     /// <returns>Whether the last one was found. See <see cref="TreeView{T, TKey}.RevealAtAsync"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="path"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">The calling thread is not the UI thread, or the grid is no tree.</exception>
-    public Task<bool> RevealAtAsync(IReadOnlyList<TreeStep<TKey>> path) => GetTree().RevealAtAsync(path);
+    /// <exception cref="OperationCanceledException">Somebody has ended it with the <paramref name="cancellationToken"/>.</exception>
+    public Task<bool> RevealAtAsync(IReadOnlyList<TreeStep<TKey>> path, CancellationToken cancellationToken = default) => GetTree().RevealAtAsync(path, cancellationToken);
 
     private ITreePart<TKey> GetTree() => _tree ?? throw new InvalidOperationException($"{this} is no tree. Its constructor did not get what is in an item.");
 
@@ -407,9 +448,24 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
         return this;
     }
 
-    /// <summary>Lets the user move the rows to another place, with the pointer, and with Alt and the arrows. The grid moves the items in its <see cref="BindableList{T}"/>.</summary>
+    /// <inheritdoc cref="TreeView{T, TKey}.DropInTree"/>
     /// <returns>The grid.</returns>
-    /// <remarks>It is not possible while the grid filters, sorts or groups its items, or loads them later.</remarks>
+    /// <exception cref="InvalidOperationException">The grid is no tree.</exception>
+    public DataGrid<T, TKey> DropInTree<TData>(Action<DropEvent, TreePlace<T>, TData?> over, Action<DropEvent, TreePlace<T>, TData> drop)
+        where TData : class
+    {
+        ArgumentNullException.ThrowIfNull(over);
+        ArgumentNullException.ThrowIfNull(drop);
+        Drags.AddTarget(((TreePart)GetTree()).Items, over, drop);
+        return this;
+    }
+
+    /// <summary>
+    /// Lets the user move the rows to another place, with the pointer, and with Alt and the arrows. The grid moves the items in the <see cref="BindableList{T}"/> of the app. In a tree they also go into other
+    /// items, with all that is in them.
+    /// </summary>
+    /// <returns>The grid.</returns>
+    /// <remarks>It is not possible while the grid filters, sorts or groups its items, or loads them later, and not with the pointer while somebody selects cells.</remarks>
     public DataGrid<T, TKey> CanMoveItems() => CanMoveItems(static () => true);
 
     /// <summary>Lets the user move the rows to another place while a function says so. See <see cref="CanMoveItems()"/>.</summary>
@@ -419,12 +475,53 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
     public DataGrid<T, TKey> CanMoveItems(Func<bool> canMove)
     {
         ArgumentNullException.ThrowIfNull(canMove);
-        Drags.SetMove(canMove);
+        if (_tree is not null)
+        {
+            _tree.LetMove(canMove);
+        }
+        else
+        {
+            Drags.SetMove(canMove);
+        }
+
+        return this;
+    }
+
+    /// <summary>Lets the user move the items of a tree to those places that a function allows. See <see cref="CanMoveItems()"/>.</summary>
+    /// <param name="canMove">Called for each move of the pointer, with an item and the place to which it would go. The grid never moves an item into itself.</param>
+    /// <returns>The grid.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="canMove"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The grid is no tree.</exception>
+    public DataGrid<T, TKey> CanMoveItems(Func<T, TreePlace<T>, bool> canMove)
+    {
+        ArgumentNullException.ThrowIfNull(canMove);
+        Drags.SetMove(((TreePart)GetTree()).Items, canMove);
         return this;
     }
 
     /// <inheritdoc/>
-    private protected override ItemRow CreateRow(State<T> item) => new DataGridRow(this, this, (row, isFrozen) => new DataGridCells<T>(row, _columns, isFrozen, item), () => GetRowText(item.Value));
+    RectF64 ITreeControl<T, TKey>.GetTreePlace(in RectF64 row)
+    {
+        using var untracked = Run.Untracked();
+        if (_columns.TreeColumn is not { } column || _columns.Places is not { } places)
+        {
+            return row;
+        }
+
+        var index = places.IndexOf(column);
+        var seen = ScrollPart.Scroller?.GetOffsetOnWay().X ?? ScrollPart.Offset.X;
+        var (_, left, width) = places.Items[index];
+        left += places.GetPart(index) switch
+        {
+            ColumnPart.Start => 0,
+            ColumnPart.Scrolled => -seen,
+            _ => places.EndLeft - places.ScrolledRight,
+        };
+        return RectF64.FromSize(IsRightToLeft ? row.Right - left - width : row.Left + left, row.Top, width, row.Height);
+    }
+
+    /// <inheritdoc/>
+    private protected override ItemRow CreateRow(State<T> item) => new DataGridRow(this, this, (row, part) => new DataGridCells<T>(row, _columns, part, item), () => GetRowText(item.Value));
 
     /// <inheritdoc/>
     private protected override string? GetDefaultText(T item)
@@ -449,10 +546,17 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
         _columns.Update(Math.Max(0, room), ScrollPart.Offset, new PointF64(seen, seenTop), _order != OrderVersion);
         _order = OrderVersion;
         ((DataGridHeader)HeaderPart!).Update();
+        if (ShowsFooter)
+        {
+            ((DataGridFooter)FooterPart!).Update();
+        }
+
         foreach (var row in Rows.Rows)
         {
             (row as DataGridRow)?.UpdateParts();
         }
+
+        ShowCells();
 
         if (_edit is { } edit && !edit.HasPlace)
         {
@@ -474,6 +578,9 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
         => _columns.Current is DataGridColumn<T> column && _columns.Places?.IndexOf(column) >= 0 && row.ScrolledPart is DataGridCells<T> cells
             ? $"{column.ShownTitle}: {column.GetText(cells.Item, UIStrings.Of(this))}{(column.GetDetail(cells.Item) is { Length: > 0 } detail ? $", {detail}" : "")}"
             : null;
+
+    /// <inheritdoc/>
+    ThemeColor? IDataGrid.GetRowFill(DataGridRow row) => RowFill is { } get && row.ScrolledPart is DataGridCells<T> cells ? get(cells.Item) : null;
 
     /// <inheritdoc/>
     void IDataGrid.OnFocusLeft(DataGridCells cells, Visual? next)
@@ -500,14 +607,21 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
 
         _columns.Current = column;
         _columns.Show(column);
+        if (SelectsCells)
+        {
+            PressCell(column, e);
+        }
+
         if (e.Modifiers != KeyModifiers.None)
         {
             return false;
         }
 
-        if (column.IsToggle)
+        var item = ((DataGridCells<T>)cells.ScrolledPart).PeekItem();
+        if (column.CanToggle(item))
         {
-            column.Toggle(((DataGridCells<T>)cells.ScrolledPart).PeekItem());
+            _cellDrag?.End();
+            Toggle(column, item, row.Bind.Index.Peek());
             return true;
         }
 
@@ -516,7 +630,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
             return false;
         }
 
-        if (EditsWithEnter && column.CanEdit)
+        if (EditsWithEnter && column.CanEdit(item))
         {
             return Begin(column);
         }
@@ -528,15 +642,19 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
     /// <inheritdoc/>
     protected internal override void OnPointerPressed(ref PointerEvent e)
     {
+        _hint?.Close();
         if (_tree?.Press(ref e) != true)
         {
+            _menuColumn = SelectsCells && e.Button == PointerButton.Right && FindCellsRow(e.Source) is { } row ? row.FindColumn(e) : null;
             base.OnPointerPressed(ref e);
+            _menuColumn = null;
         }
     }
 
     /// <inheritdoc/>
     protected internal override void OnPointerReleased(ref PointerEvent e)
     {
+        EndCellDrag(ref e);
         if (_tree?.Release(ref e) != true)
         {
             base.OnPointerReleased(ref e);
@@ -546,6 +664,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
     /// <inheritdoc/>
     protected internal override void OnPointerCanceled()
     {
+        _cellDrag?.End();
         _tree?.CancelPress();
         base.OnPointerCanceled();
     }
@@ -560,7 +679,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
     }
 
     /// <inheritdoc/>
-    private protected override int FindSuccessor(int index) => _tree?.FindSuccessor(index) ?? index;
+    private protected override int FindSuccessor(int index) => _tree?.FindSuccessor(index) ?? base.FindSuccessor(index);
 
     /// <inheritdoc/>
     protected override void OnAttached()
@@ -572,6 +691,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
     /// <inheritdoc/>
     protected override void OnDetached()
     {
+        _cellDrag?.End();
         base.OnDetached();
         _tree?.Live(false);
     }
@@ -590,6 +710,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
     /// <inheritdoc/>
     protected internal override void OnKeyDown(ref KeyEvent e)
     {
+        _hint?.Close();
         if (_edit is { } edit)
         {
             OnEditKey(ref e, edit);
@@ -610,8 +731,13 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
     {
         // The keys are for the items that are there now.
         Sync();
-        var (modifiers, column) = (e.Modifiers, _columns.PeekCurrent() as DataGridColumn<T>);
-        if (_tree is not null && OnTreeKey(ref e, _tree, column))
+        if (CanTurnGroups && Bind.CurrentIndex.Peek() is var current && IsHeader(current) && OnHeaderKey(ref e, current))
+        {
+            return;
+        }
+
+        var (modifiers, column) = (e.Modifiers, (SelectsCells ? PeekActiveColumn() : _columns.PeekCurrent()) as DataGridColumn<T>);
+        if ((_tree is not null && OnTreeKey(ref e, _tree, column)) || (SelectsCells && OnCellsKey(ref e)))
         {
             return;
         }
@@ -624,19 +750,19 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
             case Key.C when modifiers == PrimaryKey && RowDrag is not { HasData: true }:
                 // With the data of the app Copy is for what is dragged, as Cut and Paste.
                 e.IsHandled = true;
-                Copy();
+                CopyByKey();
                 break;
             case Key.F2 when modifiers == KeyModifiers.None:
                 e.IsHandled = BeginEdit();
                 break;
-            case Key.Enter when modifiers == KeyModifiers.None && EditsWithEnter && column is { CanEdit: true } && !e.IsRepeat:
+            case Key.Enter when modifiers == KeyModifiers.None && EditsWithEnter && !e.IsRepeat && column is not null && TryPeekCurrent(out var edited) && column.CanEdit(edited):
                 e.IsHandled = Begin(column);
                 break;
-            case Key.Space when modifiers == KeyModifiers.None && column is { IsToggle: true } && TryPeekCurrent(out var item):
+            case Key.Space when modifiers == KeyModifiers.None && column is not null && TryPeekCurrent(out var item) && column.CanToggle(item):
                 e.IsHandled = true;
                 if (!e.IsRepeat)
                 {
-                    column.Toggle(item);
+                    Toggle(column, item, Bind.CurrentIndex.Peek());
                 }
 
                 break;
@@ -699,11 +825,20 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
         }
     }
 
+    private void OnEditorFinished(object? sender, RoutedEventArgs e)
+    {
+        if (ReferenceEquals(e.Source, sender))
+        {
+            e.IsHandled = true;
+            _ = EndEdit(keeps: true);
+        }
+    }
+
     /// <summary>Ends an edit, and goes on in the next cell of the same item.</summary>
     private void EditNext(CellEdit edit, int step)
     {
         // The app can change the items when it gets the value. The item can also have another key then, and still be at its place.
-        var row = edit.Cells.Row;
+        var row = edit.Cells.Row!;
         FollowedRow = row.Bind.Index.Peek();
         var hasEnded = EndEdit(keeps: true);
         Sync();
@@ -718,12 +853,12 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
     /// <summary>Finds the next column of the row in which somebody can write.</summary>
     private DataGridColumn? FindEditable(DataGridColumn column, int step)
     {
-        if (_columns.Bind.Places.Peek() is { } places)
+        if (_columns.Bind.Places.Peek() is { } places && TryPeekCurrent(out var item))
         {
             for (var i = places.IndexOf(column) + step; i >= 0 && i < places.Items.Length; i += step)
             {
                 // The app can just have taken it out, and the places are those of the last frame.
-                if (places.Items[i].Column is { CanEdit: true, IsVisible: true } next && _columns.IndexOf(next) >= 0)
+                if (places.Items[i].Column is DataGridColumn<T> { IsVisible: true } next && next.CanEdit(item) && _columns.IndexOf(next) >= 0)
                 {
                     return next;
                 }
@@ -735,7 +870,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
 
     private bool Begin(DataGridColumn column)
     {
-        if (_edit is { } edit && edit.Column == column && edit.Cells.Row.Bind.Index.Peek() == Bind.CurrentIndex.Peek())
+        if (_edit is { } edit && edit.Column == column && edit.Cells.Row!.Bind.Index.Peek() == Bind.CurrentIndex.Peek())
         {
             return true;
         }
@@ -764,6 +899,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
 
         cells.StartEdit(column, editor.Visual);
         (_edit, IsEditing) = (new CellEdit(this, cells, (DataGridColumn<T>)column, editor), true);
+        editor.Visual.AddHandler(CellEditing.FinishedEvent, _onEditorFinished ??= OnEditorFinished);
         if (editor.Visual.FocusFirst())
         {
             // As a field to which Tab has come: what somebody writes takes the place of all of it.
@@ -779,6 +915,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
     {
         // Whatever the keyboard or the app does now, this edit has ended.
         (_edit, IsEditing) = (null, false);
+        edit.Editor.Visual.RemoveHandler(CellEditing.FinishedEvent, _onEditorFinished!);
         if (takesKeyboard)
         {
             Focus();
@@ -786,14 +923,13 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
 
         edit.Cells.EndEdit(edit.Editor.Visual);
         Sync();
-        if (keeps && edit.Cells.Row.Bind.Index.Peek() >= 0)
+        if (keeps && edit.Cells.Row!.Bind.Index.Peek() >= 0)
         {
-            edit.Editor.Write(edit.Cells.PeekItem());
-            if (_tree is not null)
+            // The app can have said meanwhile that nobody writes here.
+            var item = edit.Cells.PeekItem();
+            if (edit.Column.CanEdit(item))
             {
-                // The value can be the key of the item.
-                Sync();
-                _tree.KeepRenamed();
+                Write(edit.Cells.Row!.Bind.Index.Peek(), () => edit.Editor.Write(item));
             }
         }
     }
@@ -802,55 +938,6 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
     {
         using var untracked = Run.Untracked();
         return TryGetCurrent(out item);
-    }
-
-    /// <summary>Copies the selected rows as lines with tabs between the cells, which each spreadsheet takes. Without a selection it is the current row.</summary>
-    /// <remarks>Items that are not here are left out.</remarks>
-    private void Copy()
-    {
-        Sync();
-        using var untracked = Run.Untracked();
-        var (text, isEmpty) = (new StringBuilder(), true);
-        for (var i = 0; i < RowCount; i++)
-        {
-            if (GetKind(i) == RowKind.Item && IsItemSelected(i))
-            {
-                AddLine(text, GetItem(i), isEmpty);
-                isEmpty = false;
-            }
-        }
-
-        if (isEmpty && TryGetCurrent(out var item))
-        {
-            AddLine(text, item, isFirstLine: true);
-            isEmpty = false;
-        }
-
-        if (!isEmpty)
-        {
-            ClipboardWriter.Write(SystemWindow!.Application!.Clipboard, text.ToString());
-        }
-    }
-
-    private void AddLine(StringBuilder text, T item, bool isFirstLine)
-    {
-        if (!isFirstLine)
-        {
-            text.Append('\n');
-        }
-
-        var isFirst = true;
-        foreach (var column in Columns)
-        {
-            if (!column.IsVisible)
-            {
-                continue;
-            }
-
-            text.Append(isFirst ? "" : "\t");
-            isFirst = false;
-            TabText.Append(text, column.GetText(item) ?? "");
-        }
     }
 
     (int Rows, int Columns) ICellTexts.CountCells()
@@ -895,16 +982,16 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
     }
 
     /// <summary>A cell in which somebody writes.</summary>
-    private sealed class CellEdit(DataGrid<T, TKey> grid, DataGridCells<T> cells, DataGridColumn<T> column, CellEditor<T> editor)
+    private sealed class CellEdit(DataGrid<T, TKey> grid, DataGridCells<T> cells, DataGridColumn<T> column, DataGridCellEditor<T> editor)
     {
         public DataGridCells<T> Cells => cells;
 
         public DataGridColumn<T> Column => column;
 
-        public CellEditor<T> Editor => editor;
+        public DataGridCellEditor<T> Editor => editor;
 
         /// <summary>Gets whether the cells still have this column.</summary>
-        public bool HasPlace => ReferenceEquals(cells.Row.GetPart(column), cells);
+        public bool HasPlace => ReferenceEquals(cells.Row!.GetPart(column), cells);
 
         public void EndWithoutColumn() => grid.EndWithoutColumn(this);
 
@@ -913,7 +1000,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
             get
             {
                 using var untracked = Run.Untracked();
-                return editor.IsValid;
+                return editor.Error is null;
             }
         }
     }

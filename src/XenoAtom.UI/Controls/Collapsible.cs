@@ -16,7 +16,7 @@ namespace XenoAtom.UI.Controls;
 /// </code>
 /// <para>
 /// The content is in the tree only while it is open. A closed one stays in memory with all that somebody has done in it, and nothing in it runs. It fills the width, and an
-/// <see cref="Accordion"/> has several of them.
+/// <see cref="Controls.Accordion"/> has several of them.
 /// </para>
 /// </remarks>
 public sealed partial class Collapsible : Control

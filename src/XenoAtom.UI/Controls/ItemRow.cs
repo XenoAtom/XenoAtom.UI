@@ -56,7 +56,10 @@ public abstract partial class ItemRow : Control
     /// selected row says it already.
     /// </summary>
     /// <remarks>Each row reads first whether the list has the keyboard, so the readers of this value stay the same while the keys go from row to row, and nothing is allocated for them.</remarks>
-    public bool ShowsCurrent => Owner.HasKeyboard && IsCurrent && SystemWindow is { IsFocusVisible: true } && (!IsSelected || Owner.SelectionMode == SelectionMode.Several);
+    public bool ShowsCurrent => Owner.HasKeyboard && IsCurrent && SystemWindow is { IsFocusVisible: true } && (!IsSelected || Owner.RowSelection == SelectionMode.Several) && !ShowsActiveCell;
+
+    /// <summary>Gets whether one of the cells in the row can have the mark of the keyboard, so that the row needs none. The head of a group has no cells.</summary>
+    private protected virtual bool ShowsActiveCell => false;
 
     /// <summary>
     /// Gets whether the row shows its <see cref="ItemsView{T, TKey}.ItemActions"/>: the pointer is over it, the keys have gone to it, or its menu is open. A visual in the row that stands where
@@ -83,6 +86,9 @@ public abstract partial class ItemRow : Control
 
     /// <summary>Gets whether somebody writes in the row, where the buttons would be in the way.</summary>
     internal virtual bool IsEdited => false;
+
+    /// <summary>Gets a color behind the row, or <see langword="null"/>.</summary>
+    internal virtual ThemeColor? Face => null;
 
     /// <summary>Gives the row its buttons, or takes them away.</summary>
     internal void SetStrip(ActionStrip? strip)
@@ -161,7 +167,7 @@ public abstract partial class ItemRow : Control
         semantics.Role = Role.ListItem;
         semantics.Position = new SemanticPosition(ItemNumber, Owner.ItemCount);
         semantics.Actions |= SemanticActions.Press | SemanticActions.ScrollIntoView;
-        if (Owner.SelectionMode != SelectionMode.None)
+        if (Owner.RowSelection != SelectionMode.None)
         {
             semantics.Actions |= SemanticActions.Select;
         }

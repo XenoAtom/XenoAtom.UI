@@ -51,7 +51,11 @@ internal static class RowShape
     public static void DrawFace(DrawContext context, ItemRow row)
     {
         var radius = context.Theme.Sizes.ControlRadius;
-        if (row.IsSelected)
+        if (row.Face is { } ground)
+        {
+            CellRenderer.DrawFill(context, context.Bounds, radius, ground, GetMark(row));
+        }
+        else if (row.IsSelected)
         {
             var isFocused = row.IsListFocused;
             context.Surface(context.Bounds, radius, isFocused ? ThemeColor.AccentSoft : ThemeColor.Choice, isFocused ? Relief.Selection : Relief.Choice);
@@ -67,18 +71,29 @@ internal static class RowShape
     {
         const double Bar = 3;
         var bounds = context.Bounds;
-        if (row.IsSelected)
+        if (row.Face is { } ground)
+        {
+            CellRenderer.DrawFill(context, bounds, radius: 0, ground, GetMark(row));
+        }
+        else if (row.IsSelected)
         {
             context.Fill(bounds, ThemeColor.Choice);
-            context.Fill(RectF64.FromSize(row.IsRightToLeft ? bounds.Right - Bar : 0, 0, Bar, bounds.Height), row.IsListFocused ? ThemeColor.Accent : ThemeColor.LineStrong);
         }
         else if (row.IsHovered || row.IsMenuOpen)
         {
             context.Fill(bounds, ThemeColor.Hover);
         }
 
+        if (row.IsSelected)
+        {
+            context.Fill(RectF64.FromSize(row.IsRightToLeft ? bounds.Right - Bar : 0, 0, Bar, bounds.Height), row.IsListFocused ? ThemeColor.Accent : ThemeColor.LineStrong);
+        }
+
         context.Fill(new RectF64(0, bounds.Height - 1, bounds.Width, bounds.Height), ThemeColor.Line);
     }
+
+    /// <summary>Gets what shows above a ground that the row is selected, or that the pointer is there.</summary>
+    private static ThemeColor? GetMark(ItemRow row) => row.IsSelected ? row.IsListFocused ? ThemeColor.AccentSoft : ThemeColor.Choice : row.IsHovered || row.IsMenuOpen ? ThemeColor.Hover : null;
 
     /// <summary>Gets the place of a bar that stands for a text which is on its way.</summary>
     public static RectF64 GetWaitingBar(ItemRow row, SizeF64 size, double start)

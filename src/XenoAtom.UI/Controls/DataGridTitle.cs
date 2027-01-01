@@ -34,11 +34,14 @@ public sealed partial class DataGridTitle : Pressable
     /// <summary>Gets whether the items are sorted by this column, and in which direction: whether the largest one comes first, or <see langword="null"/>.</summary>
     public bool? IsDescending => _header.Columns.FindSort(Column)?.Sort.IsDescending;
 
+    /// <summary>Gets whether the items are sorted by this column, and the grid still looks for their order, because they are very many. See <see cref="ItemsView.IsArranging"/>.</summary>
+    public bool IsArranging => IsDescending is not null && _header.Grid.IsArranging;
+
     /// <summary>Gets which one it is of several columns by which the items are sorted, from 1 on, or 0 when it is the only one or none.</summary>
     public int SortNumber => _header.Columns.Sorts.Count > 1 ? _header.Columns.FindSort(Column)?.Number ?? 0 : 0;
 
     /// <summary>Gets whether the keys of the header are for this title now.</summary>
-    public bool ShowsCurrent => _header.IsFocused && SystemWindow is { IsFocusVisible: true } && ReferenceEquals(_header.Current, Column);
+    public bool ShowsCurrent => ReferenceEquals(_header.Current, Column) && _header.IsFocused && SystemWindow is { IsFocusVisible: true };
 
     /// <summary>Gets whether the hand has taken it to another place.</summary>
     [Bindable]
@@ -83,6 +86,7 @@ public sealed partial class DataGridTitle : Pressable
         semantics.Role = Role.ColumnHeader;
         semantics.Name = Column.ShownTitle is { Length: > 0 } title ? title : Column.Name;
         semantics.Value = IsDescending is { } isDescending ? isDescending ? UIStrings.Of(this).SortedDescending : UIStrings.Of(this).SortedAscending : null;
+        semantics.Help = Column.Group;
         if (_header.Columns.Places is { } places && places.IndexOf(Column) is >= 0 and var index)
         {
             semantics.Position = new SemanticPosition(index, places.Items.Length);

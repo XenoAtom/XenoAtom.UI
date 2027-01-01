@@ -1,0 +1,28 @@
+---
+layout: home
+---
+{{~
+  # The overview of the samples: a card for each. The data comes from eng/site/Shots
+  groups = [
+    ["Complete apps", "Larger programs, each with its own tests"],
+    ["Small samples", "One subject each, and a few files to read"]
+  ]
+~}}
+<div class="overview">
+<h1>Samples</h1>
+<p>{{ site.data.samples.size }} apps that you can start with one command. You need the SDK of .NET 11, and no project. Each page shows how the sample is made.</p>
+<pre class="overview-command"><code class="language-sh">dnx XenoAtom.UI.Demo.Files</code></pre>
+{{ include "demos-before-release.sbn-html" "" }}
+{{~ for group in groups ~}}
+<section aria-labelledby="{{ group[0] | string.handleize }}">
+<h2 id="{{ group[0] | string.handleize }}">{{ group[0] }} <small>{{ group[1] }}</small></h2>
+<div class="cards">
+{{~ for sample in site.data.samples ~}}
+{{~ if sample.group == group[0] ~}}
+{{ include "sample-card.sbn-html" sample }}
+{{~ end ~}}
+{{~ end ~}}
+</div>
+</section>
+{{~ end ~}}
+</div>

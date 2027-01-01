@@ -1,44 +1,21 @@
 ---
 name: xenoatom-ui
-description: Write, look at, debug and test a desktop app with XenoAtom.UI, the reactive UI framework for .NET. Use it when a project references XenoAtom.UI, when you change a view, when an app looks wrong, is slow or does not react, and for a test of a view.
+description: Writes desktop apps in C# with XenoAtom.UI, the reactive UI framework for .NET without XAML (Window, State, VStack, TextBox, Command). Use for a new app and any view, with state and binding, layout, input controls, forms, menus, shortcuts, files, settings and async work, and for code ported from WPF, Avalonia or React. Start here; the other xenoatom-ui skills cover data, windows, design, shipping, tests and inspection.
 ---
 
 # XenoAtom.UI
 
-<!-- given: Window CreateWindow() => new("Connection"); -->
-
-The guide is in [site/docs](../../site/docs/readme.md), one short page for each question, and its [menu](../../site/docs/menu.yml) names them all. Read the page that you need, and look at the result: an app that compiles can still look wrong.
-
-A new app begins with `dotnet new xenoui -n <Name>`, or with `--empty` for a window without a sample. It has the tests and the endpoint for agents.
-
-## Look at the app
-
-The tools `app_…` and `ui_…` come from the MCP server `XenoAtom.UI.Mcp.Tool`. [AI agents](../../site/docs/agents.md) has its configuration, and [the longer page](../../doc/agents.md) has each tool. The app has to call `McpEndpoint.Start(Application.Current)` in a Debug build.
-
-1. `app_list` tells what runs and what can be started. Give it your `name` with your task, such as `Claude: tests of the dialog`: the user sees your pointer in the app with the part before the colon. `app_start` with the path of the `.csproj` builds and starts it. With `offline: true` it needs no display and opens no window in front of the user, and gestures take no time.
-2. `ui_screenshot` first, then `ui_tree`. The picture shows what looks wrong, and the tree has the numbers of the nodes.
-3. Do what a person does: `ui_act` to press and fill, `ui_input` for the rest, such as a drag or a selection as a list of `steps`. When the answer of `ui_act` says that the control did it itself, a person cannot do it like that: the node is covered or cut off.
-4. After a change of the code: `app_stop`, `app_start`, and the same steps again. `ui_screenshot` with `keep` before and `compare` after tells what is different, also after a restart.
-
-A person who wants to look for themselves opens the [inspector](../../site/docs/inspector.md) with `inspect`. It works beside you on the same app, so a value can change that you have not set.
-
-| What is wrong | Ask |
-| :--- | :--- |
-| Something does not update, or stays disabled | `ui_get` of the node: a value without `←` follows nothing. `ui_set` with the mode `override` shows whether the rest works, and `reset` ends it |
-| A text or a control is cut off | `ui_get` says so of a text, and has the width, the height and the lines that are set |
-| It is slow, jumps, or is never at rest | Do the slow thing with `ui_input`, then `ui_explain`: without a node for what the frames cost and what has led to them, with a node for why this one ran and what it reads. `Again:` is a layout that repeats, and `ui_messages` has a warning about it. The number of groups drawn again says more than the milliseconds. `frames: "late"` lists the frames that came too late, and `frame` tells all about one |
-| A user has sent a `.xaui-recording`, or somebody else shall look at it | `ui_record` with `open` makes the file an app for `ui_tree` and `ui_explain`. `start`, then `save` writes one. Show the user what `texts` lists before you add `values` or `messages` |
-| The user wants to see what you did, or a pull request needs it | `ui_record` with `film`, then your gestures, then `save` with a path that ends in `.png` |
-| The user says "this one" | `ui_find` with `under_pointer` and a `timeout` |
-| What is in a large table? | `ui_cells` reads any rows and columns of it, without scrolling |
-| A color is hard to read | Only `ui_screenshot` shows it, in each theme of `ui_look` |
-| It does nothing, or is gone | `ui_messages`: exceptions, warnings, the last output |
-| Does it hold in another look? | `ui_look` with a light theme, `Marcato`, a larger text, `RightToLeft`, a small window. `reset` at the end |
-
-## Write a view
+Views are C# objects, without markup. The function that builds a window runs **once**. Later only values change, and each small function that reads a value runs again.
 
 ```csharp
-Application.Run(Desktop.Default, static () =>
+using XenoAtom.Reactive;
+using XenoAtom.UI;
+using XenoAtom.UI.Controls;
+using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Sdl;
+
+var info = new ApplicationInfo { AppId = "com.example.counter", Name = "Counter" };
+Application.Run(Desktop.Default, info, static () =>
 {
     var count = new State<int>(0);
     return new Window("Counter")
@@ -52,34 +29,71 @@ Application.Run(Desktop.Default, static () =>
 });
 ```
 
-- **The function that builds a window runs once.** What changes later is a `State<T>`, a `BindableList<T>` or a `[Bindable]` property, and who shows it reads it in a function: `() => $"{count.Value}"`. A variable or `$"{count.Value}"` without `() =>` never changes on the screen.
-- **A property** takes a value, a state or a function: `.IsEnabled(false)`, `.IsEnabled(isReady)`, `.IsEnabled(() => name.Value != "")`.
-- **Functions and phases read, and handlers write.** `OnMeasure`, `OnArrange` and `OnRender` never write a value, and create no objects.
-- **Names help you later:** `new State<int>(0) { Name = "count" }`, and a `ToString` for a type of your own, are what the tools show.
-- **What a visual reads while it is drawn** makes it run again. For the offset of a list or the time, put the part that counts into a `Computed<T>`.
-- **The title bar** comes by itself, and is in the `Height`. More on it: `TitleBar = new TitleBar { Subtitle = "Inbox", Content = search }` of the [window](../../site/docs/title-bar.md). Never put a second one into the content.
-- **Another window** is a `new Window(...)` with an `Owner`: `Application.Current.Show(window)` opens it on the screen, `ShowAsync` there also waits until it is closed, and [`WindowArea.Show`](../../site/docs/more-windows.md#windows-inside-a-window) puts it into an area of a window. Keep the answer in a variable that the window sets. `IsTool`, `IsModal`, `CanResize` and the [others](../../site/docs/more-windows.md#what-a-window-can-be) say what it is. A question with a text and buttons is a [`Dialog`](../../site/docs/dialogs.md).
-- **Colors** are names of the theme, such as `ThemeColor.Accent`. A color of your own does not follow the theme, and nobody checks its contrast.
-- **Sizes** come from what is in a visual. A fixed `Width` cuts off a longer text, another language or a larger font. `MinWidth`, `Grow` and `Stretch` do not.
-- **A field for text** raises `Submitted` with Enter only: send or add there. `Committed` also comes when somebody leaves the field after a change. `IsRequired` of its [`Field`](../../site/docs/forms.md#required-fields) marks one that needs a value.
-- **Visuals that come and go** are `If`, `ForEach` and `ComputedVisual`. From about a hundred items on use a [`ListView`](../../site/docs/lists.md): it has visuals only for what can be seen, and gives them to other items. As tiles beside each other it is a [`TileView`](../../site/docs/lists.md#tiles). With items in items it is a [`TreeView`](../../site/docs/trees.md). Buttons and a menu of a row are its `ItemActions` and `ItemMenu`, and `ItemContent` is a visual of your own for each item. With a column for each value it is a [`DataGrid`](../../site/docs/grids.md). The output of a program goes into a [`LogView`](../../site/docs/logs.md).
-- **A place for files** is a [`DropZone`](../../site/docs/drag-and-drop.md#files-from-other-apps), with a button for the dialog and all states. Any other visual takes something with `.Drop(…)`, and shows it by itself.
-- **Motion** of controls is there by default, and not for what the hand holds or scrolls. Give no control a time of its own: [`app.Motions`](../../site/docs/motion.md) has the speed and the times of the whole app. `.Animate(motion)` lets a visual of yours glide.
-- **The UI thread** owns all of it. Use `await` in a handler, and `Dispatcher.Post` from another thread.
-- **An exception that leaves a handler** ends the app, unless somebody listens to [`Application.Failed`](../../site/docs/errors.md). So catch what can fail, such as saving, and [keep the window open](../../site/docs/recipes.md#ask-before-closing) when the text was not saved.
-- An `Id` on what a test or an agent needs: `.Id("save")`.
+A new app: `dotnet new xenoui -n Name --empty` (with `XenoAtom.UI.Templates`), or [references/setup.md](references/setup.md).
 
-[Layout](../../site/docs/layout.md) says who gets the room, [Buttons, check boxes and sliders](../../site/docs/buttons.md) and [Text fields](../../site/docs/text-fields.md) which control to use, [Forms](../../site/docs/forms.md) how to check what the user types, [Docking](../../site/docs/docking.md) how to put tools around documents, [Custom controls](../../site/docs/own-control.md) how to draw one, and [Recipes](../../site/docs/recipes.md) has short answers to copy.
+## The model
 
-## Write a test
+| Type | Role | Lifetime |
+| :--- | :--- | :--- |
+| `State<T>`, `BindableList<T>`, `[Bindable]` properties | Hold what changes, and tell it | As long as your model |
+| `Computed<T>` | A value made from others. Runs again only when one of them has changed | Keep it in a variable |
+| `Window`, and each visual in it | Made once. They follow the values that their functions read | One place in one tree |
+| `If`, `ForEach`, `ComputedVisual` | The places where visuals come and go | |
+| `Component` | A part of your own, with `Build()` | `Build` runs once for each object |
+| `Command` | An action with text, icon, key and `CanExecute`, for buttons and menus together | |
+| `Application.Current` | Windows, theme, clipboard, `Dispatcher` | From `Application.Run` to the last window |
 
-```csharp
-using var app = new TestApplication(CreateWindow);
-app.Find(Role.TextBox, "Host").Fill("melody");
-app.Find(Role.Button, "Save").Click();
-app.Find(Role.Text, "Saved melody");   // fails with the tree when it is not there
-```
+## What goes wrong most often
 
-- It needs `XenoAtom.UI.Testing`, no window and no waiting: `app.Advance(time)` moves the clock.
-- **`ui_test` writes the test** from what you have just done with the tools. Do it before you fix a fault, and see that the test fails first.
-- [Testing](../../site/docs/testing.md) has pictures, all themes, and `Explore`, which presses everything at random.
+- **Read a value in a function.** `new TextBlock(() => $"{count.Value}")` follows `count`. `new TextBlock($"{count.Value}")` is always the first text. A constant needs no function.
+- **What changes is observable:** `State<T>`, `BindableList<T>` (not `List<T>`), or a `[Bindable] public partial` property in a `partial` class.
+- **Functions read, handlers write.** A function for a property, `Build`, `OnRender` and `CanExecute` never set a value.
+- **An `if` in the building code runs once.** What comes and goes is `If`, `ForEach` or `ComputedVisual`.
+- **A visual has one place in the tree.** For two places create two, which read the same state.
+- **Edit: pass the state. Show: pass a function.** `.Text(name)` is two-way, `.Text(() => name.Value)` is one-way.
+- **All of it belongs to the UI thread.** `await` in a handler comes back to it. Never use `.Result`, `.Wait()` or `ConfigureAwait(false)` there. Another thread uses `Dispatcher.Post`.
+- **Catch what can fail,** such as saving. An exception that leaves a handler ends the app, unless `Application.Failed` has a handler.
+- **Colors are roles:** `ThemeColor.InkSoft`, `ThemeColor.FaultInk`. A fixed `Color` does not follow light and dark.
+- **Sizes come from the content.** Use `Grow`, `Stretch`, `MinWidth` and `MaxWidth`. A fixed `Width` cuts a longer text.
+- **A control without its own text needs a `Name`,** or a `Field` around it. Screen readers and tests find it by that.
+- **The title bar is there already.** Never draw one in the content.
+
+Most properties also have a fluent method of the same name, which takes a value, a state or a function: `.IsEnabled(false)`, `.IsEnabled(isReady)`, `.IsEnabled(() => name.Value != "")`. The initializer `{ IsEnabled = false }` takes only a value.
+
+`samples/` beside this file has views that compile, one in each file: `Create()` returns the `Visual`. The reference of a topic names its samples. Their fixed `Height` is for a page of the gallery: leave it out.
+
+## You want to
+
+| To | Read |
+| :--- | :--- |
+| Create a project, choose packages and usings | [references/setup.md](references/setup.md) |
+| Hold state, bind, write a model, react to a change | [references/state.md](references/state.md) |
+| Show parts that come, go or repeat, write a `Component` | [references/dynamic-content.md](references/dynamic-content.md) |
+| Arrange visuals, give away space, scroll | [references/layout.md](references/layout.md) |
+| Show text, links, images | [references/text-and-images.md](references/text-and-images.md) |
+| Find the name of an icon | [references/icons.md](references/icons.md) |
+| Choose a control for a job, buttons, choices, numbers | [references/controls.md](references/controls.md) |
+| Let the user type: text, password, search, pattern | [references/text-fields.md](references/text-fields.md) |
+| Labels, validation, required fields, dates, colors, property grid | [references/forms.md](references/forms.md) |
+| Commands, shortcuts, menus, palette, tool bar | [references/commands-and-menus.md](references/commands-and-menus.md) |
+| Pages, tabs, status bar, breadcrumb, accordion | [references/navigation.md](references/navigation.md) |
+| Pointer and key events, focus, timers | [references/input-and-focus.md](references/input-and-focus.md) |
+| Drag, drop, reorder, cut and paste | [references/drag-and-drop.md](references/drag-and-drop.md) |
+| File dialogs, clipboard, trash, files opened with the app | [references/files.md](references/files.md) |
+| Settings and data that stay for the next start | [references/app-data.md](references/app-data.md) |
+| `await`, loading, threads, progress, errors | [references/async-and-errors.md](references/async-and-errors.md) |
+| A whole small app to start from | [references/example-app.md](references/example-app.md) |
+| Translate from WPF, Avalonia, SwiftUI, Compose, React | [references/other-frameworks.md](references/other-frameworks.md) |
+
+## The other skills
+
+| Skill | For | Package that brings it |
+| :--- | :--- | :--- |
+| `xenoatom-ui-data` | Lists, tiles, trees, grids, charts, gauges, live values, logs, long documents, text editor | `XenoAtom.UI` |
+| `xenoatom-ui-windows` | More windows, dialogs, toasts, closing, title bar, docking, differences of the systems | `XenoAtom.UI` |
+| `xenoatom-ui-design` | Themes, own renderers and controls, drawing, motion, 3D, what looks professional | `XenoAtom.UI` |
+| `xenoatom-ui-publish` | NativeAOT, packages, errors at the user, languages, screen readers, security | `XenoAtom.UI` |
+| `xenoatom-ui-testing` | Tests without a window, pictures of a view | `XenoAtom.UI.Testing` |
+| `xenoatom-ui-inspect` | See and use a running app with tools | `XenoAtom.UI.Mcp` |
+
+An app that compiles can still look wrong. Look at a picture of it before you call it done: `xenoatom-ui-testing` takes one without a window. All pages of the guide as Markdown: <https://xenoatom.github.io/ui/llms.txt>.

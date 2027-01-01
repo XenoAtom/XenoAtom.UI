@@ -31,12 +31,11 @@ public class ScreenTests
     }
 
     [TestMethod]
-    public void Links_LeadToAPageOrASample()
+    public void Links_LeadToAPageOrAFile()
     {
         foreach (var screen in ScreenShots.Screens)
         {
-            var path = Path.Join(s_site, "..", screen.Link);
-            var isThere = screen.Link.StartsWith("samples/", StringComparison.Ordinal) ? File.Exists(path) || Directory.Exists(path) : GalleryLinkTests.FindFile(new Uri(Website.Home, screen.Link)) is not null;
+            var isThere = screen.Link.EndsWith(".cs", StringComparison.Ordinal) ? File.Exists(Path.Join(s_site, "..", screen.Link)) : GalleryLinkTests.FindFile(new Uri(Website.Home, screen.Link)) is not null;
             Assert.IsTrue(isThere, $"{screen.Name} leads to {screen.Link}, which is not there. A page has the address controls/tree/.");
         }
     }

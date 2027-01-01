@@ -66,6 +66,9 @@ internal abstract partial class GridColumns(ItemsView grid)
     /// <summary>Brings a column to another place.</summary>
     protected abstract void MoveColumn(int index, int newIndex);
 
+    /// <summary>Gets what stands in the footer below a column, or <see langword="null"/>.</summary>
+    public abstract FooterText? GetFooter(DataGridColumn column);
+
     /// <summary>Gets the width of all columns together in a room.</summary>
     public double GetTotal(double width) => Set.GetPlaces(width, grid.SystemWindow?.Scale ?? 1).Total;
 
@@ -117,7 +120,7 @@ internal abstract partial class GridColumns(ItemsView grid)
         var around = grid.ScrollPart.Bind.Viewport.Peek().Width - room;
         grid.ScrollPart.MadeColumns = first >= end || room <= 0
             ? default
-            : (first == places.Frozen ? 0 : places.Items[first].Left - places.FrozenWidth, end == places.Items.Length ? double.PositiveInfinity : places.Items[end - 1].Right + around);
+            : (first == places.Frozen ? 0 : places.Items[first].Left - places.FrozenWidth, end == places.ScrolledEnd ? double.PositiveInfinity : places.Items[end - 1].Right + places.EndWidth + around);
     }
 
     /// <summary>The user goes through the rows with the keys, so columns do not get wider because of items that come into view.</summary>
@@ -126,13 +129,13 @@ internal abstract partial class GridColumns(ItemsView grid)
     /// <summary>Gets how much wider the columns before the first one that the user sees have become.</summary>
     private static double FindShift(ColumnPlaces? old, ColumnPlaces places, double seen)
     {
-        if (old is null || ReferenceEquals(old, places) || seen <= 0 || old.Frozen != places.Frozen || old.Items.Length != places.Items.Length)
+        if (old is null || ReferenceEquals(old, places) || seen <= 0 || old.Frozen != places.Frozen || old.ScrolledEnd != places.ScrolledEnd || old.Items.Length != places.Items.Length)
         {
             return 0;
         }
 
         var at = seen + old.FrozenWidth;
-        for (var i = old.Frozen; i < old.Items.Length; i++)
+        for (var i = old.Frozen; i < old.ScrolledEnd; i++)
         {
             if (!ReferenceEquals(old.Items[i].Column, places.Items[i].Column))
             {
@@ -293,13 +296,13 @@ internal abstract partial class GridColumns(ItemsView grid)
     /// <summary>Finds before which column another one goes, so that it gets a place.</summary>
     /// <param name="places">The places of now.</param>
     /// <param name="next">The number of the place that comes after it, which can be the end.</param>
-    /// <param name="isFrozen">Whether it is one of those that stay.</param>
+    /// <param name="part">Where the column is, and stays.</param>
     /// <returns>The column, or <see langword="null"/> at the end.</returns>
-    public DataGridColumn? FindBefore(ColumnPlaces places, int next, bool isFrozen)
+    public DataGridColumn? FindBefore(ColumnPlaces places, int next, ColumnPart part)
     {
-        if (isFrozen && next == places.Frozen)
+        if (part != ColumnPart.End && next > 0 && next == places.GetRange(part).End && (part == ColumnPart.Start || next < places.Items.Length))
         {
-            // Between the last one that stays and the next one with a place can be some that have no room now, and behind them it would not stay.
+            // Between the last one of this part and the next one with a place can be some that have no room now, and behind them it would be in the other part.
             var after = IndexOf(places.Items[next - 1].Column) + 1;
             return after < Count ? GetColumn(after) : null;
         }
@@ -338,17 +341,17 @@ internal abstract partial class GridColumns(ItemsView grid)
     /// <summary>Scrolls to the side until a column can be seen.</summary>
     public void Show(DataGridColumn column)
     {
-        if (Places is not { } places || places.IndexOf(column) is not (>= 0 and var index) || index < places.Frozen)
+        if (Places is not { } places || places.IndexOf(column) is not (>= 0 and var index) || places.GetPart(index) != ColumnPart.Scrolled)
         {
             return;
         }
 
         var (place, viewer) = (places.Items[index], grid.ScrollPart);
         var offset = viewer.Bind.Offset.Peek();
-        var (start, end) = (place.Left - places.FrozenWidth, place.Right - places.Width);
+        var (start, end) = (place.Left - places.FrozenWidth, place.Right + places.EndWidth - places.Width);
 
         // At the ends the space around the rows can be seen too.
-        end = index == places.Items.Length - 1 ? double.PositiveInfinity : end;
+        end = index == places.ScrolledEnd - 1 ? double.PositiveInfinity : end;
         var x = Math.Clamp(Math.Min(start, Math.Max(offset.X, end)), 0, viewer.PeekMaxOffset().X);
         if (x != offset.X)
         {
@@ -372,7 +375,7 @@ internal abstract partial class GridColumns(ItemsView grid)
 
     private ColumnSet CreateSet()
     {
-        var (all, count, frozen) = (new DataGridColumn[Count], 0, 0);
+        var (all, count) = (new DataGridColumn[Count], 0);
         for (var i = 0; i < all.Length; i++)
         {
             if (GetColumn(i) is { IsVisible: true } column)
@@ -382,9 +385,10 @@ internal abstract partial class GridColumns(ItemsView grid)
             }
         }
 
-        frozen = Math.Clamp(Owner.FrozenColumns, 0, count);
+        // When both are too many, those at the start stay.
+        var frozen = Math.Clamp(Owner.FrozenColumns, 0, count);
         var columns = all[..count];
-        return new ColumnSet(columns, Array.ConvertAll(columns, ColumnSet.Read), frozen);
+        return new ColumnSet(columns, Array.ConvertAll(columns, ColumnSet.Read), frozen, Math.Clamp(Owner.FrozenColumnsAtEnd, 0, count - frozen));
     }
 
     /// <summary>Finds the columns that need cells. A step to the side changes nothing in most cases, so that the rows are not drawn again.</summary>
@@ -392,14 +396,14 @@ internal abstract partial class GridColumns(ItemsView grid)
     {
         // Before the first layout nobody knows the room, but it is not wider than the window.
         room = room > 0 ? room : grid.SystemWindow!.Size.Width;
-        var (first, end) = (places.Frozen, places.Items.Length);
+        var (first, end) = places.GetRange(ColumnPart.Scrolled);
         if (places.Total <= room * AllWithin)
         {
             return (first, end);
         }
 
         // It has a viewport more at both sides, and stays until less than a half is left.
-        var (start, stop) = (from + places.FrozenWidth, to + room);
+        var (start, stop) = (from + places.FrozenWidth, to + room - places.EndWidth);
         var last = Bind.Reach.Peek();
         if (last.First >= first && last.End <= end && last.First < last.End && Has(last, room / 2) && !HasTooMany(last))
         {
@@ -419,7 +423,7 @@ internal abstract partial class GridColumns(ItemsView grid)
         return (first, end);
 
         bool Has((int First, int End) range, double around)
-            => (range.First == places.Frozen || places.Items[range.First].Left <= start - around) && (range.End == places.Items.Length || places.Items[range.End - 1].Right >= stop + around);
+            => (range.First == places.Frozen || places.Items[range.First].Left <= start - around) && (range.End == places.ScrolledEnd || places.Items[range.End - 1].Right >= stop + around);
 
         bool HasTooMany((int First, int End) range) => places.Items[range.End - 1].Right - places.Items[range.First].Left > (stop - start) + (room * 4);
     }
@@ -430,9 +434,13 @@ internal sealed class GridColumns<T>(ItemsView grid) : GridColumns(grid)
 {
     private Computed<Func<T, bool>?>? _filter;
     private Computed<Comparison<T>?>? _order;
+    private Func<SortKeys<T>[]?>? _createKeys;
 
     /// <summary>Gets all columns, in their order.</summary>
     public BindableList<DataGridColumn<T>> Items { get; } = [];
+
+    /// <summary>Gets or sets what counts all items for the footer.</summary>
+    public ColumnTotals<T> Totals { get; set; } = null!;
 
     /// <summary>Gets what says whether an item matches the filters of all columns, or <see langword="null"/> without one.</summary>
     public Func<T, bool>? Filter => (_filter ??= new Computed<Func<T, bool>?>(CreateFilter)).Value;
@@ -442,6 +450,13 @@ internal sealed class GridColumns<T>(ItemsView grid) : GridColumns(grid)
 
     /// <inheritdoc/>
     protected override int Count => Items.Count;
+
+    /// <inheritdoc/>
+    public override FooterText? GetFooter(DataGridColumn column)
+        => column.Bind.Footer.Peek() is { } get ? new FooterText(get(), null, IsNumber: false) : ((DataGridColumn<T>)column).HasTotal ? Totals.GetText((DataGridColumn<T>)column) : null;
+
+    /// <summary>Gets what makes the values by which <see cref="Order"/> compares. It is the same one each time.</summary>
+    public Func<SortKeys<T>[]?> KeyMaker => _createKeys ??= CreateKeys;
 
     private CultureInfo Language => UIStrings.Of(Grid).Language;
 
@@ -463,6 +478,21 @@ internal sealed class GridColumns<T>(ItemsView grid) : GridColumns(grid)
         }
 
         return all;
+    }
+
+    private SortKeys<T>[]? CreateKeys()
+    {
+        var keys = new List<SortKeys<T>>();
+        foreach (var sort in Sorts)
+        {
+            var column = (DataGridColumn<T>)sort.Column;
+            if (column.GetOrder(Language) is not null && !column.TryAddKeys(Language, sort.IsDescending, keys))
+            {
+                return null;
+            }
+        }
+
+        return [.. keys];
     }
 
     private Comparison<T>? CreateOrder()

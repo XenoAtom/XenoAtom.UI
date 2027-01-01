@@ -587,7 +587,7 @@ internal static class ListChecks
         return new PointF64(position.X + viewer.Size.Width - 8, position.Y + 12);
     }
 
-    private static List<T> Find<T>(Visual visual)
+    public static List<T> Find<T>(Visual visual)
         where T : Visual
     {
         var found = new List<T>();

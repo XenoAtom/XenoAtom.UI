@@ -104,6 +104,9 @@ internal static class ChangeWriter
         var seeds = change.Origin!.Value.Clamp(sheet.Rows, sheet.Columns);
         var series = new Dictionary<int, FillSeries?>();
         var (first, count) = isVertical ? (seeds.Row, seeds.RowCount) : (seeds.Column, seeds.ColumnCount);
+
+        // Hidden rows and columns do not count, neither in the cells that it goes on with nor in the new ones.
+        var lines = isVertical ? sheet.Rows : sheet.Columns;
         foreach (var cell in change.Cells)
         {
             if (change.GetOrigin(cell) is not { } origin)
@@ -124,15 +127,22 @@ internal static class ChangeWriter
                 series.Add(line, known = FindSeries(line));
             }
 
-            edit.Set(sheet, cell, known is null ? content : content with { Value = known.Get((isVertical ? cell.Row : cell.Column) - first) });
+            var at = isVertical ? cell.Row : cell.Column;
+            var value = known?.Get(at < first ? -lines.CountVisible(at, first - at) : lines.CountVisible(first, at - first)) ?? content.Value;
+            if (known is not null && value.Error is { } error)
+            {
+                return error.Reason;
+            }
+
+            edit.Set(sheet, cell, content with { Value = value });
         }
 
         return null;
 
         FillSeries? FindSeries(int line)
         {
-            var cells = Enumerable.Range(first, count).Select(at => isVertical ? new CellPosition(at, line) : new CellPosition(line, at)).ToArray();
-            if (cells.Any(cell => sheet.GetFormula(cell) is not null))
+            var cells = Enumerable.Range(first, count).Where(at => !lines.IsHidden(at)).Select(at => isVertical ? new CellPosition(at, line) : new CellPosition(line, at)).ToArray();
+            if (cells.Length == 0 || cells.Any(cell => sheet.GetFormula(cell) is not null))
             {
                 return null;
             }
@@ -170,6 +180,26 @@ internal static class ChangeWriter
         var (rows, columns) = (change.Targets[0].Row - range.Row, change.Targets[0].Column - range.Column);
         var merges = new List<CellRange>();
         from.Merges.FindIn(range, merges);
+
+        // They go along. Where the same cells are merged already, nothing is left to do, and others are in the way.
+        var newMerges = new List<CellRange>();
+        foreach (var merged in merges)
+        {
+            var wanted = new CellRange(merged.Row + rows, merged.Column + columns, merged.RowCount, merged.ColumnCount);
+            var there = new List<CellRange>();
+            sheet.Merges.FindIn(wanted, there);
+            there.RemoveAll(other => ReferenceEquals(from, sheet) && merges.Contains(other));
+            if (there.Exists(other => other != wanted))
+            {
+                return "Merged cells are in the way.";
+            }
+
+            if (there.Count == 0)
+            {
+                newMerges.Add(wanted);
+            }
+        }
+
         foreach (var merged in merges)
         {
             edit.SetMerged(from, merged, isMerged: false);
@@ -186,9 +216,9 @@ internal static class ChangeWriter
             edit.Set(sheet, cell, content with { Formula = content.Formula?.Rewrite(reference => Follow(reference, from, sheet)) });
         }
 
-        foreach (var merged in merges)
+        foreach (var merged in newMerges)
         {
-            edit.SetMerged(sheet, new CellRange(merged.Row + rows, merged.Column + columns, merged.RowCount, merged.ColumnCount), isMerged: true);
+            edit.SetMerged(sheet, merged, isMerged: true);
         }
 
         var targets = moved.Select(static one => one.Cell).ToHashSet();

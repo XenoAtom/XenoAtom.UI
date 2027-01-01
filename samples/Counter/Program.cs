@@ -2,8 +2,8 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using Counter;
 using XenoAtom.UI;
-using XenoAtom.UI.Controls;
 #if DEBUG
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
@@ -21,13 +21,5 @@ Application.Run(Desktop.Vulkan, static () =>
     McpEndpoint.Start(Application.Current);
     AppInspector.Get(Application.Current).OverlayKey = Key.F12;
 #endif
-    var count = new State<int>(0);
-    return new Window("Counter")
-    {
-        Width = 320,
-        Height = 160,
-        Content = new VStack(
-            new TextBlock(() => $"Clicked {count.Value} times"),
-            new Button("Click").Primary().Click(() => count.Value++)).Spacing(12).Padding(16),
-    };
+    return MainWindow.Create();
 });

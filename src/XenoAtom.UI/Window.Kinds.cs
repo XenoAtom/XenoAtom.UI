@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Runtime.CompilerServices;
 using XenoAtom.UI.Hosting;
 
 namespace XenoAtom.UI;
@@ -85,7 +86,7 @@ public partial class Window
     internal Visual? Beside { get; set; }
 
     /// <summary>Gets or sets the window of the system in which this one was seen until now, and where. It is there on the way from one place to the next.</summary>
-    internal (WindowView View, RectF64 Place)? Seen { get; set; }
+    internal (WindowView View, RectF64 Place)? Seen { get; [MethodImpl(MethodImplOptions.NoInlining)] set; } // Not inlined: see FieldHelper
 
     /// <summary>Gets the place for a tool: beside its owner when there is room, so that it covers nothing of it.</summary>
     internal static PopupPlacement GetPlaceOfTool(RectF64 owner, bool isRightToLeft)

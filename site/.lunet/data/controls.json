@@ -3683,7 +3683,7 @@
       },
       {
         "title": "Groups",
-        "text": "The header of the group stays at the top until the next one pushes it away.",
+        "text": "The header of the group stays at the top until the next one pushes it away. A click on it closes the group.",
         "shot": "control-list-2"
       },
       {
@@ -4136,19 +4136,51 @@
         "shot": "control-data-grid-1"
       },
       {
+        "title": "Totals, and a title above several columns",
+        "text": "The footer counts all items that the filters leave. The first and the last column stay, and a month that costs more than 2,000 has a color.",
+        "shot": "control-data-grid-2"
+      },
+      {
+        "title": "Another control in each row",
+        "text": "A column can show each item as another column does: a number, a text, a check box, or nothing.",
+        "shot": "control-data-grid-3"
+      },
+      {
+        "title": "Select cells, copy and paste",
+        "text": "Drag over some cells, or press Shift with the arrows. Copy them, and paste them on other days or into a spreadsheet. A day has at most 12 hours, so nobody can paste 13.",
+        "shot": "control-data-grid-4"
+      },
+      {
         "title": "Controls in a column",
         "text": "Any visual can be in a cell. It costs more than a text that the grid draws.",
-        "shot": "control-data-grid-2"
+        "shot": "control-data-grid-5"
+      },
+      {
+        "title": "Groups that close",
+        "text": "The app has the names of the closed ones, and can keep them. The header says how many are in there.",
+        "shot": "control-data-grid-6"
       }
     ],
     "properties": [
+      {
+        "name": "SelectionUnit",
+        "text": "Whether somebody selects whole rows or a range of cells."
+      },
       {
         "name": "FrozenColumns",
         "text": "How many of the first columns stay while the others are scrolled to the side."
       },
       {
+        "name": "FrozenColumnsAtEnd",
+        "text": "How many of the last columns stay at the end while the others are scrolled to the side, such as one with a sum."
+      },
+      {
         "name": "ShowsFilters",
         "text": "Whether there is a field below each title in which the user filters the column."
+      },
+      {
+        "name": "ShowsFooter",
+        "text": "Whether there is a row below all others with the <code>DataGridColumn.Footer</code> or the <code>NumberColumn.Summary</code> of each column."
       },
       {
         "name": "SortsItems",
@@ -4169,18 +4201,6 @@
       {
         "name": "TreeColumn",
         "text": "The column with the arrows of a tree, or <code>null</code> for the first one."
-      },
-      {
-        "name": "FilterMode",
-        "text": "What the <code>ItemsView.ItemFilter</code> does in a tree."
-      },
-      {
-        "name": "Selection",
-        "text": "Which items are selected."
-      },
-      {
-        "name": "ItemText",
-        "text": "What gets the text by which somebody finds an item with the first letters of it."
       },
       {
         "name": "SelectionMode",
@@ -4214,12 +4234,24 @@
         "text": "Turns a check box on or off, otherwise selects the row"
       },
       {
+        "keys": "At the header of a group: Left, Right, Space",
+        "text": "Close and open the group"
+      },
+      {
         "keys": "A drag with the pointer",
         "text": "Selects all rows that the rectangle touches"
       },
       {
         "keys": "Ctrl or ⌘ with C",
         "text": "Copies the selected rows, for a spreadsheet"
+      },
+      {
+        "keys": "With cells: Shift and an arrow, or a drag",
+        "text": "Select several cells"
+      },
+      {
+        "keys": "With cells: Ctrl or ⌘ with A, C and V",
+        "text": "Select all, copy and paste"
       },
       {
         "keys": "In the titles: Space, or Shift with it",
@@ -4264,12 +4296,24 @@
     ],
     "properties": [
       {
+        "name": "SelectionUnit",
+        "text": "Whether somebody selects whole rows or a range of cells."
+      },
+      {
         "name": "FrozenColumns",
         "text": "How many of the first columns stay while the others are scrolled to the side."
       },
       {
+        "name": "FrozenColumnsAtEnd",
+        "text": "How many of the last columns stay at the end while the others are scrolled to the side, such as one with a sum."
+      },
+      {
         "name": "ShowsFilters",
         "text": "Whether there is a field below each title in which the user filters the column."
+      },
+      {
+        "name": "ShowsFooter",
+        "text": "Whether there is a row below all others with the <code>DataGridColumn.Footer</code> or the <code>NumberColumn.Summary</code> of each column."
       },
       {
         "name": "SortsItems",
@@ -4296,20 +4340,8 @@
         "text": "What the <code>ItemsView.ItemFilter</code> does in a tree."
       },
       {
-        "name": "Selection",
-        "text": "Which items are selected."
-      },
-      {
-        "name": "ItemText",
-        "text": "What gets the text by which somebody finds an item with the first letters of it."
-      },
-      {
-        "name": "ItemFilter",
-        "text": "What says whether the list shows an item, or <code>null</code> for all."
-      },
-      {
-        "name": "ItemOrder",
-        "text": "What compares two items for the order of the rows, or <code>null</code> for the order of the items."
+        "name": "RowFill",
+        "text": "What gets the ground of a row, such as <code>ThemeColor.FaultSoft</code> for an item that needs somebody, or <code>null</code> for all without one."
       }
     ],
     "hasMoreProperties": true,
@@ -4362,9 +4394,19 @@
         "shot": "control-cell-grid-1"
       },
       {
+        "title": "Groups of rows and columns",
+        "text": "The visitors of museums in thousands. The buttons at the edge show the quarters of a year and the cities of a country, or only their sums.",
+        "shot": "control-cell-grid-2"
+      },
+      {
+        "title": "From a server",
+        "text": "The electricity of 1,000 shops. The grid asks for the cells near the view, and shows bars until they are there.",
+        "shot": "control-cell-grid-3"
+      },
+      {
         "title": "From a function",
         "text": "One line is enough for cells that only show a text.",
-        "shot": "control-cell-grid-2"
+        "shot": "control-cell-grid-4"
       }
     ],
     "properties": [
@@ -4474,6 +4516,10 @@
       {
         "keys": "A click on a title, or on the corner",
         "text": "Selects the row, the column or everything"
+      },
+      {
+        "keys": "Alt+Shift+Up, Alt+Shift+Down",
+        "text": "Close and open the group of rows, or else of columns, in which the cell is"
       },
       {
         "keys": "A drag at the end of a title",

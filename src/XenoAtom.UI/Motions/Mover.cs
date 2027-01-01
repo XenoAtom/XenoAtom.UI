@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Phases;
 using XenoAtom.UI.Scenes;
 
@@ -154,7 +155,9 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
     /// <summary>The visual shows something else. Where it was says nothing about this.</summary>
     public void Renew()
     {
-        (_place, _last, _glide, _once, _isFromCorner) = (new MovingPlace(default), null, null, null, false);
+        (_place, _last, _isFromCorner) = (new MovingPlace(default), null, false);
+        FieldHelper.Clear(ref _glide);
+        FieldHelper.Clear(ref _once);
         (_scene, _view, _around, _group, IsNew) = (-1, null, null, 0, false);
         Leaving = null;
     }
@@ -266,7 +269,7 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
     private void Move(PointF64 offset, Mover? around)
     {
         var animation = _once ?? _animation;
-        _once = null;
+        FieldHelper.Clear(ref _once);
         IsNew = _scene != _motions.Scenes.Before || _motions.HasNoWays || !ReferenceEquals(_around, around);
 
         // A layer fills the window, and only a part of it is seen.
@@ -298,7 +301,7 @@ internal sealed class Mover(Window window, Visual visual) : Run, IVisualRun
 
         if (_glide is var (shift, isComing, height, motion))
         {
-            _glide = null;
+            FieldHelper.Clear(ref _glide);
             if (!_motions.HasNoWays && !_motions.IsResized)
             {
                 var bottom = _place.Bottom;

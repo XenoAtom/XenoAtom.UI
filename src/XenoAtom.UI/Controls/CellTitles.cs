@@ -31,6 +31,8 @@ internal sealed class CellTitles : CellSource
             digits++;
         }
 
+        // Who shows the titles reads the size after this.
+        using var untracked = Run.Untracked();
         var width = Math.Max(40, 20 + (8 * digits));
         if (Columns.GetSize(0) != width)
         {

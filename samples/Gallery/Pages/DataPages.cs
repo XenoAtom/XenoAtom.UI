@@ -50,7 +50,7 @@ internal static class DataPages
                         Height = 180,
                         ItemText = static number => $"Note {number}",
                     }),
-                new("Groups", "The header of the group stays at the top until the next one pushes it away.", static () => new ListView<int, int>(
+                new("Groups", "The header of the group stays at the top until the next one pushes it away. A click on it closes the group.", static () => new ListView<int, int>(
                     new BindableList<int>(Enumerable.Range(1, 1000)),
                     static number => number)
                     {
@@ -60,6 +60,7 @@ internal static class DataPages
                         Height = 180,
                         ItemText = static number => $"Note {number}",
                         ItemGroup = static number => s_months[(number - 1) / 90],
+                        ClosedGroups = new(),
                         GroupOrder = static (a, b) => Array.IndexOf(s_months, a).CompareTo(Array.IndexOf(s_months, b)),
                     }),
                 new("Items of a server", "The list asks for a page when somebody looks at it. Until then its rows are empty.", static () => new ListView<int, int>(
@@ -194,7 +195,9 @@ internal static class DataPages
                 return new Stage(
                     grid,
                     Knob.Choice("SelectionMode", grid.Bind.SelectionMode),
+                    Knob.Choice("SelectionUnit", grid.Bind.SelectionUnit),
                     Knob.Switch("ShowsFilters", grid.Bind.ShowsFilters),
+                    Knob.Switch("ShowsFooter", grid.Bind.ShowsFooter),
                     Knob.Choice("FrozenColumns", grid.Bind.FrozenColumns, ("None", 0), ("One", 1), ("Two", 2)),
                     Knob.Value("CurrentColumn", () => grid.CurrentColumn?.Name ?? "None"),
                     Knob.Value("Sorts", () => grid.Sorts.Count == 0 ? "None" : string.Join(", ", grid.Sorts.Select(static sort => sort.Column.Name + (sort.IsDescending ? " \u2193" : " \u2191")))),
@@ -205,6 +208,9 @@ internal static class DataPages
                 new("Columns without room", "A column with a priority goes when there is no room for it. Those without one stay, and the grid is scrolled to the side.", static () => new WrapStack(
                     CreatePlans("Narrow", 200),
                     CreatePlans("Wide", 340)) { Spacing = 20, LineSpacing = 12 }),
+                new("Totals, and a title above several columns", "The footer counts all items that the filters leave. The first and the last column stay, and a month that costs more than 2,000 has a color.", CreateMonthCosts),
+                new("Another control in each row", "A column can show each item as another column does: a number, a text, a check box, or nothing.", CreateOptions),
+                new("Select cells, copy and paste", "Drag over some cells, or press Shift with the arrows. Copy them, and paste them on other days or into a spreadsheet. A day has at most 12 hours, so nobody can paste 13.", CreateHours),
                 new("Controls in a column", "Any visual can be in a cell. It costs more than a text that the grid draws.", static () => new DataGrid<int, int>(new BindableList<int>(Enumerable.Range(1, 200)), static number => number)
                 {
                     Name = "Copies",
@@ -217,6 +223,14 @@ internal static class DataPages
                         new VisualColumn<int>("Stop", static _ => new Button("Stop") { Kind = ButtonKind.Quiet }, static _ => null) { Title = "" },
                     },
                 }),
+                new("Groups that close", "The app has the names of the closed ones, and can keep them. The header says how many are in there.", static () =>
+                {
+                    var grid = CreateFiles(40);
+                    (grid.Name, grid.Height, grid.HorizontalAlignment) = ("Files by state", 230, HorizontalAlignment.Stretch);
+                    grid.ClosedGroups = new();
+                    grid.ClosedGroups.Add("Clipped");
+                    return grid.GroupBy(static file => file.State);
+                }),
             ],
             Sample = ("DataGridSample.cs", DataGridSample.Create),
             Keys =
@@ -226,8 +240,11 @@ internal static class DataPages
                 ("Enter, F2", "Write in the cell"),
                 ("Enter, Tab, Escape", "While you write: take it, take it and go on, give it up"),
                 ("Space", "Turns a check box on or off, otherwise selects the row"),
+                ("At the header of a group: Left, Right, Space", "Close and open the group"),
                 ("A drag with the pointer", "Selects all rows that the rectangle touches"),
                 ("Ctrl or ⌘ with C", "Copies the selected rows, for a spreadsheet"),
+                ("With cells: Shift and an arrow, or a drag", "Select several cells"),
+                ("With cells: Ctrl or ⌘ with A, C and V", "Select all, copy and paste"),
                 ("In the titles: Space, or Shift with it", "Sort by the column, or by one more"),
                 ("In the titles: Ctrl or ⌘ with Left, Right", "Make the column narrower or wider, with Shift move it"),
             ],
@@ -295,6 +312,18 @@ internal static class DataPages
                     (grid.Height, grid.HorizontalAlignment) = (328, HorizontalAlignment.Stretch);
                     return grid;
                 }),
+                new("Groups of rows and columns", "The visitors of museums in thousands. The buttons at the edge show the quarters of a year and the cities of a country, or only their sums.", static () =>
+                {
+                    var grid = CellSheets.CreatePivot(CultureInfo.InvariantCulture);
+                    (grid.Height, grid.HorizontalAlignment) = (404, HorizontalAlignment.Stretch);
+                    return grid;
+                }),
+                new("From a server", "The electricity of 1,000 shops. The grid asks for the cells near the view, and shows bars until they are there.", static () =>
+                {
+                    var grid = CellSheets.CreateMeters(CultureInfo.InvariantCulture);
+                    (grid.Height, grid.HorizontalAlignment) = (260, HorizontalAlignment.Stretch);
+                    return grid;
+                }),
                 new("From a function", "One line is enough for cells that only show a text.", static () =>
                     new CellGrid(CellSource.Create(10_000, 10_000, static cell => ((cell.Row + 1) * (cell.Column + 1)).ToString("N0", CultureInfo.InvariantCulture)))
                     {
@@ -320,6 +349,7 @@ internal static class DataPages
                 ("The handle at the corner of a selection", "Fills more cells: numbers count on, and all else is repeated"),
                 ("The frame of a selection", "Moves the cells, and copies them with Ctrl"),
                 ("A click on a title, or on the corner", "Selects the row, the column or everything"),
+                ("Alt+Shift+Up, Alt+Shift+Down", "Close and open the group of rows, or else of columns, in which the cell is"),
                 ("A drag at the end of a title", "Makes the row or the column larger or smaller"),
                 ("A double click there", "Gives it the size of its content"),
             ],
@@ -376,6 +406,113 @@ internal static class DataPages
 
     private sealed record Plan(string Name, string Room, int Seats, decimal Price);
 
+    private sealed record MonthCosts(string Month, decimal Rent, decimal Power, decimal Food, decimal Trips)
+    {
+        public decimal Sum => Rent + Power + Food + Trips;
+    }
+
+    /// <summary>What a home costs in half a year.</summary>
+    private static DataGrid<MonthCosts, string> CreateMonthCosts() => new(
+        new BindableList<MonthCosts>(
+        [
+            new("January", 1_180, 142.6m, 486.35m, 0), new("February", 1_180, 131.2m, 452.1m, 96.5m), new("March", 1_180, 118.9m, 511.75m, 0),
+            new("April", 1_180, 88.4m, 497.2m, 384), new("May", 1_215, 61.75m, 530.6m, 72.9m), new("June", 1_215, 54.3m, 468.45m, 1_240),
+        ]), static costs => costs.Month)
+    {
+        Name = "Costs",
+        HorizontalAlignment = HorizontalAlignment.Stretch,
+        Height = 284,
+        FrozenColumns = 1,
+        FrozenColumnsAtEnd = 1,
+        ShowsFooter = true,
+        RowFill = static costs => costs.Sum > 2_000 ? ThemeColor.CautionSoft : null,
+        Columns =
+        {
+            new TextColumn<MonthCosts>("Month", static costs => costs.Month) { Width = Track.Auto.Min(100), Footer = static () => "Together" },
+            CreateMoney("Rent", "Every month", static costs => costs.Rent),
+            CreateMoney("Power", "Every month", static costs => costs.Power),
+            CreateMoney("Food", "As it comes", static costs => costs.Food),
+            CreateMoney("Trips", "As it comes", static costs => costs.Trips),
+            CreateMoney("Sum", null, static costs => costs.Sum),
+        },
+    };
+
+    private static NumberColumn<MonthCosts, decimal> CreateMoney(string name, string? group, Func<MonthCosts, decimal> get)
+        => new(name, get) { Group = group, Width = Track.Auto.Min(96), Format = "N2", Summary = NumberSummary.Sum };
+
+    private sealed class Option(string name, object value)
+    {
+        public string Name => name;
+
+        public object Value { get; set; } = value;
+    }
+
+    /// <summary>The settings of a recorder. Each value has the control that fits it.</summary>
+    private static DataGrid<Option, string> CreateOptions()
+    {
+        var number = new NumberColumn<Option, int>("Number", static option => (int)option.Value) { Write = static (option, value) => option.Value = value };
+        var text = new TextColumn<Option>("Text", static option => (string)option.Value) { Write = static (option, value) => option.Value = value };
+        var check = new CheckColumn<Option>("Check", static option => (bool)option.Value) { Write = static (option, value) => option.Value = value, Align = TextAlign.Start };
+        return new DataGrid<Option, string>(
+        [
+            new("Project", "Evening session"), new("Sample rate in Hz", 48_000), new("Count-in bars", 2), new("Record when a note comes", true), new("Keep all takes", false), new("Folder", "Recordings/2027"),
+        ], static option => option.Name)
+        {
+            Name = "Options",
+            Width = 360,
+            Height = 226,
+            Columns =
+            {
+                new TextColumn<Option>("Option", static option => option.Name) { Width = Track.Share(1) },
+                new MixedColumn<Option>("Value", option => option.Value switch { int => number, string => text, bool => check, _ => null }) { Width = Track.Fixed(150) },
+            },
+        };
+    }
+
+    private sealed record WorkWeek(string Name, double Monday, double Tuesday, double Wednesday, double Thursday, double Friday)
+    {
+        public double Sum => Monday + Tuesday + Wednesday + Thursday + Friday;
+    }
+
+    /// <summary>The hours of some people, whose cells somebody copies and pastes.</summary>
+    private static DataGrid<WorkWeek, string> CreateHours()
+    {
+        var weeks = new BindableList<WorkWeek>(
+        [
+            new("Aiko", 8, 8, 7.5, 8, 6), new("Ines", 6, 6, 0, 6, 6), new("Lena", 8, 9, 8, 8.5, 5), new("Marek", 0, 8, 8, 8, 8), new("Tomás", 7, 7, 7, 7, 7),
+        ]);
+        return new DataGrid<WorkWeek, string>(weeks, static week => week.Name)
+        {
+            Name = "Hours",
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            MaxWidth = 560,
+            Height = 220,
+            SelectionUnit = DataGridSelectionUnit.Cells,
+            FrozenColumns = 1,
+            FrozenColumnsAtEnd = 1,
+            ShowsFooter = true,
+            Columns =
+            {
+                new TextColumn<WorkWeek>("Who", static week => week.Name) { Width = Track.Share(1).Min(90), Footer = static () => "Together" },
+                CreateDay("Mon", static week => week.Monday, static (week, hours) => week with { Monday = hours }),
+                CreateDay("Tue", static week => week.Tuesday, static (week, hours) => week with { Tuesday = hours }),
+                CreateDay("Wed", static week => week.Wednesday, static (week, hours) => week with { Wednesday = hours }),
+                CreateDay("Thu", static week => week.Thursday, static (week, hours) => week with { Thursday = hours }),
+                CreateDay("Fri", static week => week.Friday, static (week, hours) => week with { Friday = hours }),
+                new NumberColumn<WorkWeek, double>("Sum", static week => week.Sum) { Format = "0.0", Summary = NumberSummary.Sum },
+            },
+        };
+
+        NumberColumn<WorkWeek, double> CreateDay(string title, Func<WorkWeek, double> get, Func<WorkWeek, double, WorkWeek> set) => new(title, get)
+        {
+            Format = "0.0",
+            Width = Track.Fixed(64),
+            Summary = NumberSummary.Sum,
+            Write = (week, hours) => weeks[weeks.IndexOf(week)] = set(week, hours),
+            Validate = static hours => hours is >= 0 and <= 12 ? null : "Use 0 to 12.",
+        };
+    }
+
     private static DataGrid<AudioFile, int> CreateFiles(int count) => new(
         new BindableList<AudioFile>(Enumerable.Range(1, count).Select(static i => new AudioFile(i, $"take-{i}.wav", i % 7 == 0 ? LampState.Fault : LampState.Ok, i % 7 == 0 ? "Clipped" : "Good", i * 37 % 900 / 10d, i % 3 == 0 ? 96 : 48))),
         static file => file.Number)
@@ -383,9 +520,9 @@ internal static class DataPages
         Name = "Files",
         Columns =
         {
-            new TextColumn<AudioFile>("Name", static file => file.Name) { Width = Track.Share(1).Min(120) },
+            new TextColumn<AudioFile>("Name", static file => file.Name) { Width = Track.Share(1).Min(120), Footer = () => $"{count:N0} files" },
             new LampColumn<AudioFile>("State", static file => file.Lamp, static file => file.State),
-            new NumberColumn<AudioFile, double>("Size", static file => file.Size) { Format = "0.0", Unit = "MB" },
+            new NumberColumn<AudioFile, double>("Size", static file => file.Size) { Format = "0.0", Unit = "MB", Summary = NumberSummary.Sum },
             new NumberColumn<AudioFile, int>("Rate", static file => file.Rate) { Unit = "kHz" },
         },
     };

@@ -45,6 +45,8 @@ doc:
   - {path: trees.md, title: "Trees"}
   - {path: grids.md, title: "Data grids"}
   - {path: cell-grids.md, title: "Cell grids"}
+  - {path: cell-editing.md, title: "Cell selection and editing"}
+  - {path: own-cells.md, title: "Custom columns and cells"}
   - {path: many-items.md, title: "Large lists and paging"}
   - {path: logs.md, title: "Log view"}
   - {path: live-values.md, title: "Live data"}

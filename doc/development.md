@@ -20,7 +20,7 @@ dotnet test -c Release
 | `XenoAtom.UI.Sdl.Checks` | Checks SDL on real windows, without a person: see [below](#real-windows) |
 | `XenoAtom.UI.Testing` | Runs an app in a test |
 | `XenoAtom.UI.Templates` | What `dotnet new xenoui` creates: see [below](#the-template) |
-| `XenoAtom.UI.Docs.Tests` | Compiles the code of the docs and follows their links: see [below](#code-in-the-docs). It also compares the packages with the files of their [public API](#the-public-api) |
+| `XenoAtom.UI.Docs.Tests` | Compiles the code of the docs and follows their links: see [below](#code-in-the-docs). It also compares the packages with the files of their [public API](#the-public-api), and looks into their [machine code](#fields-that-must-not-be-set-to-null) |
 | `XenoAtom.UI.Checked.Tests` | The tests of `XenoAtom.UI` once more, with a check for updates that were forgotten |
 | `XenoAtom.UI.Benchmarks` | Measures what a change costs in a window with 10,000 visuals |
 
@@ -84,6 +84,16 @@ The compiler of the runtime can leave out an object that nobody keeps, such as t
 
 To go through a list that can be null, use `if (_marks is { } marks)`. An empty array is free, an empty `List<T>` is not.
 
+## Fields that must not be set to null
+
+On ARM64, .NET 11 and NativeAOT have [a fault](https://github.com/dotnet/runtime/issues/134067). `_place = null` can write its zeros to where the object was before the garbage collector moved it. They damage what is there now, and the process ends later and somewhere else, with an `AccessViolationException`. It needs a struct of more than 8 bytes, far from the start of an object. Controls are large objects, so most of these fields are there.
+
+Write `FieldHelper.Clear(ref _place)` for them. You do not need to look for them: `MachineCodeTests` in `XenoAtom.UI.Docs.Tests` compiles all methods of the packages, reads the machine code and names each method that does it, with the offset of the field, in a few seconds. It only runs on a computer with ARM64, such as a Mac, and in the job `machine-code` of `ci.yml`. Generic code is compiled for a class and for structs of three sizes, so it can miss a place that only another type makes.
+
+For a few objects that are rarely set together, such as the editor of a name in a tree, a small class is better than a tuple. Its field is one reference, which needs no helper, and a native program has no entry with the names of their types.
+
+.NET 12 has the repair, and [this change](https://github.com/dotnet/runtime/pull/139630) is for .NET 11. Once we support no older runtime, the helper and the test can go. Until then, the controls of an app can have the fault too.
+
 ## The public API
 
 `api/` has a file for each package with all that others can use of it: types, members, defaults and the attributes that count for a caller. A test of `XenoAtom.UI.Docs.Tests` compares them with the code, so nobody changes the API without seeing it, and a review reads the change there. When you want the change, write the files again in `src` and commit them with the code:
@@ -103,6 +113,17 @@ The files are for a person, so they leave out what follows from something else:
 When two branches have changed a file, merge the code first and then write the file again.
 
 **After the first release**, a new package is also compared with the one before it. Write its version into `PackageValidationBaselineVersion` of [Library.props](../src/Library.props), after each release. From then on `dotnet pack` takes this version from nuget.org, and fails with `CP0002` and the name of the member when a program that was compiled with it would not run any more. It is empty now, because there is no version yet. To allow a change that breaks, pack once with `-p:ApiCompatGenerateSuppressionFile=true` and commit the file `CompatibilitySuppressions.xml` beside the project.
+
+## The docs in the packages
+
+The compiler writes the comment of each member into the XML docs, also of an internal one. An IDE does not show it, but an agent that searches in the file finds it and writes code that does not compile. So a pack takes out what others cannot use, for all libraries in [Library.props](../src/Library.props). The file in `bin/` stays as the compiler writes it.
+
+`src/XenoAtom.UI.PackageDocs` does it, with the same rule as the files in `api/`. It stops the pack, and `PackageDocsTests` fails before that, when a comment of a public member needs a hidden one:
+
+- **`<see cref="…"/>`** of something internal: write what it does in words. In a class with an internal property of the same name, `cref="Accordion"` is this property: write `cref="Controls.Accordion"`.
+- **`<inheritdoc/>`** of a member that implements an internal interface: give it a text of its own.
+
+After the pack it looks at the file in the package again.
 
 ## Code in the docs
 
@@ -136,7 +157,29 @@ There is no comment that leaves out a block. When one does not compile, repair i
 
 An example in the XML docs has no such comments, because an editor shows it. What it uses and does not show is in `src/XenoAtom.UI.Docs.Tests/Examples.cs`: first the names for all examples, then those below `// only for: <source file>`, which hide them. A line `// in: …` right below that is the class around the examples of this file, as above.
 
+The skills have no such comments either, because an agent reads all of a file. What their code uses is in `SkillExamples.cs`, in the same way, below `// only for: skills/<skill>/references/<file>.md`. An edit of a page or of this file needs no new build: `--no-build` is enough.
+
 The test also follows each link to a file or a heading of the repository, and looks for each member that a text names as `` `Type.Member` ``. It never asks another site.
+
+## Skills
+
+`skills/` has one folder for each skill, in the format of [agentskills.io](https://agentskills.io/specification). A project names the skills of its package in `PackageSkills`, and `CheckSkills` in [Library.props](../src/Library.props) stops a pack that does not have them. Agents load them in three steps: the description of each skill is always there, `SKILL.md` comes when the description fits the task, and a file in `references/` when `SKILL.md` names it.
+
+| Package | Skills |
+| :--- | :--- |
+| `XenoAtom.UI` | All but those below |
+| `XenoAtom.UI.Testing` | `xenoatom-ui-testing` |
+| `XenoAtom.UI.Mcp` | `xenoatom-ui-inspect` |
+
+- **They are for a model that knows .NET** and has never seen this library: names, which type for which job, lifetimes, and what looks right and is wrong. No introduction, no history. A table or code comes before prose. The order is the one of the skills of XenoAtom.Drawing: a program, which type for what, "What goes wrong most often", "You want to".
+- **One topic, one file,** complete in itself and short: a reference has about 60 to 150 lines. A new topic is a new file and a line in the table of its `SKILL.md`.
+- **Samples** come from `samples/Gallery/Samples/`, and only the package has them in `samples/` of a skill. `PackageSkillSample` in the project names them, and a reference has the line that leads to them. One that needs another file of the gallery cannot go along: `SkillTests` compiles each alone.
+- **Descriptions do not compete.** Each says what a user would ask for, and where its job ends. They are in the context of each user, so a word must earn its place.
+- **A skill is copied alone.** Its links stay in its folder, or go to the website. It names another skill by its name.
+- **A change of an API or of a page of the guide** is also a change of its skill. `SkillTests` checks the format, the sizes, the links, and that each skill is in one package only: the [tool that installs them](https://github.com/NuGet/Client.Tools/tree/main/dotnet-package-skills) skips a skill that two packages have.
+- **Measure** a larger change: let an agent without the skill and one with it solve the same task, and compare what they tried.
+
+To install them into an app as a user does, with the packages of this repository, run the [check of the template](#the-template) with a folder, and then in one of its apps `dnx --yes --prerelease dotnet-package-skills install --global-packages <folder>/packages`.
 
 ## The template
 
@@ -494,3 +537,5 @@ This is the same computer, with a display that was asleep.
 ## Icons
 
 [eng/icons](../eng/icons/readme.md) has the icons that are not in the design system, and the tool that writes `Icons.cs`.
+
+The icons of the samples are drawn by [eng/site/Shots](../eng/site/Shots/readme.md), with the pictures of the website.

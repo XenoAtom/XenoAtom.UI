@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.Collections;
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 
@@ -265,7 +266,8 @@ public partial class Window
     private void Deactivate()
     {
         CancelPointer();
-        (_firstKey, _isKeyUsed) = (null, false);
+        FieldHelper.Clear(ref _firstKey);
+        _isKeyUsed = false;
         _keysOfProgram.Clear();
         if (_isComposing)
         {
@@ -541,8 +543,11 @@ public partial class Window
     private void LeaveInput()
     {
         _keysOfProgram.Clear();
-        (_firstKey, _isKeyUsed) = (null, false);
-        (_press, _lastPress, _pointerView, PointerPosition, IsPointerResting) = (default, default, null, null, false);
+        FieldHelper.Clear(ref _firstKey);
+        _isKeyUsed = false;
+        FieldHelper.Clear(ref _press);
+        FieldHelper.Clear(ref _lastPress);
+        (_pointerView, PointerPosition, IsPointerResting) = (null, null, false);
         _afterPress = null;
         _holding?.Stop();
     }

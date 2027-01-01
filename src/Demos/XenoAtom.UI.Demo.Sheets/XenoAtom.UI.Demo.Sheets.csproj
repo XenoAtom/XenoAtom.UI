@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <SampleFolder>$(MSBuildProjectDirectory)\..\..\..\samples\Sheets\Sheets.Desktop\</SampleFolder>
+    <Description>Calculate in sheets with a million rows: formulas, formats, filling, and a chart of what is selected.</Description>
+  </PropertyGroup>
+
+  <Import Project="..\Demo.props" />
+
+  <ItemGroup>
+    <Using Include="XenoAtom.Drawing" />
+    <ProjectReference Include="..\..\..\samples\Sheets\Sheets.Views\Sheets.Views.csproj" />
+  </ItemGroup>
+
+  <Import Project="..\Demo.targets" />
+</Project>

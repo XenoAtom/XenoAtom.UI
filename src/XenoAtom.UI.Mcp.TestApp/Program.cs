@@ -137,6 +137,7 @@ static void Crash(McpEndpoint endpoint, string? mode, int lingerMs)
         var file = File.ReadAllBytes(path);
         endpoint.Dispose();
         File.WriteAllBytes(path, file);
+        File.WriteAllText(Path.ChangeExtension(path, ".lingers"), ""); // For a test that needs this moment: the connection ends before the file is back.
         Thread.Sleep(lingerMs);
     }
 

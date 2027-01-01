@@ -48,7 +48,7 @@ public sealed class SheetsWindow
             .Top(_actions.CreateTools(showPane, palette).Margin(new InsetsF64(10, 8, 10, 6)))
             .Top(CreateFormulaBar(bar).Margin(new InsetsF64(10, 0, 10, 8)))
             .Center(_view.Grid);
-        var selection = new SelectionPane(_view);
+        var selection = new SelectionPane(_view, _actions.AddChart);
         var pane = new If(() => HasPane, () => new Plate(selection.Visual) { Padding = default, Margin = new InsetsF64(Seam, 0, Seam, 0) }.Width(() => 320 * _application.Theme.TextScale));
         _window.TitleBar = CreateTitleBar(name);
 
@@ -100,8 +100,7 @@ public sealed class SheetsWindow
         var bar = new TitleBar { Title = "", HorizontalAlignment = HorizontalAlignment.Stretch };
         var sign = new HStack(
             new AppSign(),
-            new TextBlock(name) { Kind = TextKind.Subheading, MaxLines = 1 },
-            new TextBlock("Edited") { Kind = TextKind.BodySmall, Color = ThemeColor.InkFaint }.IsVisible(() => _view.Book.History.IsChanged)) { Spacing = 9, VerticalAlignment = VerticalAlignment.Center, Margin = new InsetsF64(0, 0, 18, 0) };
+            new TextBlock(name) { Kind = TextKind.Subheading, MaxLines = 1 }) { Spacing = 9, VerticalAlignment = VerticalAlignment.Center, Margin = new InsetsF64(0, 0, 18, 0) };
         bar.Content = new EdgeLayout { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }.Left(sign).Center(_tabs);
         return bar;
     }
@@ -140,12 +139,14 @@ public sealed class SheetsWindow
     {
         var next = new Command("Next sheet", () => GoToSheet(1)) { Icon = Icons.Right, Gesture = new KeyGesture(Key.PageDown, KeyModifiers.Control), CanExecute = () => _view.Book.Sheets.Count > 1 };
         var previous = new Command("Sheet before", () => GoToSheet(-1)) { Icon = Icons.Left, Gesture = new KeyGesture(Key.PageUp, KeyModifiers.Control), CanExecute = () => _view.Book.Sheets.Count > 1 };
-        Command[] view = [_actions.NewSheet, next, previous, _actions.Freeze, pane];
+        Command[] view = [_actions.Open, _actions.Save, _actions.NewSheet, next, previous, _actions.Freeze, pane];
         foreach (var command in (Command[])[.. _actions.OfCells, .. view, palette])
         {
             _window.Commands.Add(command);
         }
 
+        // Many people know this key for it. The menus show the other one.
+        _window.Commands.Add(new Command("Redo", _view.Redo) { Gesture = new KeyGesture(Key.Y, KeyModifiers.Control), CanExecute = () => _actions.Redo.IsEnabled });
         _palette.Add("Cells", () => _actions.OfCells).Add("View", () => view);
     }
 
@@ -157,6 +158,7 @@ public sealed class SheetsWindow
             if (ReferenceEquals(sheets[i], _view.Sheet))
             {
                 _tabs.SelectedTab = _tabOf[sheets[(i + step + sheets.Count) % sheets.Count]];
+                ShowSelectedTab();
                 return;
             }
         }
@@ -188,7 +190,7 @@ public sealed class SheetsWindow
             var sheet = sheets[i];
             if (!_tabOf.ContainsKey(sheet))
             {
-                var tab = new Tab("", new ZStack()) { CanClose = false }.Text(() => sheet.Name);
+                var tab = new Tab("", new ZStack()) { CanClose = false }.Text(() => sheet.Name).Tint(() => sheet.Color is SheetColor.None or SheetColor.Grey ? null : SheetHues.Get(sheet.Color)).ContextMenu(() => _actions.CreateMenu(sheet));
                 _tabOf.Add(sheet, tab);
                 _tabs.Insert(i, tab);
             }

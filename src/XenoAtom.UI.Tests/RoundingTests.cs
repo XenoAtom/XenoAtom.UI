@@ -146,7 +146,7 @@ public sealed class RoundingTests
             new TextColumn<int>("A", static _ => "First") { Width = Track.Fixed(67) },
             new TextColumn<int>("B", static _ => "Last") { Width = Track.Fixed(100) },
         ];
-        var places = new ColumnSet(columns, Array.ConvertAll(columns, ColumnSet.Read), 1).GetPlaces(184 / 1.25, 1.25);
+        var places = new ColumnSet(columns, Array.ConvertAll(columns, ColumnSet.Read), 1, 0).GetPlaces(184 / 1.25, 1.25);
         Assert.AreEqual(1, places.Frozen);
     }
 

@@ -260,6 +260,9 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
         return window;
     }
 
+    /// <summary>Gets whether a turn also waits for what the library itself does on another thread, such as a sort of very many items. Random actions then go the same way each time.</summary>
+    internal bool WaitsForOtherWork { get; init; }
+
     /// <summary>Runs the application until nothing is left to do. Call it after a test has changed a value itself.</summary>
     /// <remarks>It does not wait for later timers, for the next frame of something that moves, or for work of other threads.</remarks>
     /// <exception cref="TestFailedException">The application always finds something to do.</exception>
@@ -296,13 +299,26 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
                 _clock.RunDueTimers();
                 RunAsApplication(_turn);
             }
-            while (_runner.IsRunning && (_runner.HasWork || _clock.HasDueTimer));
+            while (_runner.IsRunning && (_runner.HasWork || _clock.HasDueTimer || HasWaitedForOtherWork()));
         }
         finally
         {
             listening?.Dispose();
             EndCount(before);
         }
+    }
+
+    /// <summary>Waits for what the library itself does on another thread, if it has to.</summary>
+    /// <returns>Whether there can be something to do now.</returns>
+    private bool HasWaitedForOtherWork()
+    {
+        if (!WaitsForOtherWork || Application.Loop.OtherWork == 0)
+        {
+            return false;
+        }
+
+        _runner.WaitForWork(s_patience);
+        return true;
     }
 
     /// <summary>Runs code as the application does, and then the application until it is quiet: an <see langword="await"/> in the code comes back to it.</summary>

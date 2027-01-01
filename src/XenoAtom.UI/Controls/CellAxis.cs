@@ -21,7 +21,7 @@ namespace XenoAtom.UI.Controls;
 /// rows.Hide(10, 5);
 /// </code>
 /// </example>
-public sealed class CellAxis
+public sealed partial class CellAxis
 {
     // So many changes are kept for those who follow. Who has missed more looks at everything again.
     private const int KeptChanges = 256;
@@ -54,7 +54,7 @@ public sealed class CellAxis
         ArgumentOutOfRangeException.ThrowIfEqual(count, int.MaxValue);
         ThrowIfNoSize(defaultSize);
         _defaultSize = defaultSize;
-        _root = count > 0 ? Create(new CellAxisRun(count, 0, CellHiding.None)) : None;
+        _root = count > 0 ? Create(new CellAxisRun(count, 0)) : None;
     }
 
     /// <summary>Gets how many rows or columns there are.</summary>
@@ -155,14 +155,14 @@ public sealed class CellAxis
     /// <exception cref="InvalidOperationException">A grid on another thread shows it.</exception>
     public void ResetSize(int first, int count) => Update(first, count, static run => run with { Size = 0 });
 
-    /// <summary>Gets whether a line is hidden.</summary>
+    /// <summary>Gets whether a line is hidden, by <see cref="Hide"/> or in a closed group of the <see cref="Outlines"/>.</summary>
     /// <param name="index">The line.</param>
     /// <returns>Whether it is.</returns>
     /// <exception cref="ArgumentOutOfRangeException">There is no such line.</exception>
     public bool IsHidden(int index)
     {
         Watch();
-        return _nodes[FindNode(index)].Run.Hidden != 0;
+        return !_nodes[FindNode(index)].Run.IsVisible;
     }
 
     /// <summary>Hides lines. They keep their size.</summary>
@@ -170,14 +170,14 @@ public sealed class CellAxis
     /// <param name="count">How many.</param>
     /// <exception cref="ArgumentOutOfRangeException">Not all of these lines exist.</exception>
     /// <exception cref="InvalidOperationException">A grid on another thread shows it.</exception>
-    public void Hide(int first, int count) => Update(first, count, static run => run with { Hidden = run.Hidden | CellHiding.ByHand });
+    public void Hide(int first, int count) => Update(first, count, static run => run with { IsHidden = true });
 
-    /// <summary>Shows lines again that <see cref="Hide"/> has hidden.</summary>
+    /// <summary>Shows lines again that <see cref="Hide"/> has hidden. Those in a closed group stay hidden until it is open.</summary>
     /// <param name="first">The first line.</param>
     /// <param name="count">How many.</param>
     /// <exception cref="ArgumentOutOfRangeException">Not all of these lines exist.</exception>
     /// <exception cref="InvalidOperationException">A grid on another thread shows it.</exception>
-    public void Show(int first, int count) => Update(first, count, static run => run with { Hidden = run.Hidden & ~CellHiding.ByHand });
+    public void Show(int first, int count) => Update(first, count, static run => run with { IsHidden = false });
 
     /// <summary>Gets where a line begins. A hidden one is where the next visible one is.</summary>
     /// <param name="index">The line, or <see cref="Count"/> for the end of the last one.</param>
@@ -259,6 +259,17 @@ public sealed class CellAxis
         }
     }
 
+    /// <summary>Gets how many of some lines are visible, for example to count on in a series that leaves out hidden rows.</summary>
+    /// <param name="first">The first one.</param>
+    /// <param name="count">How many.</param>
+    /// <returns>How many of them are neither hidden nor in a closed group.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">Not all of these lines exist.</exception>
+    public int CountVisible(int first, int count)
+    {
+        Verify(first, count);
+        return CountVisibleBefore(first + count) - CountVisibleBefore(first);
+    }
+
     /// <summary>Gets how many lines before one are visible.</summary>
     /// <param name="index">The line, or <see cref="Count"/>.</param>
     internal int CountVisibleBefore(int index)
@@ -276,7 +287,7 @@ public sealed class CellAxis
             }
 
             index -= before;
-            count += visible + (at.Run.Hidden == 0 ? Math.Min(index, at.Run.Count) : 0);
+            count += visible + (at.Run.IsVisible ? Math.Min(index, at.Run.Count) : 0);
             index -= at.Run.Count;
             node = index <= 0 ? None : at.Right;
         }
@@ -308,7 +319,7 @@ public sealed class CellAxis
 
             number -= visible;
             first += all;
-            if (at.Run.Hidden == 0)
+            if (at.Run.IsVisible)
             {
                 if (number < at.Run.Count)
                 {
@@ -323,12 +334,12 @@ public sealed class CellAxis
         }
     }
 
-    /// <summary>Adds lines with the default size.</summary>
+    /// <summary>Adds lines with the default size. Between two lines of a group they belong to it, and are hidden when it is closed.</summary>
     /// <param name="index">Where the first one of them is then.</param>
     /// <param name="count">How many.</param>
     /// <exception cref="ArgumentOutOfRangeException">There is no such place, or there would be too many lines.</exception>
     /// <exception cref="InvalidOperationException">A grid on another thread shows it.</exception>
-    public void Insert(int index, int count) => Insert(index, count, [new CellAxisRun(count, 0, CellHiding.None)]);
+    public void Insert(int index, int count) => Insert(index, count, [GetBetween(index) with { Count = count }]);
 
     /// <summary>Brings lines back that <see cref="Remove"/> has taken out, with their sizes. This is for undo.</summary>
     /// <param name="index">Where the first one of them is then.</param>
@@ -345,7 +356,7 @@ public sealed class CellAxis
     /// <summary>Takes lines out.</summary>
     /// <param name="first">The first line.</param>
     /// <param name="count">How many.</param>
-    /// <returns>What <see cref="Insert(int, CellAxisPart)"/> needs to bring them back.</returns>
+    /// <returns>What <see cref="Insert(int, CellAxisPart)"/> needs to bring them back, also their places in groups.</returns>
     /// <exception cref="ArgumentOutOfRangeException">Not all of these lines exist.</exception>
     /// <exception cref="InvalidOperationException">A grid on another thread shows it.</exception>
     public CellAxisPart Remove(int first, int count)
@@ -366,7 +377,7 @@ public sealed class CellAxis
         return new CellAxisPart([.. runs], count);
     }
 
-    /// <summary>Brings lines to another place.</summary>
+    /// <summary>Brings lines to another place. Each one keeps its size and the level of its group.</summary>
     /// <param name="first">The first line.</param>
     /// <param name="count">How many.</param>
     /// <param name="newIndex">Where the first one of them is after that.</param>
@@ -422,10 +433,6 @@ public sealed class CellAxis
         _followers.Add(new WeakReference<ICellAxisFollower>(follower));
     }
 
-    /// <summary>Hides lines because their group is closed, or shows them because it is open.</summary>
-    internal void SetClosed(int first, int count, bool isClosed)
-        => Update(first, count, run => run with { Hidden = isClosed ? run.Hidden | CellHiding.ByOutline : run.Hidden & ~CellHiding.ByOutline });
-
     private static void ThrowIfNoSize(double size, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(size))] string? name = null)
     {
         if (!(size > 0) || double.IsInfinity(size))
@@ -434,7 +441,7 @@ public sealed class CellAxis
         }
     }
 
-    private double GetVisibleSize(in CellAxisRun run) => run.Hidden != 0 ? 0 : run.Size == 0 ? _defaultSize : run.Size;
+    private double GetVisibleSize(in CellAxisRun run) => !run.IsVisible ? 0 : run.Size == 0 ? _defaultSize : run.Size;
 
     private double GetLength(int node)
     {
@@ -449,24 +456,34 @@ public sealed class CellAxis
 
     private void Watch() => _ = _version.Value;
 
+    /// <summary>Lets everything that follows the lines take over what is new: the merged cells, and the selection of each grid.</summary>
+    internal void TellFollowers()
+    {
+        using var untracked = Run.Untracked();
+        foreach (var follower in _followers)
+        {
+            if (follower.TryGetTarget(out var known))
+            {
+                known.Follow();
+            }
+        }
+    }
+
     private void Changed(CellAxisChange change)
     {
-        if (_changes.Count == KeptChanges * 2)
-        {
-            foreach (var follower in _followers)
-            {
-                if (follower.TryGetTarget(out var merges))
-                {
-                    using var untracked = Run.Untracked();
-                    merges.Follow();
-                }
-            }
-
-            _changes.RemoveRange(0, KeptChanges);
-        }
-
         _changes.Add(change);
         _version.Value = _version.Peek() + 1;
+        var isFull = _changes.Count > KeptChanges * 2;
+        if (isFull || change.Kind != CellAxisChangeKind.Size)
+        {
+            // At once: what follows both the rows and the columns needs their changes in the order in which they came.
+            TellFollowers();
+        }
+
+        if (isFull)
+        {
+            _changes.RemoveRange(0, KeptChanges);
+        }
     }
 
     private void Verify(int first, int count)
@@ -586,9 +603,10 @@ public sealed class CellAxis
     private void Sum(int node)
     {
         ref var at = ref _nodes[node];
-        var (run, isVisible) = (at.Run, at.Run.Hidden == 0);
+        var (run, isVisible) = (at.Run, at.Run.IsVisible);
         (at.All, at.AllVisible, at.AllDefault, at.AllOwn)
             = (run.Count, isVisible ? run.Count : 0, isVisible && run.Size == 0 ? run.Count : 0, isVisible ? run.Count * run.Size : 0);
+        (at.Lowest, at.Highest, at.ClosedForAll) = (run.Level, run.Level, run.Closed);
         Add(ref at, at.Left);
         Add(ref at, at.Right);
 
@@ -601,6 +619,8 @@ public sealed class CellAxis
                 at.AllVisible += other.AllVisible;
                 at.AllDefault += other.AllDefault;
                 at.AllOwn += other.AllOwn;
+                (at.Lowest, at.Highest) = (Math.Min(at.Lowest, other.Lowest), Math.Max(at.Highest, other.Highest));
+                at.ClosedForAll &= other.ClosedForAll;
             }
         }
     }
@@ -705,6 +725,31 @@ public sealed class CellAxis
         return second;
     }
 
+    /// <summary>Gets the groups that are closed for each one of some lines, a bit for each level.</summary>
+    internal int GetClosedForAll(int first, int count)
+    {
+        Watch();
+        return Find(_root, first, first + count);
+
+        int Find(int node, int from, int to)
+        {
+            if (node == None || from >= to)
+            {
+                return 0xFF;
+            }
+
+            ref readonly var at = ref _nodes[node];
+            if (from <= 0 && to >= at.All)
+            {
+                return at.ClosedForAll;
+            }
+
+            var before = at.Left == None ? 0 : _nodes[at.Left].All;
+            var end = before + at.Run.Count;
+            return (from < before ? Find(at.Left, from, to) : 0xFF) & (from < end && to > before ? at.Run.Closed : 0xFF) & (to > end ? Find(at.Right, from - end, to - end) : 0xFF);
+        }
+    }
+
     private int FindNode(int index)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
@@ -753,5 +798,10 @@ public sealed class CellAxis
         public int All;
         public int AllVisible;
         public int AllDefault;
+        public byte Lowest;
+        public byte Highest;
+
+        // The groups that are closed for each line.
+        public byte ClosedForAll;
     }
 }

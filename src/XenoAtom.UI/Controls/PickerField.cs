@@ -166,15 +166,20 @@ public abstract partial class PickerField<T> : ValueField<T?> where T : struct, 
     {
         Close();
         BeginEdit();
-        if (!CanEdit || !IsEffectivelyEnabled || !IsInRange(value) || (IsValid && EqualityComparer<T?>.Default.Equals(ValueProperty.Peek(), value)))
+        if (!CanEdit || !IsEffectivelyEnabled || !IsInRange(value))
         {
             return;
         }
 
-        // It is a change of its own.
-        ForgetSteps();
-        Change(value);
-        EndSteps();
+        if (!IsValid || !EqualityComparer<T?>.Default.Equals(ValueProperty.Peek(), value))
+        {
+            // It is a change of its own.
+            ForgetSteps();
+            Change(value);
+            EndSteps();
+        }
+
+        Raise(CellEditing.FinishedEvent);
     }
 
     /// <summary>Gets the nearest value inside of the limits.</summary>

@@ -2,6 +2,17 @@
 <div class="intro"><h2 id="screens">What you can build</h2><p>Sample apps, and pages of the Gallery.</p></div>
 {{ include "screens.sbn-html" }}
 </section>
+<section class="section front-samples" aria-labelledby="samples">
+<div class="intro"><h2 id="samples">Try it with one command</h2><p>Each sample is a package that <code>dnx</code> starts without a project, as soon as it is on nuget.org. Its page shows how it is made.</p></div>
+<div class="cards">
+{{~ for sample in site.data.samples ~}}
+{{~ if array.contains ["files", "editor", "sheets", "system", "settings", "looks"] sample.slug ~}}
+{{ include "sample-card.sbn-html" sample }}
+{{~ end ~}}
+{{~ end ~}}
+</div>
+<p class="actions"><a class="button" href="{{ site.basepath }}/samples/">See all samples</a></p>
+</section>
 <section class="section front-speed" aria-labelledby="speed">
 <div class="intro"><h2 id="speed">Built for speed</h2><p>The window answers a key or a step of the wheel within a few milliseconds.</p></div>
 <dl><div><dt>2.1<small>ms</small></dt><dd><strong>for a step of the wheel</strong> Scrolling 100,000 rows stays smooth.</dd></div>

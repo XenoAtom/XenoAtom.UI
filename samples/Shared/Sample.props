@@ -1,0 +1,24 @@
+<Project>
+  <!--
+    What the programs of the samples and their packages (src/Demos) have in common: their icon, the options of their command line and their start.
+    SampleFolder is the folder with the program and its icon.
+  -->
+  <PropertyGroup>
+    <SampleFolder Condition="'$(SampleFolder)' == ''">$(MSBuildProjectDirectory)\</SampleFolder>
+    <ApplicationIcon>$(SampleFolder)icon.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="$(SampleFolder)icon.png" LogicalName="icon.png" />
+    <Compile Include="$(MSBuildThisFileDirectory)SampleStart.cs" Link="SampleStart.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)..\..\src\Renderers\*.cs" Link="%(Filename)%(Extension)" Condition="'$(PackAsTool)' != 'true'" />
+    <PackageReference Include="XenoAtom.CommandLine" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\..\src\XenoAtom.UI.AccessKit\XenoAtom.UI.AccessKit.csproj" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\..\src\XenoAtom.UI.Sdl\XenoAtom.UI.Sdl.csproj" />
+  </ItemGroup>
+
+  <!-- An agent can see and drive the app during development. What users get does not have it, and a package has an option for it. -->
+  <ItemGroup Condition="'$(Configuration)' == 'Debug' or '$(PackAsTool)' == 'true'">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\..\src\XenoAtom.UI.Mcp\XenoAtom.UI.Mcp.csproj" />
+  </ItemGroup>
+</Project>

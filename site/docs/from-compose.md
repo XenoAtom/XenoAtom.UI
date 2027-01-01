@@ -49,6 +49,7 @@ static Visual CreateGreeting()
 | `Modifier.weight(1f)` | `Grow(1)`. It shares only the space that is left over |
 | `if` in a composable | [`If`](changing-content.md) |
 | `LazyColumn`, `LazyVerticalGrid` | [`ListView`, `TileView`](lists.md) |
+| A table, from another library | [`DataGrid`](grids.md), or [`CellGrid`](cell-grids.md) for cells as in a spreadsheet |
 | `LaunchedEffect` | [`Watch`](values.md) to react to a value, [`AsyncState<T>`](threads.md) to load something |
 | `CompositionLocal` | An argument, or [`Use`](themes.md) for looks |
 | `MaterialTheme` | [`Theme`](themes.md) |

@@ -4,6 +4,7 @@
   <PropertyGroup>
     <Description>The endpoint in an application of XenoAtom.UI, through which an agent sees and drives it while it runs. For development, not for what users get.</Description>
     <PackageTags>ui;gui;desktop;mcp;agent;inspection;nativeaot</PackageTags>
+    <PackageSkills>xenoatom-ui-inspect</PackageSkills>
   </PropertyGroup>
 
   <ItemGroup>

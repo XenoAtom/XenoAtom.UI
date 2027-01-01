@@ -44,7 +44,7 @@ var commandApp = new CommandApp("xenoatom-ui-inspector", "Look into a running ap
             return ValueTask.FromResult(Show());
         }
 
-        // The other process starts in another folder.
+        // The other process leaves this folder.
         string[] target = app is null ? [] : ["--", File.Exists(app) ? Path.GetFullPath(app) : app];
         return new ValueTask<int>(ToolStart.RunApartAsync([$"--renderer={renderer}", .. target]));
     }

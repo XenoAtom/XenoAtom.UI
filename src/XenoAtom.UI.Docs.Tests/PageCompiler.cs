@@ -134,6 +134,19 @@ internal static class PageCompiler
         return [.. problems.Distinct().OrderBy(static problem => problem.Path, StringComparer.Ordinal).ThenBy(static problem => problem.Line).Select(static problem => $"{problem.Path}:{problem.Line}: {problem.Text}")];
     }
 
+    /// <summary>Compiles one file as an app that has nothing else, and returns its errors.</summary>
+    public static string[] CompileAlone(string path)
+    {
+        var compilation = CSharpCompilation.Create("Alone", [Parse(GlobalUsings), CSharpSyntaxTree.ParseText(Repository.Read(path), s_parseOptions, path)], s_references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+        CSharpGeneratorDriver
+            .Create([new BindableGenerator().AsSourceGenerator(), .. Create<IIncrementalGenerator>().Select(static generator => generator.AsSourceGenerator())], parseOptions: s_parseOptions)
+            .RunGeneratorsAndUpdateCompilation(compilation, out var output, out _);
+        return [.. from diagnostic in output.GetDiagnostics()
+                   where diagnostic.Severity == DiagnosticSeverity.Error
+                   select $"{path}:{diagnostic.Location.GetLineSpan().StartLinePosition.Line + 1}: {diagnostic.Id}: {diagnostic.GetMessage(CultureInfo.InvariantCulture)}"];
+    }
+
     private static SyntaxTree Parse(string source) => CSharpSyntaxTree.ParseText(source, s_parseOptions);
 
     /// <summary>Puts what a page needs beside its blocks: types into the namespace of the page, all else into a class whose members each block can use.</summary>

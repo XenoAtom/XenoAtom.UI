@@ -4,6 +4,7 @@
 
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Input;
 
 namespace XenoAtom.UI.Controls;
@@ -36,6 +37,10 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
     private bool _isCurrentMissing;
     private int _currentRow = -1;
 
+    // The name of the group whose header is the current row, and whether somebody has closed or opened one.
+    private string? _currentGroup;
+    private bool _hasTurnedGroups;
+
     // A row that was selected before its item was there, or -1, and what gets the keys of a range.
     private (int Index, ItemSelection<TKey> Selection, int Version)? _selectsLater;
     private Func<State<ListGroup>, Visual>? _groupHeader;
@@ -43,6 +48,9 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
 
     // The keys that are looked for after a change, and where they are. It is used again and again.
     private Dictionary<TKey, int>? _wanted;
+
+    // Where the source has the items of the rows that are seen, while their new order comes.
+    private readonly List<int> _seenNumbers = [];
 
     // Shows the actions of the rows, when the app has some.
     private RowActions<T>? _actions;
@@ -369,6 +377,152 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
         return place.Bottom < corner.Y + viewport.Top || place.Top > corner.Y + viewport.Bottom ? null : place;
     }
 
+    /// <summary>Gets whether a row stands for no item at all.</summary>
+    private protected bool HasNoItem(int row) => _items.HasNoItem(row);
+
+    /// <summary>Gets the list of the app with the item of a row, and its index there, or nothing when the items come from a server.</summary>
+    private protected (BindableList<T>? List, int Index) GetSourcePlace(int row) => _source switch
+    {
+        ListItems<T> { Items: var items } => (items, _view is null ? row : _view.GetNumber(row)),
+        TreeSource<T, TKey> tree => tree.GetSourcePlace(row),
+        _ => (null, -1),
+    };
+
+    /// <summary>Items into which something is written one after the other. Each is found again as it is then, whatever the app has done for those before it.</summary>
+    private protected sealed class WrittenItems(ItemsView<T, TKey> owner)
+    {
+        private readonly Dictionary<BindableList<T>, FollowedItems<T, TKey>> _lists = new(ReferenceEqualityComparer.Instance as IEqualityComparer<BindableList<T>>);
+        private readonly List<(TKey Key, FollowedItems<T, TKey>? List, int Number, int Row)> _items = [];
+
+        /// <summary>Adds the item of a row. All are added before the first one is written.</summary>
+        public void Add(int row) => _items.Add(Create(owner.GetKey(row), row));
+
+        /// <summary>Gets an item.</summary>
+        /// <returns>Whether it is still there.</returns>
+        public bool TryGet(int index, [MaybeNullWhen(false)] out T item)
+        {
+            var (key, list, number, row) = _items[index];
+            if (owner._source is not ListItems<T>)
+            {
+                // The item around it can have another list by now, and it can be in another one.
+                owner.Sync();
+                if (list is null || list.Find(number) < 0 || (owner._source is TreeSource<T, TKey> tree && !tree.HasList(list.List, row)))
+                {
+                    row = owner.Has(row, key) ? row : owner.IndexOf(key);
+                    if (owner.GetKeyAt(row).IsHere)
+                    {
+                        _items[index] = Create(key, row);
+                        item = owner._items[row];
+                        return true;
+                    }
+                }
+            }
+
+            // A filter can hide it meanwhile, and its list still has it.
+            var at = list?.Find(number) ?? -1;
+            item = at >= 0 ? list!.List[at] : default;
+            return at >= 0;
+        }
+
+        /// <summary>Takes over what the app has done with a value for an item.</summary>
+        /// <param name="index">The number of the item.</param>
+        /// <param name="item">What <see cref="TryGet"/> has given.</param>
+        /// <param name="hasValue">Gets whether an item has the value.</param>
+        /// <returns>Whether it is known which item it is now, or that it has gone.</returns>
+        public bool OnWritten(int index, T item, Func<T, bool> hasValue)
+        {
+            var (key, list, number, row) = _items[index];
+            var isKnown = list?.Follow(number, hasValue) ?? true;
+
+            // An object can have got another key itself. For one in whose place another one has come it is the old key.
+            key = list?.Find(number) is >= 0 and var at ? owner.GetKey(list.List[at]) : owner.GetKey(item);
+            _items[index] = (key, list, number, row);
+            return isKnown;
+        }
+
+        private (TKey Key, FollowedItems<T, TKey>? List, int Number, int Row) Create(TKey key, int row)
+        {
+            var (list, index) = owner.GetSourcePlace(row);
+            if (list is null)
+            {
+                return (key, null, -1, row);
+            }
+
+            if (!_lists.TryGetValue(list, out var followed))
+            {
+                _lists.Add(list, followed = new FollowedItems<T, TKey>(list, owner.GetKey, owner.Bind.Selection.Peek().Comparer));
+            }
+
+            return (key, followed, followed.GetNumber(index), row);
+        }
+    }
+
+    /// <summary>Gets a mark for <see cref="TryFollow"/>.</summary>
+    private protected static long MarkChanges(BindableList<T>? list)
+    {
+        var position = 0L;
+        _ = list?.TryGetChanges(ref position, out _);
+        return position;
+    }
+
+    /// <summary>Follows an item in its list through what the app has done since a mark. The item can have another key now, so nobody could look for it.</summary>
+    /// <param name="list">The list.</param>
+    /// <param name="position">The mark.</param>
+    /// <param name="index">Where the item was. It gets where it is now.</param>
+    /// <returns>Whether it is there for sure.</returns>
+    private protected static bool TryFollow(BindableList<T> list, long position, ref int index)
+    {
+        if (!list.TryGetChanges(ref position, out var changes))
+        {
+            return false;
+        }
+
+        var (place, isOut, isOther, hasOthers) = (index, false, false, false);
+        foreach (var (kind, at, count, old) in changes)
+        {
+            switch (kind)
+            {
+                case ListChangeKind.Insert when isOut && count == 1:
+                    // The app has taken it out, and puts the new one where it belongs.
+                    (place, isOut) = (at, false);
+                    break;
+                case ListChangeKind.Insert when !isOut:
+                    place += at <= place ? count : 0;
+                    break;
+                case ListChangeKind.Remove when !isOut && place >= at && place < at + count:
+                    isOut = true;
+                    break;
+                case ListChangeKind.Remove when !isOut:
+                    place -= at < place ? count : 0;
+                    break;
+                case ListChangeKind.Move when !isOut:
+                    if (place >= old && place < old + count)
+                    {
+                        place += at - old;
+                        break;
+                    }
+
+                    place -= old < place ? count : 0;
+                    place += at <= place ? count : 0;
+                    break;
+                case ListChangeKind.Replace when !isOut && place >= at && place < at + count:
+                    (isOther, hasOthers) = (true, hasOthers || count > 1);
+                    break;
+                case ListChangeKind.Replace:
+                    hasOthers = true;
+                    break;
+            }
+        }
+
+        // An app can also sort its list by writing each item to another place.
+        index = place;
+        return !isOut && !(isOther && hasOthers) && place < list.Count;
+    }
+
+    /// <summary>Gets the items of some rows, also of those that are not here.</summary>
+    /// <returns>The items, or <see langword="null"/> when there are other ones by now. It fails with what the function of the app throws.</returns>
+    private protected Task<IReadOnlyList<T>?> LoadRowsAsync(int first, int count, CancellationToken cancellationToken) => _source.LoadRangeAsync(first, count, cancellationToken);
+
     /// <summary>Gets the key of a row, when it has an item that is here.</summary>
     internal (bool IsHere, TKey? Key) GetKeyAt(int index)
         => (uint)index < (uint)_items.Count && GetKind(index) == RowKind.Item ? (true, GetKey(index)) : default;
@@ -401,7 +555,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
     internal List<int>? GetDraggedRows(int index)
     {
         using var untracked = Run.Untracked();
-        if (SelectionMode == SelectionMode.None || !IsItemSelected(index) || !HasSeveralSelected)
+        if (RowSelection == SelectionMode.None || !IsItemSelected(index) || !HasSeveralSelected)
         {
             return [index];
         }
@@ -436,7 +590,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
     {
         using var untracked = Run.Untracked();
         var current = CurrentIndex;
-        if (SelectionMode != SelectionMode.None && !Selection.IsEmpty && !(GetKeyAt(current).IsHere && IsItemSelected(current)))
+        if (RowSelection != SelectionMode.None && !Selection.IsEmpty && !(GetKeyAt(current).IsHere && IsItemSelected(current)))
         {
             // The user can take the current row out of the selection. Then nobody means it, also when a filter hides all that is selected.
             for (var i = 0; i < _items.Count; i++)
@@ -476,6 +630,12 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
             selection.Change(selection.CopyFrom(list.Bind.Selection.Peek()));
         }
 
+        if (list._hasTurnedGroups && !Bind.ClosedGroups.IsBound && (Bind.ClosedGroups.Peek(), list.Bind.ClosedGroups.Peek()) is ({ } closed, { } lastClosed) && !ReferenceEquals(closed, lastClosed))
+        {
+            _hasTurnedGroups = true;
+            closed.Change(closed.CopyFrom(lastClosed));
+        }
+
         if (list._isCurrentKnown && list.Bind.CurrentIndex.Peek() is >= 0 and var current)
         {
             SyncItems();
@@ -489,7 +649,14 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
     {
         var isSame = UseView();
         var last = _position;
+        FindSeenNumbers();
         var isKnown = _items.TryGetChanges(ref _position, out var changes) && isSame;
+        IsArranging = _items.IsArranging;
+        if (_items.ItemCount > 0 || !IsArranging)
+        {
+            HasNoItems = _items.ItemCount == 0;
+        }
+
         if (isSame && last == _position)
         {
             return;
@@ -507,6 +674,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
             foreach (var change in changes)
             {
                 OrderVersion += change.Kind == ListChangeKind.Replace ? 0 : 1;
+                OnChanging(change);
                 ApplyChange(change);
                 (first, end) = AddTouched(first, end, change);
             }
@@ -517,6 +685,44 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
 
         OrderVersion += isKnown ? 0 : 1;
         FindAgain(first, end, isReset: !isKnown, old, range, top);
+        OnFoundAgain(isReset: !isKnown);
+    }
+
+    /// <summary>Called before the rows follow a change of the items.</summary>
+    private protected virtual void OnChanging(in ListChange change)
+    {
+    }
+
+    /// <summary>Called when the rows have their items again after changes.</summary>
+    /// <param name="isReset">Whether all can have another order.</param>
+    private protected virtual void OnFoundAgain(bool isReset)
+    {
+    }
+
+    /// <summary>Before very many items get their new order, this keeps where the source has those that are found again after it.</summary>
+    private void FindSeenNumbers()
+    {
+        _seenNumbers.Clear();
+        if (_view is not { HasResult: true })
+        {
+            return;
+        }
+
+        using var untracked = Run.Untracked();
+        Add(Bind.CurrentIndex.Peek());
+        Add(RangeStart);
+        foreach (var row in Rows.Rows)
+        {
+            Add(row.Bind.Index.Peek());
+        }
+
+        void Add(int index)
+        {
+            if ((uint)index < (uint)_view.Count && _view.GetNumber(index) is >= 0 and var number && !_seenNumbers.Contains(number))
+            {
+                _seenNumbers.Add(number);
+            }
+        }
     }
 
     /// <summary>Gets a number that changes when items have come, gone or moved. A page that is loaded changes none of this.</summary>
@@ -546,6 +752,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
         var last = _items;
         if (query.IsEmpty)
         {
+            _view?.Stop();
             (_items, _view) = (_source, null);
         }
         else if (_source.IsPaged)
@@ -554,8 +761,18 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
         }
         else
         {
-            _items = _view ??= new ViewedItems<T>(_source);
-            _view.Set(query);
+            if (_view is null)
+            {
+                _items = _view = new ViewedItems<T>(_source);
+                if (ItemsVersion > 0)
+                {
+                    // What the user sees already stays until very many items have their new order.
+                    _view.ShowAll();
+                }
+            }
+
+            _view.Application = SystemWindow?.Application;
+            _view.Set(query, ClosedGroups);
         }
 
         return ReferenceEquals(last, _items);
@@ -597,6 +814,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
         }
 
         var hasLostCurrent = _isCurrentMissing || (old >= 0 && _isCurrentKnown && (isReset || !CanHave(Bind.CurrentIndex.Peek(), _currentKey)));
+        var header = old >= 0 && !_isCurrentKnown ? _currentGroup : null;
         var hasLostRange = range >= 0 && _isRangeKnown && (isReset || !CanHave(RangeStart, _rangeKey));
         var comparer = Bind.Selection.Peek().Comparer;
         var wanted = _wanted is { } last && ReferenceEquals(last.Comparer, comparer) ? last : _wanted = new Dictionary<TKey, int>(comparer);
@@ -644,7 +862,19 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
                 }
             }
 
-            for (var (i, missing) = (_items.FindLoaded(first), wanted.Count); i < end && missing > 0; i = _items.FindLoaded(i + 1))
+            var missing = wanted.Count;
+            foreach (var number in _seenNumbers)
+            {
+                // The source can have changed in the same frame. Then the item has another key, and is looked for below.
+                if (_view!.TryFind(number, out var item, out var index) && GetKey(item) is var key && wanted.TryGetValue(key, out var place) && place < 0)
+                {
+                    // One that is in a closed group has no row.
+                    wanted[key] = index < 0 || _items.IsHeader(index) ? -1 : index;
+                    missing--;
+                }
+            }
+
+            for (var i = _items.FindLoaded(first); i < end && missing > 0; i = _items.FindLoaded(i + 1))
             {
                 if (_items.IsHeader(i))
                 {
@@ -659,7 +889,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
                 }
             }
 
-            var found = hasLostCurrent ? wanted[_currentKey!] : -1;
+            var found = hasLostCurrent ? wanted[_currentKey!] : header is not null ? _items.FindHeader(header) : -1;
             if (hasLostRange)
             {
                 RangeStart = wanted[_rangeKey!];
@@ -690,7 +920,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
                 CurrentIndex = -1;
             }
 
-            var hasGone = !_isCurrentMissing && found < 0 && (hasLostCurrent || (isReset && old >= 0));
+            var hasGone = !_isCurrentMissing && found < 0 && (hasLostCurrent || header is not null || (isReset && old >= 0));
             FinishChanges(_items.ItemCount, isReset ? _items.Count : -1, old, found, hasGone, top);
             if (isReset && !hasLostRange)
             {
@@ -802,6 +1032,47 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
             : new HStack(new TextBlock(() => group.Value.Name).Trimming(TextTrimming.End), new TextBlock().Color(() => IsEffectivelyEnabled ? ThemeColor.InkFaint : ThemeColor.InkOff).Text(() => group.Value.Count.ToString("N0", CultureInfo.CurrentCulture))) { Spacing = 8 });
         return header;
     }
+
+    /// <inheritdoc/>
+    internal sealed override bool HasClosableGroups => ClosedGroups is not null;
+
+    /// <inheritdoc/>
+    internal sealed override bool IsClosedHeader(int index) => (uint)index < (uint)_items.Count && _items.IsHeader(index) && _items.FindGroup(index)!.Value.Group.IsClosed;
+
+    /// <inheritdoc/>
+    internal sealed override bool TurnGroup(int index, bool? isOpen)
+    {
+        Sync();
+        if (!IsHeader(index) || Bind.ClosedGroups.Peek() is not { } closed)
+        {
+            return false;
+        }
+
+        var group = _items.FindGroup(index)!.Value.Group;
+        if (isOpen == !group.IsClosed)
+        {
+            return false;
+        }
+
+        // The app hears of the set, and can change the items because of it.
+        _hasTurnedGroups = true;
+        SetCurrentIndex(index);
+        if (group.IsClosed)
+        {
+            closed.Remove(group.Name);
+        }
+        else
+        {
+            closed.Add(group.Name);
+        }
+
+        Sync();
+        ShowRow(_items.FindHeader(group.Name));
+        return true;
+    }
+
+    /// <summary>Gets an item by its number, also one in a closed group.</summary>
+    private protected T GetItemByNumber(int item) => _items.GetItem(item);
 
     /// <inheritdoc/>
     internal sealed override bool IsHeader(int index) => (uint)index < (uint)_items.Count && _items.IsHeader(index);
@@ -951,7 +1222,16 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
 
         using var work = new CancellationTokenSource();
         _rangeWork = work;
-        var items = await _source.LoadRangeAsync(from, to - from + 1, work.Token);
+        IReadOnlyList<T>? items = null;
+        try
+        {
+            items = await _source.LoadRangeAsync(from, to - from + 1, work.Token);
+        }
+        catch (Exception)
+        {
+            // Somebody has selected something else, or the items could not be loaded. Then the list says why.
+        }
+
         if (!ReferenceEquals(_rangeWork, work))
         {
             return;
@@ -973,12 +1253,14 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
     {
         base.OnDetached();
         EndLater();
+        _view?.Stop();
+        IsArranging = _items.IsArranging;
     }
 
     /// <summary>Forgets what waits for items to select them, because somebody has selected something else.</summary>
     private void EndLater()
     {
-        _selectsLater = null;
+        FieldHelper.Clear(ref _selectsLater);
         _rangeWork?.Cancel();
         _rangeWork = null;
     }
@@ -990,7 +1272,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
         OnItemsLoaded();
         if (_selectsLater is var (index, selection, version) && (index != Bind.CurrentIndex.Peek() || _items.IsLoaded(index)))
         {
-            _selectsLater = null;
+            FieldHelper.Clear(ref _selectsLater);
             if (index == Bind.CurrentIndex.Peek() && IsStill(selection, version))
             {
                 SelectOnly(index);
@@ -1043,14 +1325,26 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
             (CurrentItem, _currentKey) = ((true, _items[index]), GetKey(index));
             (_isCurrentKnown, _isCurrentMissing, _currentRow) = (true, false, index);
         }
+        else if (isThere && _items.IsHeader(index))
+        {
+            (CurrentItem, _currentGroup) = (default, _items.FindGroup(index)!.Value.Group.Name);
+            (_isCurrentKnown, _isCurrentMissing) = (false, false);
+            FieldHelper.Clear(ref _currentKey);
+            return;
+        }
         else if (!isThere || !_isCurrentKnown || index != _currentRow)
         {
             // Otherwise its page has only been forgotten.
             CurrentItem = default;
             _isCurrentKnown = false;
             _isCurrentMissing &= !isThere;
-            _currentKey = _isCurrentMissing ? _currentKey : default;
+            if (!_isCurrentMissing)
+            {
+                FieldHelper.Clear(ref _currentKey);
+            }
         }
+
+        _currentGroup = null;
     }
 
     /// <inheritdoc/>

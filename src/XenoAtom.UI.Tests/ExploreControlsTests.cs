@@ -140,7 +140,13 @@ public sealed class ExploreControlsTests
         }.CanMoveItems(static (branch, _) => branch.Key % 4 != 1).SelectionMode(() => (SelectionMode)(count.Value % 3)).ShowsLines(() => count.Value % 2 == 1).MarkedText(() => count.Value % 3 == 0 ? "an" : null);
         branchTree.ActivatesOnClick(() => count.Value % 5 == 0);
 
+        // What the cells of one column are.
+        var mixedText = new TextColumn<int>("Text", static row => $"Mixed {row}") { Write = (_, text) => log.Text = text };
+        var mixedNumber = new NumberColumn<int, int>("Number", row => row + count.Value) { Write = (_, value) => count.Value = Math.Abs(value % 100) };
+        var mixedCheck = new CheckColumn<int>("Check", _ => isOn.Value) { Write = (_, value) => isOn.Value = value };
+
         // The same items with columns, where a filter keeps the parents in some of the states.
+        var closedGroups = new ItemSelection<string>();
         var twigGrid = new DataGrid<Twig, int>(twigs, static twig => twig.Key, static twig => twig.Children)
         {
             Name = "Twig grid",
@@ -149,15 +155,18 @@ public sealed class ExploreControlsTests
             Columns =
             {
                 new TextColumn<Twig>("Name", static twig => $"Twig {twig.Key}") { Icon = static twig => twig.Key % 3 == 0 ? null : Icons.Folder, Width = Track.Share(1), Write = (_, text) => log.Text = text },
-                new NumberColumn<Twig, int>("Size", twig => (twig.Key * 7 % 10) + count.Value),
+                new NumberColumn<Twig, int>("Size", static twig => twig.Key * 7 % 10) { Summary = NumberSummary.Average },
                 new CheckColumn<Twig>("Open", static twig => twig.Key % 2 == 0),
             },
-        }.ShowsFilters(() => count.Value % 2 == 0).FrozenColumns(() => count.Value % 2).FilterMode(() => (TreeFilterMode)(count.Value / 2 % 2));
+        }.SelectionUnit(() => count.Value % 7 > 3 ? DataGridSelectionUnit.Cells : DataGridSelectionUnit.Rows).ShowsFooter(() => count.Value % 3 != 1).ShowsFilters(() => count.Value % 2 == 0).FrozenColumns(() => count.Value % 2).FilterMode(() => (TreeFilterMode)(count.Value / 2 % 2));
         twigGrid.SelectionMode(() => (SelectionMode)(count.Value % 3)).OnActivated(_ => count.Value++);
         twigGrid.Bind.ItemFilter.BindTo(new Computed<Func<Twig, bool>?>(() => count.Value % 4 == 1 ? static twig => twig.Key % 4 == 2 : null));
         twigGrid.Bind.TreeColumn.BindTo(new Computed<DataGridColumn?>(() => count.Value % 5 == 3 ? twigGrid.Columns[count.Value % 3] : null));
         var sheet = new CellGridTests.Sheet(60, 30);
         sheet.Merge(new CellRange(2, 1, 2, 2));
+        sheet.Rows.Outlines.Group(1, 2);
+        sheet.Rows.Outlines.Group(0, 6);
+        sheet.Columns.Outlines.Group(1, 2);
         sheet.Set(4, 0, "A text that goes over others", new CellTextStyle { Long = LongText.OverEmpty });
         var cellGrid = new CellGrid(sheet) { Name = "Sheet", Width = 260, Height = 150 }.ShowsLines(() => count.Value % 2 == 0).ShowsRowTitles(() => count.Value % 5 != 4)
             .Frozen(() => new CellPanes(count.Value % 3, count.Value / 2 % 2, count.Value / 3 % 2, count.Value / 4 % 2));
@@ -374,7 +383,7 @@ public sealed class ExploreControlsTests
                         EmptyContent = () => new Button("The first row").Click(() => rows.Add(next++)),
                         RowMotion = isAnimated ? Motion.Eighth : Motion.None,
                     }.SelectionMode(() => (SelectionMode)(count.Value % 3)).OnActivated(_ => count.Value++),
-                    new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 1000)), static row => row) { ItemContent = static (row, _) => new TextBlock(() => $"{row.Value}"), Name = "Numbers", ItemActions = [new("More", Icons.Plus, _ => count.Value++)], RowHeight = 24, ItemGroup = static row => $"{row / 7:000}", Width = 80, Height = 100, SelectionMode = SelectionMode.Several },
+                    new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 1000)), static row => row) { ItemContent = static (row, _) => new TextBlock(() => $"{row.Value}"), Name = "Numbers", ItemActions = [new("More", Icons.Plus, _ => count.Value++)], RowHeight = 24, ItemGroup = static row => $"{row / 7:000}", ClosedGroups = new(), Width = 80, Height = 100, SelectionMode = SelectionMode.Several },
                     new ListView<int, int>(pages, static row => row) { ItemContent = static (row, _) => new TextBlock(() => $"{row.Value}"), Name = "Pages", ItemText = static row => $"{row}", Width = 80, Height = 100, EmptyContent = static () => new TextBlock("None") }.SelectionMode(() => (SelectionMode)((count.Value + 1) % 3))),
                 new HStack(
                     new TileView<int, int>(rows, static row => row)
@@ -385,22 +394,29 @@ public sealed class ExploreControlsTests
                         TileWidth = 60,
                         Width = 180,
                         Height = 100,
-                    }.CanMoveItems().GroupBy(() => isOn.Value ? static row => $"{row % 3}" : null).ShapeBy(() => isOpen.Value ? static row => .5 + (row % 4) : null).SelectionMode(() => (SelectionMode)(count.Value % 3)).OnActivated(_ => count.Value++),
+                    }.CanMoveItems().GroupBy(() => isOn.Value ? static row => $"{row % 3}" : null).ClosedGroups(closedGroups).ShapeBy(() => isOpen.Value ? static row => .5 + (row % 4) : null).SelectionMode(() => (SelectionMode)(count.Value % 3)).OnActivated(_ => count.Value++),
                     new TileView<int, int>(pages, static row => row) { ItemContent = static (row, _) => new TextBlock(() => $"{row.Value}"), Name = "Tiles of pages", TileWidth = 30, ItemText = static row => $"{row}", Width = 110, Height = 100 }),
                 new DataGrid<int, int>(rows, static row => row)
                 {
                     Name = "Grid",
                     Width = 300,
-                    Height = 140,
+
+                    // Two lines of titles, the filters and the footer leave room for a row.
+                    Height = 200,
+                    RowFill = static row => row % 3 == 0 ? ThemeColor.CautionSoft : null,
                     Columns =
                     {
-                        new TextColumn<int>("Text", static row => $"Text {row}") { Width = Track.Share(1), Write = (_, text) => log.Text = text, Validate = static text => text.Length > 9 ? "Too long" : null },
-                        new LampColumn<int>("Lamp", static row => (LampState)(row % 5), static row => $"Lamp {row}"),
-                        new NumberColumn<int, int>("Number", row => row + count.Value) { Unit = "s", Write = (_, value) => count.Value = Math.Abs(value % 100), HasValue = static row => row % 4 != 3 },
+                        new TextColumn<int>("Text", static row => $"Text {row}") { Width = Track.Share(1), Footer = () => $"{count.Value} times", Write = (_, text) => log.Text = text, Validate = static text => text.Length > 9 ? "Too long" : null },
+                        new LampColumn<int>("Lamp", static row => (LampState)(row % 5), static row => $"Lamp {row}") { Group = "Two of them" },
+                        new NumberColumn<int, int>("Number", row => row + count.Value) { Group = "Two of them", Unit = "s", Write = (_, value) => count.Value = Math.Abs(value % 100), HasValue = static row => row % 4 != 3 },
+                        new MixedColumn<int>("Mixed", row => (row % 4) switch { 0 => mixedText, 1 => mixedNumber, 2 => mixedCheck, _ => null }),
+                        new NumberColumn<int, int>("Twice", static row => row * 2) { Summary = NumberSummary.Sum, HasValue = static row => row % 3 != 0 },
                         new CheckColumn<int>("Check", row => row % 2 == 0 ? isOn.Value : isOpen.Value) { Write = (row, value) => (row % 2 == 0 ? isOn : isOpen).Value = value },
                         new VisualColumn<int>("Act", row => new Button("Add").Name(() => $"Add {row.Value}").Click(() => count.Value++), static _ => "") { Priority = 1 },
                     },
-                }.ShowsFilters(() => count.Value % 2 == 1).FrozenColumns(() => count.Value % 3).SelectionMode(() => (SelectionMode)(count.Value % 3)),
+                }.SelectionUnit(() => count.Value % 5 < 2 ? DataGridSelectionUnit.Cells : DataGridSelectionUnit.Rows).ShowsFilters(() => count.Value % 2 == 1).FrozenColumns(() => count.Value % 3).FrozenColumnsAtEnd(() => count.Value / 3 % 3).ShowsFooter(() => count.Value % 4 > 1)
+                    .GroupBy(() => isOpen.Value ? static row => $"{row % 3}" : null).ClosedGroups(() => count.Value % 5 == 4 ? null : closedGroups)
+                    .SelectionMode(() => (SelectionMode)(count.Value % 3)),
                 new WrapStack(
                     tree,
                     branchTree,

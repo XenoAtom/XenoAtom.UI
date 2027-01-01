@@ -25,7 +25,8 @@ internal sealed class SheetSource : CellSource
 
     public override CellMerges Merges => Sheet.Merges;
 
-    public override CellRange? UsedRange => Sheet.UsedRange;
+    // An empty range says that there is nothing. Null would mean that nobody knows it.
+    public override CellRange? UsedRange => Sheet.UsedRange ?? default(CellRange);
 
     public override IReadOnlyList<string> PasteFormats => s_pasteFormats;
 
@@ -35,7 +36,7 @@ internal sealed class SheetSource : CellSource
         var look = Sheet.GetLook(cell, found);
         if (look.Ground != SheetColor.None)
         {
-            writer.Fill(Application.Current.Theme.GetTint(SheetHues.Get(look.Ground)));
+            writer.Fill(writer.Theme.GetTint(SheetHues.Get(look.Ground)));
         }
 
         if (look.Edges != CellEdges.None)
@@ -89,6 +90,18 @@ internal sealed class SheetSource : CellSource
     public override CellEditor CreateEditor(CellPosition cell, CellEditStart start) => new FormulaEditor(Sheet, start.Text ?? GetEditText(cell));
 
     public override string? Write(CellChange change) => ChangeWriter.Write(Sheet, change, (change.OriginSource as SheetSource)?.Sheet);
+
+    public override bool CanMoveLines(CellAxis axis) => true;
+
+    public override string? MoveLines(CellAxis axis, int first, int count, int newIndex)
+    {
+        var isRow = ReferenceEquals(axis, Rows);
+        using var edit = Sheet.Book.Edit((isRow, count) switch { (true, 1) => "Move a row", (true, _) => "Move rows", (_, 1) => "Move a column", _ => "Move columns" });
+        edit.Place = (Sheet, isRow ? CellRange.Rows(first, count) : CellRange.Columns(first, count));
+        edit.MoveLines(Sheet, isRow, first, count, newIndex);
+        _ = edit.Commit();
+        return null;
+    }
 
     public override bool ResizeLines(CellAxis axis, int first, int count, double size)
     {

@@ -64,7 +64,7 @@ public class TimbreDataGridTitle : ControlRenderer<DataGridTitle>
         }
     }
 
-    /// <summary>Draws the arrow of a column by which the items are sorted. One of several columns that comes later has a fainter one.</summary>
+    /// <summary>Draws the arrow of a column by which the items are sorted. One of several columns that comes later has a fainter one, and so has each until the order is there.</summary>
     /// <param name="control">The title.</param>
     /// <param name="context">What it draws with.</param>
     /// <param name="place">The place of the arrow.</param>
@@ -72,7 +72,7 @@ public class TimbreDataGridTitle : ControlRenderer<DataGridTitle>
     protected virtual void DrawArrow(DataGridTitle control, DrawContext context, RectF64 place, bool isDescending)
     {
         ArgumentNullException.ThrowIfNull(control);
-        context.Icon(isDescending ? Icons.ChevronDown : Icons.ChevronUp, place, !control.IsEffectivelyEnabled ? ThemeColor.InkOff : control.SortNumber > 1 ? ThemeColor.InkFaint : ThemeColor.AccentInk);
+        context.Icon(isDescending ? Icons.ChevronDown : Icons.ChevronUp, place, !control.IsEffectivelyEnabled ? ThemeColor.InkOff : control.SortNumber > 1 || control.IsArranging ? ThemeColor.InkFaint : ThemeColor.AccentInk);
     }
 
     /// <inheritdoc/>

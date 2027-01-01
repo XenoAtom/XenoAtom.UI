@@ -23,6 +23,7 @@ public class DraftListHeader : TimbreListHeader
                 DrawLine(control, context, ThemeColor.LineStrong);
             }
 
+            DrawHover(control, context);
             return;
         }
 
@@ -30,5 +31,17 @@ public class DraftListHeader : TimbreListHeader
         context.Fill(bounds, ThemeColor.PlateLow);
         context.Fill(new RectF64(0, 0, bounds.Width, 1), ThemeColor.LineStrong);
         context.Fill(new RectF64(0, bounds.Height - 1, bounds.Width, bounds.Height), ThemeColor.LineStrong);
+        DrawHover(control, context);
+    }
+
+    /// <inheritdoc/>
+    protected override void DrawCurrent(ListHeader control, DrawContext context) => context.Outline(context.Bounds, 0, 1, ThemeColor.Accent);
+
+    private static void DrawHover(ListHeader control, DrawContext context)
+    {
+        if (control is { CanClose: true, IsHovered: true })
+        {
+            context.Fill(context.Bounds, ThemeColor.Hover);
+        }
     }
 }

@@ -22,7 +22,7 @@
       RadioButton "Semantics", 2 of 2
     ToggleButton "Pick with the pointer in the app" = off
     SearchBox "Find a node" = "" help "Find"
-    Tree "Tree", 47 items
+    Tree "Tree", 48 items
       ScrollArea
         TreeItem "Window System", 1 of 1, level 1 (Expanded)
         TreeItem "PartFrame", 1 of 2, level 2 (Collapsed)
@@ -39,7 +39,7 @@
         TreeItem "EdgeLayout", 1 of 1, level 7 (Expanded)
         TreeItem "EdgeLayout", 1 of 2, level 8 (Collapsed)
         TreeItem "DataGrid Services", 2 of 2, level 8 (Expanded)
-        TreeItem "ScrollViewer", 1 of 3, level 9 (Expanded)
+        TreeItem "ScrollViewer", 1 of 4, level 9 (Expanded)
         TreeItem "ItemRows", 1 of 3, level 10 (Expanded)
         TreeItem "DataGridRow melody.display, Running, 0.8, 14.2, 4 d 07 h", 1 of 23, level 11 (Collapsed)
         TreeItem "DataGridRow melody.audio, Running, 1.4, 11.1, 4 d 06 h", 2 of 23, level 11 (Collapsed)
@@ -64,7 +64,7 @@
         TreeItem "DataGridRow driver.06, Running, 0.1, 2.0, 4 d 06 h", 21 of 23, level 11 (Collapsed)
         TreeItem "DataGridRow driver.07, Running, 0.2, 4.1, 4 d 06 h", 22 of 23, level 11 (Collapsed)
         TreeItem "DataGridRow driver.09, Running, 0.1, 3.0, 4 d 06 h", 23 of 23, level 11 (Collapsed)
-        ScrollBar = 0 in 0..580
+        ScrollBar = 0 in 0..608
     Text "DataGridRow"
     Text "Items, 724 × 28 at 198, 229"
     Navigation "Way to the node"

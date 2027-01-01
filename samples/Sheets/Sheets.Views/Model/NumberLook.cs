@@ -72,16 +72,30 @@ public readonly record struct NumberLook(NumberKind Kind, int Decimals = 0, stri
             case NumberKind.Number:
                 return value.TryFormat(text, out length, s_formats[Decimals], culture) ? length : -1;
             case NumberKind.Percent:
-                return text.TryWrite(culture, $"{(value * 100).ToString(s_formats[Decimals], culture)}{culture.NumberFormat.PercentSymbol}", out length) ? length : -1;
+                return AppendNumber(value * 100, culture, text, ref length) && Append(culture.NumberFormat.PercentSymbol, text, ref length) ? length : -1;
             case NumberKind.Money:
                 // A number that is rounded to zero has no sign.
                 var rounded = Math.Round(value, Decimals, MidpointRounding.AwayFromZero);
-                return text.TryWrite(culture, $"{(rounded < 0 ? culture.NumberFormat.NegativeSign : "")}{Symbol}{Math.Abs(rounded).ToString(s_formats[Decimals], culture)}", out length) ? length : -1;
+                return Append(rounded < 0 ? culture.NumberFormat.NegativeSign : "", text, ref length) && Append(Symbol, text, ref length) && AppendNumber(Math.Abs(rounded), culture, text, ref length) ? length : -1;
             case NumberKind.Date when TryGetDate(value, out var date):
                 return date.TryFormat(text, out length, "d", culture) ? length : -1;
             default:
                 var size = Math.Abs(value);
                 return value.TryFormat(text, out length, size is 0 or (>= 1e-6 and < 1e15) ? "0.#########" : "0.######E+0", culture) ? length : -1;
         }
+    }
+
+    private bool AppendNumber(double value, CultureInfo culture, Span<char> text, ref int length)
+    {
+        var fits = value.TryFormat(text[length..], out var count, s_formats[Decimals], culture);
+        length += count;
+        return fits;
+    }
+
+    private static bool Append(string? part, Span<char> text, ref int length)
+    {
+        var fits = part.AsSpan().TryCopyTo(text[length..]);
+        length += fits ? part?.Length ?? 0 : 0;
+        return fits;
     }
 }

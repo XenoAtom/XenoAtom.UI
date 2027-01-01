@@ -81,6 +81,9 @@ public sealed class FirstFrameTests
             app.WaitForImages();
             var before = app.Capture();
             action.Act(app);
+
+            // Very many items are sorted on another thread, which has nothing to do with the motion either.
+            app.WaitUntil(() => app.FindAll<ItemsView>().All(static list => !list.Visual.IsArranging));
             var (first, tree) = (app.Capture(), app.GetTree());
             app.Advance(TimeSpan.FromMilliseconds(600));
             return new Step(before, first, app.Capture(), tree);

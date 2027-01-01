@@ -6,6 +6,7 @@ using System.Collections.Immutable;
 using System.Runtime.ExceptionServices;
 using XenoAtom.Collections;
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Scenes;
@@ -483,7 +484,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             // A request ends when the window is hidden.
             (_isFrameRequested, _waitsForFrame, _isSecondTry) = (false, false, false);
             _scrollInput?.Cancel();
-            _scrollCause = null;
+            FieldHelper.Clear(ref _scrollCause);
         }
 
         // What blinks has rested while nobody could see it.
@@ -1361,7 +1362,8 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
             }
 
             var hasMoved = IsMoving || _isScrolled;
-            (_isScrolled, _scrollCause) = (false, null);
+            _isScrolled = false;
+            FieldHelper.Clear(ref _scrollCause);
             var frameTime = GetFrameTime();
             var leftOut = _leftOut ??= CountLeftOut(frameTime);
             _clock.Scrolls.BeginFrame(frameTime - FrameInterval);
@@ -1445,7 +1447,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
                 if (_watchedFrame.FrameId == _frameId)
                 {
                     // A later frame tells nothing about this one.
-                    _watchedFrame = default;
+                    FieldHelper.Clear(ref _watchedFrame);
                 }
 
                 // Nobody has seen it, so nothing has started with it, and the pointer is still over what was there before.
@@ -1474,7 +1476,8 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
 
     private void TellSeen(long watched, long scene, TimeSpan time)
     {
-        (_watchedFrame, _toldScene) = (default, watched);
+        FieldHelper.Clear(ref _watchedFrame);
+        _toldScene = watched;
         ui.Post(new UIMessage(this, UIMessageKind.SceneSeen) { SceneNumber = scene, Time = time });
     }
 
@@ -1482,7 +1485,8 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     private void TellUnseen()
     {
         var wasTold = _toldScene != 0;
-        (_watchedFrame, _toldScene) = (default, 0);
+        FieldHelper.Clear(ref _watchedFrame);
+        _toldScene = 0;
         if (wasTold && Volatile.Read(ref _watchedScene) != 0)
         {
             ui.Post(new UIMessage(this, UIMessageKind.SceneSeen));
@@ -1494,7 +1498,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     {
         var now = ApplicationInfo.GetTime(windows.TimeProvider);
         var time = _due > now ? _due.Value : now;
-        _due = null;
+        FieldHelper.Clear(ref _due);
 
         // Nothing goes back, also when the frame before was seen later than this one.
         return time > _clock.Time ? time : _clock.Time;

@@ -54,6 +54,13 @@ public abstract class DataGridColumn<T> : DataGridColumn
     /// <param name="language">The language of the app.</param>
     internal virtual Comparison<T>? GetOrder(CultureInfo language) => _order;
 
+    /// <summary>Makes what has the values by which <see cref="GetOrder"/> compares.</summary>
+    /// <param name="language">The language of the app.</param>
+    /// <param name="isDescending">Whether the last one comes first.</param>
+    /// <param name="keys">Takes them, the most important one first.</param>
+    /// <returns><see langword="false"/> when only the code of the app can compare the items.</returns>
+    internal virtual bool TryAddKeys(CultureInfo language, bool isDescending, List<SortKeys<T>> keys) => false;
+
     /// <summary>Gets what says whether an item has nothing in this column, or <see langword="null"/> when all have something. These are last in both directions.</summary>
     internal virtual Func<T, bool>? GetMissing() => null;
 
@@ -70,16 +77,49 @@ public abstract class DataGridColumn<T> : DataGridColumn
     /// <summary>Makes the visual of a cell, when each has one.</summary>
     internal virtual Visual CreateVisual(State<T> item) => throw new NotSupportedException();
 
-    /// <summary>Makes what somebody writes with in a cell.</summary>
-    internal virtual CellEditor<T> CreateEditor(T item) => throw new NotSupportedException();
+    /// <summary>Gets the column that says what is in the cell of an item: this one, or one of those in a <see cref="MixedColumn{T}"/>.</summary>
+    internal virtual DataGridColumn<T>? Choose(T item) => this;
+
+    /// <summary>Gets whether somebody can write in the cell of an item. Then <see cref="CreateEditor"/> makes what they write with.</summary>
+    /// <param name="item">The item.</param>
+    /// <returns><see langword="false"/>, unless a column says something else.</returns>
+    protected internal virtual bool CanEdit(T item) => false;
+
+    /// <summary>Makes what somebody writes with in the cell of an item.</summary>
+    /// <param name="item">The item, for which <see cref="CanEdit"/> is <see langword="true"/>.</param>
+    /// <returns>The editor. Each edit has a new one.</returns>
+    protected internal virtual DataGridCellEditor<T> CreateEditor(T item) => throw new NotSupportedException($"{this} says that somebody can write in it, and has no editor.");
 
     /// <summary>Selects a part of the text when somebody begins to write. All of it is selected before.</summary>
     internal virtual void SelectForEdit(T item, Visual editor)
     {
     }
 
-    /// <summary>Turns what is in a cell on or off.</summary>
-    internal virtual void Toggle(T item)
+    /// <summary>Gets whether a press on the cell of an item, and Space, call <see cref="Toggle"/>.</summary>
+    /// <param name="item">The item.</param>
+    /// <returns><see langword="false"/>, unless a column says something else.</returns>
+    protected internal virtual bool CanToggle(T item) => false;
+
+    /// <summary>Turns what is in the cell of an item on or off, or goes on to the next of a few values.</summary>
+    /// <param name="item">The item, for which <see cref="CanToggle"/> is <see langword="true"/>.</param>
+    protected internal virtual void Toggle(T item)
     {
     }
+
+    /// <summary>Reads a text that somebody pastes into the cell of an item. This writes nothing yet: the grid first reads all texts of a paste, and then writes all or none of them.</summary>
+    /// <param name="item">The item.</param>
+    /// <param name="text">The text, and the words of the grid for the message.</param>
+    /// <param name="error">Why the cell cannot take the text. With <see langword="null"/> the grid says that nobody can change the cell.</param>
+    /// <returns>What writes the value into the item as it is then, which can be another object with the same key. It is <see langword="null"/> when the cell cannot take the text, and for a column that says nothing else.</returns>
+    protected internal virtual Action<T>? ReadText(T item, in PastedText text, out string? error)
+    {
+        error = null;
+        return null;
+    }
+
+    /// <summary>Gets whether the column has a total of all items.</summary>
+    internal virtual bool HasTotal => false;
+
+    /// <summary>Makes what counts the total.</summary>
+    internal virtual ColumnTotal<T> CreateTotal() => throw new NotSupportedException();
 }
