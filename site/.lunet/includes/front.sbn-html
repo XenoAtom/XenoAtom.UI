@@ -7,7 +7,7 @@
 <dl><div><dt>2.1<small>ms</small></dt><dd><strong>for a step of the wheel</strong> A list of 100,000 rows stays under the hand.</dd></div>
 <div><dt>2.4<small>ms</small></dt><dd><strong>for a letter that you type</strong> Writing does not lag in a text of 5,000 lines.</dd></div>
 <div><dt>82<small>ms</small></dt><dd><strong>from launch to the first frame</strong> The app is there when you look for it.</dd></div>
-<div><dt>0<small>bytes</small></dt><dd><strong>allocated while something moves</strong> Pointer, scrolling and animations never wait for the garbage collector.</dd></div>
+<div><dt>0<small>bytes</small></dt><dd><strong>allocated while something moves</strong> Pointer, scrolling and animations leave no work for the garbage collector.</dd></div>
 <div><dt>46<small>MiB</small></dt><dd><strong>of memory after use</strong> There is room for the other apps.</dd></div>
 <div><dt>16.6<small>MB</small></dt><dd><strong>for all files of a native app</strong> It is quick to download, and needs no .NET.</dd></div></dl>
 <h3 class="why">Why it is fast</h3>
