@@ -8,6 +8,7 @@
 #   --id        The AppId of the ApplicationInfo
 #   --version   Three numbers
 #   --icon      A PNG with 512 x 512 pixels or more, as wide as high
+#   --languages The languages of the app, such as en,de. The first is the one of the texts that have no translation. Without this option it is en.
 #   --license   The license of something else in the app. It can be given several times.
 #   --driver    Another library with Vulkan than MoltenVK, such as the one of a Vulkan SDK. Name its license with --license.
 #   --sign      The name of a certificate, or - for a signature without one. Without this option nothing is signed.
@@ -18,7 +19,7 @@ fail() { echo "error: $1" >&2; exit 1; }
 [ "$(uname)" = Darwin ] || fail "this needs the tools of macOS"
 publish=$1 output=$2
 shift 2
-program='' name='' id='' version='' icon='' driver='' sign='' licenses=()
+program='' name='' id='' version='' icon='' languages=en driver='' sign='' licenses=()
 while [ $# -gt 0 ]; do
   [ $# -ge 2 ] || fail "$1 has no value"
   case $1 in
@@ -27,6 +28,7 @@ while [ $# -gt 0 ]; do
     --id) id=$2 ;;
     --version) version=$2 ;;
     --icon) icon=$2 ;;
+    --languages) languages=$2 ;;
     --license) licenses+=("$2") ;;
     --driver) driver=$2 ;;
     --sign) sign=$2 ;;
@@ -40,6 +42,7 @@ for option in program name id version icon; do [ -n "${!option}" ] || fail "--$o
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "$version is no version with three numbers"
 [[ $id =~ ^[A-Za-z0-9.-]+$ ]] || fail "$id is no id: it has only letters, digits, dots and hyphens"
 [[ $name != */* ]] || fail "a name has no slash"
+[[ $languages =~ ^[A-Za-z]{2,3}(-[A-Za-z0-9]+)*(,[A-Za-z]{2,3}(-[A-Za-z0-9]+)*)*$ ]] || fail "$languages is no list of languages such as en,de,pt-BR"
 read -r width height < <(sips -g pixelWidth -g pixelHeight "$icon" | awk '/^ *pixel(Width|Height):/ { printf "%s ", $2 } END { print "" }')
 [ "${width:-0}" -ge 512 ] && [ "$width" = "$height" ] || fail "$icon needs 512 x 512 pixels or more, and is ${width:-?} x ${height:-?}"
 
@@ -111,13 +114,15 @@ minimum=$(for file in "$bin/$program" "$bin"/*.dylib; do vtool -show-build "$fil
 plist=$app/Contents/Info.plist
 plutil -create xml1 "$plist"
 put() { plutil -insert "$1" "-$2" "$3" "$plist"; }
-put CFBundleDevelopmentRegion string en
+put CFBundleDevelopmentRegion string "${languages%%,*}"
 put CFBundleDisplayName string "$name"
 put CFBundleExecutable string "$program"
 put CFBundleIconFile string icon
 put CFBundleIdentifier string "$id"
 put CFBundleInfoDictionaryVersion string 6.0
 put CFBundleName string "$name"
+# The system tells the app only a language of this list, and .NET takes the one of the texts from there.
+put CFBundleLocalizations json "[\"${languages//,/\",\"}\"]"
 put CFBundlePackageType string APPL
 put CFBundleShortVersionString string "$version"
 put CFBundleVersion string "$version"
