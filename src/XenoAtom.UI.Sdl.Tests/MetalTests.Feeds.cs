@@ -5,6 +5,7 @@
 using Pomme;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Metal;
+using XenoAtom.UI.Testing;
 using static Pomme.CoreGraphics;
 using static Pomme.Metal;
 using static Pomme.ObjCRuntime;
@@ -86,6 +87,57 @@ public sealed partial class MetalTests
         using var screen = new Screen { IsRead = false };
         using var feed = new PlayedFeed();
         FeedChecks.WhileItRuns_NothingIsAllocated(feed, screen.Options, () => screen.Allocated);
+    }
+
+    [TestMethod]
+    public void AFeed_GoesOnAfterALateGpu()
+    {
+        using var screen = new Screen { IsRead = false };
+        using var feed = new PlayedFeed();
+        var view = new SceneView<(int, int, int)>(feed.Engine) { State = (200, 0, 0), IsRunning = true, Width = 200, Height = 100 };
+        using var app = TestApplication.Show(new VStack(view), screen.Options);
+        Advance(10);
+
+        // The GPU of the window finishes nothing until the event comes. That of the engine goes on.
+        using var pool = new AutoreleasePool();
+        var gate = screen.Graphics.Device.NewSharedEvent();
+        try
+        {
+            var commands = screen.Graphics.CurrentRenderer!.CommandQueue.CommandBuffer();
+            commands.EncodeWaitForEventValue(gate.AsMTLEventProtocol, 1);
+            commands.Commit();
+            Advance(20);
+            var asked = feed.Asked;
+            Advance(50);
+            Assert.AreEqual(asked, feed.Asked, "All images wait for their copy.");
+            Assert.AreEqual(3, feed.Images.Created);
+            gate.SetSignaledValue(1);
+            app.WaitUntil(() =>
+            {
+                Advance(1);
+                return feed.Asked > asked + 10;
+            });
+        }
+        finally
+        {
+            gate.SetSignaledValue(1);
+            objc_release(gate);
+        }
+
+        Assert.AreEqual(3, feed.Images.Created);
+        Assert.AreEqual(SceneStatus.Shown, view.Status);
+
+        void Advance(int frames)
+        {
+            for (var i = 0; i < frames; i++)
+            {
+                app.Advance(TimeSpan.FromSeconds(1) / 60);
+                if (feed.IsBegun)
+                {
+                    feed.Finish();
+                }
+            }
+        }
     }
 
     private sealed class PlayedFeed : MetalSceneFeed<(int Red, int Green, int Blue), MetalSceneImage>, IPlayedFeed, IDisposable
