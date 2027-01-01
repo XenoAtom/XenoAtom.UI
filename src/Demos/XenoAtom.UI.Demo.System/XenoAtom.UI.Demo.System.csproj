@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <SampleFolder>$(MSBuildProjectDirectory)\..\..\..\samples\System\SystemApp.Desktop\</SampleFolder>
+    <Description>Watch the processes, the processor and the memory of a computer, with values that change every second.</Description>
+  </PropertyGroup>
+
+  <Import Project="..\Demo.props" />
+
+  <ItemGroup>
+    <Using Include="XenoAtom.Drawing" />
+    <ProjectReference Include="..\..\..\samples\System\SystemApp.Views\SystemApp.Views.csproj" />
+  </ItemGroup>
+
+  <Import Project="..\Demo.targets" />
+</Project>

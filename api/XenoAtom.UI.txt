@@ -3796,6 +3796,7 @@ sealed record ApplicationInfo
   ApplicationInfo()
   string? AppId { get; init; }
   CultureInfo Culture { get; init; }
+  Bitmap? Icon { get; init; }
   KeyboardStyle KeyboardStyle { get; init; }
   string? Name { get; init; }
   bool ShowsFailedParts { get; init; }

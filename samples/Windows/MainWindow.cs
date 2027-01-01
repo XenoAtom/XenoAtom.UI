@@ -8,7 +8,7 @@ using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Rendering;
 
-namespace WindowsSample;
+namespace WindowsDemo;
 
 /// <summary>Opens each kind of window, and shows what the system says about this one.</summary>
 internal static class MainWindow

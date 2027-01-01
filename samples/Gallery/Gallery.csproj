@@ -3,7 +3,6 @@
     <PublishAot>true</PublishAot>
     <AssemblyName>gallery</AssemblyName>
     <RootNamespace>Gallery</RootNamespace>
-    <ApplicationIcon>..\..\img\XenoAtom.UI.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
 
@@ -14,21 +13,13 @@
     <!-- The page with SVG files, and the font for their texts, so that they look the same on each computer. -->
     <EmbeddedResource Include="Svg\*.svg" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\src\XenoAtom.UI\Text\Recursive.ttf" LogicalName="Recursive.ttf" />
-    <Compile Include="..\..\src\Renderers\*.cs" Link="%(Filename)%(Extension)" />
-    <PackageReference Include="XenoAtom.CommandLine" />
     <PackageReference Include="XenoAtom.Drawing.Svg" />
     <ProjectReference Include="..\..\src\XenoAtom.UI.Tint\XenoAtom.UI.Tint.csproj" />
     <PackageReference Include="Tint.Grammars" />
     <PackageReference Include="Tint.Themes" />
-    <ProjectReference Include="..\..\src\XenoAtom.UI.AccessKit\XenoAtom.UI.AccessKit.csproj" />
-    <ProjectReference Include="..\..\src\XenoAtom.UI.Sdl\XenoAtom.UI.Sdl.csproj" />
     <ProjectReference Include="..\Studio\Studio.csproj" />
   </ItemGroup>
 
-  <!-- An agent can see and drive the app during development. What users get does not have it. -->
-  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
-    <ProjectReference Include="..\..\src\XenoAtom.UI.Mcp\XenoAtom.UI.Mcp.csproj" />
-  </ItemGroup>
-
+  <Import Project="..\Shared\Sample.props" />
   <Import Project="..\Pictures\GalleryPictures.targets" />
 </Project>

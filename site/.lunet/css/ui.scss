@@ -489,6 +489,7 @@ code, kbd, pre, samp {
 
 .lunet-docs,
 .lunet-controls,
+.lunet-samples,
 .lunet-api,
 .lunet-404 {
     max-width: 1560px;
@@ -1060,6 +1061,72 @@ kbd {
     display: none !important;
 }
 
+/* A sample: its window in a frame that is the same for all, and below it the icon with what somebody does in it */
+.sample-card {
+    display: flex;
+    flex-direction: column;
+}
+
+.sample-view {
+    display: flex;
+    justify-content: center;
+    align-items: start;
+    aspect-ratio: 16 / 10;
+    padding: 1.3rem 1.3rem 0;
+    overflow: hidden;
+    background: var(--stand);
+
+    .shot {
+        width: auto;
+        max-width: 100%;
+        height: auto;
+        border-radius: 7px;
+        box-shadow: var(--shadow-window);
+    }
+}
+
+.sample-text {
+    display: flex;
+    gap: .9rem;
+    flex: 1;
+    padding: 1rem 1.2rem 1.1rem;
+    border-top: 1px solid var(--line);
+
+    img {
+        flex: none;
+    }
+
+    p {
+        margin: .15rem 0 0;
+        font-weight: 400;
+        color: var(--text);
+    }
+}
+
+.sample-title {
+    display: flex;
+    align-items: center;
+    gap: .9rem;
+}
+
+.sample-picture {
+    margin: 1.5rem 0;
+
+    .shot {
+        margin: 0;
+    }
+
+    // Room for the button that stops it
+    &:has([data-moving]) {
+        margin-bottom: 4rem;
+    }
+}
+
+.before-release {
+    font-size: .95rem;
+    color: var(--faint);
+}
+
 /* ---------------------------------------------------------------------------
    The controls: the overview, and the page of each
    --------------------------------------------------------------------------- */
@@ -1111,6 +1178,11 @@ kbd {
     .cards {
         grid-template-columns: repeat(auto-fill, minmax(min(100%, 20.5rem), 1fr));
         margin: 1.4rem 0 0;
+    }
+
+    .overview-command {
+        max-width: 30rem;
+        margin: 1.6rem 0 1rem;
     }
 
     .find {

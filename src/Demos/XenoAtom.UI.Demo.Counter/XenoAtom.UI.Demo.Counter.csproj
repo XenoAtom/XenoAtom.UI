@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <SampleFolder>$(MSBuildProjectDirectory)\..\..\..\samples\Counter\</SampleFolder>
+    <Description>Count clicks: the smallest app, with one value, a text and a button.</Description>
+  </PropertyGroup>
+
+  <Import Project="..\Demo.props" />
+
+  <Import Project="..\Demo.targets" />
+</Project>

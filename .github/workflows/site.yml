@@ -27,7 +27,7 @@ jobs:
         working-directory: src
       - run: dotnet test XenoAtom.UI.Site.Tests -c Release # finds an old picture, and names the command that takes it again
         working-directory: src
-      - run: dotnet tool install -g lunet --version 1.2.0
+      - run: dotnet tool install -g lunet --version "1.*"
       - run: lunet build # the pages and the API reference
         working-directory: site
       - run: node eng/site/markdown.mjs # the same pages as plain Markdown, for agents
