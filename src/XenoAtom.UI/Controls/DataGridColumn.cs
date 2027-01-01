@@ -109,12 +109,6 @@ public abstract partial class DataGridColumn
     /// <summary>Gets whether each cell is a visual of its own.</summary>
     internal virtual bool HasVisuals => false;
 
-    /// <summary>Gets whether somebody can write in the cells.</summary>
-    internal virtual bool CanEdit => false;
-
-    /// <summary>Gets whether a press on a cell turns something on or off.</summary>
-    internal virtual bool IsToggle => false;
-
     /// <inheritdoc/>
     public override string ToString() => $"{GetType().Name.Split('`')[0]} \"{Name}\"";
 }

@@ -227,11 +227,16 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
     {
         VerifyAccess();
         Sync();
+        if (!TryPeekCurrent(out var item))
+        {
+            return false;
+        }
+
         var places = _columns.Bind.Places.Peek();
-        var column = _columns.PeekCurrent() is { CanEdit: true } current ? current : null;
+        var column = _columns.PeekCurrent() is DataGridColumn<T> current && current.CanEdit(item) ? current : null;
         for (var i = 0; column is null && i < places?.Items.Length; i++)
         {
-            column = places.Items[i].Column is { CanEdit: true } first ? first : null;
+            column = places.Items[i].Column is DataGridColumn<T> first && first.CanEdit(item) ? first : null;
         }
 
         return column is not null && Begin(column);
@@ -505,9 +510,10 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
             return false;
         }
 
-        if (column.IsToggle)
+        var item = ((DataGridCells<T>)cells.ScrolledPart).PeekItem();
+        if (column.CanToggle(item))
         {
-            column.Toggle(((DataGridCells<T>)cells.ScrolledPart).PeekItem());
+            column.Toggle(item);
             return true;
         }
 
@@ -516,7 +522,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
             return false;
         }
 
-        if (EditsWithEnter && column.CanEdit)
+        if (EditsWithEnter && column.CanEdit(item))
         {
             return Begin(column);
         }
@@ -629,10 +635,10 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
             case Key.F2 when modifiers == KeyModifiers.None:
                 e.IsHandled = BeginEdit();
                 break;
-            case Key.Enter when modifiers == KeyModifiers.None && EditsWithEnter && column is { CanEdit: true } && !e.IsRepeat:
+            case Key.Enter when modifiers == KeyModifiers.None && EditsWithEnter && !e.IsRepeat && column is not null && TryPeekCurrent(out var edited) && column.CanEdit(edited):
                 e.IsHandled = Begin(column);
                 break;
-            case Key.Space when modifiers == KeyModifiers.None && column is { IsToggle: true } && TryPeekCurrent(out var item):
+            case Key.Space when modifiers == KeyModifiers.None && column is not null && TryPeekCurrent(out var item) && column.CanToggle(item):
                 e.IsHandled = true;
                 if (!e.IsRepeat)
                 {
@@ -718,12 +724,12 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
     /// <summary>Finds the next column of the row in which somebody can write.</summary>
     private DataGridColumn? FindEditable(DataGridColumn column, int step)
     {
-        if (_columns.Bind.Places.Peek() is { } places)
+        if (_columns.Bind.Places.Peek() is { } places && TryPeekCurrent(out var item))
         {
             for (var i = places.IndexOf(column) + step; i >= 0 && i < places.Items.Length; i += step)
             {
                 // The app can just have taken it out, and the places are those of the last frame.
-                if (places.Items[i].Column is { CanEdit: true, IsVisible: true } next && _columns.IndexOf(next) >= 0)
+                if (places.Items[i].Column is DataGridColumn<T> { IsVisible: true } next && next.CanEdit(item) && _columns.IndexOf(next) >= 0)
                 {
                     return next;
                 }
@@ -788,7 +794,13 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
         Sync();
         if (keeps && edit.Cells.Row.Bind.Index.Peek() >= 0)
         {
-            edit.Editor.Write(edit.Cells.PeekItem());
+            // The app can have said meanwhile that nobody writes here.
+            var item = edit.Cells.PeekItem();
+            if (edit.Column.CanEdit(item))
+            {
+                edit.Editor.Write(item);
+            }
+
             if (_tree is not null)
             {
                 // The value can be the key of the item.
@@ -895,13 +907,13 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
     }
 
     /// <summary>A cell in which somebody writes.</summary>
-    private sealed class CellEdit(DataGrid<T, TKey> grid, DataGridCells<T> cells, DataGridColumn<T> column, CellEditor<T> editor)
+    private sealed class CellEdit(DataGrid<T, TKey> grid, DataGridCells<T> cells, DataGridColumn<T> column, DataGridCellEditor<T> editor)
     {
         public DataGridCells<T> Cells => cells;
 
         public DataGridColumn<T> Column => column;
 
-        public CellEditor<T> Editor => editor;
+        public DataGridCellEditor<T> Editor => editor;
 
         /// <summary>Gets whether the cells still have this column.</summary>
         public bool HasPlace => ReferenceEquals(cells.Row.GetPart(column), cells);
@@ -913,7 +925,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
             get
             {
                 using var untracked = Run.Untracked();
-                return editor.IsValid;
+                return editor.Error is null;
             }
         }
     }

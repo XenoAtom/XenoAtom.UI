@@ -42,6 +42,10 @@ public abstract partial class DataGridCells : CellStrip
     private bool _isDrawn;
     private bool _isCentered;
     private (double Start, double End) _room;
+
+    // Where the content of this cell stands, and the column that says what it is.
+    private TextAlign _align;
+    private DataGridColumn? _source;
     private double _needed;
 
     private protected DataGridCells(DataGridRow row, GridColumns columns, bool isFrozen)
@@ -95,6 +99,9 @@ public abstract partial class DataGridCells : CellStrip
 
     /// <summary>Gets which of the columns have their cells here.</summary>
     private (int First, int End) Range => Columns.Places is not { } places ? default : IsFrozen ? (0, places.Frozen) : Columns.Reach;
+
+    /// <summary>Gets the column that says what is in a cell.</summary>
+    private protected abstract DataGridColumn? Choose(DataGridColumn column);
 
     /// <summary>Shows a cell for its size or its picture.</summary>
     private protected abstract void ShowCell(DataGridColumn column, in CellWriter cell);
@@ -227,7 +234,7 @@ public abstract partial class DataGridCells : CellStrip
         ShowCell(column, new CellWriter(this));
         var room = Math.Max(0, width - inset - (2 * Side));
         var needed = Math.Min(_needed, room);
-        var start = inset + Side + ((room - needed) * column.ShownAlign switch
+        var start = inset + Side + ((room - needed) * _align switch
         {
             TextAlign.End => 1,
             TextAlign.Center => .5,
@@ -401,7 +408,7 @@ public abstract partial class DataGridCells : CellStrip
             return default;
         }
 
-        if (!_isCentered && Columns.Bind.Places.Peek()!.Items[_index].Column is { ShownAlign: TextAlign.Center } column)
+        if (!_isCentered && _align == TextAlign.Center && Columns.Bind.Places.Peek()!.Items[_index].Column is var column)
         {
             // What comes after the mark stays beside it, so all of the cell is in the middle.
             var (index, (start, end)) = (_index, _room);
@@ -442,7 +449,7 @@ public abstract partial class DataGridCells : CellStrip
 
         var lines = GetLines(text, style.Kind, room, style.Weight);
         var free = Math.Max(0, room - lines.Width);
-        var left = _room.Start + (style.Align ?? Columns.Bind.Places.Peek()!.Items[_index].Align) switch
+        var left = _room.Start + (style.Align ?? _align) switch
         {
             TextAlign.End => free,
             TextAlign.Center => free / 2,
@@ -485,14 +492,13 @@ public abstract partial class DataGridCells : CellStrip
             return;
         }
 
-        var align = Columns.Bind.Places.Peek()!.Items[_index].Align;
         var top = (Bounds.Height - first.Height - second.Height) / 2;
         var isOff = !IsEffectivelyEnabled;
         DrawLines(context, first, GetLeft(first), top, isOff ? ThemeColor.InkOff : color);
         DrawLines(context, second, GetLeft(second), top + first.Height, isOff ? ThemeColor.InkOff : Row.IsSelected ? ThemeColor.InkSoft : ThemeColor.InkFaint);
         _room.Start += Math.Max(first.Width, second.Width) + CellWriter.Gap;
 
-        double GetLeft(TextLines lines) => _room.Start + (Math.Max(0, room - lines.Width) * (align switch
+        double GetLeft(TextLines lines) => _room.Start + (Math.Max(0, room - lines.Width) * (_align switch
         {
             TextAlign.End => 1,
             TextAlign.Center => .5,
@@ -519,7 +525,13 @@ public abstract partial class DataGridCells : CellStrip
 
     private RectF64 Mirror(RectF64 place) => IsRightToLeft ? RectF64.FromSize(Bounds.Width - place.Right, place.Top, place.Width, place.Height) : place;
 
-    private void Begin(int index, double start, double end) => (_index, _isDrawn, _isCentered, _room, _needed) = (index, double.IsFinite(end), false, (start, end), 0);
+    private void Begin(int index, double start, double end)
+    {
+        (_index, _isDrawn, _isCentered, _room, _needed) = (index, double.IsFinite(end), false, (start, end), 0);
+        var (column, usual) = (Columns.Bind.Places.Peek()!.Items[index].Column, Columns.Bind.Places.Peek()!.Items[index].Align);
+        _source = Choose(column);
+        _align = ReferenceEquals(_source, column) ? usual : column.Align ?? _source?.ShownAlign ?? usual;
+    }
 
     private Visual? Find(DataGridColumn column)
     {
@@ -565,7 +577,7 @@ public abstract partial class DataGridCells : CellStrip
 
     private TextLines GetUnit(string unit)
     {
-        var column = Columns.Bind.Places.Peek()!.Items[_index].Column;
+        var column = _source!;
         var lines = column.UnitLines;
         column.UnitLines = Fill(ref lines, unit, TextKind.Code, double.PositiveInfinity);
         return column.UnitLines;
@@ -615,6 +627,8 @@ internal sealed class DataGridCells<T>(DataGridRow row, GridColumns columns, boo
         using var untracked = Run.Untracked();
         return item.Value;
     }
+
+    private protected override DataGridColumn? Choose(DataGridColumn column) => ((DataGridColumn<T>)column).Choose(item.Value);
 
     private protected override void ShowCell(DataGridColumn column, in CellWriter cell) => ((DataGridColumn<T>)column).Show(item.Value, cell);
 

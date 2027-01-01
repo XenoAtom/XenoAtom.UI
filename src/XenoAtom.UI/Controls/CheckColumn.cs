@@ -21,10 +21,10 @@ public sealed class CheckColumn<T> : ValueColumn<T, bool>
     }
 
     /// <inheritdoc/>
-    internal override bool CanEdit => false;
+    protected internal override bool CanEdit(T item) => false;
 
     /// <inheritdoc/>
-    internal override bool IsToggle => Write is not null;
+    protected internal override bool CanToggle(T item) => base.CanEdit(item);
 
     private protected override TextAlign DefaultAlign => TextAlign.Center;
 
@@ -33,7 +33,7 @@ public sealed class CheckColumn<T> : ValueColumn<T, bool>
     private protected override bool HasFilter => false;
 
     /// <inheritdoc/>
-    protected internal override void Show(T item, in CellWriter cell) => cell.Check(Get(item), canChange: Write is not null);
+    protected internal override void Show(T item, in CellWriter cell) => cell.Check(Get(item), canChange: CanToggle(item));
 
     /// <inheritdoc/>
     /// <remarks>It is a word that spreadsheets know.</remarks>
@@ -51,7 +51,7 @@ public sealed class CheckColumn<T> : ValueColumn<T, bool>
     }
 
     /// <inheritdoc/>
-    internal override void Toggle(T item)
+    protected internal override void Toggle(T item)
     {
         var value = !Get(item);
         if (Validate?.Invoke(value) is null)
