@@ -15,7 +15,10 @@ Visual CreateRow(State<Service> service) => new HStack(new TextBlock(() => servi
 ```csharp
 var search = new SearchBox { Name = "Search" };
 
-var list = new ListView<Service, string>(services, static s => s.Name, CreateRow)
+var list = new ListView<Service, string>(services, static s => s.Name)
+{
+    ItemContent = (service, _) => CreateRow(service),
+}
     .Filter(() =>
     {
         var term = search.Term;
@@ -53,7 +56,10 @@ The selection stays with its items, even with those that the filter hides. Think
 ## Groups
 
 ```csharp
-new ListView<Service, string>(services, static s => s.Name, CreateRow)
+new ListView<Service, string>(services, static s => s.Name)
+{
+    ItemContent = (service, _) => CreateRow(service),
+}
     .GroupBy(static s => s.Machine)
 ```
 

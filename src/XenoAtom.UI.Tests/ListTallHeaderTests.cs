@@ -130,8 +130,9 @@ public sealed class ListTallHeaderTests
     [TestMethod]
     public void AHighRow_BeginsBelowTheHeaderThatStays()
     {
-        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 12)), static i => i, static _ => new TextBlock("Row") { Height = 80 })
+        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 12)), static i => i)
         {
+            ItemContent = static (_, _) => new TextBlock("Row") { Height = 80 },
             Width = 200,
             Height = 100,
             ItemGroup = GetGroup,
@@ -152,8 +153,9 @@ public sealed class ListTallHeaderTests
     [TestMethod]
     public void AButtonInARow_IsScrolledIntoView_BesideAHighHeader()
     {
-        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 12)), static i => i, static i => new Button(new TextBlock(() => $"Open {i.Value}")))
+        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 12)), static i => i)
         {
+            ItemContent = static (i, _) => new Button(new TextBlock(() => $"Open {i.Value}")),
             Width = 200,
             Height = 100,
             ItemGroup = GetGroup,
@@ -173,8 +175,9 @@ public sealed class ListTallHeaderTests
     public void AButtonOfTheGroupBefore_IsScrolledIntoView_BelowItsOwnHeader()
     {
         // The second header is too high to stay, and the first one stays.
-        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 12)), static i => i, static i => new Button(new TextBlock(() => $"Open {i.Value}")))
+        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 12)), static i => i)
         {
+            ItemContent = static (i, _) => new Button(new TextBlock(() => $"Open {i.Value}")),
             Width = 200,
             Height = 100,
             ItemGroup = GetGroup,
@@ -191,7 +194,7 @@ public sealed class ListTallHeaderTests
     [TestMethod]
     public void AButtonInAHeaderThatStays_GetsTheKeyboard_AndTheListStandsStill()
     {
-        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 12)), static i => i, static i => new TextBlock(() => $"Row {i.Value}")) { Width = 200, Height = 100, ItemGroup = GetGroup, GroupHeader = static _ => new Button("All") };
+        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 12)), static i => i) { ItemContent = static (i, _) => new TextBlock(() => $"Row {i.Value}"), Width = 200, Height = 100, ItemGroup = GetGroup, GroupHeader = static _ => new Button("All") };
         using var app = Show(list);
         app.Run(() => list.ScrollPart.Offset = new PointF64(0, 60));
         app.FinishMotion();
@@ -241,8 +244,9 @@ public sealed class ListTallHeaderTests
     [DataRow(30)]
     public void AWayToARowBelowHeadersThatNobodyHasMeasured_EndsThere(int index)
     {
-        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 40)), static i => i, static i => new TextBlock(() => $"Row {i.Value}"))
+        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 40)), static i => i)
         {
+            ItemContent = static (i, _) => new TextBlock(() => $"Row {i.Value}"),
             Width = 200,
             Height = 100,
             ItemGroup = static i => i < 20 ? "a" : "b",
@@ -319,8 +323,9 @@ public sealed class ListTallHeaderTests
     public void AListWithAnotherHeight_GoesToARowInTheSameTurn(bool changesHeader)
     {
         var header = new State<double>(changesHeader ? 60 : 40);
-        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 12)), static i => i, static i => new TextBlock(() => $"Row {i.Value}"))
+        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 12)), static i => i)
         {
+            ItemContent = static (i, _) => new TextBlock(() => $"Row {i.Value}"),
             Width = 200,
             Height = changesHeader ? 112 : 82,
             ItemGroup = GetGroup,
@@ -366,7 +371,7 @@ public sealed class ListTallHeaderTests
             isFirst = false;
             return answer;
         });
-        var list = new ListView<int, int>(items, static i => i, static i => new TextBlock(() => $"Row {i.Value}")) { Width = 200, Height = 224, RowHeight = 28 };
+        var list = new ListView<int, int>(items, static i => i) { ItemContent = static (i, _) => new TextBlock(() => $"Row {i.Value}"), Width = 200, Height = 224, RowHeight = 28 };
         using var app = Show(list);
         app.Run(() => list.ScrollPart.Offset = new PointF64(0, 13808));
         app.FinishMotion();
@@ -409,8 +414,9 @@ public sealed class ListTallHeaderTests
     [TestMethod]
     public void AButtonInAHeaderThatStays_LeavesTheListWhereItIs_AtEachOffset()
     {
-        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 40)), static i => i, static i => new TextBlock(() => $"Row {i.Value}"))
+        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 40)), static i => i)
         {
+            ItemContent = static (i, _) => new TextBlock(() => $"Row {i.Value}"),
             Width = 200,
             Height = 200,
             RowHeight = 42.4,
@@ -461,7 +467,7 @@ public sealed class ListTallHeaderTests
         }
         else
         {
-            list = new ListView<int, int>(items, static i => i, static i => new TextBlock(() => $"Row {i.Value}")) { ItemGroup = GetGroup, GroupHeader = CreateHeader };
+            list = new ListView<int, int>(items, static i => i) { ItemContent = static (i, _) => new TextBlock(() => $"Row {i.Value}"), ItemGroup = GetGroup, GroupHeader = CreateHeader };
         }
 
         (list.Width, list.Height) = (200, 130);

@@ -96,13 +96,14 @@ internal sealed class RenameDialog
             NameChange.Replace => "Replace a text",
             _ => "Add a text",
         }), NameChange.Number, NameChange.Replace, NameChange.Add) { Name = "How" };
-        var list = new ListView<NewName, long>(_names, static name => name.File.Id, name => new VStack(
-            new TextBlock(() => VisibleText.Of(name.Value.Name)) { Kind = TextKind.Label, MaxLines = 1, Trimming = TextTrimming.End }.Color(() => name.Value.IsNew ? ThemeColor.Ink : ThemeColor.InkSoft),
-            new HStack(
-                new Icon(Icons.Warning) { Color = ThemeColor.Fault }.IsVisible(() => name.Value.Problem is not null),
-                new TextBlock(() => name.Value.Problem ?? (name.Value.IsNew ? $"was {VisibleText.Of(name.Value.File.Name)}" : "stays")) { Kind = TextKind.Caption, MaxLines = 1, Trimming = TextTrimming.End }.Color(() => name.Value.Problem is null ? ThemeColor.InkFaint : ThemeColor.Fault)) { Spacing = 5 })
-            { VerticalAlignment = VerticalAlignment.Center })
+        var list = new ListView<NewName, long>(_names, static name => name.File.Id)
         {
+            ItemContent = (name, _) => new VStack(
+                new TextBlock(() => VisibleText.Of(name.Value.Name)) { Kind = TextKind.Label, MaxLines = 1, Trimming = TextTrimming.End }.Color(() => name.Value.IsNew ? ThemeColor.Ink : ThemeColor.InkSoft),
+                new HStack(
+                    new Icon(Icons.Warning) { Color = ThemeColor.Fault }.IsVisible(() => name.Value.Problem is not null),
+                    new TextBlock(() => name.Value.Problem ?? (name.Value.IsNew ? $"was {VisibleText.Of(name.Value.File.Name)}" : "stays")) { Kind = TextKind.Caption, MaxLines = 1, Trimming = TextTrimming.End }.Color(() => name.Value.Problem is null ? ThemeColor.InkFaint : ThemeColor.Fault)) { Spacing = 5 })
+                { VerticalAlignment = VerticalAlignment.Center },
             Name = "New names",
             ItemText = static name => VisibleText.Of(name.Name),
             SelectionMode = SelectionMode.None,

@@ -18,12 +18,13 @@ internal static class TileSample
             [.. SamplePhoto.All.Reverse()];
         return new TileView<SamplePhoto, string>(
             photos,
-            static p => p.Path,
-            static p => new Image()
+            static p => p.Path)
+        {
+            ItemContent = static (p, _) =>
+                new Image()
                 .Fit(ImageFit.Cover)
                 .Path(() => p.Value.Path)
-                .Name(() => p.Value.Description))
-        {
+                .Name(() => p.Value.Description),
             Name = "Photo wall",
             ItemText = static p => p.Name,
             ItemShape = static p => p.Shape,

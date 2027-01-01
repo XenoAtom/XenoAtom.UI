@@ -378,8 +378,8 @@ public sealed class SelectionBoxTests
     public void ItemsThatAreNotHere_AreSelectedWhenTheyCome_AndAfterTheEndWithOneRequest()
     {
         var server = PageServer.Create(1000);
-        var list = new ListView<string, string>(new PagedItems<string>(server.Ask()) { PageSize = 10 }, static item => item, static item => new TextBlock(() => item.Value))
-            { Width = 300, Height = 240, RowHeight = Row, SelectionMode = SelectionMode.Several };
+        var list = new ListView<string, string>(new PagedItems<string>(server.Ask()) { PageSize = 10 }, static item => item)
+            { ItemContent = static (item, _) => new TextBlock(() => item.Value), Width = 300, Height = 240, RowHeight = Row, SelectionMode = SelectionMode.Several };
         using var app = Show(list);
         server.AnswerAll(app);
         Press(app, new PointF64(50, At(3)));
@@ -511,7 +511,7 @@ public sealed class SelectionBoxTests
         var isTiles = seed % 3 != 0;
         ItemsView<int, int> list = isTiles
             ? CreateTiles(items, 430, 300, isWall: seed % 3 == 1)
-            : new ListView<int, int>(items, static item => item, static item => new TextBlock(() => $"{item.Value}") { Height = 16 + (item.Value % 4 * 9) }) { Width = 430, Height = 300, SelectionMode = SelectionMode.Several };
+            : new ListView<int, int>(items, static item => item) { ItemContent = static (item, _) => new TextBlock(() => $"{item.Value}") { Height = 16 + (item.Value % 4 * 9) }, Width = 430, Height = 300, SelectionMode = SelectionMode.Several };
         if (seed > 3)
         {
             _ = list switch
@@ -637,13 +637,14 @@ public sealed class SelectionBoxTests
 
     private static ListView<int, int> CreateList(int count) => CreateList(new BindableList<int>(Enumerable.Range(0, count)));
 
-    private static ListView<int, int> CreateList(BindableList<int> items) => new(items, static item => item, static item => new TextBlock(() => $"{item.Value}"))
-        { Width = 300, Height = 240, RowHeight = Row, SelectionMode = SelectionMode.Several };
+    private static ListView<int, int> CreateList(BindableList<int> items) => new(items, static item => item)
+        { ItemContent = static (item, _) => new TextBlock(() => $"{item.Value}"), Width = 300, Height = 240, RowHeight = Row, SelectionMode = SelectionMode.Several };
 
     private static TileView<int, int> CreateTiles(int count, double width, double height, bool isWall = false) => CreateTiles(new BindableList<int>(Enumerable.Range(0, count)), width, height, isWall);
 
-    private static TileView<int, int> CreateTiles(BindableList<int> items, double width, double height, bool isWall) => new(items, static item => item, static item => new TextBlock(() => $"{item.Value}") { Height = 30 })
+    private static TileView<int, int> CreateTiles(BindableList<int> items, double width, double height, bool isWall) => new(items, static item => item)
     {
+        ItemContent = static (item, _) => new TextBlock(() => $"{item.Value}") { Height = 30 },
         Width = width,
         Height = height,
         TileWidth = 95,

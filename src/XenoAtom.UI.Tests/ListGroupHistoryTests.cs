@@ -163,8 +163,9 @@ public sealed class ListGroupHistoryTests
         => string.Join('\n', app.Inspector.Capture(default).Nodes.Where(static node => node.Role is Accessibility.Role.List or Accessibility.Role.ListItem or Accessibility.Role.Heading && node.IsVisible).Select(static node => $"{node.Role} {node.Name} {node.Position} {node.ItemCount} {node.States} {node.Bounds}"));
 
     private static ListView<Item, int> Create(BindableList<Item> items, Look look, bool hasHeight)
-        => new(items, static item => item.Key, static item => new TextBlock(() => $"{item.Value.Key}: {item.Value.Value}"))
+        => new(items, static item => item.Key)
         {
+            ItemContent = static (item, _) => new TextBlock(() => $"{item.Value.Key}: {item.Value.Value}"),
             ItemFilter = look.Filter,
             ItemOrder = look.Order,
             ItemGroup = look.Group,

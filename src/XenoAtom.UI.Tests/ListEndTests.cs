@@ -66,7 +66,7 @@ public sealed class ListEndTests
     private static (TestApplication App, ListView<int, int> List, BindableList<int> Items) Create(int count)
     {
         var items = new BindableList<int>(Enumerable.Range(0, count));
-        var list = new ListView<int, int>(items, static item => item, static item => new TextBlock(() => $"{item.Value}").Height(() => (42 + (item.Value * 5 % 7 * 8)) / 1.5)) { Width = 160, Height = 200 };
+        var list = new ListView<int, int>(items, static item => item) { ItemContent = static (item, _) => new TextBlock(() => $"{item.Value}").Height(() => (42 + (item.Value * 5 % 7 * 8)) / 1.5), Width = 160, Height = 200 };
         var app = new TestApplication(() => new Window("Test") { Width = 300, Height = 300, Content = list }, 1.5);
         app.Run(() => list.ScrollTo(count - 1, Motion.None));
         app.Turn();

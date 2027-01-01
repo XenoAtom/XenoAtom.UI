@@ -242,7 +242,7 @@
     "group": "Act",
     "summary": "Drag something with the pointer and drop it somewhere else: rows to another place, or files from another app onto a window.",
     "classes": [],
-    "code": "internal static class DragDropSample\n{\n    private sealed record Song(\n        string Name, string Artist, string From, string To);\n\n    /// <summary>What is dragged: some rows, and the list from which they come.</summary>\n    private sealed record Songs(\n        IReadOnlyList<Song> Items, BindableList<Song> From);\n\n    public static Visual Create()\n    {\n        BindableList<Song> tonight = [\n            new(\"Harbor Lights\", \"The Night Ferry\", \"#FF8A5C\", \"#7A2E8E\"),\n            new(\"Paper Kites\", \"Lena Moor\", \"#FFD166\", \"#EF476F\"),\n            new(\"Slow Tide\", \"Arden & Wells\", \"#4CC9F0\", \"#3A0CA3\"),\n            new(\"Copper Wire\", \"Static Garden\", \"#F4A259\", \"#5B2A1E\"),\n            new(\"Northbound\", \"The Night Ferry\", \"#80ED99\", \"#22577A\"),\n        ];\n        BindableList<Song> later = [\n            new(\"Glass Rooms\", \"Ida Brandt\", \"#C77DFF\", \"#3C096C\"),\n            new(\"Summer Static\", \"Static Garden\", \"#F72585\", \"#4361EE\"),\n            new(\"Moss\", \"Lena Moor\", \"#B5E48C\", \"#1A759F\"),\n        ];\n        return new HStack(\n            CreateList(\"Tonight\", tonight),\n            CreateList(\"Another day\", later))\n        {\n            Spacing = 16,\n            HorizontalAlignment = HorizontalAlignment.Stretch,\n        };\n    }\n\n    private static Visual CreateList(string name, BindableList<Song> songs)\n    {\n        var list = new ListView<Song, string>(\n            songs, static song => song.Name, CreateRow)\n        {\n            Name = name,\n            ItemText = static song => song.Name,\n            SelectionMode = SelectionMode.Several,\n            EmptyContent = static () => new TextBlock(\"Drop songs here\")\n                .Color(ThemeColor.InkSoft),\n            Height = 330,\n        }\n            .CanMoveItems()\n\n            // The names go along, for a field or another app.\n            .DragItems(items => new DragData(\n                new Songs(items, songs),\n                string.Join('\\n', items.Select(static song => song.Name)))\n            {\n                Allowed = DropEffect.Move,\n                Ended = effect =>\n                {\n                    if (effect == DropEffect.Move)\n                    {\n                        foreach (var song in items)\n                        {\n                            songs.Remove(song);\n                        }\n                    }\n                },\n            })\n            .DropBetweenItems<Songs>((e, index, moved) =>\n            {\n                if (ReferenceEquals(moved.From, songs))\n                {\n                    // CanMoveItems moves them in their own list.\n                    e.Effect = DropEffect.None;\n                    return;\n                }\n\n                for (var i = 0; i < moved.Items.Count; i++)\n                {\n                    songs.Insert(index + i, moved.Items[i]);\n                }\n            });\n        return new VStack(\n            new TextBlock(name) { Kind = TextKind.Subheading },\n            new Plate(list) { Padding = new InsetsF64(4) })\n            { Spacing = 6 }.Grow(1);\n    }\n\n    private static Visual CreateRow(State<Song> song) => new HStack(\n        new Cover(song) { Width = 36, Height = 36 },\n        new VStack(\n            new TextBlock(() => song.Value.Name) { MaxLines = 1 }\n                .Trimming(TextTrimming.End),\n            new TextBlock(() => song.Value.Artist)\n            {\n                Kind = TextKind.BodySmall,\n                Color = ThemeColor.InkSoft,\n                MaxLines = 1,\n            }.Trimming(TextTrimming.End)).Grow(1))\n    {\n        Spacing = 12,\n        Padding = new InsetsF64(0, 5),\n    };\n\n    /// <summary>The cover of a song, in its two colors.</summary>\n    private sealed class Cover(State<Song> song) : Visual\n    {\n        protected override void OnRender(DrawContext context)\n        {\n            var bounds = context.Bounds;\n            var colors = new LinearGradient(\n                default,\n                new(bounds.Right, bounds.Bottom),\n                Color.Parse(song.Value.From),\n                Color.Parse(song.Value.To));\n            context.Recorder.FillRoundedRect(\n                new RoundedRectF64(bounds, 6), colors, context.Transform);\n            context.Icon(Icons.Sound, bounds.Deflate(10), ThemeColor.OnAccent);\n        }\n    }\n}",
+    "code": "internal static class DragDropSample\n{\n    private sealed record Song(\n        string Name, string Artist, string From, string To);\n\n    /// <summary>What is dragged: some rows, and the list from which they come.</summary>\n    private sealed record Songs(\n        IReadOnlyList<Song> Items, BindableList<Song> From);\n\n    public static Visual Create()\n    {\n        BindableList<Song> tonight = [\n            new(\"Harbor Lights\", \"The Night Ferry\", \"#FF8A5C\", \"#7A2E8E\"),\n            new(\"Paper Kites\", \"Lena Moor\", \"#FFD166\", \"#EF476F\"),\n            new(\"Slow Tide\", \"Arden & Wells\", \"#4CC9F0\", \"#3A0CA3\"),\n            new(\"Copper Wire\", \"Static Garden\", \"#F4A259\", \"#5B2A1E\"),\n            new(\"Northbound\", \"The Night Ferry\", \"#80ED99\", \"#22577A\"),\n        ];\n        BindableList<Song> later = [\n            new(\"Glass Rooms\", \"Ida Brandt\", \"#C77DFF\", \"#3C096C\"),\n            new(\"Summer Static\", \"Static Garden\", \"#F72585\", \"#4361EE\"),\n            new(\"Moss\", \"Lena Moor\", \"#B5E48C\", \"#1A759F\"),\n        ];\n        return new HStack(\n            CreateList(\"Tonight\", tonight),\n            CreateList(\"Another day\", later))\n        {\n            Spacing = 16,\n            HorizontalAlignment = HorizontalAlignment.Stretch,\n        };\n    }\n\n    private static Visual CreateList(string name, BindableList<Song> songs)\n    {\n        var list = new ListView<Song, string>(\n            songs, static song => song.Name)\n        {\n            ItemContent = (item, _) => CreateRow(item),\n            Name = name,\n            ItemText = static song => song.Name,\n            SelectionMode = SelectionMode.Several,\n            EmptyContent = static () => new TextBlock(\"Drop songs here\")\n                .Color(ThemeColor.InkSoft),\n            Height = 330,\n        }\n            .CanMoveItems()\n\n            // The names go along, for a field or another app.\n            .DragItems(items => new DragData(\n                new Songs(items, songs),\n                string.Join('\\n', items.Select(static song => song.Name)))\n            {\n                Allowed = DropEffect.Move,\n                Ended = effect =>\n                {\n                    if (effect == DropEffect.Move)\n                    {\n                        foreach (var song in items)\n                        {\n                            songs.Remove(song);\n                        }\n                    }\n                },\n            })\n            .DropBetweenItems<Songs>((e, index, moved) =>\n            {\n                if (ReferenceEquals(moved.From, songs))\n                {\n                    // CanMoveItems moves them in their own list.\n                    e.Effect = DropEffect.None;\n                    return;\n                }\n\n                for (var i = 0; i < moved.Items.Count; i++)\n                {\n                    songs.Insert(index + i, moved.Items[i]);\n                }\n            });\n        return new VStack(\n            new TextBlock(name) { Kind = TextKind.Subheading },\n            new Plate(list) { Padding = new InsetsF64(4) })\n            { Spacing = 6 }.Grow(1);\n    }\n\n    private static Visual CreateRow(State<Song> song) => new HStack(\n        new Cover(song) { Width = 36, Height = 36 },\n        new VStack(\n            new TextBlock(() => song.Value.Name) { MaxLines = 1 }\n                .Trimming(TextTrimming.End),\n            new TextBlock(() => song.Value.Artist)\n            {\n                Kind = TextKind.BodySmall,\n                Color = ThemeColor.InkSoft,\n                MaxLines = 1,\n            }.Trimming(TextTrimming.End)).Grow(1))\n    {\n        Spacing = 12,\n        Padding = new InsetsF64(0, 5),\n    };\n\n    /// <summary>The cover of a song, in its two colors.</summary>\n    private sealed class Cover(State<Song> song) : Visual\n    {\n        protected override void OnRender(DrawContext context)\n        {\n            var bounds = context.Bounds;\n            var colors = new LinearGradient(\n                default,\n                new(bounds.Right, bounds.Bottom),\n                Color.Parse(song.Value.From),\n                Color.Parse(song.Value.To));\n            context.Recorder.FillRoundedRect(\n                new RoundedRectF64(bounds, 6), colors, context.Transform);\n            context.Icon(Icons.Sound, bounds.Deflate(10), ThemeColor.OnAccent);\n        }\n    }\n}",
     "states": [],
     "examples": [
       {
@@ -295,7 +295,7 @@
         "address": "XenoAtom.UI.Controls.DropZone"
       }
     ],
-    "code": "internal static class DropZoneSample\n{\n    public static Visual Create()\n    {\n        var sent = new BindableList<FileGrant>([]);\n        var zone = new DropZone(\"Drop files to send them\")\n        {\n            Hint = \"Of any kind, as many as you like\",\n            Height = 280,\n            Content = CreateList(sent),\n        };\n        zone.ShowsContent(() => sent.Count > 0);\n        return zone.TakeFiles(async files =>\n        {\n            for (var i = 0; i < files.Count; i++)\n            {\n                zone.Progress = (double)i / files.Count;\n\n                // Here an app sends the file.\n                await Task.Delay(400);\n                sent.Add(files[i]);\n            }\n        });\n    }\n\n    private static Visual CreateList(BindableList<FileGrant> files)\n        => new ListView<FileGrant, FileGrant>(\n            files,\n            static file => file,\n            static file => new HStack(\n                new Icon(Icons.Check) { Color = ThemeColor.OkInk },\n                new TextBlock(() => file.Value.Name)\n                    .Trimming(TextTrimming.Middle)) { Spacing = 8 })\n        {\n            Name = \"Sent\",\n            ItemText = static file => file.Name,\n        };\n}",
+    "code": "internal static class DropZoneSample\n{\n    public static Visual Create()\n    {\n        var sent = new BindableList<FileGrant>([]);\n        var zone = new DropZone(\"Drop files to send them\")\n        {\n            Hint = \"Of any kind, as many as you like\",\n            Height = 280,\n            Content = CreateList(sent),\n        };\n        zone.ShowsContent(() => sent.Count > 0);\n        return zone.TakeFiles(async files =>\n        {\n            for (var i = 0; i < files.Count; i++)\n            {\n                zone.Progress = (double)i / files.Count;\n\n                // Here an app sends the file.\n                await Task.Delay(400);\n                sent.Add(files[i]);\n            }\n        });\n    }\n\n    private static Visual CreateList(BindableList<FileGrant> files)\n        => new ListView<FileGrant, FileGrant>(\n            files,\n            static file => file)\n        {\n            ItemContent = static (file, _) => new HStack(\n                    new Icon(Icons.Check) { Color = ThemeColor.OkInk },\n                    new TextBlock(() => file.Value.Name)\n                        .Trimming(TextTrimming.Middle)) { Spacing = 8 },\n            Name = \"Sent\",\n            ItemText = static file => file.Name,\n        };\n}",
     "states": [],
     "examples": [],
     "properties": [
@@ -1392,7 +1392,7 @@
         "address": "XenoAtom.UI.Controls.SearchBox"
       }
     ],
-    "code": "var trees = new BindableList<string>([\"Alder\", \"Apple\", \"Ash\", \"Beech\", \"Birch\", \"Cedar\",\n    \"Cherry\", \"Elm\", \"Fir\", \"Hazel\", \"Larch\", \"Lime\", \"Maple\", \"Oak\", \"Pine\", \"Plum\",\n    \"Poplar\", \"Rowan\", \"Spruce\", \"Willow\"]);\nvar search = new SearchBox { Name = \"Search trees\", Width = 260 };\nvar list = new ListView<string, string>(trees, static tree => tree,\n    static tree => new TextBlock(() => tree.Value))\n{\n    Name = \"Trees\",\n    Height = 150,\n    EmptyContent = static () => new TextBlock(\"No tree has this in its name\")\n        .Color(ThemeColor.InkSoft),\n}.Filter(() =>\n{\n    // Read outside of the filter, so that the list looks at its items again when the term\n    // is another one.\n    var term = search.Term;\n    return tree => tree.Contains(term, StringComparison.CurrentCultureIgnoreCase);\n});\n\nsearch.ResultCount(() => list.ItemCount).TotalCount(() => trees.Count).Results = list;\nreturn new VStack(search, list) { Spacing = 8,\n    HorizontalAlignment = HorizontalAlignment.Stretch };",
+    "code": "var trees = new BindableList<string>([\"Alder\", \"Apple\", \"Ash\", \"Beech\", \"Birch\", \"Cedar\",\n    \"Cherry\", \"Elm\", \"Fir\", \"Hazel\", \"Larch\", \"Lime\", \"Maple\", \"Oak\", \"Pine\", \"Plum\",\n    \"Poplar\", \"Rowan\", \"Spruce\", \"Willow\"]);\nvar search = new SearchBox { Name = \"Search trees\", Width = 260 };\nvar list = new ListView<string, string>(trees, static tree => tree)\n{\n    ItemContent = static (tree, _) => new TextBlock(() => tree.Value),\n    Name = \"Trees\",\n    Height = 150,\n    EmptyContent = static () => new TextBlock(\"No tree has this in its name\")\n        .Color(ThemeColor.InkSoft),\n}.Filter(() =>\n{\n    // Read outside of the filter, so that the list looks at its items again when the term\n    // is another one.\n    var term = search.Term;\n    return tree => tree.Contains(term, StringComparison.CurrentCultureIgnoreCase);\n});\n\nsearch.ResultCount(() => list.ItemCount).TotalCount(() => trees.Count).Results = list;\nreturn new VStack(search, list) { Spacing = 8,\n    HorizontalAlignment = HorizontalAlignment.Stretch };",
     "states": [
       {
         "title": "Normal",
@@ -2903,7 +2903,7 @@
         "address": "XenoAtom.UI.Controls.Sparkline"
       }
     ],
-    "code": "internal static class SparklineSample\n{\n    private sealed record Service(string Name, int Number, LiveHistory Load);\n\n    public static Visual Create()\n    {\n        string[] names = [\"Mail\", \"Search\", \"Backup\", \"Sync\", \"Web\", \"Print\"];\n        var services = new BindableList<Service>(names.Select(static (name, i) =>\n        {\n            var load = new LiveHistory(TimeSpan.FromSeconds(1), 40);\n            load.Fill([.. Enumerable.Range(-40, 40).Select(step => GetLoad(i, step))]);\n            return new Service(name, i, load);\n        }));\n\n        var step = 0;\n        var list = new ListView<Service, string>(services, static service => service.Name,\n            static service => new HStack(\n            new TextBlock(() => service.Value.Name).Grow(1),\n            new Sparkline { Minimum = 0, Maximum = 100,\n                Unit = \"%\" }.Name(() => service.Value.Name)\n                .History(() => service.Value.Load)\n                .IsLive(() => service.Value.Load.Value > 50),\n            new TextBlock(() => $\"{service.Value.Load.Value:0} %\") { Width = 48,\n                TextAlign = TextAlign.End }.Color(ThemeColor.InkSoft)) { Spacing = 12 })\n        {\n            Name = \"Services\",\n            ItemText = static service => service.Name,\n            Height = 180,\n        };\n\n        return new Measuring(TimeSpan.FromSeconds(1), Measure,\n            new Plate(list) { Padding = new InsetsF64(4),\n            HorizontalAlignment = HorizontalAlignment.Stretch });\n\n        void Measure()\n        {\n            step++;\n            foreach (var service in services)\n            {\n                service.Load.Add(GetLoad(service.Number, step));\n            }\n        }\n    }\n\n    private static double GetLoad(int service, int step) =>\n        45 + (30 * Math.Sin((step + (service * 9)) / (3d + service))) + (\n        12 * Math.Sin(step * (1.3 + service)));\n}",
+    "code": "internal static class SparklineSample\n{\n    private sealed record Service(string Name, int Number, LiveHistory Load);\n\n    public static Visual Create()\n    {\n        string[] names = [\"Mail\", \"Search\", \"Backup\", \"Sync\", \"Web\", \"Print\"];\n        var services = new BindableList<Service>(names.Select(static (name, i) =>\n        {\n            var load = new LiveHistory(TimeSpan.FromSeconds(1), 40);\n            load.Fill([.. Enumerable.Range(-40, 40).Select(step => GetLoad(i, step))]);\n            return new Service(name, i, load);\n        }));\n\n        var step = 0;\n        var list = new ListView<Service, string>(services, static service => service.Name)\n        {\n            ItemContent = static (service, _) => new HStack(\n                new TextBlock(() => service.Value.Name).Grow(1),\n                new Sparkline { Minimum = 0, Maximum = 100,\n                    Unit = \"%\" }.Name(() => service.Value.Name)\n                    .History(() => service.Value.Load)\n                    .IsLive(() => service.Value.Load.Value > 50),\n                new TextBlock(() => $\"{service.Value.Load.Value:0} %\") { Width = 48,\n                    TextAlign = TextAlign.End }.Color(ThemeColor.InkSoft)) { Spacing = 12 },\n            Name = \"Services\",\n            ItemText = static service => service.Name,\n            Height = 180,\n        };\n\n        return new Measuring(TimeSpan.FromSeconds(1), Measure,\n            new Plate(list) { Padding = new InsetsF64(4),\n            HorizontalAlignment = HorizontalAlignment.Stretch });\n\n        void Measure()\n        {\n            step++;\n            foreach (var service in services)\n            {\n                service.Load.Add(GetLoad(service.Number, step));\n            }\n        }\n    }\n\n    private static double GetLoad(int service, int step) =>\n        45 + (30 * Math.Sin((step + (service * 9)) / (3d + service))) + (\n        12 * Math.Sin(step * (1.3 + service)));\n}",
     "states": [],
     "examples": [
       {
@@ -3370,16 +3370,16 @@
         "text": "What makes the visual of a header, or <code>null</code> for one with the name and the number of the items."
       },
       {
+        "name": "ItemActions",
+        "text": "What a user can do with an item: buttons at the end of its row, which are there while the pointer is over the row or the keys have gone to it."
+      },
+      {
+        "name": "ItemMenu",
+        "text": "What makes the menu of an item, or <code>null</code>."
+      },
+      {
         "name": "SelectionMode",
         "text": "How many items can be selected."
-      },
-      {
-        "name": "RowHeight",
-        "text": "The height of all rows, or <code>Double.NaN</code>, the default, when each row is as high as its content."
-      },
-      {
-        "name": "RowMotion",
-        "text": "How the rows that can be seen go to another place when a few items come, go or move."
       }
     ],
     "hasMoreProperties": true,
@@ -3422,7 +3422,7 @@
         "address": "XenoAtom.UI.Controls.ListView-2"
       }
     ],
-    "code": "internal static class ListSample\n{\n    private sealed record TakeFile(int Number, int Seconds, bool IsGood);\n\n    public static Visual Create()\n    {\n        var files = new BindableList<TakeFile>(Enumerable.Range(1, 5000)\n            .Select(static i => new TakeFile(i, 20 + (i * 37 % 200), i % 7 != 0)));\n        var selected = new ItemSelection<int>();\n        var list = new ListView<TakeFile, int>(files, static file => file.Number,\n            static file => new HStack(\n            new Lamp().State(() => file.Value.IsGood ? LampState.Ok : LampState.Fault)\n                .Text(() => file.Value.IsGood ? \"Good\" : \"Clipped\"),\n            new TextBlock(() => $\"Take {file.Value.Number}\").Grow(1),\n            new TextBlock(() => $\"{file.Value.Seconds / 60}:{file.Value.Seconds % 60:00}\")\n                .Color(ThemeColor.InkSoft)) { Spacing = 12 })\n        {\n            Name = \"Takes\",\n            ItemText = static file => $\"Take {file.Number}\",\n            SelectionMode = SelectionMode.Several,\n            Selection = selected,\n            EmptyContent = static () => new TextBlock(\"No takes any more\")\n                .Color(ThemeColor.InkSoft),\n            Height = 220,\n        };\n\n        void RemoveSelected()\n        {\n            for (var i = files.Count - 1; i >= 0; i--)\n            {\n                if (selected.Contains(files[i].Number))\n                {\n                    files.RemoveAt(i);\n                }\n            }\n\n            selected.Clear();\n        }\n\n        return new VStack(\n            new Plate(list) { Padding = new InsetsF64(4) },\n            new HStack(\n                new Button(\"Remove\").IsEnabled(() => !selected.IsEmpty && files.Count > 0)\n                    .Click(RemoveSelected),\n                new TextBlock(() => $\"{files.Count} takes\")\n                    .Color(ThemeColor.InkSoft)) { Spacing = 12 }) { Spacing = 8,\n                    HorizontalAlignment = HorizontalAlignment.Stretch };\n    }\n}",
+    "code": "internal static class ListSample\n{\n    private sealed record TakeFile(int Number, int Seconds, bool IsGood);\n\n    public static Visual Create()\n    {\n        var files = new BindableList<TakeFile>(Enumerable.Range(1, 5000)\n            .Select(static i => new TakeFile(i, 20 + (i * 37 % 200), i % 7 != 0)));\n        var selected = new ItemSelection<int>();\n        var list = new ListView<TakeFile, int>(files, static file => file.Number)\n        {\n            ItemContent = static (file, _) => new HStack(\n                new Lamp().State(() => file.Value.IsGood ? LampState.Ok : LampState.Fault)\n                    .Text(() => file.Value.IsGood ? \"Good\" : \"Clipped\"),\n                new TextBlock(() => $\"Take {file.Value.Number}\").Grow(1),\n                new TextBlock(() => $\"{file.Value.Seconds / 60}:{file.Value.Seconds % 60:00}\").Color(ThemeColor.InkSoft)) { Spacing = 12 },\n            Name = \"Takes\",\n            ItemText = static file => $\"Take {file.Number}\",\n            SelectionMode = SelectionMode.Several,\n            Selection = selected,\n            EmptyContent = static () => new TextBlock(\"No takes any more\")\n                .Color(ThemeColor.InkSoft),\n            Height = 220,\n        };\n\n        void RemoveSelected()\n        {\n            for (var i = files.Count - 1; i >= 0; i--)\n            {\n                if (selected.Contains(files[i].Number))\n                {\n                    files.RemoveAt(i);\n                }\n            }\n\n            selected.Clear();\n        }\n\n        return new VStack(\n            new Plate(list) { Padding = new InsetsF64(4) },\n            new HStack(\n                new Button(\"Remove\").IsEnabled(() => !selected.IsEmpty && files.Count > 0)\n                    .Click(RemoveSelected),\n                new TextBlock(() => $\"{files.Count} takes\")\n                    .Color(ThemeColor.InkSoft)) { Spacing = 12 }) { Spacing = 8,\n                    HorizontalAlignment = HorizontalAlignment.Stretch };\n    }\n}",
     "states": [],
     "examples": [
       {
@@ -3447,6 +3447,10 @@
       }
     ],
     "properties": [
+      {
+        "name": "ItemContent",
+        "text": "What makes the visual of an item, or <code>null</code> for a line with its <code>ItemsView.ItemText</code>."
+      },
       {
         "name": "Selection",
         "text": "Which items are selected."
@@ -3476,20 +3480,16 @@
         "text": "What makes the visual of a header, or <code>null</code> for one with the name and the number of the items."
       },
       {
+        "name": "ItemActions",
+        "text": "What a user can do with an item: buttons at the end of its row, which are there while the pointer is over the row or the keys have gone to it."
+      },
+      {
+        "name": "ItemMenu",
+        "text": "What makes the menu of an item, or <code>null</code>."
+      },
+      {
         "name": "SelectionMode",
         "text": "How many items can be selected."
-      },
-      {
-        "name": "RowHeight",
-        "text": "The height of all rows, or <code>Double.NaN</code>, the default, when each row is as high as its content."
-      },
-      {
-        "name": "RowMotion",
-        "text": "How the rows that can be seen go to another place when a few items come, go or move."
-      },
-      {
-        "name": "GroupHeaderHeight",
-        "text": "The height of the headers of groups, or <code>Double.NaN</code>, the default."
       },
       {
         "name": "EmptyContent",
@@ -3536,7 +3536,7 @@
         "address": "XenoAtom.UI.Controls.TileView-2"
       }
     ],
-    "code": "BindableList<SamplePhoto> photos =\n    [.. SamplePhoto.All.Reverse()];\nreturn new TileView<SamplePhoto, string>(\n    photos,\n    static p => p.Path,\n    static p => new Image()\n        .Fit(ImageFit.Cover)\n        .Path(() => p.Value.Path)\n        .Name(() => p.Value.Description))\n{\n    Name = \"Photo wall\",\n    ItemText = static p => p.Name,\n    ItemShape = static p => p.Shape,\n    TilePadding = default,\n    Spacing = 3,\n    RowHeight = 100,\n    Height = 300,\n};",
+    "code": "BindableList<SamplePhoto> photos =\n    [.. SamplePhoto.All.Reverse()];\nreturn new TileView<SamplePhoto, string>(\n    photos,\n    static p => p.Path)\n{\n    ItemContent = static (p, _) =>\n        new Image()\n        .Fit(ImageFit.Cover)\n        .Path(() => p.Value.Path)\n        .Name(() => p.Value.Description),\n    Name = \"Photo wall\",\n    ItemText = static p => p.Name,\n    ItemShape = static p => p.Shape,\n    TilePadding = default,\n    Spacing = 3,\n    RowHeight = 100,\n    Height = 300,\n};",
     "states": [],
     "examples": [
       {
@@ -3546,6 +3546,10 @@
       }
     ],
     "properties": [
+      {
+        "name": "ItemContent",
+        "text": "What makes the visual of an item, or <code>null</code> for a line with its <code>ItemsView.ItemText</code>."
+      },
       {
         "name": "TileWidth",
         "text": "The least width of a tile."
@@ -3585,10 +3589,6 @@
       {
         "name": "GroupOrder",
         "text": "What compares the names of two groups, or <code>null</code> for the alphabet."
-      },
-      {
-        "name": "GroupHeader",
-        "text": "What makes the visual of a header, or <code>null</code> for one with the name and the number of the items."
       },
       {
         "name": "RowHeight",
@@ -3643,23 +3643,33 @@
         "address": "XenoAtom.UI.Controls.TreeView-2"
       }
     ],
-    "code": "internal static class TreeSample\n{\n    private sealed class Folder(string name,\n        Func<CancellationToken, Task<IReadOnlyList<Folder>>>? read = null)\n    {\n        public string Name { get; set; } = name;\n\n        public LazyItems<Folder>? Children { get; } = read is null ? null\n            : new LazyItems<Folder>(read);\n    }\n\n    public static Visual Create()\n    {\n        var hasFailed = false;\n        var folders = new BindableList<Folder>(\n        [\n            new Folder(\"Projects\", static token =>\n                ReadAsync(token, new Folder(\"Melody\",\n                static token => ReadAsync(token, new Folder(\"apps\"),\n                new Folder(\"drivers\"))), new Folder(\"Drawing\"))),\n            new Folder(\"Server\", async token =>\n            {\n                await Task.Delay(600, token);\n                if (!hasFailed)\n                {\n                    hasFailed = true;\n                    throw new IOException(\"The server does not answer\");\n                }\n\n                return [new Folder(\"Backups\"), new Folder(\"Shared\")];\n            }),\n            new Folder(\"Trash\"),\n        ]);\n        return new Plate(new TreeView<Folder, Folder>(folders, static folder => folder,\n            static folder => folder.Children)\n        {\n            Name = \"Folders\",\n            ItemText = static folder => folder.Name,\n            ItemIcon = static folder => folder.Name == \"Trash\" ? Icons.Trash : Icons.Folder,\n            Height = 220,\n        }) { Padding = new InsetsF64(4) };\n    }\n\n    private static async Task<IReadOnlyList<Folder>> ReadAsync(CancellationToken token,\n        params Folder[] folders)\n    {\n        await Task.Delay(400, token);\n        return folders;\n    }\n}",
+    "code": "internal static class TreeWorkSample\n{\n    public static Visual Create()\n    {\n        var work = WorkData.Create();\n        var open = new State<Work>(work[0].Items[0]);\n        var tree = new TreeView<Work, Work>(work, static w => w, static w => w.Items)\n        {\n            Name = \"Projects\",\n            ItemText = static w => w.Name,\n            ItemIcon = static w => w.Icon,\n            ItemIconColor = static w => w.Hue,\n            ItemDetail = static w => w.Detail,\n            ItemEnd = static w => w.Time,\n            BadgeContent = static (w, _) => new HStack(\n                new Icon(Icons.Star).Color(ThemeColor.CautionInk)\n                    .IsVisible(() => w.Value.IsStarred),\n                Count(Icons.Branch, ThemeColor.OkInk, () => w.Value.Changes),\n                Count(Icons.Checklist, ThemeColor.AccentInk, () => w.Value.OpenSteps),\n                new Spinner().IsVisible(() => w.Value.IsRunning)) { Spacing = 8 },\n            ItemActions =\n            [\n                new(\"Star\", Icons.Star, static w =>\n                    w.IsStarred ^= true) { CheckedWhen = static w => w.IsStarred,\n                    ShownWhen = static w => !w.IsMore },\n                new(\"Mark as done\", Icons.Check,\n                    static w => WorkData.Finish([w])) { ShownWhen = static w =>\n                    !w.IsProject && !w.IsMore && w.Time != \"done\" },\n                new(\"New task\", Icons.Plus,\n                    w => open.Value = w.Add(\"New task\")) { ShownWhen = static w =>\n                    w.IsProject },\n            ],\n            ItemMenu = new(items => items.Count == 1\n                ? new Menu(new MenuItem(\"Delete\",\n                    () => WorkData.Delete(work, items)) { IsDanger = true })\n                : new Menu(\n                    new MenuItem($\"Mark {items.Count} as done\",\n                        () => WorkData.Finish(items)),\n                    new MenuItem($\"Delete {items.Count}\",\n                        () => WorkData.Delete(work,\n                        items)) { IsDanger = true })) { ShownWhen = static w => !w.IsMore },\n            Rename = new TreeRename<Work>(static w => w.IsMore ? null : w.Name,\n                static (w, name) => w.Name = name),\n            SelectionMode = SelectionMode.Several,\n            ActivatesOnClick = true,\n            ShowsLines = true,\n            Height = 460,\n            Margin = new InsetsF64(6),\n        };\n        tree.Expanded.Add([work[0], work[0].Items[0], work[1]]);\n        tree.Selection.Set(open.Value);\n        tree.Activated += (_, e) =>\n        {\n            if (e.Value.IsMore)\n            {\n                e.Value.ShowMore();\n            }\n            else if (!e.Value.IsProject)\n            {\n                open.Value = e.Value;\n            }\n        };\n        return new Beside(tree, WorkData.CreateView(open)) { ColumnWidth = 320, Spacing = 1,\n            HasLine = true };\n    }\n\n    private static HStack Count(IconData icon, ThemeColor color, Func<int> count)\n        => new HStack(new Icon(icon).Color(color), new TextBlock(() => $\"{count()}\")\n            .Color(color)) { Spacing = 3 }.IsVisible(() => count() > 0);\n}",
     "states": [],
     "examples": [
       {
-        "title": "Another name",
-        "text": "F2 writes it in the row. For a file only the part before the ending is selected.",
+        "title": "The files of a project",
+        "text": "The color and the letter say what has changed since the last commit. Point at a file to add it or to undo it. Ctrl or Shift selects several, and the menu is for all of them.",
         "shot": "control-tree-1"
+      },
+      {
+        "title": "What to install",
+        "text": "A box counts for all that is in it. Space checks the current row, and Ctrl+Space selects it.",
+        "shot": "control-tree-2"
+      },
+      {
+        "title": "Folders on a server",
+        "text": "Each folder is read when somebody opens it. One fails the first time: its row says why, and has a button to try again.",
+        "shot": "control-tree-3"
       },
       {
         "title": "Very deep",
         "text": "The levels are nearer to each other, so that there is room for the names.",
-        "shot": "control-tree-2"
+        "shot": "control-tree-4"
       },
       {
         "title": "Millions of rows from a server",
         "text": "Ten weather stations with a measurement for each hour of 40 years. The tree asks for a page when somebody looks at it, and forgets it later.",
-        "shot": "control-tree-3"
+        "shot": "control-tree-5"
       }
     ],
     "properties": [
@@ -3672,12 +3682,28 @@
         "text": "What gets the icon of an item, or <code>null</code> without icons."
       },
       {
-        "name": "Rename",
-        "text": "What lets the user write another name for an item with F2, or <code>null</code>."
+        "name": "ItemIconColor",
+        "text": "What gets the color of the icon of an item, such as one for each kind of file, or <code>null</code>."
       },
       {
-        "name": "FilterMode",
-        "text": "What the <code>ItemsView.ItemFilter</code> does in the tree."
+        "name": "ItemDetail",
+        "text": "What gets a second line of an item, in smaller text, or <code>null</code>."
+      },
+      {
+        "name": "ItemEnd",
+        "text": "What gets a short text at the end of the row, such as a time or a size, or <code>null</code>."
+      },
+      {
+        "name": "BadgeContent",
+        "text": "What makes a small visual behind the name of an item, such as a number, a letter or a sign that something runs, or <code>null</code>."
+      },
+      {
+        "name": "ShowsLines",
+        "text": "Whether a line goes down from each open item along what is in it, so that one sees in a deep tree what belongs together."
+      },
+      {
+        "name": "Rename",
+        "text": "What lets the user write another name for an item with F2, or <code>null</code>."
       },
       {
         "name": "Selection",
@@ -3688,28 +3714,12 @@
         "text": "What gets the text by which somebody finds an item with the first letters of it."
       },
       {
-        "name": "ItemFilter",
-        "text": "What says whether the list shows an item, or <code>null</code> for all."
+        "name": "ItemActions",
+        "text": "What a user can do with an item: buttons at the end of its row, which are there while the pointer is over the row or the keys have gone to it."
       },
       {
-        "name": "ItemOrder",
-        "text": "What compares two items for the order of the rows, or <code>null</code> for the order of the items."
-      },
-      {
-        "name": "ItemGroup",
-        "text": "What gets the name of the group of an item, or <code>null</code> without groups."
-      },
-      {
-        "name": "GroupOrder",
-        "text": "What compares the names of two groups, or <code>null</code> for the alphabet."
-      },
-      {
-        "name": "GroupHeader",
-        "text": "What makes the visual of a header, or <code>null</code> for one with the name and the number of the items."
-      },
-      {
-        "name": "SelectionMode",
-        "text": "How many items can be selected."
+        "name": "ItemMenu",
+        "text": "What makes the menu of an item, or <code>null</code>."
       }
     ],
     "hasMoreProperties": true,
@@ -3735,7 +3745,7 @@
         "text": "Opens what the item stands for"
       }
     ],
-    "tree": "Tree \"Folders\", 7 items\n  ScrollArea\n    TreeItem \"Projects\", 1 of 3, level 1 (Expanded)\n    TreeItem \"Melody\", 1 of 2, level 2 (Expanded)\n    TreeItem \"apps\", 1 of 2, level 3\n    TreeItem \"drivers\", 2 of 2, level 3\n    TreeItem \"Drawing\", 2 of 2, level 2\n    TreeItem \"Server\", 2 of 3, level 1 (Collapsed)\n    TreeItem \"Trash\", 3 of 3, level 1"
+    "tree": "Tree \"Projects\", 16 items\n  ScrollArea\n    TreeItem \"Tide Tables\", 1 of 5, level 1 (Expanded)\n    TreeItem \"Draw the curve of a whole month\", 1 of 5, level 2 (Selected, Expanded) help \"Mara Lind › tide-month, now\"\n      ProgressBar (Busy)\n    TreeItem \"Review of the plan\", 1 of 3, level 3 help \"38 min\"\n    TreeItem \"Which library reads harmonic constants, and which one is still maintained?\", 2 of 3, level 3 help \"56 min\"\n    TreeItem \"Labels that do not overlap\", 3 of 3, level 3 help \"1 h\"\n    TreeItem \"Harbor map\", 2 of 5, level 2 help \"Jon Aske › harbor-map, 2 h\"\n      ToolBar\n        ToggleButton \"Star\" = off\n        Button \"Mark as done\"\n        Button \"More\"\n    TreeItem \"Warn before a storm surge\", 3 of 5, level 2 help \"yesterday\"\n    TreeItem \"The numbers of Cuxhaven are 12 minutes late\", 4 of 5, level 2 help \"yesterday\"\n    TreeItem \"Show more… (3)\", 5 of 5, level 2\n    TreeItem \"Chart Room\", 2 of 5, level 1 (Expanded)\n    TreeItem \"Depth in feet and in meters\", 1 of 3, level 2 help \"17 h\"\n    TreeItem \"Buoys blink with their real rhythm\", 2 of 3, level 2 help \"Ines Duarte › light-signs, yesterday\"\n    TreeItem \"Print a chart on A3\", 3 of 3, level 2 help \"4 days\"\n    TreeItem \"Crew List\", 3 of 5, level 1 (Collapsed)\n    TreeItem \"Signal Flags\", 4 of 5, level 1 (Collapsed)\n    TreeItem \"Weather Station\", 5 of 5, level 1 (Collapsed)\n    ScrollBar = 0 in 0..38"
   },
   {
     "name": "Selection list",
@@ -3755,6 +3765,10 @@
       {
         "name": "Checked",
         "text": "Which items are checked."
+      },
+      {
+        "name": "ItemContent",
+        "text": "What makes the visual of an item beside its check box, or <code>null</code> for a line with its <code>ItemsView.ItemText</code>."
       },
       {
         "name": "ShowsAll",
@@ -3789,16 +3803,12 @@
         "text": "What makes the visual of a header, or <code>null</code> for one with the name and the number of the items."
       },
       {
-        "name": "SelectionMode",
-        "text": "How many items can be selected."
+        "name": "ItemActions",
+        "text": "What a user can do with an item: buttons at the end of its row, which are there while the pointer is over the row or the keys have gone to it."
       },
       {
-        "name": "RowHeight",
-        "text": "The height of all rows, or <code>Double.NaN</code>, the default, when each row is as high as its content."
-      },
-      {
-        "name": "RowMotion",
-        "text": "How the rows that can be seen go to another place when a few items come, go or move."
+        "name": "ItemMenu",
+        "text": "What makes the menu of an item, or <code>null</code>."
       }
     ],
     "hasMoreProperties": true,
@@ -4525,7 +4535,7 @@
         "address": "XenoAtom.UI.Docking.DockView"
       }
     ],
-    "code": "internal static class DockViewSample\n{\n    private static readonly Dictionary<string, string> s_scripts = new()\n    {\n        [\"Backup.cs\"] = \"\"\"\n            // Copies the samples of last night, and says how many there were.\n            var folder = new DirectoryInfo(\"samples/2026-12-30\");\n            var count = 0;\n            foreach (var file in folder.EnumerateFiles(\"*.wav\"))\n            {\n                file.CopyTo(Path.Combine(\"archive\", file.Name));\n                count++;\n            }\n\n            Console.WriteLine($\"{count} samples\");\n            \"\"\",\n        [\"Names.cs\"] = \"\"\"\n            // Gives each sample the name of its key.\n            string[] keys = [\"C\", \"C#\", \"D\", \"D#\", \"E\", \"F\", \"F#\", \"G\", \"G#\", \"A\", \"A#\",\n                \"B\"];\n            for (var note = 21; note <= 108; note++)\n            {\n                File.Move($\"{note}.wav\", $\"{keys[note % 12]}{(note / 12) - 1}.wav\");\n            }\n            \"\"\",\n        [\"Loudness.cs\"] = \"\"\"\n            // The loudest value of each sample.\n            foreach (var path in Directory.EnumerateFiles(\"archive\"))\n            {\n                Console.WriteLine($\"{Path.GetFileName(path)}: {Peak(path):0.00}\");\n            }\n            \"\"\",\n    };\n\n    public static Visual Create()\n    {\n        var dock = CreateView();\n        var isRunning = new State<bool>(false);\n        return new VStack(\n            new WrapStack(\n                new Button(\"Start\").IsEnabled(() => !isRunning.Value)\n                    .Click(() => Run(true)),\n                new Button(\"Stop\").IsEnabled(() => isRunning.Value).Click(() => Run(false)),\n                new Button(\"Undo\").IsEnabled(() => dock.CanUndo).Click(() => dock.Undo()),\n                new Button(\"Reset the tools\").Click(dock.ResetLayout),\n                new TextBlock(() => dock.ActiveDocument?.Title ?? \"Nothing is open\") { VerticalAlignment = VerticalAlignment.Center }) { Spacing = 8, LineSpacing = 8 },\n            dock) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };\n\n        void Run(bool runs)\n        {\n            isRunning.Value = runs;\n            dock.ShowLayout(runs ? \"Run\" : \"Edit\");\n            dock.Find(\"output\")?.IsBusy = runs;\n        }\n    }\n\n    public static DockView CreateView()\n    {\n        DockView? made = null;\n        var dock = made = new DockView(CreatePane) { Name = \"Scripts\", Height = 420 };\n        dock.EmptyContent = new TextBlock(\n            \"Choose a file at the left\") { Color = ThemeColor.InkFaint,\n            HorizontalAlignment = HorizontalAlignment.Center,\n            VerticalAlignment = VerticalAlignment.Center };\n\n        // Each layout remembers what the user has changed in it. SaveLayouts writes all of\n        // them for the next start of the app.\n        dock.AddLayout(\"Edit\", new DockLayout(new DockGroup(\"Backup.cs\", \"Names.cs\"))\n            .WithTools(DockSide.Left, new DockGroup(\"files\"), 170)\n            .WithTools(DockSide.Bottom, new DockGroup(\"output\", \"problems\"), 130));\n        dock.AddLayout(\"Run\", new DockLayout(new DockGroup())\n            .WithTools(DockSide.Left, new DockGroup(\"files\"), 170).Fold(DockSide.Left, true)\n            .WithTools(DockSide.Right, DockSplit.Column(\"output\", \"variables\"), 240));\n        return dock;\n\n        // Called once for each name in the layout. The content is made when somebody sees\n        // it.\n        DockPane? CreatePane(DockKey key) => key.Name switch\n        {\n            \"files\" => new DockPane(\"Files\", CreateFiles) { Icon = Icons.Folder,\n                Tint = ThemeColor.Signal },\n            \"output\" => new DockPane(\"Output\", CreateOutput) { Icon = Icons.Terminal },\n            \"problems\" => new DockPane(\"Problems\",\n                static () => CreateNote(\"No problems in 3 files\")) { Icon = Icons.Warning,\n                Tint = ThemeColor.Caution },\n            \"variables\" => new DockPane(\"Variables\",\n                static () => CreateNote(\"count = 412\")) { Icon = Icons.Tag,\n                Tint = ThemeColor.Ok },\n            var name when s_scripts.TryGetValue(name, out var text) =>\n                new DockPane(name, () => CreateEditor(name, text)) { IsDocument = true,\n                Icon = Icons.Code },\n\n            // A plugin that is not there now. The layout keeps its place.\n            _ => null,\n        };\n\n        Visual CreateFiles()\n        {\n            var files = new ListView<string, string>(\n                new BindableList<string>(s_scripts.Keys.Order()), static name => name,\n                static name => new TextBlock(() => name.Value) { MaxLines = 1 })\n            {\n                Name = \"Files\", HorizontalAlignment = HorizontalAlignment.Stretch,\n                    VerticalAlignment = VerticalAlignment.Stretch,\n            };\n\n            // One look at a file replaces the last one, until somebody wants to keep it.\n            files.SelectionChanged += (_, _) =>\n            {\n                if (files.TryGetCurrent(out var name))\n                {\n                    made!.Show(new DockItem(\n                        name) { IsPreview = made.Layout.Find(name) is null },\n                        DockPlace.Documents, takesFocus: false);\n                }\n            };\n            files.Activated += (_, e) =>\n                made!.Show(new DockItem(e.Value), DockPlace.Documents);\n            return files;\n        }\n    }\n\n    private static CodeEditor CreateEditor(string name, string text)\n        => new(new TextDocument(text)) { Name = name, Colorizer = CSharpColorizer.Default,\n            LineComment = \"//\", HorizontalAlignment = HorizontalAlignment.Stretch,\n            VerticalAlignment = VerticalAlignment.Stretch };\n\n    private static LogView CreateOutput()\n    {\n        var log = new LogDocument();\n        var start = new DateTimeOffset(2026, 12, 31, 7, 30, 0, TimeSpan.Zero);\n        string[] lines = [\"C3.wav is copied\", \"D#3.wav is copied\", \"F#3.wav is copied\",\n            \"412 samples\"];\n        foreach (var line in lines)\n        {\n            log.Add(LogSeverity.Info, start += TimeSpan.FromMilliseconds(340), \"backup\",\n                line);\n        }\n\n        return new LogView(log) { Name = \"Output\", ShowsTime = false,\n            HorizontalAlignment = HorizontalAlignment.Stretch,\n            VerticalAlignment = VerticalAlignment.Stretch };\n    }\n\n    private static TextBlock CreateNote(string text) =>\n        new(text) { Color = ThemeColor.InkSoft, Margin = new InsetsF64(12) };\n}",
+    "code": "internal static class DockViewSample\n{\n    private static readonly Dictionary<string, string> s_scripts = new()\n    {\n        [\"Backup.cs\"] = \"\"\"\n            // Copies the samples of last night, and says how many there were.\n            var folder = new DirectoryInfo(\"samples/2026-12-30\");\n            var count = 0;\n            foreach (var file in folder.EnumerateFiles(\"*.wav\"))\n            {\n                file.CopyTo(Path.Combine(\"archive\", file.Name));\n                count++;\n            }\n\n            Console.WriteLine($\"{count} samples\");\n            \"\"\",\n        [\"Names.cs\"] = \"\"\"\n            // Gives each sample the name of its key.\n            string[] keys = [\"C\", \"C#\", \"D\", \"D#\", \"E\", \"F\", \"F#\", \"G\", \"G#\", \"A\", \"A#\",\n                \"B\"];\n            for (var note = 21; note <= 108; note++)\n            {\n                File.Move($\"{note}.wav\", $\"{keys[note % 12]}{(note / 12) - 1}.wav\");\n            }\n            \"\"\",\n        [\"Loudness.cs\"] = \"\"\"\n            // The loudest value of each sample.\n            foreach (var path in Directory.EnumerateFiles(\"archive\"))\n            {\n                Console.WriteLine($\"{Path.GetFileName(path)}: {Peak(path):0.00}\");\n            }\n            \"\"\",\n    };\n\n    public static Visual Create()\n    {\n        var dock = CreateView();\n        var isRunning = new State<bool>(false);\n        return new VStack(\n            new WrapStack(\n                new Button(\"Start\").IsEnabled(() => !isRunning.Value)\n                    .Click(() => Run(true)),\n                new Button(\"Stop\").IsEnabled(() => isRunning.Value).Click(() => Run(false)),\n                new Button(\"Undo\").IsEnabled(() => dock.CanUndo).Click(() => dock.Undo()),\n                new Button(\"Reset the tools\").Click(dock.ResetLayout),\n                new TextBlock(() => dock.ActiveDocument?.Title ?? \"Nothing is open\") { VerticalAlignment = VerticalAlignment.Center }) { Spacing = 8, LineSpacing = 8 },\n            dock) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };\n\n        void Run(bool runs)\n        {\n            isRunning.Value = runs;\n            dock.ShowLayout(runs ? \"Run\" : \"Edit\");\n            dock.Find(\"output\")?.IsBusy = runs;\n        }\n    }\n\n    public static DockView CreateView()\n    {\n        DockView? made = null;\n        var dock = made = new DockView(CreatePane) { Name = \"Scripts\", Height = 420 };\n        dock.EmptyContent = new TextBlock(\n            \"Choose a file at the left\") { Color = ThemeColor.InkFaint,\n            HorizontalAlignment = HorizontalAlignment.Center,\n            VerticalAlignment = VerticalAlignment.Center };\n\n        // Each layout remembers what the user has changed in it. SaveLayouts writes all of\n        // them for the next start of the app.\n        dock.AddLayout(\"Edit\", new DockLayout(new DockGroup(\"Backup.cs\", \"Names.cs\"))\n            .WithTools(DockSide.Left, new DockGroup(\"files\"), 170)\n            .WithTools(DockSide.Bottom, new DockGroup(\"output\", \"problems\"), 130));\n        dock.AddLayout(\"Run\", new DockLayout(new DockGroup())\n            .WithTools(DockSide.Left, new DockGroup(\"files\"), 170).Fold(DockSide.Left, true)\n            .WithTools(DockSide.Right, DockSplit.Column(\"output\", \"variables\"), 240));\n        return dock;\n\n        // Called once for each name in the layout. The content is made when somebody sees\n        // it.\n        DockPane? CreatePane(DockKey key) => key.Name switch\n        {\n            \"files\" => new DockPane(\"Files\", CreateFiles) { Icon = Icons.Folder,\n                Tint = ThemeColor.Signal },\n            \"output\" => new DockPane(\"Output\", CreateOutput) { Icon = Icons.Terminal },\n            \"problems\" => new DockPane(\"Problems\",\n                static () => CreateNote(\"No problems in 3 files\")) { Icon = Icons.Warning,\n                Tint = ThemeColor.Caution },\n            \"variables\" => new DockPane(\"Variables\",\n                static () => CreateNote(\"count = 412\")) { Icon = Icons.Tag,\n                Tint = ThemeColor.Ok },\n            var name when s_scripts.TryGetValue(name, out var text) =>\n                new DockPane(name, () => CreateEditor(name, text)) { IsDocument = true,\n                Icon = Icons.Code },\n\n            // A plugin that is not there now. The layout keeps its place.\n            _ => null,\n        };\n\n        Visual CreateFiles()\n        {\n            var files = new ListView<string, string>(\n                new BindableList<string>(s_scripts.Keys.Order()), static name => name)\n            {\n                ItemContent = static (name, _) =>\n                    new TextBlock(() => name.Value) { MaxLines = 1 },\n                Name = \"Files\", HorizontalAlignment = HorizontalAlignment.Stretch,\n                    VerticalAlignment = VerticalAlignment.Stretch,\n            };\n\n            // One look at a file replaces the last one, until somebody wants to keep it.\n            files.SelectionChanged += (_, _) =>\n            {\n                if (files.TryGetCurrent(out var name))\n                {\n                    made!.Show(new DockItem(\n                        name) { IsPreview = made.Layout.Find(name) is null },\n                        DockPlace.Documents, takesFocus: false);\n                }\n            };\n            files.Activated += (_, e) =>\n                made!.Show(new DockItem(e.Value), DockPlace.Documents);\n            return files;\n        }\n    }\n\n    private static CodeEditor CreateEditor(string name, string text)\n        => new(new TextDocument(text)) { Name = name, Colorizer = CSharpColorizer.Default,\n            LineComment = \"//\", HorizontalAlignment = HorizontalAlignment.Stretch,\n            VerticalAlignment = VerticalAlignment.Stretch };\n\n    private static LogView CreateOutput()\n    {\n        var log = new LogDocument();\n        var start = new DateTimeOffset(2026, 12, 31, 7, 30, 0, TimeSpan.Zero);\n        string[] lines = [\"C3.wav is copied\", \"D#3.wav is copied\", \"F#3.wav is copied\",\n            \"412 samples\"];\n        foreach (var line in lines)\n        {\n            log.Add(LogSeverity.Info, start += TimeSpan.FromMilliseconds(340), \"backup\",\n                line);\n        }\n\n        return new LogView(log) { Name = \"Output\", ShowsTime = false,\n            HorizontalAlignment = HorizontalAlignment.Stretch,\n            VerticalAlignment = VerticalAlignment.Stretch };\n    }\n\n    private static TextBlock CreateNote(string text) =>\n        new(text) { Color = ThemeColor.InkSoft, Margin = new InsetsF64(12) };\n}",
     "states": [],
     "examples": [
       {

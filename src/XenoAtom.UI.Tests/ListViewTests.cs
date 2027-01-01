@@ -22,7 +22,7 @@ public sealed class ListViewTests
     [TestMethod]
     public void AWidthFromBefore_ShowsAllRowsThatFit()
     {
-        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 200)), static i => i, static i => new TextBlock(() => $"The row {i.Value} has a text of some words, and it needs many lines when the list is narrow")) { Width = 900, Height = 400 };
+        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 200)), static i => i) { ItemContent = static (i, _) => new TextBlock(() => $"The row {i.Value} has a text of some words, and it needs many lines when the list is narrow"), Width = 900, Height = 400 };
         using var app = new TestApplication(() => new Window("Test") { Width = 1000, Height = 500, Content = new VStack(list) });
         app.FinishMotion();
         var rows = GetSeen();
@@ -44,7 +44,7 @@ public sealed class ListViewTests
     [TestMethod]
     public void ListView_KeepsTheContract()
         => ControlContract.Verify(
-            static probe => new ListView<string, string>(new BindableList<string>(s_names), static name => name, static item => new TextBlock(() => item.Value)) { Name = "Trees", Height = 120 }.OnSelectionChanged(probe.Acted),
+            static probe => new ListView<string, string>(new BindableList<string>(s_names), static name => name) { ItemContent = static (item, _) => new TextBlock(() => item.Value), Name = "Trees", Height = 120 }.OnSelectionChanged(probe.Acted),
             new ContractOptions
             {
                 Change = static control =>
@@ -257,7 +257,7 @@ public sealed class ListViewTests
     [TestMethod]
     public void Tab_GoesToTheControlsOfTheCurrentRow_AndThenOut()
     {
-        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 100)), static i => i, static item => new HStack(new TextBox { Name = "Text" }.Id("text"), new Button("Go")));
+        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 100)), static i => i) { ItemContent = static (item, _) => new HStack(new TextBox { Name = "Text" }.Id("text"), new Button("Go")) };
         var (before, after) = (new Button("Before"), new Button("After"));
         using var app = new TestApplication(() => new Window("Test") { Width = 300, Height = 300, Content = new EdgeLayout().Top(before).Center(list).Bottom(after) });
         app.Run(() => before.Focus());
@@ -285,7 +285,7 @@ public sealed class ListViewTests
     public void AClickOnAControlInARow_MakesTheRowCurrent()
     {
         var pressed = -1;
-        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 100)), static i => i, item => new Button(new TextBlock(() => $"Go {item.Value}")).Click(() => pressed = item.Value));
+        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 100)), static i => i) { ItemContent = (item, _) => new Button(new TextBlock(() => $"Go {item.Value}")).Click(() => pressed = item.Value) };
         using var app = Show(list);
         app.Find(Role.Button, "Go 3").Click();
         app.Turn();
@@ -417,7 +417,7 @@ public sealed class ListViewTests
     public void AMillionRows_AreReachedInOneFrame_AndAreAtWholePixels()
     {
         var items = new BindableList<int>(Enumerable.Range(0, 1_000_000));
-        var list = new ListView<int, int>(items, static i => i, static item => new TextBlock(() => $"{item.Value}")) { RowHeight = 32 };
+        var list = new ListView<int, int>(items, static i => i) { ItemContent = static (item, _) => new TextBlock(() => $"{item.Value}"), RowHeight = 32 };
         using var app = Show(list, height: 200);
         var normal = app.Capture(new RectF64(0, 4, 200, 100));
         foreach (var index in (int[])[999_990, 524_288, 1, 777_777])
@@ -446,7 +446,7 @@ public sealed class ListViewTests
     public void TextsFarBelow_HaveTheSamePixelsAsAtTheStart()
     {
         // 32 million pixels below the start, where a float has no room for a fraction.
-        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 1_000_000)), static i => i, static item => new TextBlock(() => $"{item.Value % 1000}")) { RowHeight = 32 };
+        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 1_000_000)), static i => i) { ItemContent = static (item, _) => new TextBlock(() => $"{item.Value % 1000}"), RowHeight = 32 };
         using var app = new TestApplication(() => new Window("Test") { Width = 300, Height = 200, Content = list }, scale: 1.5);
         app.Run(() => list.ScrollPart.Offset = new PointF64(0, (32 * 1000) + 11));
         app.Turn();
@@ -505,7 +505,7 @@ public sealed class ListViewTests
     public void AWidthOfItsOwn_WrapsTheTexts_AndTheFirstRowStays()
     {
         var items = new BindableList<int>(Enumerable.Range(0, 2000));
-        var list = new ListView<int, int>(items, static i => i, static item => new TextBlock(() => string.Join(' ', Enumerable.Repeat($"Item {item.Value}", 1 + (item.Value % 7)))));
+        var list = new ListView<int, int>(items, static i => i) { ItemContent = static (item, _) => new TextBlock(() => string.Join(' ', Enumerable.Repeat($"Item {item.Value}", 1 + (item.Value % 7)))) };
         using var app = Show(list);
         app.Run(() => list.ScrollTo(1500, Motion.None));
         app.Turn();
@@ -641,11 +641,11 @@ public sealed class ListViewTests
     {
         var made = 0;
         var texts = Enumerable.Range(0, 100_000).Select(static i => $"Item {i}").ToArray();
-        var list = new ListView<string, string>(new BindableList<string>(texts), static text => text, item =>
+        var list = new ListView<string, string>(new BindableList<string>(texts), static text => text) { ItemContent = (item, _) =>
         {
             made++;
             return new TextBlock(() => item.Value);
-        }) { RowHeight = isUniform ? 28 : double.NaN };
+        }, RowHeight = isUniform ? 28 : double.NaN };
         using var app = new TestApplication(() => new Window("Test") { Width = 400, Height = 600, Content = list }, new TestOptions { Threads = TestThreads.Two });
         var step = 0;
 
@@ -691,7 +691,7 @@ public sealed class ListViewTests
         => Create(new BindableList<string>(count <= s_names.Length ? s_names.Take(count) : Enumerable.Range(0, count).Select(static i => $"Item {i}")), several: several);
 
     private static ListView<string, string> Create(BindableList<string> items, Func<State<string>, Visual>? create = null, bool several = false)
-        => new(items, static name => name, create ?? (static item => new TextBlock(() => item.Value))) { SelectionMode = several ? SelectionMode.Several : SelectionMode.One };
+        => new(items, static name => name) { ItemContent = (item, _) => create?.Invoke(item) ?? new TextBlock(() => item.Value), SelectionMode = several ? SelectionMode.Several : SelectionMode.One };
 
     private static TestApplication Show(Visual list, double height = 400, bool hasMotion = false)
         => new(() => new Window("Test") { Width = 300, Height = height, Content = list }, new TestOptions { KeyboardStyle = KeyboardStyle.Windows, HasMotion = hasMotion });

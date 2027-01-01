@@ -15,7 +15,7 @@ public sealed class SelectionBoxEndTests
     [TestMethod]
     public void WithShift_FromARow_WhatWasSelectedStays_AndNothingBetween()
     {
-        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 12)), static item => item, static item => new TextBlock(() => $"{item.Value}") { Height = 20 }) { Width = 200, Height = 300, SelectionMode = SelectionMode.Several };
+        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 12)), static item => item) { ItemContent = static (item, _) => new TextBlock(() => $"{item.Value}") { Height = 20 }, Width = 200, Height = 300, SelectionMode = SelectionMode.Several };
         list.Selection.Add([0, 8]);
         using var app = Show(list);
         var changes = 0;
@@ -43,7 +43,7 @@ public sealed class SelectionBoxEndTests
     [DataRow(true, 4, 2, 2, 4)]
     public void TheKeysGoOn_FromTheTileAtThePointer(bool isRightToLeft, int from, int to, int current, int start)
     {
-        var list = new TileView<int, int>(new BindableList<int>(Enumerable.Range(0, 12)), static item => item, static item => new TextBlock(() => $"{item.Value}")) { Width = 430, Height = 300, TileWidth = 95, RowHeight = 60, Spacing = 8, SelectionMode = SelectionMode.Several };
+        var list = new TileView<int, int>(new BindableList<int>(Enumerable.Range(0, 12)), static item => item) { ItemContent = static (item, _) => new TextBlock(() => $"{item.Value}"), Width = 430, Height = 300, TileWidth = 95, RowHeight = 60, Spacing = 8, SelectionMode = SelectionMode.Several };
         using var app = Show(list);
         app.Run(() => app.Window.FlowDirection = isRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight);
         app.Turn();

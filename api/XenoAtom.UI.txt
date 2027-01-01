@@ -2203,12 +2203,29 @@ sealed class Image : Control
 
 enum ImageFit { Contain, Cover, Fill }
 
+sealed class ItemAction<T>
+  [OverloadResolutionPriority(-1)] ItemAction(string text, IconData icon, Action<T> execute)
+  ItemAction(string text, IconData icon, Func<T, Task> execute)
+  Func<T, bool>? CanExecute { get; init; }
+  Func<T, bool>? CheckedWhen { get; init; }
+  IconData Icon { get; }
+  Func<T, bool>? ShownWhen { get; init; }
+  string Text { get; }
+
+sealed class ItemMenu<T>
+  ItemMenu(Func<IReadOnlyList<T>, Menu?> create)
+  Func<IReadOnlyList<T>, Menu?> Create { get; }
+  Func<T, bool>? ShownWhen { get; init; }
+
 abstract class ItemRow : Control
+  [Bindable] Visual? ActionsPart { get; }
   Visual? Content { get; }
   [Bindable] int Index { get; }
   [Bindable] bool IsCurrent { get; }
   bool IsListFocused { get; }
+  [Bindable] bool IsMenuOpen { get; }
   [Bindable] bool IsSelected { get; }
+  [Bindable] bool ShowsActions { get; }
   bool ShowsCurrent { get; }
 
 sealed class ItemSelection<TKey> where TKey : notnull
@@ -2227,6 +2244,7 @@ sealed class ItemSelection<TKey> where TKey : notnull
   void SetAll()
 
 abstract class ItemsView : Control
+  [Bindable] bool ActivatesOnClick { get; set; }
   [Bindable] int CurrentIndex { get; }
   [Bindable] Func<Visual>? EmptyContent { get; set; }
   Visual EmptyPart { get; }
@@ -2247,8 +2265,10 @@ abstract class ItemsView : Control
 abstract class ItemsView<T, TKey> : ItemsView where TKey : notnull
   [Bindable] Func<State<ListGroup>, Visual>? GroupHeader { get; set; }
   [Bindable] Comparison<string>? GroupOrder { get; set; }
+  [Bindable] IReadOnlyList<ItemAction<T>> ItemActions { get; set; }
   [Bindable] Func<T, bool>? ItemFilter { get; set; }
   [Bindable] Func<T, string>? ItemGroup { get; set; }
+  [Bindable] ItemMenu<T>? ItemMenu { get; set; }
   [Bindable] Comparison<T>? ItemOrder { get; set; }
   [Bindable] Func<T, string?>? ItemText { get; set; }
   [Bindable] ItemSelection<TKey> Selection { get; set; }
@@ -2348,8 +2368,9 @@ enum ListHeaderKind { Band, Float, Plain, Line }
 sealed class ListRow : ItemRow // only the library creates one
 
 sealed class ListView<T, TKey> : ItemsView<T, TKey> where TKey : notnull
-  ListView(BindableList<T> items, Func<T, TKey> getKey, Func<State<T>, Visual> create)
-  ListView(PagedItems<T> items, Func<T, TKey> getKey, Func<State<T>, Visual> create)
+  ListView(BindableList<T> items, Func<T, TKey> getKey)
+  ListView(PagedItems<T> items, Func<T, TKey> getKey)
+  [Bindable] Func<State<T>, ListRow, Visual>? ItemContent { get; set; }
   ListView<T, TKey> CanMoveItems()
   ListView<T, TKey> CanMoveItems(Func<bool> canMove)
   ListView<T, TKey> DragItems(Func<IReadOnlyList<T>, DragData?> create)
@@ -2835,8 +2856,8 @@ sealed class SelectItem : Control // only the library creates one
 
 sealed class SelectionList<T, TKey> : ItemsView<T, TKey> where TKey : notnull
   SelectionList(BindableList<T> items, Func<T, TKey> getKey)
-  SelectionList(BindableList<T> items, Func<T, TKey> getKey, Func<State<T>, Visual>? create)
   [Bindable] ItemSelection<TKey> Checked { get; set; }
+  [Bindable] Func<State<T>, CheckRow, Visual>? ItemContent { get; set; }
   [Bindable] bool ShowsAll { get; set; }
   [RoutedEvent] event EventHandler<RoutedEventArgs> CheckedChanged
   SelectionList<T, TKey> Filter(Func<Func<T, bool>?> filter)
@@ -3090,8 +3111,9 @@ sealed class TileRow : ItemRow // only the library creates one
   InsetsF64 Padding { get; }
 
 sealed class TileView<T, TKey> : ItemsView<T, TKey> where TKey : notnull
-  TileView(BindableList<T> items, Func<T, TKey> getKey, Func<State<T>, Visual> create)
-  TileView(PagedItems<T> items, Func<T, TKey> getKey, Func<State<T>, Visual> create)
+  TileView(BindableList<T> items, Func<T, TKey> getKey)
+  TileView(PagedItems<T> items, Func<T, TKey> getKey)
+  [Bindable] Func<State<T>, TileRow, Visual>? ItemContent { get; set; }
   [Bindable] Func<T, double>? ItemShape { get; set; }
   [Bindable] [DefaultValue(8)] double Spacing { get; set; }
   [Bindable] InsetsF64 TilePadding { get; set; }
@@ -3161,6 +3183,12 @@ sealed class ToolBar : Control
   void Add(Visual tool)
   void BeginGroup()
 
+sealed class TreeChecks<T>
+  TreeChecks(Func<T, bool?> isChecked, Action<T, bool> setChecked)
+  Func<T, bool?> IsChecked { get; }
+  Action<T, bool> SetChecked { get; }
+  Func<T, bool>? ShownWhen { get; init; }
+
 enum TreeFilterMode { Levels, WithParents }
 
 readonly struct TreeItems<T> : IEquatable<TreeItems<T>>
@@ -3182,14 +3210,22 @@ sealed class TreeRename<T>
 
 sealed class TreeRow : ItemRow // only the library creates one
   RectF64 ArrowPlace { get; set; }
+  Visual? BadgePart { get; }
+  CheckBox? CheckPart { get; }
   int DeepestLevel { get; }
+  Visual? DetailPart { get; }
   [Bindable] Visual? Editor { get; }
+  Visual? EndPart { get; }
   [Bindable] bool HasChildren { get; }
   bool HasIconRoom { get; }
   IconData? Icon { get; }
+  ThemeColor IconColor { get; }
+  Visual? IconPart { get; }
   [Bindable] bool IsExpanded { get; }
   [Bindable] bool IsLoading { get; }
   [Bindable] int Level { get; }
+  [Bindable] double LineCenter { get; set; }
+  bool ShowsLines { get; }
   [Bindable] Spinner? SpinnerPart { get; }
 
 readonly record struct TreeStep<TKey>(TKey Key, int? Place) where TKey : notnull
@@ -3197,14 +3233,23 @@ readonly record struct TreeStep<TKey>(TKey Key, int? Place) where TKey : notnull
 
 sealed class TreeView<T, TKey> : ItemsView<T, TKey> where TKey : notnull
   TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, TreeItems<T>> getChildren)
-  TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, TreeItems<T>> getChildren, Func<State<T>, Visual>? create)
   TreeView(PagedItems<T> items, Func<T, TKey> getKey, Func<T, TreeItems<T>> getChildren)
-  TreeView(PagedItems<T> items, Func<T, TKey> getKey, Func<T, TreeItems<T>> getChildren, Func<State<T>, Visual>? create)
+  [Bindable] Func<State<T>, TreeRow, Visual>? BadgeContent { get; set; }
+  [Bindable] TreeChecks<T>? Checks { get; set; }
+  [Bindable] Func<State<T>, TreeRow, Visual>? EndContent { get; set; }
   [Bindable] ItemSelection<TKey> Expanded { get; set; }
   [Bindable] TreeFilterMode FilterMode { get; set; }
+  [Bindable] Func<State<T>, TreeRow, Visual>? IconContent { get; set; }
   [Bindable] bool IsRenaming { get; }
+  [Bindable] Func<T, ThemeColor>? ItemColor { get; set; }
+  [Bindable] Func<State<T>, TreeRow, Visual>? ItemContent { get; set; }
+  [Bindable] Func<T, string?>? ItemDetail { get; set; }
+  [Bindable] Func<T, string?>? ItemEnd { get; set; }
   [Bindable] Func<T, IconData?>? ItemIcon { get; set; }
+  [Bindable] Func<T, ThemeColor>? ItemIconColor { get; set; }
+  [Bindable] string? MarkedText { get; set; }
   [Bindable] TreeRename<T>? Rename { get; set; }
+  [Bindable] bool ShowsLines { get; set; }
   bool BeginRename()
   TreeView<T, TKey> DragItems(Func<IReadOnlyList<T>, DragData?> create)
   TreeView<T, TKey> DropOnItems<TData>(Action<DropEvent, T, TData?> over, Action<DropEvent, T, TData> drop) where TData : class
@@ -5891,7 +5936,9 @@ class TimbreTreeRow : ControlRenderer<TreeRow>
   protected virtual void DrawArrow(TreeRow control, DrawContext context, RectF64 place)
   protected virtual void DrawCurrent(TreeRow control, DrawContext context)
   protected virtual void DrawFace(TreeRow control, DrawContext context)
+  protected virtual void DrawLines(TreeRow control, DrawContext context)
   protected static IconData GetArrow(TreeRow control)
+  protected virtual ThemeColor GetIconInk(TreeRow control)
 
 class TimbreTreeWaitingRow : ControlRenderer<TreeWaitingRow>
   TimbreTreeWaitingRow()

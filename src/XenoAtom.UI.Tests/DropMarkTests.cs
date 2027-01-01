@@ -71,7 +71,7 @@ public sealed class DropMarkTests
     public void BelowTheLastLineOfTiles_ItGoesToTheEnd()
     {
         BindableList<string> items = [.. "abcdef".Select(static c => $"{c}")];
-        var tiles = new TileView<string, string>(items, static item => item, static item => new TextBlock(() => item.Value) { Height = 30 }) { TileWidth = 60, Width = 270, Height = 260, ItemText = static item => item }.CanMoveItems();
+        var tiles = new TileView<string, string>(items, static item => item) { ItemContent = static (item, _) => new TextBlock(() => item.Value) { Height = 30 }, TileWidth = 60, Width = 270, Height = 260, ItemText = static item => item }.CanMoveItems();
         using var app = Show(tiles);
         var (first, last) = (tiles.Rows.GetBounds(4), tiles.Rows.GetBounds(5));
         Assert.AreEqual(first.Top, last.Top);
@@ -212,7 +212,7 @@ public sealed class DropMarkTests
     [DataRow(true)]
     public void AWideRow_GoesBackToWhereItBegins(bool isRightToLeft)
     {
-        var list = new ListView<string, string>(["a", "b"], static item => item, static item => new HStack(new Plate(new TextBlock(() => item.Value)) { Width = 500, Height = 20 })) { RowHeight = 24, Width = 520, Height = 200, ItemText = static item => item }.CanMoveItems();
+        var list = new ListView<string, string>(["a", "b"], static item => item) { ItemContent = static (item, _) => new HStack(new Plate(new TextBlock(() => item.Value)) { Width = 500, Height = 20 }), RowHeight = 24, Width = 520, Height = 200, ItemText = static item => item }.CanMoveItems();
         using var app = new TestApplication(
             () => new Window("Test") { Width = 560, Height = 300, FlowDirection = isRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight, Content = list }, new TestOptions { HasMotion = true });
         var row = list.Rows.Find(0)!;
@@ -233,7 +233,7 @@ public sealed class DropMarkTests
 
     // A row has 3 above and below its content.
     private static ListView<string, string> CreateList(BindableList<string> items, Func<string, double> getHeight)
-        => new(items, static item => item, item => new TextBlock(() => item.Value) { Height = getHeight(item.Peek()) - 6 }) { Width = 160, Height = 240, ItemText = static item => item };
+        => new(items, static item => item) { ItemContent = (item, _) => new TextBlock(() => item.Value) { Height = getHeight(item.Peek()) - 6 }, Width = 160, Height = 240, ItemText = static item => item };
 
     private static TestApplication Show(params Visual[] visuals)
         => new(() => new Window("Test") { Width = 560, Height = 300, Content = new HStack(visuals) { Spacing = 16 } });

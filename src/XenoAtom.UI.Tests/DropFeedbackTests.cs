@@ -280,11 +280,11 @@ public sealed class DropFeedbackTests
     }
 
     private static TileView<string, string> CreateTiles(BindableList<string> items)
-        => new TileView<string, string>(items, static item => item, static item => new TextBlock(() => item.Value) { Height = 30 }) { TileWidth = 60, Width = 300, Height = 260, ItemText = static item => item }
+        => new TileView<string, string>(items, static item => item) { ItemContent = static (item, _) => new TextBlock(() => item.Value) { Height = 30 }, TileWidth = 60, Width = 300, Height = 260, ItemText = static item => item }
             .CanMoveItems().DropBetweenItems((DropEvent _, int index, string text) => items.Insert(index, text));
 
     private static ListView<string, string> CreateList(BindableList<string> items)
-        => new ListView<string, string>(items, static item => item, static item => new TextBlock(() => item.Value)) { RowHeight = 24, Width = 160, Height = 200, ItemText = static item => item }
+        => new ListView<string, string>(items, static item => item) { ItemContent = static (item, _) => new TextBlock(() => item.Value), RowHeight = 24, Width = 160, Height = 200, ItemText = static item => item }
             .CanMoveItems().DropBetweenItems((DropEvent _, int index, string text) => items.Insert(index, text));
 
     private static TestApplication Show(bool hasMotion, bool isRightToLeft, params Visual[] visuals)

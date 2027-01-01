@@ -55,7 +55,7 @@ public sealed class DropFaultTests
     public void WhenAKeyFails_TheDragEndsAllTheSame()
     {
         var isBroken = false;
-        var list = new ListView<string, string>(["a", "b", "c"], item => isBroken ? throw new InvalidOperationException("Broken") : item, static item => new TextBlock(() => item.Value)) { RowHeight = 24, Width = 160, Height = 200, ItemText = static item => item }
+        var list = new ListView<string, string>(["a", "b", "c"], item => isBroken ? throw new InvalidOperationException("Broken") : item) { ItemContent = static (item, _) => new TextBlock(() => item.Value), RowHeight = 24, Width = 160, Height = 200, ItemText = static item => item }
             .DragItems(items => new DragData(items[0]) { Ended = effect => _said.Add($"ended {effect}") });
         using var app = Show(list);
         Start(app, app.Find(Role.ListItem, "a").Node.Bounds.Center);
@@ -100,7 +100,7 @@ public sealed class DropFaultTests
     {
         var zone = new DropZone("Drop here") { Width = 200, Height = 160 }.Take((string text) => _said.Add(text));
         Visual around = isInRow
-            ? new ListView<string, string>(["a"], static item => item, _ => zone) { Width = 220, Height = 200 }
+            ? new ListView<string, string>(["a"], static item => item) { ItemContent = (_, _) => zone, Width = 220, Height = 200 }
             : new TabView(new Tab("One", static () => new TextBlock("First")), new Tab("Two", () => zone)) { Width = 220, Height = 220 };
         using var app = Show(around, Source());
         var place = app.Find(Role.Text, "new").Node.Bounds.Center;
@@ -183,7 +183,7 @@ public sealed class DropFaultTests
     public void TheMarkOfWhatHasLanded_IsAtItsTile(bool isRightToLeft)
     {
         var items = new BindableList<string>(["a", "b", "c"]);
-        var tiles = new TileView<string, string>(items, static item => item, static item => new TextBlock(() => item.Value) { Height = 30 }) { TileWidth = 60, Width = 300, Height = 200, ItemText = static item => item }
+        var tiles = new TileView<string, string>(items, static item => item) { ItemContent = static (item, _) => new TextBlock(() => item.Value) { Height = 30 }, TileWidth = 60, Width = 300, Height = 200, ItemText = static item => item }
             .DropBetweenItems((DropEvent _, int _, string text) => items.Insert(0, text));
         using var app = Show(isRightToLeft, tiles, Source());
         app.Find(Role.Text, "new").DragTo(app.Find(Role.ListItem, "b"));
@@ -196,7 +196,7 @@ public sealed class DropFaultTests
     private TextBlock Source() => new TextBlock("new").Drag(() => new DragData("new") { Ended = effect => _said.Add($"ended {effect}") });
 
     private static ListView<string, string> CreateList(BindableList<string> items)
-        => new(items, static item => item, static item => new TextBlock(() => item.Value)) { RowHeight = 24, Width = 160, Height = 200, ItemText = static item => item };
+        => new(items, static item => item) { ItemContent = static (item, _) => new TextBlock(() => item.Value), RowHeight = 24, Width = 160, Height = 200, ItemText = static item => item };
 
     private static TestApplication Show(params Visual[] visuals) => Show(false, visuals);
 

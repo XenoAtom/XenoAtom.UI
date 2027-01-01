@@ -19,6 +19,15 @@ internal sealed record Knob(string Name, Visual Editor)
     public static Knob Switch(string name, Binding<bool> property)
         => new(name, new Switch { Name = name, HorizontalAlignment = HorizontalAlignment.Start }.IsOn(property));
 
+    /// <summary>Takes a property away that the control has, such as a function, and gives it back.</summary>
+    public static Knob Switch<T>(string name, Binding<T> property, T none = default!)
+        where T : class?
+    {
+        var given = property.GetValue();
+        var button = new Switch { Name = name, IsOn = true, HorizontalAlignment = HorizontalAlignment.Start };
+        return new(name, button.OnToggled(_ => property.SetValue(button.IsOn ? given : none)));
+    }
+
     public static Knob Choice<T>(string name, Binding<T> property)
         where T : struct, Enum
         => new(name, new SegmentedControl<T>(property, Enum.GetValues<T>()) { Name = name });

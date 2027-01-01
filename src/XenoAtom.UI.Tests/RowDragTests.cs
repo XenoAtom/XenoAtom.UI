@@ -36,7 +36,7 @@ public sealed class RowDragTests
     [TestMethod]
     public void AButtonInARow_TakesItsOwnRowAlong_AndNotTheOneThatWasPressedBefore()
     {
-        var list = new ListView<string, string>(new BindableList<string>(["a", "b", "c"]), static item => item, static item => new HStack(new Button(new TextBlock(() => $"Button {item.Value}")), new TextBlock("Text"))) { Width = 160 }
+        var list = new ListView<string, string>(new BindableList<string>(["a", "b", "c"]), static item => item) { ItemContent = static (item, _) => new HStack(new Button(new TextBlock(() => $"Button {item.Value}")), new TextBlock("Text")), Width = 160 }
             .DragItems(items => new DragData(string.Join(' ', items)) { Ended = effect => _said.Add($"ended {effect}") });
         using var app = Show(list, Target());
         var first = app.Find(Role.Button, "Button a").Node.Bounds;
@@ -261,8 +261,9 @@ public sealed class RowDragTests
     public void AHeaderThatStaysAtTheTop_CoversTheRowBelow_AndOneThatScrollsDoesNot(double header, string expected)
     {
         // Only a header that is at most half as high as the list stays.
-        var list = new ListView<string, string>(CreateItems(), static item => item, static item => new TextBlock(() => item.Value) { Height = 40 })
+        var list = new ListView<string, string>(CreateItems(), static item => item)
         {
+            ItemContent = static (item, _) => new TextBlock(() => item.Value) { Height = 40 },
             ItemGroup = static _ => "All",
             GroupHeader = _ => new TextBlock("All") { Height = header },
             Width = 150,
@@ -368,7 +369,7 @@ public sealed class RowDragTests
     public void WhileASelectedItemIsNotHere_NoDragBegins()
     {
         var server = PageServer.Create(1000);
-        var list = new ListView<string, string>(new PagedItems<string>(server.Ask()) { PageSize = 10 }, static s => s, static s => new TextBlock(() => s.Value)) { RowHeight = Height, SelectionMode = SelectionMode.Several, Width = 150 }
+        var list = new ListView<string, string>(new PagedItems<string>(server.Ask()) { PageSize = 10 }, static s => s) { ItemContent = static (s, _) => new TextBlock(() => s.Value), RowHeight = Height, SelectionMode = SelectionMode.Several, Width = 150 }
             .DragItems(static rows => new DragData(string.Join(' ', rows)));
         using var app = Show(list, Target());
         server.AnswerAll(app);
@@ -423,7 +424,7 @@ public sealed class RowDragTests
     private static BindableList<string> CreateItems() => new(["a", "b", "c", "d", "e", "f"]);
 
     private static ListView<string, string> Create(BindableList<string>? items = null)
-        => new(items ?? CreateItems(), static item => item, static item => new TextBlock(() => item.Value)) { RowHeight = Height, SelectionMode = SelectionMode.Several, Width = 150 };
+        => new(items ?? CreateItems(), static item => item) { ItemContent = static (item, _) => new TextBlock(() => item.Value), RowHeight = Height, SelectionMode = SelectionMode.Several, Width = 150 };
 
     private Plate Target() => new Plate(new TextBlock("Target")).Drop((DropEvent e, string text) => _said.Add($"drop {text} {e.Effect}"));
 

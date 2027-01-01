@@ -95,7 +95,7 @@ public sealed class KeyDropTests
     public void RowsThatAreCut_GoToAnotherPlaceOfTheirOwnList()
     {
         var items = new BindableList<string>(["a", "b", "c", "d"]);
-        using var app = Show(KeyboardStyle.Windows, new ListView<string, string>(items, static item => item, static item => new TextBlock(() => item.Value)) { Name = "List" }.CanMoveItems());
+        using var app = Show(KeyboardStyle.Windows, new ListView<string, string>(items, static item => item) { ItemContent = static (item, _) => new TextBlock(() => item.Value), Name = "List" }.CanMoveItems());
         app.Find(Role.ListItem, "a").Click();
         app.PressKey(Key.X, KeyModifiers.Control);
         app.Find(Role.ListItem, "c").Click();
@@ -216,7 +216,7 @@ public sealed class KeyDropTests
     }
 
     private ListView<string, string> Create(string name, BindableList<string> items, DropEffect allowed = DropEffect.Move)
-        => new ListView<string, string>(items, static item => item, static item => new TextBlock(() => item.Value)) { Name = name, ItemText = static item => item, SelectionMode = SelectionMode.Several }
+        => new ListView<string, string>(items, static item => item) { ItemContent = static (item, _) => new TextBlock(() => item.Value), Name = name, ItemText = static item => item, SelectionMode = SelectionMode.Several }
             .DragItems(rows => new DragData(new Rows(rows, items))
             {
                 Allowed = allowed,

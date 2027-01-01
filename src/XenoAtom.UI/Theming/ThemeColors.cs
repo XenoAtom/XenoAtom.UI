@@ -61,7 +61,8 @@ internal sealed class ThemeColors : IEquatable<ThemeColors>
         new(ColorRole.CautionInk, 0.89, 0.145, 100, 0.5, 0.105, 82),
         new(ColorRole.Fault, 0.67, 0.205, 18, 0.56, 0.21, 20),
         new(ColorRole.FaultInk, 0.802, 0.12, 18, 0.505, 0.2, 21),
-        new(ColorRole.Hover, 0.799, 0.031, 263, 0.341, 0.05, 257, 0.071, 0.086),
+        // Quieter than a choice on each ground. Light is mixed, so a little of a bright color is much on a dark ground.
+        new(ColorRole.Hover, 0.799, 0.031, 263, 0.341, 0.05, 257, 0.02, 0.086),
         new(ColorRole.Shade, 0.0, 0.0, 0, 0.341, 0.05, 257, 0.349, 0.169),
         new(ColorRole.Rest, 0.13, 0.017, 268, 0.88, 0.011, 257),
         new(ColorRole.GlowAccent, 0.746, 0.143, 242, 0.545, 0.2, 258, 0.2, 0.0),

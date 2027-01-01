@@ -41,8 +41,9 @@ internal sealed class StartView : Component
     protected override Visual Build()
     {
         var session = _context.Session;
-        var tiles = new TileView<RecentFolder, string>(session.Recent, static folder => folder.Path, item => new FolderTile(_context, item))
+        var tiles = new TileView<RecentFolder, string>(session.Recent, static folder => folder.Path)
         {
+            ItemContent = (item, _) => new FolderTile(_context, item),
             Name = "Recent folders",
             ItemText = static folder => VisibleText.Of(folder.Name),
             TilePadding = default,

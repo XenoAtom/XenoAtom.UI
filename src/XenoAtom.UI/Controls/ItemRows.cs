@@ -853,22 +853,22 @@ internal sealed partial class ItemRows : Visual
     /// <summary>Gets how much further the offset goes when the rows have their places, because the items above have changed.</summary>
     internal double ComingShift => _anchor is var (index, top) ? GetPlace(Math.Min(index, Count)).Top - top : 0;
 
-    /// <summary>The headers of the groups look different from now on. Each one is made again.</summary>
-    internal void ForgetHeaders()
+    /// <summary>The rows of one kind look different from now on. Each one is made again.</summary>
+    internal void ForgetRows(RowKind kind)
     {
         ForgetSizes();
         for (var i = _rows.Count - 1; i >= 0; i--)
         {
-            if (_rows[i].IsHeader)
+            if (_rows[i].Kind == kind)
             {
                 Release(i);
                 _isOrderOld = true;
             }
         }
 
-        while ((TakeFrom(_free, RowKind.Header) ?? TakeFrom(_spare, RowKind.Header)) is { } header)
+        while ((TakeFrom(_free, kind) ?? TakeFrom(_spare, kind)) is { } row)
         {
-            RemoveChild(header);
+            RemoveChild(row);
         }
     }
 

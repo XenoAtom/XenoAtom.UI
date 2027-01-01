@@ -5,9 +5,9 @@ layout: control
 ```csharp
 var takes = new BindableList<int>(Enumerable.Range(1, 5000));
 var selected = new ItemSelection<int>();
-var list = new ListView<int, int>(takes, static take => take,
-    static take => new TextBlock(() => $"Take {take.Value}"))
+var list = new ListView<int, int>(takes, static take => take)
 {
+    ItemContent = static (take, _) => new TextBlock(() => $"Take {take.Value}"),
     Name = "Takes",
     ItemText = static take => $"Take {take}",
     SelectionMode = SelectionMode.Several,

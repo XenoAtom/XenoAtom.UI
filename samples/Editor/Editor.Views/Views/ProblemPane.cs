@@ -24,8 +24,9 @@ internal sealed class ProblemPane : IDisposable
     public ProblemPane(EditorContext context, Action<Row, bool> open)
     {
         _context = context;
-        List = new ListView<Row, int>(_rows, static row => row.Index, CreateRow)
+        List = new ListView<Row, int>(_rows, static row => row.Index)
         {
+            ItemContent = (item, _) => CreateRow(item),
             Name = "Problems",
             ItemText = static row => VisibleText.Of($"{GetName(row)}, {row.Text}{(row.Name is { } name ? $", {name}, line {row.Line}" : "")}"),
             SelectionMode = SelectionMode.One,

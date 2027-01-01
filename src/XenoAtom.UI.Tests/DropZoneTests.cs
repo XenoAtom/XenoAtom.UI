@@ -247,7 +247,7 @@ public sealed class DropZoneTests
     {
         var fruits = new BindableList<Fruit>([new("apple"), new("pear")]);
         var zone = new DropZone("Drop here") { ShowsContent = true }.Take((Fruit fruit) => _said.Add(fruit.Name));
-        zone.Content = new ListView<Fruit, string>(fruits, static fruit => fruit.Name, static fruit => new TextBlock(fruit.Value.Name)) { Height = 80, ItemText = static fruit => fruit.Name }.DragItems(static items => new DragData(items[0]));
+        zone.Content = new ListView<Fruit, string>(fruits, static fruit => fruit.Name) { ItemContent = static (fruit, _) => new TextBlock(fruit.Value.Name), Height = 80, ItemText = static fruit => fruit.Name }.DragItems(static items => new DragData(items[0]));
         using var app = Show(zone);
         app.MovePointer(app.Find(Role.ListItem, "apple").Node.Bounds.Center);
         app.PointerDown();

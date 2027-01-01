@@ -571,7 +571,11 @@ public partial class Window
 
         for (; visual is not null; visual = visual.PlaceParent)
         {
-            visual.IsHovered = true;
+            if (!visual.Bind.IsHovered.Peek())
+            {
+                visual.IsHovered = true;
+                visual.OnPointerEntered();
+            }
         }
     }
 

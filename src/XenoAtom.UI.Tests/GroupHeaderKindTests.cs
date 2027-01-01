@@ -39,7 +39,7 @@ public sealed class GroupHeaderKindTests
         {
             Width = 60,
             Height = 400,
-            Content = new ListView<string, string>(items, static item => item, static item => new TextBlock(() => item.Value)) { GroupHeaderKind = ListHeaderKind.Line, VerticalAlignment = VerticalAlignment.Stretch }.GroupBy(static item => item[..1]),
+            Content = new ListView<string, string>(items, static item => item) { ItemContent = static (item, _) => new TextBlock(() => item.Value), GroupHeaderKind = ListHeaderKind.Line, VerticalAlignment = VerticalAlignment.Stretch }.GroupBy(static item => item[..1]),
         });
         app.FinishMotion();
         app.Run(() => items.AddRange(["a1", "a2", "b1", "b2"]));
@@ -80,7 +80,7 @@ public sealed class GroupHeaderKindTests
         var items = new BindableList<string>(Enumerable.Range(0, 60).Select(static i => $"{(char)('a' + (i / 3))}{i}"));
         using var app = new TestApplication(() =>
         {
-            list = new ListView<string, string>(items, static item => item, static item => new TextBlock(() => item.Value)) { RowHeight = 50, GroupHeaderHeight = 20, VerticalAlignment = VerticalAlignment.Stretch }.GroupBy(static item => item[..1]);
+            list = new ListView<string, string>(items, static item => item) { ItemContent = static (item, _) => new TextBlock(() => item.Value), RowHeight = 50, GroupHeaderHeight = 20, VerticalAlignment = VerticalAlignment.Stretch }.GroupBy(static item => item[..1]);
             return new Window("Test") { Width = 200, Height = 300, Content = list };
         });
         app.FinishMotion();
@@ -150,8 +150,9 @@ public sealed class GroupHeaderKindTests
         Assert.AreEqual("Sea!", box.Text);
     }
 
-    private static ListView<string, string> CreateList(ListHeaderKind kind) => new ListView<string, string>(new BindableList<string> { "a1", "a2", "b1", "b2" }, static item => item, static item => new TextBlock(() => item.Value))
+    private static ListView<string, string> CreateList(ListHeaderKind kind) => new ListView<string, string>(new BindableList<string> { "a1", "a2", "b1", "b2" }, static item => item)
     {
+        ItemContent = static (item, _) => new TextBlock(() => item.Value),
         GroupHeaderKind = kind,
         HorizontalAlignment = HorizontalAlignment.Stretch,
         VerticalAlignment = VerticalAlignment.Stretch,

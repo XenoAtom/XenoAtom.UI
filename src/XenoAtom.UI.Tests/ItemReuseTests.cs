@@ -144,7 +144,7 @@ public sealed class ItemReuseTests
     {
         var items = new BindableList<int>(Enumerable.Range(0, 1000));
         var chosen = new List<(int Item, string Choice)>();
-        var list = new ListView<int, int>(items, static i => i, item => new Select<string>("A", "A", "B", "C").OnChosen(e => chosen.Add((item.Value, e.Value))));
+        var list = new ListView<int, int>(items, static i => i) { ItemContent = (item, _) => new Select<string>("A", "A", "B", "C").OnChosen(e => chosen.Add((item.Value, e.Value))) };
         using var app = Show(list);
         var select = (Select<string>)list.Rows.Find(1)!.Content!;
         app.Run(() => Assert.IsTrue(app.Inspector.Perform(app.Inspector.GetNode(select), SemanticActions.Expand, default)));
@@ -277,7 +277,7 @@ public sealed class ItemReuseTests
     [TestMethod]
     public void ScrollInARow_BelongsToItsItem()
     {
-        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 1000)), static i => i, static item => new ScrollViewer(new TextBlock(() => string.Join('\n', Enumerable.Repeat($"Line of {item.Value}", 20)))) { Height = 50 });
+        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 1000)), static i => i) { ItemContent = static (item, _) => new ScrollViewer(new TextBlock(() => string.Join('\n', Enumerable.Repeat($"Line of {item.Value}", 20)))) { Height = 50 } };
         using var app = Show(list);
         app.MovePointer(new PointF64(20, 30));
         app.Send(new InputEvent { Kind = InputEventKind.PointerScrolled, Position = new PointF64(20, 30), Scroll = new ScrollDelta(0, 1) });
@@ -301,7 +301,7 @@ public sealed class ItemReuseTests
     }
 
     private static ListView<int, int> Create(Func<State<int>, Visual> create)
-        => new(new BindableList<int>(Enumerable.Range(0, 1000)), static i => i, create) { RowHeight = RowHeight, RowMotion = Motion.None };
+        => new(new BindableList<int>(Enumerable.Range(0, 1000)), static i => i) { ItemContent = (item, _) => create(item), RowHeight = RowHeight, RowMotion = Motion.None };
 
     private static TestApplication Show(Visual list) => new(() => new Window("Test") { Width = 320, Height = 240, Content = list });
 

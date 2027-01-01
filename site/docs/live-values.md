@@ -68,7 +68,9 @@ Use `Add(double.NaN)` if there is no value at the moment. The curve has a gap wh
 ## Small curves in a list
 
 ```csharp
-new ListView<Service, string>(services, static s => s.Name, static s => new HStack(
+new ListView<Service, string>(services, static s => s.Name)
+{
+    ItemContent = static (s, _) => new HStack(
     new TextBlock(() => s.Value.Name).Grow(1),
     new Sparkline { Minimum = 0, Maximum = 100, Unit = "%" }
         .Name(() => s.Value.Name)
@@ -76,7 +78,8 @@ new ListView<Service, string>(services, static s => s.Name, static s => new HSta
     new TextBlock(() => s.Value.Load.Value is >= 0 and var load ? $"{load:0} %" : "–")
     {
         Width = 48,
-    }).Spacing(12))
+    }).Spacing(12),
+}
 ```
 
 ![Two services, each with a small curve and a percentage](../img/shots/live-values-sparkline-light.webp)

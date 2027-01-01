@@ -100,7 +100,7 @@ public sealed class ItemSelectionTests
     {
         var items = new BindableList<string> { "Alpha", "Beta", "Gamma" };
         var selection = new ItemSelection<string>(StringComparer.OrdinalIgnoreCase);
-        var list = new ListView<string, string>(items, static name => name, static item => new TextBlock(() => item.Value)) { SelectionMode = SelectionMode.Several, Selection = selection };
+        var list = new ListView<string, string>(items, static name => name) { ItemContent = static (item, _) => new TextBlock(() => item.Value), SelectionMode = SelectionMode.Several, Selection = selection };
         using var app = TestApplication.Show(list);
         app.Find(Role.List).GoToItem(1);
         app.Run(() => selection.Add("beta"));

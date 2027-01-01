@@ -96,8 +96,9 @@ internal static class DockViewSample
 
         Visual CreateFiles()
         {
-            var files = new ListView<string, string>(new BindableList<string>(s_scripts.Keys.Order()), static name => name, static name => new TextBlock(() => name.Value) { MaxLines = 1 })
+            var files = new ListView<string, string>(new BindableList<string>(s_scripts.Keys.Order()), static name => name)
             {
+                ItemContent = static (name, _) => new TextBlock(() => name.Value) { MaxLines = 1 },
                 Name = "Files", HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch,
             };
 

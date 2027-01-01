@@ -30,6 +30,8 @@ public class TimbreCheckRow : ControlRenderer<CheckRow>
         {
             context.Arrange(content, context.Bounds.Deflate(context.Round(GetPadding(context.Sizes, above: 0))), HorizontalAlignment.Stretch, VerticalAlignment.Center);
         }
+
+        RowShape.ArrangeActions(context, control);
     }
 
     /// <inheritdoc/>
@@ -54,6 +56,8 @@ public class TimbreCheckRow : ControlRenderer<CheckRow>
         {
             DrawCurrent(control, context);
         }
+
+        RowShape.DrawActions(context, control);
     }
 
     /// <summary>Draws what is behind the row.</summary>

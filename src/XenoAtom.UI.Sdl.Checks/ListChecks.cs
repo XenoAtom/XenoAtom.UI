@@ -23,8 +23,9 @@ internal static class ListChecks
 
     private static void ScrollsThroughGroups(CheckOptions options)
     {
-        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 5_000)), static item => item, static item => new TextBlock(() => $"Item {item.Value}"))
+        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 5_000)), static item => item)
         {
+            ItemContent = static (item, _) => new TextBlock(() => $"Item {item.Value}"),
             Name = "Groups",
             RowHeight = 28,
 
@@ -100,7 +101,7 @@ internal static class ListChecks
             await Task.Delay(150, token);
             return new Page<string>([.. Enumerable.Range(request.Start, Math.Clamp(20_000 - request.Start, 0, request.Count)).Select(static i => string.Create(CultureInfo.InvariantCulture, $"Item {i}"))], 20_000);
         }) { PageSize = 50 };
-        var list = new ListView<string, string>(items, static item => item, static item => new TextBlock(() => item.Value)) { Name = "Pages", RowHeight = 28 };
+        var list = new ListView<string, string>(items, static item => item) { ItemContent = static (item, _) => new TextBlock(() => item.Value), Name = "Pages", RowHeight = 28 };
         CheckRun.Start(options, () => new Window("Pages") { Width = 300, Height = 260, Content = list }, async (run, window) =>
         {
             await run.Until(() => list.ItemCount == 20_000 && items.FindLoaded(0) == 0);
@@ -145,7 +146,7 @@ internal static class ListChecks
     {
         string[] names = [.. Enumerable.Range(0, 3_000).Select(static i => string.Create(CultureInfo.InvariantCulture, $"{(i % 3 == 0 ? "cedar" : "birch")} {i}"))];
         var search = new SearchBox { Name = "Search" };
-        var list = new ListView<string, string>(new BindableList<string>(names), static name => name, static item => new TextBlock(() => item.Value)) { Name = "Names", RowHeight = 28 };
+        var list = new ListView<string, string>(new BindableList<string>(names), static name => name) { ItemContent = static (item, _) => new TextBlock(() => item.Value), Name = "Names", RowHeight = 28 };
         list.Filter(() =>
         {
             var term = search.Term;
@@ -193,8 +194,9 @@ internal static class ListChecks
     /// <summary>Counts the frames in which the rows are not there yet, and the list shows those that it has. The UI thread makes them while the window thread already goes on.</summary>
     private static void ScrollsFast(CheckOptions options)
     {
-        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 100_000)), static item => item, static item => new HStack(new Lamp(), new TextBlock(() => $"Item {item.Value} of the list"), new TextBlock(() => $"{item.Value * 37 % 1000} MiB")) { Spacing = 8 })
+        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 100_000)), static item => item)
         {
+            ItemContent = static (item, _) => new HStack(new Lamp(), new TextBlock(() => $"Item {item.Value} of the list"), new TextBlock(() => $"{item.Value * 37 % 1000} MiB")) { Spacing = 8 },
             Name = "Numbers",
             RowHeight = 28,
         };

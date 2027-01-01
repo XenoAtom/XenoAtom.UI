@@ -15,12 +15,13 @@ internal static class AppsPage
 {
     public static Visual Create(InspectorSession session, Func<RunningApp, Task> inspect, Func<Task> open)
     {
-        var list = new ListView<RunningApp, string>(session.Apps, static app => app.Instance, static app => new HStack(
+        var list = new ListView<RunningApp, string>(session.Apps, static app => app.Instance)
+        {
+            ItemContent = static (app, _) => new HStack(
             new Badge { Icon = Icons.Panel, IsStrong = true, VerticalAlignment = VerticalAlignment.Center }.Color(() => GetColor(app.Value.Name)),
             new TextBlock(() => app.Value.Name) { Kind = TextKind.LabelStrong, Wrapping = TextWrapping.NoWrap },
             new TextBlock(() => app.Value.Program ?? "") { Kind = TextKind.BodySmall, Color = ThemeColor.InkSoft, Wrapping = TextWrapping.NoWrap, Trimming = TextTrimming.End }.Grow(1),
-            new TextBlock(() => $"Process {app.Value.ProcessId.ToString(CultureInfo.InvariantCulture)}") { Kind = TextKind.Numeric, Color = ThemeColor.InkSoft }) { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Stretch })
-        {
+            new TextBlock(() => $"Process {app.Value.ProcessId.ToString(CultureInfo.InvariantCulture)}") { Kind = TextKind.Numeric, Color = ThemeColor.InkSoft }) { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Stretch },
             Name = "Running apps",
             ItemText = static app => app.Name,
             HorizontalAlignment = HorizontalAlignment.Stretch,

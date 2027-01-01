@@ -404,9 +404,9 @@
       }
     },
     "hover": {
-      "$value": "#B3BED212",
+      "$value": "#B3BED205",
       "$type": "color",
-      "$description": "A row under the pointer, and the line with the caret. It lies over each ground. Derived: the theme computes it.",
+      "$description": "A row under the pointer, and the line with the caret. It lies over each ground, and is quieter than a choice. Light is mixed: a browser, which mixes the numbers, needs #B3BED212 for the same look. Derived: the theme computes it.",
       "$extensions": {
         "io.codealta": {
           "id": "tok-4b6392f94d"
