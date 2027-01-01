@@ -1529,6 +1529,9 @@ enum CellEditMode { Enter, Edit }
 readonly record struct CellEditStart(CellEditMode Mode, string? Text)
   CellEditStart(CellEditMode mode)
 
+static class CellEditing
+  static RoutedEvent<EventHandler<RoutedEventArgs>> FinishedEvent { get; }
+
 abstract class CellEditor
   protected CellEditor(Visual visual)
   virtual string? Error { get; }

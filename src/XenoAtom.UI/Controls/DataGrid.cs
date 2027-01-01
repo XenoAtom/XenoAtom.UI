@@ -48,6 +48,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
 
     // The cell in which somebody writes.
     private CellEdit? _edit;
+    private EventHandler<RoutedEventArgs>? _onEditorFinished;
 
     // The order of the items for which the columns have their places.
     private int _order = -1;
@@ -751,6 +752,15 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
         }
     }
 
+    private void OnEditorFinished(object? sender, RoutedEventArgs e)
+    {
+        if (ReferenceEquals(e.Source, sender))
+        {
+            e.IsHandled = true;
+            _ = EndEdit(keeps: true);
+        }
+    }
+
     /// <summary>Ends an edit, and goes on in the next cell of the same item.</summary>
     private void EditNext(CellEdit edit, int step)
     {
@@ -816,6 +826,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
 
         cells.StartEdit(column, editor.Visual);
         (_edit, IsEditing) = (new CellEdit(this, cells, (DataGridColumn<T>)column, editor), true);
+        editor.Visual.AddHandler(CellEditing.FinishedEvent, _onEditorFinished ??= OnEditorFinished);
         if (editor.Visual.FocusFirst())
         {
             // As a field to which Tab has come: what somebody writes takes the place of all of it.
@@ -831,6 +842,7 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
     {
         // Whatever the keyboard or the app does now, this edit has ended.
         (_edit, IsEditing) = (null, false);
+        edit.Editor.Visual.RemoveHandler(CellEditing.FinishedEvent, _onEditorFinished!);
         if (takesKeyboard)
         {
             Focus();

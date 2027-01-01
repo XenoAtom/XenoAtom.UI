@@ -16,6 +16,7 @@ public partial class CellGrid : IEditBarOwner
 
     private CellEditHost? _host;
     private TextArea? _editBar;
+    private EventHandler<RoutedEventArgs>? _onEditorFinished;
     private List<Visual>? _editParts;
 
     // Where somebody points while a formula takes cells: from a cell to another one, and the text that the formula got for it. After another letter it begins again.
@@ -268,6 +269,7 @@ public partial class CellGrid : IEditBarOwner
         };
         _host ??= _surface.AddHost();
         _host.SetEditor(editor.Visual);
+        editor.Visual.AddHandler(CellEditing.FinishedEvent, _onEditorFinished ??= OnEditorFinished);
         Edit = edit;
         _point = null;
         _host.Update();
@@ -338,6 +340,7 @@ public partial class CellGrid : IEditBarOwner
     private void Close(CellEdit edit, bool takesKeyboard)
     {
         edit.Window.KeyboardMoved -= OnKeyboardMoved;
+        edit.Editor.Visual.RemoveHandler(CellEditing.FinishedEvent, _onEditorFinished!);
         Edit = null;
         _point = null;
         CloseRefusal();
@@ -365,8 +368,8 @@ public partial class CellGrid : IEditBarOwner
             return;
         }
 
-        // A list that belongs to the editor can have it now, or the menu of a field.
-        if (next is not null && IsPart(next))
+        // A list that belongs to the editor can have it now, or the menu of a field. When it closes, nobody has the keyboard until the editor has it again.
+        if (next is not null ? IsPart(next) : Window.GetLayer(old) is { } layer && Edit.Editor.Visual.IsSelfOrAround(layer))
         {
             return;
         }
@@ -435,11 +438,34 @@ public partial class CellGrid : IEditBarOwner
         }
     }
 
+    private void OnEditorFinished(object? sender, RoutedEventArgs e)
+    {
+        if (ReferenceEquals(e.Source, sender))
+        {
+            e.IsHandled = true;
+            _ = EndEdit(keeps: true);
+        }
+    }
+
+    /// <summary>Gets whether a list of the editor is open, such as the one of a <see cref="Select{T}"/>. A tooltip is none.</summary>
+    private bool HasOpenList(CellEdit edit)
+    {
+        foreach (var layer in SystemWindow!.Layers)
+        {
+            if (!layer.IsPassive && edit.Editor.Visual.IsSelfOrAround(layer))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private void OnEditKey(ref KeyEvent e, CellEdit edit)
     {
-        if (edit.Editor is CellTextEditor { ActiveField.Completions.IsOpen: true })
+        if (edit.Editor is CellTextEditor { ActiveField.Completions.IsOpen: true } || HasOpenList(edit))
         {
-            // Enter takes what is offered, and the arrows go through the list.
+            // Enter takes what is offered, the arrows go through the list, and Escape closes it.
             return;
         }
 

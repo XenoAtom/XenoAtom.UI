@@ -270,7 +270,7 @@ grid.EditBar = bar;
 
 ### Your own editor
 
-`CreateEditor` makes what the user writes with. Derive from `CellTextEditor` for a text with rules, or from `CellEditor` for another control. An editor with `TakesCells` gets the cells that the user clicks, as a formula does.
+`CreateEditor` makes what the user writes with. Derive from `CellTextEditor` for a text with rules, or from `CellEditor` for another control. An editor with `TakesCells` gets the cells that the user clicks, as a formula does. A choice in a `Select`, a `ComboBox` or a date or time picker ends the edit. A control of your own does the same with `Raise(CellEditing.FinishedEvent)`.
 
 ## Mark cells
 

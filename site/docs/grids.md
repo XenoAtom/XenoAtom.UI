@@ -77,6 +77,19 @@ new NumberColumn<Service, int>("Priority", static s => s.Priority)
 
 If <kbd>Enter</kbd> should open the item instead, set `EditsWithEnter = false`.
 
+Use `Editor` to edit with another control, such as a list of choices:
+
+```csharp
+new TextColumn<Service>("State", static s => s.State)
+{
+    Write = (service, text) =>
+        services[services.IndexOf(service)] = service with { State = text },
+    Editor = static value => new Select<string>(value, "Running", "Stopped"),
+}
+```
+
+A choice in a `Select`, a `ComboBox`, a `DatePicker` or a `TimePicker` ends the edit. A control of your own does the same with `Raise(CellEditing.FinishedEvent)`.
+
 When your own code changes a plain property of an item, put the item into the list again, as above. The grid does not see such a change by itself.
 
 ### Another control in each row
