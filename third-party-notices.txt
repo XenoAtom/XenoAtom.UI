@@ -1,6 +1,6 @@
 The work of others in XenoAtom.UI
 
-XenoAtom.UI and the other XenoAtom libraries have the BSD-2-Clause license of Alexandre Mutel, in license.txt. The packages of XenoAtom.UI, those that they
+XenoAtom.UI, the other XenoAtom libraries and Pomme have the BSD-2-Clause license of Alexandre Mutel, in license.txt. The packages of XenoAtom.UI, those that they
 depend on, and the apps that are made with them contain the work of others. This file has their licenses, and says where those of
 the native libraries are. An app that ships what is named here can ship these files with it.
 
