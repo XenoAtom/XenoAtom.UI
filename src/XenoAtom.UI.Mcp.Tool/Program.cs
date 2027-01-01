@@ -70,6 +70,27 @@ internal static class ToolServer
 {
     private const int DefaultSeconds = 120;
 
+    /// <summary>What an agent reads when it connects, before it calls a tool. Some programs cut it after 2048 characters.</summary>
+    internal const string Instructions = """
+        See and drive desktop apps of XenoAtom.UI while they run. Begin with app_list or app_start, then ui_tree. After a change of the code: app_stop, app_start, and look again.
+
+        Before you write or change code that uses XenoAtom.UI, read its skills. They have the rules, the controls and examples that compile. Start with xenoatom-ui, then take the one for the task:
+        - xenoatom-ui-data: lists, trees, grids, charts, logs, code editors
+        - xenoatom-ui-windows: windows, dialogs, title bar, docking
+        - xenoatom-ui-design: themes, own controls, drawing, animations, 3D scenes
+        - xenoatom-ui-testing: tests, and pictures of a view without a window
+        - xenoatom-ui-publish: native apps, languages, screen readers
+        - xenoatom-ui-inspect: how to find a fault with these tools
+
+        Are they not in your list of skills? Look for xenoatom-ui/SKILL.md in .agents/skills and .claude/skills of the repository. If it is not there, the NuGet packages have them. Run this in the folder of the project:
+        dotnet restore
+        dnx --yes --prerelease dotnet-package-skills install
+        It copies the skills to .agents/skills. For Claude Code, add: --destination .claude/skills
+        Then read the file xenoatom-ui/SKILL.md there yourself, because new skills can be missing in your list until you start again. Each one names its other files.
+
+        Without the skills, read the guide as Markdown: https://xenoatom.github.io/ui/llms.txt has all pages.
+        """;
+
     /// <summary>Gets all tools, in the order in which an agent needs them.</summary>
     public static IReadOnlyList<Tool> Tools { get; } =
     [
@@ -91,7 +112,7 @@ internal static class ToolServer
     public static McpServerOptions CreateOptions(LocalApps apps, UITools tools) => new()
     {
         ServerInfo = new Implementation { Name = "xenoatom-ui-mcp", Version = typeof(ToolServer).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0" },
-        ServerInstructions = "See and drive desktop apps of XenoAtom.UI while they run. Begin with app_list or app_start, then ui_tree. After a change of the code: app_stop, app_start, and look again.",
+        ServerInstructions = Instructions,
         Handlers = new McpServerHandlers
         {
             ListToolsHandler = static (_, _) => ValueTask.FromResult(new ListToolsResult { Tools = [.. Tools] }),
