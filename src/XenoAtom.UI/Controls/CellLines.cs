@@ -44,6 +44,9 @@ internal sealed class CellLines
     /// <summary>Gets the lines from which on the content can have changed because they have another index, or the largest number.</summary>
     public int FirstMoved { get; private set; }
 
+    /// <summary>Gets how far the lines were scrolled at the last update.</summary>
+    public double Seen => _seen;
+
     /// <summary>Gives a line another size until the hand lets go.</summary>
     public void Hold((int Line, double Size)? held) => (_held, _isHeldNew) = (held, true);
 
@@ -197,6 +200,20 @@ internal sealed class CellLines
     {
         var (start, end) = Scrolled.GetMade(seen);
         return (start, end + _last.Viewport - ScrolledView);
+    }
+
+    /// <summary>Gets the place of the nearest line, for a pointer that has gone over the edge.</summary>
+    /// <param name="place">The place, from the side where the lines begin.</param>
+    /// <param name="offset">How far the lines are scrolled.</param>
+    /// <param name="max">How far they can be scrolled.</param>
+    /// <param name="isFromScrolled">Whether the pointer comes from the lines that are scrolled. It stays there until their end has come.</param>
+    public double Clamp(double place, double offset, double max, bool isFromScrolled)
+    {
+        const double Bit = .01;
+        var (start, end) = Scrolled.Seen;
+        place = isFromScrolled && place < start && offset > 0 ? start : isFromScrolled && place >= end && offset < max ? end - Bit : place;
+        var last = _parts[3].Count > 0 ? _parts[3].Seen.End : Math.Min(end, start + Scrolled.Length - offset);
+        return Math.Max(_parts[1].Seen.Start, Math.Min(place, last - Bit));
     }
 
     /// <summary>Finds the part and the line at a place of the surface.</summary>

@@ -12,7 +12,7 @@ namespace XenoAtom.UI.Controls;
 /// <para>They follow their rows and columns: one that is inserted in a range makes it longer, and a range whose rows are all removed is gone. Undo brings it back with <see cref="Add"/>, so ask <see cref="FindIn"/> before you remove something.</para>
 /// <para>Lines that are moved out of a range, or into it from outside, would tear it. The grid refuses such a move. When the app does it, the range is no longer merged.</para>
 /// </remarks>
-public sealed class CellMerges : IEnumerable<CellRange>
+public sealed class CellMerges : IEnumerable<CellRange>, ICellAxisFollower
 {
     private const int None = -1;
 
@@ -176,6 +176,8 @@ public sealed class CellMerges : IEnumerable<CellRange>
 
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
+    void ICellAxisFollower.Follow() => Follow();
+
     private static bool IsTouching(CellRange a, CellRange b) => a.Row < b.RowEnd && b.Row < a.RowEnd && a.Column < b.ColumnEnd && b.Column < a.ColumnEnd;
 
     private static bool IsBefore(CellRange a, CellRange b) => a.Row < b.Row || (a.Row == b.Row && a.Column < b.Column);
@@ -205,7 +207,7 @@ public sealed class CellMerges : IEnumerable<CellRange>
     private void Changed() => _version.Value = _version.Peek() + 1;
 
     /// <summary>Takes over what has happened to the rows and the columns. Nobody has to hear of it: who reads the ranges reads the axes here too.</summary>
-    internal void Follow()
+    private void Follow()
     {
         Follow(_rows, ref _rowChanges, isRows: true);
         Follow(_columns, ref _columnChanges, isRows: false);

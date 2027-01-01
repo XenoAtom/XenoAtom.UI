@@ -18,7 +18,7 @@ internal static class ListChecks
 
     public static (string Name, Action<CheckOptions> Run)[] All { get; } =
     [
-        ("list-groups", ScrollsThroughGroups), ("list-pages", LoadsPages), ("list-search", Searches), ("list-fast", ScrollsFast), ("grid", UsesAGrid), ("log", FollowsALog),
+        ("list-groups", ScrollsThroughGroups), ("list-pages", LoadsPages), ("list-search", Searches), ("list-fast", ScrollsFast), ("grid", UsesAGrid), ("cell-grid", UsesACellGrid), ("log", FollowsALog),
     ];
 
     private static void ScrollsThroughGroups(CheckOptions options)
@@ -268,6 +268,67 @@ internal static class ListChecks
 
                     SDL_PushEvent(ref e);
                 }
+            }
+        });
+    }
+
+    private static void UsesACellGrid(CheckOptions options)
+    {
+        var grid = new CellGrid(CellSource.Create(1_000_000, 1_000, static cell => string.Create(CultureInfo.InvariantCulture, $"{cell.Row}.{cell.Column}"))) { Name = "Sheet", Frozen = new CellPanes(Rows: 1, Columns: 1) };
+        CheckRun.Start(options, () => new Window("Cells") { Width = 460, Height = 320, Content = grid }, async (run, window) =>
+        {
+            await run.ShowsItsScene(window);
+            if (!run.User.CanActivate)
+            {
+                grid.GoTo(new CellPosition(500_000, 500));
+                await run.ShowsItsScene(window);
+                grid.ScrollTo(new CellRange(999_999, 999, 1, 1));
+                await run.ShowsItsScene(window);
+                CheckRun.AreEqual(grid.ScrollPart.MaxOffset, grid.ScrollPart.Offset);
+                return;
+            }
+
+            window.Activate();
+            await run.Until(() => window.IsActive);
+
+            // A drag selects, and goes on over the edge.
+            run.User.Move(window, GetPlace(3, 2));
+            run.User.Press(PointerButton.Left);
+            run.User.Move(window, GetPlace(4, 2));
+            run.User.Move(window, GetPlace(5, 3));
+            await run.Until(() => grid.Selection.Ranges is [{ Row: 3, Column: 2, RowCount: 3, ColumnCount: 2 }]);
+            await run.ShowsItsScene(window);
+            run.User.Move(window, new PointF64(300, window.Size.Height - 4));
+            await run.Until(() => grid.ScrollPart.Offset.Y > 300);
+            run.User.Release(PointerButton.Left);
+            await run.Settle();
+            CheckRun.AreEqual(new CellPosition(3, 2), grid.Selection.Active!.Value);
+            await run.ShowsItsScene(window);
+
+            // The wheel, and a click there.
+            run.User.Move(window, new PointF64(300, 200));
+            run.User.Wheel(8);
+            await run.Settle();
+            var row = grid.VisibleRanges[^1].Row + 2;
+            run.User.Click(window, GetPlace(row, 2));
+            await run.Until(() => grid.Selection.Active == new CellPosition(row, 2) && grid.Selection.CountCells() == 1);
+            await run.ShowsItsScene(window);
+
+            // The keys, and another program that gets the copy.
+            run.User.Type(Key.Right);
+            run.User.Type(Key.Down);
+            await run.Until(() => grid.Selection.Active == new CellPosition(row + 1, 3));
+            run.User.Type(Key.C, KeyModifiers.Control);
+            await run.Until(() => run.User.Clipboard == string.Create(CultureInfo.InvariantCulture, $"{row + 1}.3"));
+            run.User.Type(Key.End, KeyModifiers.Control);
+            await run.Until(() => grid.Selection.Active == new CellPosition(999_999, 999));
+            await run.ShowsItsScene(window);
+            CheckRun.AreEqual(grid.ScrollPart.MaxOffset, grid.ScrollPart.Offset);
+
+            PointF64 GetPlace(int row, int column)
+            {
+                var (place, origin) = (grid.GetBounds(new CellRange(row, column, 1, 1))!.Value, grid.GetPositionInWindow());
+                return new PointF64(origin.X + ((place.Left + place.Right) / 2), origin.Y + ((place.Top + place.Bottom) / 2));
             }
         });
     }

@@ -278,7 +278,9 @@ internal static class DataPages
                     Knob.Switch("ShowsLines", grid.Bind.ShowsLines),
                     Knob.Switch("ShowsColumnTitles", grid.Bind.ShowsColumnTitles),
                     Knob.Switch("ShowsRowTitles", grid.Bind.ShowsRowTitles),
+                    Knob.Choice("SelectionMode", grid.Bind.SelectionMode),
                     Knob.Value("Cells", static () => "1,000,000,000"),
+                    Knob.Value("Selected", () => grid.Selection.CountCells().ToString("N0", CultureInfo.InvariantCulture)),
                     Knob.Switch("IsEnabled", grid.Bind.IsEnabled)) { FillsWidth = true };
             },
             Examples =
@@ -300,7 +302,13 @@ internal static class DataPages
             Sample = ("CellGridSample.cs", CellGridSample.Create),
             Keys =
             [
-                ("Up, Down, Left, Right, Page Up, Page Down, Home, End", "Scroll"),
+                ("Up, Down, Left, Right, Page Up, Page Down, Home, End", "Go to another cell. Alt+Page Up and Alt+Page Down go to the sides"),
+                ("Ctrl+Up, Down, Left, Right", "Go to the next end of the filled cells"),
+                ("Shift with any of them", "Selects up to there"),
+                ("Ctrl+Space, Shift+Space, Ctrl+A", "Select whole columns, whole rows, everything"),
+                ("Ctrl+C", "Copies the selected cells as a table"),
+                ("A drag, Shift+Click, Ctrl+Click", "Select a range, up to there, and one more or one less"),
+                ("A click on a title, or on the corner", "Selects the row, the column or everything"),
                 ("A drag at the end of a title", "Makes the row or the column larger or smaller"),
                 ("A double click there", "Gives it the size of its content"),
             ],

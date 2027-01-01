@@ -103,7 +103,7 @@ public sealed class CellGridTests
         return sheet;
     }
 
-    private static CellGrid FindGrid(TestApplication app)
+    internal static CellGrid FindGrid(TestApplication app)
     {
         var found = app.Window.Content;
         while (found is not CellGrid)
@@ -172,7 +172,7 @@ public sealed class CellGridTests
     }
 
     [TestMethod]
-    public void KeepsItsContract() => ControlContract.Verify(static () => new CellGrid(new Sheet(100, 20)));
+    public void KeepsItsContract() => ControlContract.Verify(static () => new CellGrid(new Sheet(100, 20)) { Name = "Sheet" });
 
     [TestMethod]
     [DataRow(FlowDirection.LeftToRight)]

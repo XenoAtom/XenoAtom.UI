@@ -3,8 +3,10 @@
 // See license.txt file in the project root for full license information.
 
 using DefaultValueAttribute = System.ComponentModel.DefaultValueAttribute;
+using System.Globalization;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Rendering;
 
 namespace XenoAtom.UI.Controls;
@@ -26,7 +28,7 @@ namespace XenoAtom.UI.Controls;
 /// };
 /// </code>
 /// </example>
-public partial class CellGrid : Control
+public partial class CellGrid : Control, ICellTexts
 {
     // How near to the end of a title the hand takes it.
     private const double SeamReach = 4;
@@ -44,6 +46,7 @@ public partial class CellGrid : Control
 
     // Where the app wants to go. The next frame does it, when all sizes are known.
     private (CellRange Range, Motion Motion)? _target;
+    private (CellPosition First, PointF64 Hidden)? _start;
 
     // The seam that the hand holds: where the hand has taken it, and the size then.
     private (CellAxis Axis, int Line, double Hand, double Size)? _held;
@@ -58,6 +61,7 @@ public partial class CellGrid : Control
         Source = source;
         HorizontalAlignment = HorizontalAlignment.Stretch;
         VerticalAlignment = VerticalAlignment.Stretch;
+        Selection = new CellSelection(this);
         _surface = new CellSurface(this);
         ScrollPart = new ScrollViewer(_surface) { Directions = ScrollDirections.Both, LeavesKeys = true };
         ScrollPart.FixedExtent = default(SizeF64);
@@ -165,17 +169,67 @@ public partial class CellGrid : Control
         return new RectF64(bounds.Left + view.Left + start, bounds.Top + view.Top + top, bounds.Left + view.Left + end, bounds.Top + view.Top + bottom);
     }
 
-    /// <summary>Scrolls as little as necessary to show some cells. What is larger than the view is shown from its start.</summary>
+    /// <summary>Scrolls as little as necessary to show some cells. What is larger than the view is shown from its start, unless it fills the view already.</summary>
     /// <param name="range">The cells.</param>
     public void ScrollTo(CellRange range) => ScrollTo(range, Motion.None);
 
-    /// <summary>Scrolls as little as necessary to show some cells. What is larger than the view is shown from its start.</summary>
+    /// <summary>Scrolls as little as necessary to show some cells. What is larger than the view is shown from its start, unless it fills the view already.</summary>
     /// <param name="range">The cells.</param>
     /// <param name="motion">How long it takes.</param>
     public void ScrollTo(CellRange range, Motion motion)
     {
         VerifyAccess();
-        _target = (range, motion);
+        (_target, _start) = ((range, motion), null);
+        _surface.Invalidate();
+    }
+
+    /// <summary>Gets where the user is, to bring it back later with <see cref="SetView"/>.</summary>
+    /// <returns>What is selected, and how far the cells are scrolled after the last frame.</returns>
+    /// <example>
+    /// <code>
+    /// var (before, place) = (grid.Source, grid.GetView());
+    /// grid.Source = CellSource.Create(10, 10, cell => $"{cell.Row}, {cell.Column}");
+    ///
+    /// // Later, when the user comes back:
+    /// grid.Source = before;
+    /// grid.SetView(place);
+    /// </code>
+    /// </example>
+    public CellViewState GetView()
+    {
+        VerifyAccess();
+        using var untracked = Run.Untracked();
+        var (first, hidden) = (default(CellPosition), default(PointF64));
+        if (_start is { } start)
+        {
+            (first, hidden) = start;
+        }
+        else if (ReferenceEquals(_surface.Rows.Axis, Source.Rows) && ReferenceEquals(_surface.Columns.Axis, Source.Columns))
+        {
+            var offset = ScrollPart.Offset;
+            var ((row, above), (column, before)) = (GetStart(_surface.Rows, offset.Y), GetStart(_surface.Columns, offset.X));
+            (first, hidden) = (new CellPosition(row, column), new PointF64(before, above));
+        }
+
+        return new CellViewState(first, [.. Selection.Ranges], Selection.Active) { Hidden = hidden };
+
+        static (int Line, double Hidden) GetStart(CellLines lines, double offset)
+        {
+            var part = lines.Scrolled;
+            var line = part.Count == 0 ? -1 : part.Find(offset);
+            return line < 0 ? default : (line, Math.Max(0, offset - part.GetPlace(line)));
+        }
+    }
+
+    /// <summary>Brings back what <see cref="GetView"/> has given: it selects the same cells, and scrolls to the same place.</summary>
+    /// <param name="view">Where the user was.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="view"/> is <see langword="null"/>.</exception>
+    public void SetView(CellViewState view)
+    {
+        ArgumentNullException.ThrowIfNull(view);
+        VerifyAccess();
+        Selection.Restore(view.Ranges, view.Active);
+        (_target, _start) = (null, (view.First, view.Hidden));
         _surface.Invalidate();
     }
 
@@ -265,10 +319,98 @@ public partial class CellGrid : Control
     }
 
     /// <inheritdoc/>
-    protected internal override void Describe(ref Semantics semantics) => semantics.Role = Role.Grid;
+    protected internal override void Describe(ref Semantics semantics)
+    {
+        semantics.Role = Role.Grid;
+        semantics.ItemCount = Source.Rows.Count;
+        semantics.ActiveItem = _surface.FindActiveCell();
+        if (semantics.ItemCount > 0)
+        {
+            semantics.Actions |= SemanticActions.GoToItem;
+        }
+    }
 
     /// <inheritdoc/>
-    protected internal override void OnKeyDown(ref KeyEvent e) => ScrollPart.ScrollWithKey(ref e);
+    protected internal override bool OnAction(in SemanticRequest request)
+    {
+        if (request.Action != SemanticActions.GoToItem)
+        {
+            return base.OnAction(request);
+        }
+
+        using var untracked = Run.Untracked();
+        var (rows, columns) = (Source.Rows, Source.Columns);
+        var place = request.Value.AsSpan();
+        var comma = place.IndexOf(',');
+        if (columns.VisibleCount == 0 || !int.TryParse(comma < 0 ? place : place[..comma], NumberStyles.None, CultureInfo.InvariantCulture, out var row) || row >= rows.Count || rows.IsHidden(row))
+        {
+            return false;
+        }
+
+        var column = Selection.Active?.Column ?? columns.GetVisible(0);
+        if (comma >= 0 && (!int.TryParse(place[(comma + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out column) || column >= columns.Count || columns.IsHidden(column)))
+        {
+            return false;
+        }
+
+        var cell = new CellPosition(row, column);
+        Selection.Replace(new CellRange(cell), cell);
+        Reveal(cell);
+        return true;
+    }
+
+    /// <inheritdoc/>
+    protected internal override void OnReloaded(Visual old)
+    {
+        if (old is CellGrid grid)
+        {
+            // This one has got the keyboard before, and wanted to go to its first cell then.
+            (_target, _start) = (null, null);
+            Selection.CopyFrom(grid.Selection);
+        }
+    }
+
+    /// <summary>Gets the name of a cell from its titles, such as B7.</summary>
+    internal string GetCellName(CellPosition cell)
+    {
+        var (row, column) = (GetRowTitle(cell.Row), GetColumnTitle(cell.Column));
+        return ColumnTitles is null && RowTitles is null ? $"{column}{row}" : $"{row}, {column}";
+    }
+
+    (int Rows, int Columns) ICellTexts.CountCells() => (Source.Rows.Count, Source.Columns.Count);
+
+    string ICellTexts.GetRowTitle(int row) => GetRowTitle(row);
+
+    string ICellTexts.GetColumnTitle(int column) => GetColumnTitle(column);
+
+    string ICellTexts.GetCellText(int row, int column)
+    {
+        var cell = new CellPosition(row, column);
+
+        // Only the first of merged cells has a content.
+        return Source.Merges?.Find(cell) is { } merged && merged.Start != cell ? "" : Source.GetText(cell) ?? "";
+    }
+
+    /// <summary>Gets the title of a row in the line next to its cells.</summary>
+    private string GetRowTitle(int row)
+    {
+        var parts = GetParts(Source);
+        var titles = RowTitles is null ? _ownTitles!.Value.Rows : parts.RowTitles ?? _ownTitles!.Value.Rows;
+        return GetTitle(titles, new CellPosition(row, titles.Columns.Count - 1));
+    }
+
+    private string GetColumnTitle(int column)
+    {
+        var parts = GetParts(Source);
+        var titles = ColumnTitles is null ? _ownTitles!.Value.Columns : parts.ColumnTitles ?? _ownTitles!.Value.Columns;
+        return GetTitle(titles, new CellPosition(titles.Rows.Count - 1, column));
+    }
+
+    private static string GetTitle(CellSource titles, CellPosition cell)
+    {
+        titles.Watch();
+        return cell is { Row: >= 0, Column: >= 0 } ? titles.GetText(titles.Merges?.Find(cell)?.Start ?? cell) ?? "" : "";
+    }
 
     /// <summary>Takes the source and the sizes as they are now. It runs before the layout of a frame.</summary>
     internal void UpdateView()
@@ -282,13 +424,32 @@ public partial class CellGrid : Control
         }
 
         _shown = source;
+        if (SelectionMode is var mode && mode != _shownMode)
+        {
+            _shownMode = mode;
+            Selection.Reshape();
+        }
+
         _surface.Update(parts, Frozen, isOther);
     }
 
     /// <summary>Gets where the cells go when the app wants to see some of them.</summary>
     internal PointF64 TakeTarget(PointF64 offset, SizeF64 viewport, CellSurface surface)
     {
-        if (_target is not var (range, motion) || viewport.Width <= 0 || viewport.Height <= 0)
+        if (viewport.Width <= 0 || viewport.Height <= 0)
+        {
+            return offset;
+        }
+
+        if (_start is var (first, hidden))
+        {
+            _start = null;
+            var place = new PointF64(GetPlace(surface.Columns, first.Column) + hidden.X, GetPlace(surface.Rows, first.Row) + hidden.Y);
+            ScrollPart.ScrollTo(place, Motion.None);
+            return place;
+        }
+
+        if (_target is not var (range, motion))
         {
             return offset;
         }
@@ -302,6 +463,8 @@ public partial class CellGrid : Control
 
         return next;
 
+        static double GetPlace(CellLines lines, int line) => lines.Scrolled.Count == 0 ? 0 : lines.Scrolled.GetPlace(Math.Clamp(line, 0, lines.Axis!.Count - 1));
+
         static double GetOffset(CellLines lines, int first, int end, double offset)
         {
             var (part, axis) = (lines.Scrolled, lines.Axis!);
@@ -314,7 +477,7 @@ public partial class CellGrid : Control
             }
 
             var (start, stop, view) = (part.GetPlace(first), part.GetPlace(end), lines.ScrolledView);
-            return start < offset || stop - start > view ? start : stop > offset + view ? stop - view : offset;
+            return start <= offset && stop >= offset + view ? offset : start < offset || stop - start > view ? start : stop > offset + view ? stop - view : offset;
         }
     }
 
@@ -329,6 +492,7 @@ public partial class CellGrid : Control
     {
         if (e.Button != PointerButton.Left || HitTestSurface(e.GetPosition(_surface)) is not { SeamAxis: { } axis, SeamLine: var line })
         {
+            SelectByPress(ref e);
             return;
         }
 
@@ -349,6 +513,7 @@ public partial class CellGrid : Control
     {
         if (_held is not var (axis, line, hand, size))
         {
+            SelectByMove(ref e);
             return;
         }
 
@@ -368,6 +533,7 @@ public partial class CellGrid : Control
     {
         if (_held is not var (axis, line, _, size) || e.Button != PointerButton.Left)
         {
+            SelectByRelease(ref e);
             return;
         }
 
@@ -380,7 +546,11 @@ public partial class CellGrid : Control
         }
     }
 
-    internal void OnSurfaceCanceled() => Release();
+    internal void OnSurfaceCanceled()
+    {
+        Release();
+        EndPress();
+    }
 
     /// <summary>Lets go of a seam. The line has the size of its axis again.</summary>
     private void Release()

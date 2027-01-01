@@ -76,6 +76,31 @@ public abstract class CellSource
     /// <returns>Whether nothing is in it. The base class asks for its text, so a source that knows it without one overrides this.</returns>
     public virtual bool IsEmpty(CellPosition cell) => GetText(cell).Length == 0;
 
+    /// <summary>Gets the cells that are in use, or <see langword="null"/> for all. Ctrl+End goes to its last cell, and who copies a whole sheet copies only these.</summary>
+    public virtual CellRange? UsedRange => null;
+
+    /// <summary>Finds the cell to which Ctrl and an arrow go: the last one before a gap, or the first one after it.</summary>
+    /// <param name="start">Where the keys are.</param>
+    /// <param name="direction">The way.</param>
+    /// <param name="toFilled">Whether to find the next cell with something in it, and otherwise the next empty one.</param>
+    /// <returns>The cell, or <see langword="null"/> when there is none up to the end.</returns>
+    /// <remarks>The base class goes from cell to cell and asks <see cref="IsEmpty"/>. A source with many rows that knows where its cells are overrides this.</remarks>
+    public virtual CellPosition? FindEdge(CellPosition start, CellDirection direction, bool toFilled)
+    {
+        var isVertical = direction is CellDirection.Up or CellDirection.Down;
+        var (step, count) = (direction is CellDirection.Down or CellDirection.End ? 1 : -1, (isVertical ? Rows : Columns).Count);
+        for (var line = (isVertical ? start.Row : start.Column) + step; line >= 0 && line < count; line += step)
+        {
+            var cell = isVertical ? start with { Row = line } : start with { Column = line };
+            if (IsEmpty(cell) != toFilled)
+            {
+                return cell;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>Gets whether a text can go over the empty cells beside it. When none does, nobody has to look for one that begins outside of the view.</summary>
     internal virtual bool HasLongTexts => true;
 
@@ -134,6 +159,9 @@ public abstract class CellSource
         ArgumentNullException.ThrowIfNull(getText);
         return new TextSource(rows, columns, getText);
     }
+
+    /// <summary>Lets the current run hear of each change.</summary>
+    internal void Watch() => _ = _version.Value;
 
     /// <summary>Gets the cells that have changed since the last time.</summary>
     /// <param name="position">Where the caller has read up to, and -1 at first.</param>

@@ -838,7 +838,10 @@ public abstract partial class ItemsView : Control, IItemList
     /// <summary>Gets whether Enter does something here. Otherwise it belongs to what is around the list, such as the main button of a dialog.</summary>
     private protected abstract bool HasActivation { get; }
 
-    internal KeyModifiers PrimaryKey => SystemWindow?.Application?.KeyboardStyle == KeyboardStyle.Mac ? KeyModifiers.System : KeyModifiers.Control;
+    internal KeyModifiers PrimaryKey => GetPrimaryKey(this);
+
+    /// <summary>Gets the key with which a click selects something beside the rest: Ctrl, or Command on a Mac.</summary>
+    internal static KeyModifiers GetPrimaryKey(Visual visual) => visual.SystemWindow?.Application?.KeyboardStyle == KeyboardStyle.Mac ? KeyModifiers.System : KeyModifiers.Control;
 
     /// <summary>Brings the indices up to date before somebody uses them. A change of the items can wait for the next frame.</summary>
     private protected void Sync()

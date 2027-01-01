@@ -6,6 +6,7 @@ using System.Buffers;
 using System.Text;
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Input;
+using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Rendering;
 
 namespace XenoAtom.UI.Controls;
@@ -37,7 +38,7 @@ namespace XenoAtom.UI.Controls;
 /// item stays with it. The filters of the columns keep the items around what they find. There are no groups.
 /// </para>
 /// </remarks>
-public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, ITree, ITreeControl<T, TKey>
+public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, ITree, ITreeControl<T, TKey>, ICellTexts
     where TKey : notnull
 {
     private readonly GridColumns<T> _columns;
@@ -831,8 +832,6 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
         }
     }
 
-    private static readonly SearchValues<char> s_special = SearchValues.Create("\t\r\n\"");
-
     private void AddLine(StringBuilder text, T item, bool isFirstLine)
     {
         if (!isFirstLine)
@@ -850,17 +849,27 @@ public sealed partial class DataGrid<T, TKey> : ItemsView<T, TKey>, IDataGrid, I
 
             text.Append(isFirst ? "" : "\t");
             isFirst = false;
-            var cell = column.GetText(item) ?? "";
-            if (cell.AsSpan().ContainsAny(s_special))
-            {
-                text.Append('"').Append(cell.Replace("\"", "\"\"")).Append('"');
-            }
-            else
-            {
-                text.Append(cell);
-            }
+            TabText.Append(text, column.GetText(item) ?? "");
         }
     }
+
+    (int Rows, int Columns) ICellTexts.CountCells()
+    {
+        Sync();
+        return (ItemCount, Columns.Count(static column => column.IsVisible));
+    }
+
+    string ICellTexts.GetRowTitle(int row) => "";
+
+    string ICellTexts.GetColumnTitle(int column) => GetVisibleColumn(column).ShownTitle;
+
+    string? ICellTexts.GetCellText(int row, int column)
+    {
+        var index = GetRow(row);
+        return GetKind(index) == RowKind.Item ? GetVisibleColumn(column).GetText(GetItem(index)) ?? "" : null;
+    }
+
+    private DataGridColumn<T> GetVisibleColumn(int number) => Columns.Where(static column => column.IsVisible).ElementAt(number);
 
     /// <summary>Gets what a screen reader says for a row. Nobody listens to hundreds of cells; Left and Right say each of them.</summary>
     private string GetRowText(T item)

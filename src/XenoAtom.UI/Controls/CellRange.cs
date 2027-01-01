@@ -65,11 +65,11 @@ public readonly record struct CellRange
     /// <summary>Gets whether it has all cells of its columns.</summary>
     public bool IsWholeColumns => Row == 0 && RowCount == ToEnd;
 
-    /// <summary>Gets the row after the last one, or the largest number.</summary>
-    internal int RowEnd => GetEnd(Row, RowCount);
+    /// <summary>Gets the row after the last one. When it goes to the end, this is the largest number, so <see cref="Clamp"/> comes before a loop.</summary>
+    public int RowEnd => GetEnd(Row, RowCount);
 
-    /// <summary>Gets the column after the last one, or the largest number.</summary>
-    internal int ColumnEnd => GetEnd(Column, ColumnCount);
+    /// <summary>Gets the column after the last one. When it goes to the end, this is the largest number, so <see cref="Clamp"/> comes before a loop.</summary>
+    public int ColumnEnd => GetEnd(Column, ColumnCount);
 
     /// <summary>Gets whole rows.</summary>
     /// <param name="first">The first row.</param>

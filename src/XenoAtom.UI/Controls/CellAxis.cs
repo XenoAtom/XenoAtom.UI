@@ -34,7 +34,7 @@ public sealed class CellAxis
     private readonly List<CellAxisChange> _changes = [];
 
     // Merged cells must miss no change, however long nobody asks for them. They do not live longer because of this.
-    private readonly List<WeakReference<CellMerges>> _followers = [];
+    private readonly List<WeakReference<ICellAxisFollower>> _followers = [];
 
     // A balanced tree of runs, in the order of the lines. Which node is above is decided by chance, so it stays balanced whatever happens.
     private Node[] _nodes = new Node[1];
@@ -408,11 +408,18 @@ public sealed class CellAxis
         return true;
     }
 
-    /// <summary>Lets merged cells take over the changes before they are forgotten.</summary>
-    internal void AddFollower(CellMerges merges)
+    /// <summary>Lets something take over the changes before they are forgotten. It is not kept alive.</summary>
+    internal void AddFollower(ICellAxisFollower follower)
     {
-        _followers.RemoveAll(static follower => !follower.TryGetTarget(out _));
-        _followers.Add(new WeakReference<CellMerges>(merges));
+        for (var i = _followers.Count - 1; i >= 0; i--)
+        {
+            if (!_followers[i].TryGetTarget(out var known) || ReferenceEquals(known, follower))
+            {
+                _followers.RemoveAt(i);
+            }
+        }
+
+        _followers.Add(new WeakReference<ICellAxisFollower>(follower));
     }
 
     /// <summary>Hides lines because their group is closed, or shows them because it is open.</summary>

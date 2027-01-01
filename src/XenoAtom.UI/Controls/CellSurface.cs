@@ -20,6 +20,9 @@ internal sealed partial class CellSurface : Visual
     private readonly (CellSource? Source, long Changes, bool HadMerges)[] _sources = new (CellSource?, long, bool)[4];
     private UpdateRun? _run;
 
+    // Where there are cells near the view, for what lies above them.
+    private ((double, double) Rows, (double, double) Columns) _near;
+
     public CellSurface(CellGrid grid)
     {
         Grid = grid;
@@ -48,6 +51,21 @@ internal sealed partial class CellSurface : Visual
 
     /// <summary>Gets a part, or <see langword="null"/> when it has no cells.</summary>
     public CellPane? GetPane(CellPartKind rows, CellPartKind columns) => _panes[((int)rows * 4) + (int)columns];
+
+    /// <summary>Finds what stands for the active cell.</summary>
+    public Visual? FindActiveCell()
+    {
+        _ = PlacesVersion;
+        foreach (var pane in _panes)
+        {
+            if (pane?.ActiveCell is { } cell)
+            {
+                return cell;
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>Takes the cells as they are now, and makes tiles where they can be seen.</summary>
     /// <returns>Whether there is room for cells.</returns>
@@ -100,6 +118,8 @@ internal sealed partial class CellSurface : Visual
             }
 
             hasOtherBlocks |= SetSources(parts);
+            var near = (Rows.Scrolled.Near, Columns.Scrolled.Near);
+            (isElsewhere, _near) = (isElsewhere || near != _near, near);
             if (hasOtherBlocks || isElsewhere || isOtherRow || isOtherColumn)
             {
                 UpdatePanes(hasOtherBlocks);

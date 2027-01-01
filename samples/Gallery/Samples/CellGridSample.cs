@@ -56,6 +56,25 @@ internal static class CellGridSample
 
         // The months and the cities stay while the others are scrolled.
         var grid = new CellGrid(sheet) { Name = "Rain", Frozen = new CellPanes(Rows: 1, Columns: 1), Height = 230 };
-        return new Plate(grid) { Padding = new InsetsF64(4), HorizontalAlignment = HorizontalAlignment.Stretch };
+        grid.Selection.Set(new CellRange(row: 2, column: 1, rowCount: 2, columnCount: 3));
+        var sum = new TextBlock(() => $"{Sum(grid):N0} mm in the selected cells") { Margin = new InsetsF64(8, 4) };
+        return new Plate(new VStack(grid, sum)) { Padding = new InsetsF64(4), HorizontalAlignment = HorizontalAlignment.Stretch };
+    }
+
+    /// <summary>Runs again after each change of the selection, because it reads it.</summary>
+    private static int Sum(CellGrid grid)
+    {
+        var sum = 0;
+        foreach (var selected in grid.Selection.Ranges)
+        {
+            // A whole column goes up to the last row, however many there are.
+            var range = selected.Clamp(grid.Source.Rows, grid.Source.Columns);
+            for (var row = Math.Max(1, range.Row); row < range.RowEnd; row++)
+            {
+                sum += s_cities[row - 1].Rain.Skip(Math.Max(0, range.Column - 1)).Take(range.ColumnEnd - Math.Max(1, range.Column)).Sum();
+            }
+        }
+
+        return sum;
     }
 }

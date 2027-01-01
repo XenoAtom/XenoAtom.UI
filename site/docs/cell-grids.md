@@ -15,6 +15,7 @@ A `CellGrid` shows cells by the number of their row and column, as a spreadsheet
 <!-- given:
 double[,] rain = { { 255, 190, 200, 140, 105, 135 }, { 63, 49, 54, 51, 60, 57 }, { 100, 85, 53, 68, 54, 16 }, { 69, 45, 39, 69, 45, 34 }, { 38, 40, 51, 45, 69, 70 } };
 CellSource source = CellSource.Create(40, 12, static cell => $"{cell.Row}, {cell.Column}");
+CellSource other = CellSource.Create(10, 10, static cell => "");
 CellGrid grid = new(CellSource.Create(40, 12, static cell => $"{cell.Row}, {cell.Column}"));
 -->
 
@@ -138,6 +139,59 @@ source.Invalidate(new CellRange(row: 0, column: 3, rowCount: 100, columnCount: 1
 ```
 
 A cell that reads a [`State`](values.md) in `Show` needs no call. The grid hears of the change by itself.
+
+## Select cells
+
+The user selects cells, ranges, whole rows and whole columns with the keys and the mouse of a spreadsheet, and copies them with <kbd>Ctrl</kbd>+<kbd>C</kbd> (<kbd>⌘</kbd>+<kbd>C</kbd> on a Mac) as a table that other programs can paste. `Selection` tells your app what it is:
+
+```csharp
+var status = new TextBlock(() => grid.Selection.Active is { } cell
+    ? $"Row {cell.Row + 1}, {grid.Selection.CountCells():N0} cells are selected"
+    : "Nothing is selected");
+
+grid.Selection.Set(CellRange.Columns(first: 2, count: 1));
+grid.Selection.Add(new CellRange(row: 4, column: 0, rowCount: 3, columnCount: 2));
+grid.GoTo(new CellPosition(20, 3));
+```
+
+`Ranges` has the selected ranges. Whole rows and columns go to the end, so call `Clamp` before a loop over their cells:
+
+```csharp
+var sum = 0d;
+foreach (var selected in grid.Selection.Ranges)
+{
+    var range = selected.Clamp(source.Rows, source.Columns);
+    for (var row = range.Row; row < range.RowEnd; row++)
+    {
+        for (var column = range.Column; column < range.ColumnEnd; column++)
+        {
+            sum += rain[row, column];
+        }
+    }
+}
+```
+
+`SelectionMode` allows less: one cell, one range, whole rows or nothing. `Activated` tells that the user has double-clicked a cell or pressed <kbd>Enter</kbd>.
+
+For a large sheet with few filled cells, override `UsedRange` and `FindEdge` of your source. Then <kbd>Ctrl</kbd> with an arrow jumps to the next filled cell without asking each one, and copying a whole column leaves out its empty end.
+
+To add another format to the clipboard, or to refuse, handle `Copying`:
+
+```csharp
+grid.Copying += (_, e) => e.IsHandled = e.Ranges.Count > 1;
+```
+
+## Switch between sheets
+
+One grid can show one sheet after another. `GetView` tells what is selected and how far it is scrolled, and `SetView` brings it back:
+
+```csharp
+var place = grid.GetView();
+grid.Source = other;
+
+grid.Source = source;
+grid.SetView(place);
+```
 
 ## Find a place
 

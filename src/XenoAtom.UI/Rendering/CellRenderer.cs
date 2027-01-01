@@ -132,6 +132,44 @@ public abstract class CellRenderer : ControlRenderer<CellStrip>
     /// <param name="place">The place of the cell.</param>
     protected internal abstract void DrawCurrent(CellStrip control, DrawContext context, RectF64 place);
 
+    /// <summary>Draws the ground of selected cells in a <see cref="CellGrid"/>, above what is in them. The active cell is left out.</summary>
+    /// <param name="control">What is above the cells.</param>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="place">The place of the cells. It can go beyond the edge.</param>
+    protected internal virtual void DrawSelection(CellStrip control, DrawContext context, RectF64 place)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        context.Fill(place, GetTint(context, control.HasKeyboard ? ThemeColor.Accent : ThemeColor.InkSoft, .13f));
+    }
+
+    /// <summary>Draws the frame of a selected range in a <see cref="CellGrid"/>.</summary>
+    /// <param name="control">What is above the cells.</param>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="place">The place of the range. It can go beyond the edge.</param>
+    /// <param name="isActive">Whether the keys are in this range.</param>
+    protected internal virtual void DrawSelectionFrame(CellStrip control, DrawContext context, RectF64 place, bool isActive)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        context.Outline(place, 0, isActive ? 2 : 1, control.HasKeyboard ? ThemeColor.Accent : ThemeColor.InkFaint);
+    }
+
+    /// <summary>Draws the sign at the titles of rows or columns in a <see cref="CellGrid"/> that have selected cells, above their texts.</summary>
+    /// <param name="control">What is above the titles. Its <see cref="CellStrip.Area"/> says which ones they are.</param>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="place">The place of the titles.</param>
+    /// <param name="isWhole">Whether all of their cells are selected.</param>
+    protected internal virtual void DrawSelectedTitle(CellStrip control, DrawContext context, RectF64 place, bool isWhole)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        const double Mark = 2;
+        var color = control.HasKeyboard ? ThemeColor.Accent : ThemeColor.InkSoft;
+        context.Fill(place, GetTint(context, color, isWhole ? .32f : .13f));
+        context.Fill(
+            control.Area == CellArea.ColumnTitles ? RectF64.FromSize(place.Left, place.Bottom - Mark, place.Width, Mark)
+                : RectF64.FromSize(control.IsRightToLeft ? place.Left : place.Right - Mark, place.Top, Mark, place.Height),
+            color);
+    }
+
     /// <summary>Draws the ground of a cell, and above it what belongs to its row. Both can be told.</summary>
     private protected static void DrawFill(DrawContext context, RectF64 place, ThemeColor color, ThemeColor? ofRow)
     {
@@ -142,6 +180,14 @@ public abstract class CellRenderer : ControlRenderer<CellStrip>
             var shown = context.GetColor(above);
             context.Fill(place, shown.WithAlpha(Math.Min(shown.A, Most)));
         }
+    }
+
+    /// <summary>Gets a color through which the texts below it can be read.</summary>
+    private static Color GetTint(DrawContext context, ThemeColor color, float alpha)
+    {
+        // Light is added to a dark ground, and the same part of it is seen much more there.
+        var isDark = context.GetColor(ThemeColor.Ink).G > context.GetColor(ThemeColor.Plate).G;
+        return context.GetColor(color).WithAlpha(isDark ? alpha / 2 : alpha);
     }
 
     private static void DrawLine(DrawContext context, RectF64 place, bool isVertical, ThemeColor color, CellLine line)

@@ -151,6 +151,9 @@ internal sealed class CellPart(CellLines owner, CellPartKind kind)
         return (first.Number == 0 ? 0 : first.Start, (last.Number + 1) * CellBlock.Size >= Count ? double.PositiveInfinity : last.End);
     }
 
+    /// <summary>Gets from where to where there are cells near the view.</summary>
+    public (double Start, double End) Near => kind == CellPartKind.Scrolled && GetMade(owner.Seen) is var (start, end) ? (start, Math.Min(end, Length)) : (0, Length);
+
     /// <summary>Gets where the line is in a block that shows where the lines end that stay, or <see langword="null"/> when it is in none of its lines.</summary>
     public double? GetEdge(CellBlock block) => kind switch
     {

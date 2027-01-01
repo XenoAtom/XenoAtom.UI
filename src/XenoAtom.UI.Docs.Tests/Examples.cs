@@ -180,6 +180,12 @@ ChartData data = null!;
 State<View> view = new(default);
 enum View { Services, Log }
 
+// only for: src/XenoAtom.UI/Controls/CellGrid.cs
+CellGrid grid = new(CellSource.Create(40, 12, static cell => $"{cell.Row}, {cell.Column}"));
+
+// only for: src/XenoAtom.UI/Controls/CellSelection.cs
+CellGrid grid = new(CellSource.Create(40, 12, static cell => $"{cell.Row}, {cell.Column}"));
+
 // only for: src/XenoAtom.UI/Controls/ListView.cs
 State<string> search = new("");
 

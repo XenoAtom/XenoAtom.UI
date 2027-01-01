@@ -11,12 +11,23 @@ internal sealed partial class CellPane : Visual
 {
     private readonly CellSurface _surface;
     private readonly List<CellTile> _tiles = [];
+    private readonly CellCover? _cover;
+    private readonly CellReader? _reader;
 
     public CellPane(CellSurface surface, CellPart rows, CellPart columns)
     {
         (_surface, RowPart, ColumnPart) = (surface, rows, columns);
         HorizontalAlignment = HorizontalAlignment.Stretch;
         VerticalAlignment = VerticalAlignment.Stretch;
+        if (Area != CellArea.Corner)
+        {
+            AddChild(_cover = new CellCover(this, surface));
+        }
+
+        if (Area == CellArea.Cells)
+        {
+            AddChild(_reader = new CellReader(this, surface));
+        }
     }
 
     public CellPart RowPart { get; }
@@ -26,6 +37,9 @@ internal sealed partial class CellPane : Visual
     public ReadOnlySpan<CellTile> Tiles => System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_tiles);
 
     public CellArea Area => GetArea(RowPart.Kind, ColumnPart.Kind);
+
+    /// <summary>Gets what stands for the active cell, when it is here.</summary>
+    public Visual? ActiveCell => _reader is { Active: not null } reader ? reader.Cell : null;
 
     /// <summary>Gets what the cells of a row and a column of two parts are.</summary>
     public static CellArea GetArea(CellPartKind rows, CellPartKind columns) => (rows, columns) switch
@@ -99,8 +113,9 @@ internal sealed partial class CellPane : Visual
                 if (!HasTile(rows, columns))
                 {
                     var tile = new CellTile(this, rows, columns);
+                    // What is selected stays above all cells.
+                    InsertChild(_tiles.Count, tile);
                     _tiles.Add(tile);
-                    AddChild(tile);
                 }
             }
         }
@@ -116,6 +131,16 @@ internal sealed partial class CellPane : Visual
         foreach (var tile in _tiles)
         {
             context.Arrange(tile, RectF64.FromSize(tile.Columns.Start, tile.Rows.Start, tile.Columns.Length, tile.Rows.Length), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        }
+
+        if (_cover is not null)
+        {
+            context.Arrange(_cover, _cover.GetPlace(), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        }
+
+        if (_reader is not null)
+        {
+            context.Arrange(_reader, _reader.GetPlace(), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         }
     }
 

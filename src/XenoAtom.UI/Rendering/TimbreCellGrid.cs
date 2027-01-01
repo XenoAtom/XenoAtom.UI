@@ -35,4 +35,15 @@ public class TimbreCellGrid : ControlRenderer<CellGrid>
         ArgumentNullException.ThrowIfNull(control);
         context.Draw(control.ScrollPart);
     }
+
+    /// <inheritdoc/>
+    /// <remarks>The frame of the active cell shows it too. So there is a ring around the whole grid only while there is none.</remarks>
+    protected override void DrawFocus(CellGrid control, DrawContext context)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        if (control.Selection.Active is null)
+        {
+            base.DrawFocus(control, context);
+        }
+    }
 }
