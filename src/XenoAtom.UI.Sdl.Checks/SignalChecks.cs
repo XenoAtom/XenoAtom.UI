@@ -23,7 +23,7 @@ internal static partial class SignalChecks
 
     public static void RunApp(bool isSoftware, bool hangs)
     {
-        Application.Run(isSoftware ? Desktop.Software : Desktop.Vulkan, () =>
+        Application.Run(Renderers.Create(isSoftware), () =>
         {
             var window = new Window("Signal") { Width = 200, Height = 100, Content = new TextBlock("At rest") };
             window.Closing += static closing =>

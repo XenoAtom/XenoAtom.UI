@@ -20,7 +20,7 @@ internal static class RemoteChecks
 
     public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("remote", IsDrivenFromOutside)];
 
-    public static void RunApp(bool isSoftware) => Application.Run(isSoftware ? Desktop.Software : Desktop.Vulkan, static () =>
+    public static void RunApp(bool isSoftware) => Application.Run(Renderers.Create(isSoftware), static () =>
     {
         McpEndpoint.Start(Application.Current);
         var host = new State<string>("localhost");

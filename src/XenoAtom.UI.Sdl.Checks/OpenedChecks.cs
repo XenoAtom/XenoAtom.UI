@@ -28,7 +28,7 @@ internal static class OpenedChecks
     public static void RunApp(bool isSoftware)
     {
         var output = Environment.GetEnvironmentVariable(OutputVariable)!;
-        var platform = isSoftware ? Desktop.Software : Desktop.Vulkan;
+        var platform = Renderers.Create(isSoftware);
         var id = Environment.GetEnvironmentVariable("CHECK_OPENED_ID");
         Application.Run(id is null ? platform : platform.WithSingleProcess(), new ApplicationInfo { AppId = id }, () =>
         {

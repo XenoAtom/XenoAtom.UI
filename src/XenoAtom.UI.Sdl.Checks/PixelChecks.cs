@@ -221,6 +221,10 @@ internal static class PixelChecks
 
         public override SDL_WindowFlags WindowFlags => inner.WindowFlags;
 
+        public override SurfaceFailure GetFailure(Exception exception) => inner.GetFailure(exception);
+
+        public override void Start(string? cacheFolder) => inner.Start(cacheFolder);
+
         public override WindowSurface Create(SDL_Window window, bool isTransparent)
         {
             Graphics = inner.Graphics;
@@ -238,6 +242,14 @@ internal static class PixelChecks
             public override TimeSpan LastWait => inner.LastWait;
 
             public override bool TryReadShown(out long frame, out TimeSpan age) => inner.TryReadShown(out frame, out age);
+
+            public override int? WaitingFrames => inner.WaitingFrames;
+
+            public override Action? ImageReady
+            {
+                get => inner.ImageReady;
+                set => inner.ImageReady = value;
+            }
 
             public override bool IsUrgent
             {
@@ -259,6 +271,8 @@ internal static class PixelChecks
 
                 return result;
             }
+
+            public override void Rest() => inner.Rest();
 
             public override void Invalidate() => inner.Invalidate();
 

@@ -39,7 +39,7 @@ internal sealed class CheckRun
     private CheckRun(CheckOptions options)
     {
         _options = options;
-        Platform = new WatchedPlatform(options.Surfaces is { } surfaces ? new SdlPlatform(surfaces) : (SdlPlatform)(options.IsSoftware ? Desktop.Software : Desktop.Vulkan));
+        Platform = new WatchedPlatform(options.Surfaces is { } surfaces ? new SdlPlatform(surfaces) : (SdlPlatform)Renderers.Create(options.IsSoftware));
         if (options.HasScreenReaders)
         {
             Platform.WithScreenReaders();
