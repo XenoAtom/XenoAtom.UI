@@ -27,7 +27,7 @@ internal static class PlacePages
                 return new Stage(plate, Knob.Switch("IsQuiet", plate.Bind.IsQuiet));
             },
             Sample = ("PlateSample.cs", PlateSample.Create),
-            Doc = "site/docs/panels.md",
+            Guide = Guide.Panels,
         },
         new("Group", Group, Icons.List, "Controls that belong together, under a title.")
         {
@@ -37,7 +37,7 @@ internal static class PlacePages
                 return new Stage(group, Knob.Choice("Title", group.Bind.Title, (Knob.NotSet, null), ("Sound", "Sound"), ("Messages", "Messages")));
             },
             Sample = ("GroupSample.cs", GroupSample.Create),
-            Doc = "site/docs/panels.md",
+            Guide = Guide.Panels,
         },
         new("Collapsible", Group, Icons.ChevronDown, "A title that shows or hides what is below it. In an accordion one part is open, and the others sum up their content in a few words.")
         {
@@ -58,14 +58,14 @@ internal static class PlacePages
             ],
             Sample = ("CollapsibleSample.cs", CollapsibleSample.Create),
             Keys = [("Enter, Space", "Opens or closes it"), ("Up, Down", "Goes to another title of the accordion"), ("Home, End", "Goes to the first or the last one")],
-            Doc = "site/docs/navigation.md",
+            Guide = Guide.Navigation,
         },
         new("Rule", Group, Icons.Minus, "A thin line between two groups.")
         {
             Stage = static () => new Stage(new Rule { Width = 200 }),
             Examples = [new("IsVertical", "Between visuals that stand side by side.", static () => new HStack("Left", new Rule { IsVertical = true }, "Right") { Spacing = 8 })],
             Sample = ("RuleSample.cs", RuleSample.Create),
-            Doc = "site/docs/panels.md",
+            Guide = Guide.Panels,
         },
         new("Stacks", Group, Icons.List, "Arrange things in a row, in a column, in wrapping lines, on top of each other, or along the edges.")
         {
@@ -92,7 +92,7 @@ internal static class PlacePages
                     new TextBlock("On top") { HorizontalAlignment = HorizontalAlignment.End, VerticalAlignment = VerticalAlignment.Top, Margin = new InsetsF64(8) }.Color(ThemeColor.AccentInk))),
             ],
             Sample = ("StackSample.cs", StackSample.Create),
-            Doc = "site/docs/layout.md",
+            Guide = Guide.Layout,
         },
         new("Grid", Group, Icons.Table, "Rows and columns that line up, such as in a form.")
         {
@@ -104,7 +104,7 @@ internal static class PlacePages
                     .Cell(1, 0, 1, 2, Wide("Over two")).Cell(1, 2, Wide("2"))),
             ],
             Sample = ("GridSample.cs", GridSample.Create),
-            Doc = "site/docs/panels.md",
+            Guide = Guide.Panels,
         },
         new("Splitter", Group, Icons.Split, "Two parts with a seam between them. Move it with the pointer, a finger or the arrow keys.")
         {
@@ -115,7 +115,7 @@ internal static class PlacePages
             },
             Sample = ("SplitterSample.cs", SplitterSample.Create),
             Keys = [("Left, Right", "Move the seam"), ("Up, Down", "Move it between parts one below the other"), ("Home, End", "As far as the parts allow")],
-            Doc = "site/docs/panels.md",
+            Guide = Guide.Panels,
         },
         new("Dock view", Group, Icons.Columns, "Documents in the middle and tools around them. Drag each one by its tab, and see where it will land before you let go.")
         {
@@ -142,7 +142,7 @@ internal static class PlacePages
                 ("Ctrl+Tab", "Goes to the pane that was used before, and with each more to an older one"), ("F6", "Goes to the next group"), ("Shift+Esc", "Folds the tool that has the keyboard"),
                 ("Ctrl+W", "Closes the pane"), ("Esc", "Ends a drag, and all is as before"),
             ],
-            Doc = "site/docs/docking.md",
+            Guide = Guide.Docking,
         },
         new("Title bar", Group, Icons.Panel, "A window title that belongs to the app. The system still moves the window with it, and the app has room for its own controls.")
         {
@@ -152,7 +152,7 @@ internal static class PlacePages
                 return new Stage(bar, Knob.Number("Width", bar.Bind.Width, 120, 360));
             },
             Sample = ("TitleBarSample.cs", TitleBarSample.Create),
-            Doc = "site/docs/title-bar.md",
+            Guide = Guide.TitleBar,
         },
         new("Windows", Group, Icons.Layers, "A note, a tool or a question: each is a Window. The app shows it on the screen or in an area of another window, and it can move between them while it is open.")
         {
@@ -160,7 +160,7 @@ internal static class PlacePages
             IsWide = true,
             Sample = ("WindowsSample.cs", WindowsSample.Create),
             Keys = [("Ctrl+F6", "Goes to the next window on the desk"), ("Ctrl+F4", "Closes it"), ("Alt+-", "Opens the menu of its title"), ("Esc", "Ends a move, and the window goes back")],
-            Doc = "site/docs/windows.md",
+            Guide = Guide.Windows,
         },
         new("Window area", Group, Icons.Panel, "A place with windows inside. People can move, resize, minimize and restore them, and they always stay inside.")
         {
@@ -177,7 +177,7 @@ internal static class PlacePages
             },
             Sample = ("WindowAreaSample.cs", WindowAreaSample.Create),
             Keys = [("Ctrl+F6", "Goes to the next window, with Shift to the one before"), ("Ctrl+F4", "Closes the window"), ("Alt+-, Ctrl+- on a Mac", "Opens the menu of its title, which can also move and resize it")],
-            Doc = "site/docs/more-windows.md",
+            Guide = Guide.MoreWindows,
         },
         new("Menu bar", Group, Icons.Menu, "The menus of an app, side by side. On macOS they are in the menu bar of the system.")
         {
@@ -193,7 +193,7 @@ internal static class PlacePages
             },
             Sample = ("MenuBarSample.cs", MenuBarSample.Create),
             Keys = [("F10, Alt", "Goes to the bar and back"), ("Alt + letter", "Opens a menu"), ("Left, Right", "Goes to the menu beside it"), ("Down, Enter", "Opens the menu"), ("Esc", "Closes the menu, then goes back")],
-            Doc = "site/docs/menus.md",
+            Guide = Guide.Menus,
         },
         new("Tool bar", Group, Icons.Tool, "The commands of a view, side by side. What does not fit goes into a menu at the end, the least important first.")
         {
@@ -209,7 +209,7 @@ internal static class PlacePages
             },
             Sample = ("ToolBarSample.cs", ToolBarSample.Create),
             Keys = [("Tab", "Goes to the bar and leaves it"), ("Left, Right", "Goes to the button beside it"), ("Home, End", "The first and the last one")],
-            Doc = "site/docs/navigation.md",
+            Guide = Guide.Navigation,
         },
         new("Navigation list", Group, Icons.Sidebar, "The places in an app, one of them open. Where there is little room, it can show only the icons.")
         {
@@ -229,7 +229,7 @@ internal static class PlacePages
             },
             Sample = ("NavigationSample.cs", NavigationSample.Create),
             Keys = [("Up, Down", "Opens the place above or below"), ("Home, End", "The first and the last one"), ("Letters", "Opens the place that begins with them")],
-            Doc = "site/docs/navigation.md",
+            Guide = Guide.Navigation,
         },
         new("Breadcrumb", Group, Icons.ChevronRight, "Shows the way to where you are. Click a part to go there. In a narrow window the middle moves into a menu.")
         {
@@ -251,7 +251,7 @@ internal static class PlacePages
             },
             Sample = ("BreadcrumbSample.cs", BreadcrumbSample.Create),
             Keys = [("Tab", "Goes to the parts and leaves them"), ("Left, Right", "Goes to the part beside it"), ("Enter", "Goes to this place"), ("F2", "Writes a path, when the app takes one"), ("Esc", "Shows the parts again")],
-            Doc = "site/docs/navigation.md",
+            Guide = Guide.Navigation,
         },
         new("Tab view", Group, Icons.Code, "Documents side by side, one of them open. Tabs that do not fit are in the list at the end.")
         {
@@ -271,7 +271,7 @@ internal static class PlacePages
             },
             Sample = ("TabViewSample.cs", TabViewSample.Create),
             Keys = [("Ctrl + Tab", "The next tab, with Shift the one before"), ("Ctrl + W", "Closes the open tab"), ("Left, Right", "Opens the tab beside it"), ("Delete", "Closes the tab")],
-            Doc = "site/docs/navigation.md",
+            Guide = Guide.Navigation,
         },
         new("Status bar", Group, Icons.Info, "The bottom line of a window: what is going on, what was measured, and what the keys do right now.")
         {
@@ -284,7 +284,7 @@ internal static class PlacePages
             },
             Sample = ("StatusBarSample.cs", StatusBarSample.Create),
             Keys = [("Tab", "Goes to the first item with a command"), ("Left, Right", "Goes to the one beside it"), ("Enter, Space", "Runs the command")],
-            Doc = "site/docs/navigation.md",
+            Guide = Guide.Navigation,
         },
         new("Scroll area", Group, Icons.Swap, "Shows part of something larger. It follows the wheel, a finger and the keys, and the bar shows where you are.")
         {
@@ -294,7 +294,7 @@ internal static class PlacePages
             ],
             Sample = ("ScrollSample.cs", ScrollSample.Create),
             Keys = [("Up, Down", "One line"), ("Page Up, Page Down", "One page"), ("Home, End", "The start and the end"), ("Shift + wheel", "To the side")],
-            Doc = "site/docs/scrolling.md",
+            Guide = Guide.Scrolling,
         },
     ];
 

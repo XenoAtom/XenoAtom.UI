@@ -26,14 +26,14 @@ internal static class ShowPages
         {
             Stage = CreateImageStage,
             Sample = ("ImageSample.cs", ImageSample.Create),
-            Doc = "site/docs/images.md",
+            Guide = Guide.Images,
         },
         new("SVG", Group, Icons.Brush, "A drawing from an SVG file. It is made of shapes and not of pixels, so it stays sharp at any size.")
         {
             Stage = SvgPage.CreateStage,
             Examples = SvgPage.Examples,
             Sample = ("SvgSample.cs", SvgSample.Create),
-            Doc = "site/docs/images.md",
+            Guide = Guide.Images,
         },
         new("Lamp", Group, Icons.Power, "A small light with a word for the state, so it never relies on color alone.")
         {
@@ -52,7 +52,7 @@ internal static class ShowPages
                     new Lamp("Failed", LampState.Fault)) { Spacing = 16, LineSpacing = 8 }),
             ],
             Sample = ("LampSample.cs", LampSample.Create),
-            Doc = "site/docs/gauges.md",
+            Guide = Guide.Gauges,
         },
         new("Paragraph", Group, Icons.Text, "Text to read, with parts that look different: bold, struck through, code, a color, a link. It wraps as one text.")
         {
@@ -64,7 +64,7 @@ internal static class ShowPages
                     " and run ",
                     new ParagraphRun("dotnet build") { IsCode = true },
                     " once. The ",
-                    new ParagraphRun("guide") { Link = new Uri("https://xenoatom.github.io") },
+                    new ParagraphRun("guide") { Link = Website.Home },
                     " says what to do when it ",
                     new ParagraphRun("fails") { Color = ThemeColor.Fault },
                     ".")
@@ -81,7 +81,7 @@ internal static class ShowPages
             },
             Sample = ("ParagraphSample.cs", ParagraphSample.Create),
             Keys = [("Tab", "Goes from link to link, and to a text that can be selected"), ("Enter, Space", "Opens the link"), ("Shift+arrows", "Selects"), ("Shift+Home, End", "Selects to the start or the end of the line"), ("Esc", "Selects nothing")],
-            Doc = "site/docs/text.md",
+            Guide = Guide.Text,
         },
         new("Text selection area", Group, Icons.Text, "Lets people select across all the text inside it, as in a browser, and copy it.")
         {
@@ -90,7 +90,7 @@ internal static class ShowPages
                 var numbers = new VStack(new TextBlock("1"), new TextBlock("2")).SelectsText(false);
                 var lines = new VStack(new TextBlock("dotnet restore"), new TextBlock("dotnet build"));
                 var area = new TextSelectionArea(new VStack(
-                    new Paragraph("Run both lines. The ", new ParagraphRun("guide") { Link = new Uri("https://xenoatom.github.io") }, " says what they do."),
+                    new Paragraph("Run both lines. The ", new ParagraphRun("guide") { Link = Website.Home }, " says what they do."),
                     new HStack(numbers, lines) { Spacing = 12 }) { Spacing = 8 }) { Width = 260 };
                 return new Stage(
                     area,
@@ -115,14 +115,14 @@ internal static class ShowPages
             ],
             Sample = ("TextSelectionAreaSample.cs", TextSelectionAreaSample.Create),
             Keys = [("Tab", "Goes to the area, and to the links in it"), ("Shift+arrows", "Selects, from text to text"), ("Shift+Page up, Page down", "Selects by pages"), ("Esc", "Selects nothing")],
-            Doc = "site/docs/text.md",
+            Guide = Guide.Text,
         },
         new("Key cap", Group, Icons.Keyboard, "Shows keys the way they look on the keyboard: symbols on a Mac, words elsewhere.")
         {
             Stage = static () => new Stage(new KeyCap(KeyGesture.Primary(Key.F, KeyModifiers.Alt))),
             Examples = [new("One after the other", null, static () => new KeyCap(KeyGesture.Primary(Key.K).Then(KeyGesture.Primary(Key.S))))],
             Sample = ("KeyCapSample.cs", KeyCapSample.Create),
-            Doc = "site/docs/commands.md",
+            Guide = Guide.Commands,
         },
         new("Meter", Group, Icons.Battery, "Shows a level against a limit as a bar, such as the memory in use. The warning colors always start at the same level, so you can also read it without them. Choose one of the looks, or make your own.")
         {
@@ -157,7 +157,7 @@ internal static class ShowPages
                 }),
             ],
             Sample = ("MeterSample.cs", MeterSample.Create),
-            Doc = "site/docs/gauges.md",
+            Guide = Guide.Gauges,
         },
         new("Gauge", Group, Icons.Gauge, "Shows a level against a limit as an arc, with the number in the middle. Use it on a dashboard, or as a small arc in the row of a list.")
         {
@@ -218,13 +218,13 @@ internal static class ShowPages
                 new("From the middle", "The light begins at a value of its own, such as 0.", static () => new Gauge { Name = "Battery", Minimum = -50, Maximum = 50, FillFrom = 0, Value = -18, Unit = "W", Kind = GaugeKind.Band, Arc = GaugeArc.Half, Width = 160 }),
             ],
             Sample = ("GaugeSample.cs", GaugeSample.Create),
-            Doc = "site/docs/gauges.md",
+            Guide = Guide.Gauges,
         },
         new("Progress bar", Group, Icons.Download, "Shows how far along something is, or that it is working when nobody knows how far. Choose one of the looks, or make your own.")
         {
             Stage = ProgressBarPage.CreateStage,
             Sample = ("ProgressBarSample.cs", ProgressBarSample.Create),
-            Doc = "site/docs/gauges.md",
+            Guide = Guide.Gauges,
         },
         new("Task list", Group, Icons.List, "Shows the long-running work of an app, with its progress and a button to cancel it. In a window without this list, each task shows a message in the corner.")
         {
@@ -244,7 +244,7 @@ internal static class ShowPages
                 }),
             ],
             Sample = ("TaskListSample.cs", TaskListSample.Create),
-            Doc = "site/docs/long-work.md",
+            Guide = Guide.LongWork,
         },
         new("Scope", Group, Icons.Wave, "A curve that moves smoothly with the display while the values arrive from another thread.")
         {
@@ -261,7 +261,7 @@ internal static class ShowPages
             },
             Examples = [new("No signal", "After four intervals without a value the curve goes out, and then the words come.", static () => new Scope { Name = "Microphone", Width = 200, Height = 64 })],
             Sample = ("ScopeSample.cs", ScopeSample.Create),
-            Doc = "site/docs/live-values.md",
+            Guide = Guide.LiveValues,
         },
         new("Sparkline", Group, Icons.ChartLine, "A small curve in a line of text or in a row. Is it quiet, busy or rising?")
         {
@@ -282,13 +282,13 @@ internal static class ShowPages
                     new TextBlock($"{GetLoad(-1):0} %")) { Spacing = 8 }),
             ],
             Sample = ("SparklineSample.cs", SparklineSample.Create),
-            Doc = "site/docs/live-values.md",
+            Guide = Guide.LiveValues,
         },
         new("Spinner", Group, Icons.Sync, "Something is going on, and it will not take long. It appears only when an answer takes longer than a quarter of a second, so quick work does not flash. Choose one of the looks, or make your own.")
         {
             Stage = SpinnerPage.CreateStage,
             Sample = ("SpinnerSample.cs", SpinnerSample.Create),
-            Doc = "site/docs/gauges.md",
+            Guide = Guide.Gauges,
         },
     ];
 

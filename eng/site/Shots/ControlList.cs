@@ -62,7 +62,7 @@ internal sealed record ControlPage(string Name, params Type[] Types)
     public string Group => Gallery.Group == "Base" ? "Show" : Gallery.Group;
 
     /// <summary>Gets the name of the page in addresses and files, such as <c>combo-box</c>.</summary>
-    public string Slug => Name.ToLowerInvariant().Replace(' ', '-');
+    public string Slug => Website.GetSlug(Name);
 }
 
 /// <summary>The controls of the website.</summary>
