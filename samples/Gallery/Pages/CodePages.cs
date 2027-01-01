@@ -5,10 +5,13 @@
 using Gallery.Code;
 using Gallery.Samples;
 using Gallery.Shell;
+using Tint.Grammars;
+using Tint.Themes;
 using XenoAtom.Drawing;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Text;
+using XenoAtom.UI.Tint;
 
 namespace Gallery.Pages;
 
@@ -26,6 +29,11 @@ internal static class CodePages
                 var editor = new CodeEditor(new TextDocument(SampleText.Read("LogSample.cs"))) { Name = "Code", Height = 320, Placeholder = "Write some code", Colorizer = CSharpColorizer.Default, LineComment = "//", FoldFinder = IndentFoldFinder.Default };
                 return new Stage(
                     new Plate(editor) { Padding = default, HorizontalAlignment = HorizontalAlignment.Stretch },
+                    Knob.Choice("Colorizer", editor.Bind.Colorizer,
+                        ("Fast", CSharpColorizer.Default),
+                        ("Tint", new TintColorizer(TintGrammars.CSharp)),
+                        ("Dark+", new TintColorizer(TintGrammars.CSharp, TintThemes.DarkPlus)),
+                        ("Light+", new TintColorizer(TintGrammars.CSharp, TintThemes.LightPlus))),
                     Knob.Switch("WrapsLines", editor.Bind.WrapsLines),
                     Knob.Switch("ShowsLineNumbers", editor.Bind.ShowsLineNumbers),
                     Knob.Choice("TabSize", editor.Bind.TabSize, ("2", 2), ("4", 4), ("8", 8)),

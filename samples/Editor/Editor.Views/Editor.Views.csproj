@@ -11,6 +11,8 @@
     <InternalsVisibleTo Include="Shots" />
     <InternalsVisibleTo Include="Editor.Tests" />
     <ProjectReference Include="..\..\..\src\XenoAtom.UI\XenoAtom.UI.csproj" />
+    <ProjectReference Include="..\..\..\src\XenoAtom.UI.Tint\XenoAtom.UI.Tint.csproj" />
+    <PackageReference Include="Tint.Grammars" />
   </ItemGroup>
 
   <ItemGroup>

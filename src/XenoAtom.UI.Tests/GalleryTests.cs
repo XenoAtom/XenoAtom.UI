@@ -147,6 +147,22 @@ public sealed class GalleryTests
     }
 
     [TestMethod]
+    public void CodeEditor_CanSwitchPalettesWithoutReplacingTheText()
+    {
+        using var app = new TestApplication(() => MainWindow.Create(new GalleryOptions { Page = "Code editor" }));
+        var editor = app.Find<CodeEditor>(static editor => editor.Name == "Code").Visual;
+        var text = editor.Document;
+        foreach (var choice in new[] { "Tint", "Dark+", "Light+", "Fast" })
+        {
+            app.Find(Role.RadioButton, choice).Select();
+            app.WaitUntil(() => editor.Colors.IsDone);
+            Assert.AreSame(text, editor.Document);
+            Assert.AreEqual(choice == "Fast", editor.Colorizer!.IsQuick);
+            Assert.AreEqual(choice is "Dark+" or "Light+", editor.Lines.Shown.ToArray().Any(line => line.Colors.Spans.Any(span => !span.Color.IsInherited)));
+        }
+    }
+
+    [TestMethod]
     public void EachPage_FillsTheRoomBesideTheList()
     {
         foreach (var page in PageList.All)

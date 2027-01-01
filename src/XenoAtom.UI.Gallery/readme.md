@@ -10,6 +10,7 @@ dnx XenoAtom.UI.Gallery
 
 - **Change** the properties of a control and see what happens.
 - **Switch** the theme, the accent, the density and the text size of everything at once.
+- **Try** the Code editor page. Change Colorizer to Tint for TextMate highlighting, or to Dark+ or Light+ for an imported palette.
 - **Copy** the code of each sample. Links lead to the page of the control and to the guide.
 
 It needs the SDK of .NET 11, and runs on Windows, macOS and Linux. The terminal is free again when the window is open.
