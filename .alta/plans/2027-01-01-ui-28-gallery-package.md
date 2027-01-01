@@ -1,6 +1,6 @@
 ---
 title: "UI 28: the Gallery as a package"
-status: in-progress
+status: done
 created: 2027-01-01
 summary: Everybody tries the controls with one command, dnx XenoAtom.UI.Gallery. Each page of the gallery leads to the website, and an app with a window gives the terminal back.
 ---
