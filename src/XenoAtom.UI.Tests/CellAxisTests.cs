@@ -303,7 +303,12 @@ public sealed class CellAxisTests
                 return null;
             }
 
+            // What is in merged cells is in their first line, so that one stays the first.
             var (start, length) = (places.Min(), places.Max() - places.Min() + 1);
+            if (names.Count == old.Count && places[0] != start)
+            {
+                return null;
+            }
 
             // Between them may only be new lines, and not those that were outside.
             if (names.GetRange(start, length).Exists(name => old.IndexOf(name) is >= 0 and var at && (at < first || at >= first + count)))

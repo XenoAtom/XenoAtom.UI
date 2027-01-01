@@ -447,22 +447,26 @@ public sealed partial class CellAxis
 
     private void Changed(CellAxisChange change)
     {
-        if (_changes.Count == KeptChanges * 2)
-        {
-            foreach (var follower in _followers)
-            {
-                if (follower.TryGetTarget(out var merges))
-                {
-                    using var untracked = Run.Untracked();
-                    merges.Follow();
-                }
-            }
-
-            _changes.RemoveRange(0, KeptChanges);
-        }
-
         _changes.Add(change);
         _version.Value = _version.Peek() + 1;
+        var isFull = _changes.Count > KeptChanges * 2;
+        if (isFull || change.Kind != CellAxisChangeKind.Size)
+        {
+            // At once: what follows both the rows and the columns needs their changes in the order in which they came.
+            foreach (var follower in _followers)
+            {
+                if (follower.TryGetTarget(out var known))
+                {
+                    using var untracked = Run.Untracked();
+                    known.Follow();
+                }
+            }
+        }
+
+        if (isFull)
+        {
+            _changes.RemoveRange(0, KeptChanges);
+        }
     }
 
     private void Verify(int first, int count)
@@ -585,7 +589,7 @@ public sealed partial class CellAxis
         var (run, isVisible) = (at.Run, at.Run.IsVisible);
         (at.All, at.AllVisible, at.AllDefault, at.AllOwn)
             = (run.Count, isVisible ? run.Count : 0, isVisible && run.Size == 0 ? run.Count : 0, isVisible ? run.Count * run.Size : 0);
-        (at.Lowest, at.Highest) = (run.Level, run.Level);
+        (at.Lowest, at.Highest, at.ClosedForAll) = (run.Level, run.Level, run.Closed);
         Add(ref at, at.Left);
         Add(ref at, at.Right);
 
@@ -599,6 +603,7 @@ public sealed partial class CellAxis
                 at.AllDefault += other.AllDefault;
                 at.AllOwn += other.AllOwn;
                 (at.Lowest, at.Highest) = (Math.Min(at.Lowest, other.Lowest), Math.Max(at.Highest, other.Highest));
+                at.ClosedForAll &= other.ClosedForAll;
             }
         }
     }
@@ -703,6 +708,31 @@ public sealed partial class CellAxis
         return second;
     }
 
+    /// <summary>Gets the groups that are closed for each one of some lines, a bit for each level.</summary>
+    internal int GetClosedForAll(int first, int count)
+    {
+        Watch();
+        return Find(_root, first, first + count);
+
+        int Find(int node, int from, int to)
+        {
+            if (node == None || from >= to)
+            {
+                return 0xFF;
+            }
+
+            ref readonly var at = ref _nodes[node];
+            if (from <= 0 && to >= at.All)
+            {
+                return at.ClosedForAll;
+            }
+
+            var before = at.Left == None ? 0 : _nodes[at.Left].All;
+            var end = before + at.Run.Count;
+            return (from < before ? Find(at.Left, from, to) : 0xFF) & (from < end && to > before ? at.Run.Closed : 0xFF) & (to > end ? Find(at.Right, from - end, to - end) : 0xFF);
+        }
+    }
+
     private int FindNode(int index)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
@@ -753,5 +783,8 @@ public sealed partial class CellAxis
         public int AllDefault;
         public byte Lowest;
         public byte Highest;
+
+        // The groups that are closed for each line.
+        public byte ClosedForAll;
     }
 }
