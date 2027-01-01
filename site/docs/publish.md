@@ -54,7 +54,7 @@ The app still does not belong to the terminal. Output that goes to a file or to 
 
 - [ ] **A name and an id** in `ApplicationInfo`. The id names the [folder of your app](app-data.md), so do not change it later.
 - [ ] **`Desktop.Default`** in `Application.Run`. It draws with the graphics card, and with the CPU if there is none.
-- [ ] **An icon**, as shown on the pages for each system.
+- [ ] **An icon**, as shown on the pages for each system. A [`dotnet tool`](#a-tool-for-dnx) needs one in its code.
 - [ ] **No access for tools.** A Release build must not contain `XenoAtom.UI.Mcp`. The warning [`XUI100`](warnings.md) tells you if it does.
 - [ ] **The licenses** of the libraries, see below.
 
@@ -70,6 +70,23 @@ var info = new ApplicationInfo
 };
 Application.Run(Desktop.Default, info, static () => new Window("Letters"));
 ```
+
+## A tool for dnx
+
+With `PackAsTool` in the project file, `dotnet pack` makes a package that others start with `dnx Letters`. The program is then `dotnet`, so the task bar and the Dock would show its icon, or none. Give the app its own:
+
+```csharp
+var assembly = System.Reflection.Assembly.GetEntryAssembly()!;
+using var stream = assembly.GetManifestResourceStream("icon.png")!;
+var tool = new ApplicationInfo
+{
+    AppId = "com.example.letters",
+    Name = "Letters",
+    Icon = Bitmap.Load(stream),
+};
+```
+
+`icon.png` is an `EmbeddedResource` with this `LogicalName`, a square with 256 pixels.
 
 ## How large is it?
 

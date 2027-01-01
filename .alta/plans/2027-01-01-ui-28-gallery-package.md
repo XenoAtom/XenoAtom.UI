@@ -46,6 +46,8 @@ Why the method is as it is:
 
 ## 3. The package
 
+> Since 2027-01-01 the package is `XenoAtom.UI.Demo.Gallery` in `src/Demos`, beside one for each other sample.
+
 `dnx XenoAtom.UI.Gallery` opens the gallery. `src/XenoAtom.UI.Gallery` has a start of its own and compiles the sources of `samples/Gallery`.
 
 - [x] The package with its readme, icon, description and notices. `dotnet pack src/XenoAtom.UI.slnx` makes it and the other 11 packages, and no more.

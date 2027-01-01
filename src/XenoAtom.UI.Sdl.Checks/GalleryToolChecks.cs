@@ -7,7 +7,7 @@ using XenoAtom.UI.Mcp;
 
 namespace XenoAtom.UI.Sdl.Checks;
 
-/// <summary>The program of the package XenoAtom.UI.Gallery: it gives the terminal back when its window is open, and says what is wrong before that.</summary>
+/// <summary>The program of the package XenoAtom.UI.Demo.Gallery: it gives the terminal back when its window is open, and says what is wrong before that.</summary>
 internal static class GalleryToolChecks
 {
     private const string Word = "word";
@@ -17,10 +17,10 @@ internal static class GalleryToolChecks
 
     private static void GivesTheTerminalBack(CheckOptions options)
     {
-        var library = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../XenoAtom.UI.Gallery/bin/Release/net11.0/XenoAtom.UI.Gallery.dll"));
+        var library = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../Demos/XenoAtom.UI.Demo.Gallery/bin/Release/net11.0/XenoAtom.UI.Demo.Gallery.dll"));
         if (!File.Exists(library))
         {
-            throw new CheckSkippedException("Build src/XenoAtom.UI.Gallery in Release first.");
+            throw new CheckSkippedException("Build src/Demos/XenoAtom.UI.Demo.Gallery in Release first.");
         }
 
         var (exitCode, error) = Run(new ProcessStartInfo("dotnet", [library, "nope"]));
@@ -122,10 +122,12 @@ internal static class GalleryToolChecks
 
     private static (int ExitCode, string Error) Run(ProcessStartInfo start)
     {
-        start.RedirectStandardError = true;
+        (start.RedirectStandardOutput, start.RedirectStandardError) = (true, true);
         using var process = Process.Start(start)!;
-        var error = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(s_limit))
+        var (output, error) = (process.StandardOutput.ReadToEndAsync(), process.StandardError.ReadToEndAsync());
+
+        // A script or an agent reads until the end, which does not come when the window has the output too.
+        if (!process.WaitForExit(s_limit) || !Task.WaitAll([output, error], s_limit))
         {
             process.Kill(entireProcessTree: true);
             throw new InvalidOperationException("The gallery does not give the terminal back.");

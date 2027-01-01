@@ -20,7 +20,7 @@ namespace Shots;
 /// <param name="Name">A word or two: what it is about.</param>
 /// <param name="Text">One short sentence: what somebody can do with it.</param>
 /// <param name="Alt">What the picture shows, for those who do not see it.</param>
-/// <param name="Link">Where to read more: a page of the guide such as <c>docs/charts/</c>, of a control such as <c>controls/tree/</c>, or a sample such as <c>samples/Editor</c>.</param>
+/// <param name="Link">Where to read more: a page of the guide such as <c>docs/charts/</c>, of a control such as <c>controls/tree/</c>, of a sample such as <c>samples/editor/</c>, or a file of the repository.</param>
 internal sealed record Screen(string Shot, string Name, string Text, string Alt, string Link)
 {
     /// <summary>Gets the end of its address on the page, such as <c>live-data</c>.</summary>
@@ -42,14 +42,14 @@ internal static class ScreenShots
     public static Screen[] Screens { get; } =
     [
         new("3d-scene", "3D scenes", "Show what your engine draws, with controls around it and above it.", "A 3D editor: objects on a floor, a tool bar over them, and sliders beside them", "docs/3d-scenes/"),
-        new("editor", "Docking", "Drag panes side by side, or into windows of their own.", "The app Editor: a build has failed, and a file shows its changes", "samples/Editor"),
+        new("editor", "Docking", "Drag panes side by side, or into windows of their own.", "The app Editor: a build has failed, and a file shows its changes", "samples/editor/"),
         new("screen-tree", "Trees", "Each row has its badges, its buttons and its menu.", "A side bar with projects and their tasks. The pointer is over one row, which shows its buttons", "controls/tree/"),
         new("synthesizer", "Dials and meters", "Turn a dial, and the curves, the needles and the meters follow.", "A synthesizer with dials, curves, needles and a keyboard", "samples/Gallery/Pages/SynthPage.cs"),
-        new("sheets", "Spreadsheets", "Write formulas in a million rows, and see what the selected cells are together.", "The app Sheets: the budget of a household. Two selected rows have their sum and their chart beside them", "samples/Sheets"),
+        new("sheets", "Spreadsheets", "Write formulas in a million rows, and see what the selected cells are together.", "The app Sheets: the budget of a household. Two selected rows have their sum and their chart beside them", "samples/sheets/"),
         new("screen-charts", "Charts", "Show a few points or millions of them, also while new ones arrive.", "Requests, answer times and room on the disk, and two gauges", "docs/charts/"),
         new("screen-windows", "Floating windows", "Open tools, notes and dialogs, on the screen or inside a window.", "A desk with a photo, a tool window, letters and a yellow note", "docs/more-windows/"),
         new("screen-table", "Tables", "Sort, filter and edit, with rows that open.", "The budget of a festival: a table whose rows open, with sums and states", "controls/tree-grid/"),
-        new("system-overview", "Live data", "Follow processes and services that change every second.", "The app System: gauges and curves of the processor and the memory", "samples/System"),
+        new("system-overview", "Live data", "Follow processes and services that change every second.", "The app System: gauges and curves of the processor and the memory", "samples/system/"),
         new("screen-document", "Documents", "Scroll through long texts with code, charts and tables.", "An article about the sound of a string, with its code and a chart", "controls/document-flow/"),
     ];
 

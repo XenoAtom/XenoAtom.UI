@@ -191,7 +191,7 @@ ui_explain { app: "recording-1", frames: "late" }
 
 ## Try it
 
-The sample [Faults](../samples/Faults) has six faults of the kind that people write, such as a label that does not update and a list that scrolls slowly. Give an agent the program and the tools, and ask what is wrong. The skill [`xenoatom-ui`](../skills/xenoatom-ui/SKILL.md) tells an agent how to look at an app, and how to write a view and a test.
+The sample [Faults](../samples/Faults) has six faults of the kind that people write, such as a label that does not update and a list that scrolls slowly. Give an agent the program and the tools, and ask what is wrong. The skill [`xenoatom-ui-inspect`](../skills/xenoatom-ui-inspect/SKILL.md) tells an agent how to look at an app, [`xenoatom-ui`](../skills/xenoatom-ui/SKILL.md) how to write a view, and [`xenoatom-ui-testing`](../skills/xenoatom-ui-testing/SKILL.md) how to test it. [Skills](development.md#skills) has all of them, and how they get into the packages.
 
 ## Another MCP server
 

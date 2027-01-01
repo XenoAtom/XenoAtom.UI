@@ -1,0 +1,134 @@
+[
+  {
+    "name": "Gallery",
+    "slug": "gallery",
+    "group": "Complete apps",
+    "summary": "Try all controls: change their properties, see each theme, and copy the code.",
+    "shot": "gallery",
+    "alt": "The Gallery: a list of controls on the left, the start page, and settings for the look on the right",
+    "package": "XenoAtom.UI.Demo.Gallery",
+    "command": "dnx XenoAtom.UI.Demo.Gallery",
+    "source": "samples/Gallery"
+  },
+  {
+    "name": "Files",
+    "slug": "files",
+    "group": "Complete apps",
+    "summary": "Browse, preview, copy and rename files, in tabs and side by side, with Undo for each step.",
+    "shot": "files",
+    "alt": "The app Files with a folder of photos, and the details of one of them",
+    "package": "XenoAtom.UI.Demo.Files",
+    "command": "dnx XenoAtom.UI.Demo.Files -- --practice",
+    "source": "samples/Files"
+  },
+  {
+    "name": "Editor",
+    "slug": "editor",
+    "group": "Complete apps",
+    "summary": "Write and build the code of a folder, with panes that you drag where you want them, search in all files, and the changes of git.",
+    "shot": "editor",
+    "alt": "The app Editor: a build has failed, and a file shows its changes",
+    "package": "XenoAtom.UI.Demo.Editor",
+    "command": "dnx XenoAtom.UI.Demo.Editor -- --practice",
+    "source": "samples/Editor"
+  },
+  {
+    "name": "Sheets",
+    "slug": "sheets",
+    "group": "Complete apps",
+    "summary": "Calculate in sheets with a million rows: formulas, formats, filling, and a chart of what is selected.",
+    "shot": "sheets",
+    "alt": "The app Sheets: the budget of a household. Two selected rows have their sum and their chart beside them",
+    "package": "XenoAtom.UI.Demo.Sheets",
+    "command": "dnx XenoAtom.UI.Demo.Sheets",
+    "source": "samples/Sheets"
+  },
+  {
+    "name": "System",
+    "slug": "system",
+    "group": "Complete apps",
+    "summary": "Watch the processes, the processor and the memory of a computer, with values that change every second.",
+    "shot": "system-overview",
+    "alt": "The app System: gauges and curves of the processor and the memory",
+    "package": "XenoAtom.UI.Demo.System",
+    "command": "dnx XenoAtom.UI.Demo.System -- --practice",
+    "source": "samples/System"
+  },
+  {
+    "name": "Settings",
+    "slug": "settings",
+    "group": "Complete apps",
+    "summary": "Change settings in forms that come from a JSON Schema, with search, errors, Undo and two languages.",
+    "shot": "sample-settings",
+    "alt": "The app Settings: the network of a machine. An address is not complete, and its field says so",
+    "package": "XenoAtom.UI.Demo.Settings",
+    "command": "dnx XenoAtom.UI.Demo.Settings",
+    "source": "samples/Settings"
+  },
+  {
+    "name": "Looks",
+    "slug": "looks",
+    "group": "Small samples",
+    "summary": "Switch one window between themes, skins and a renderer of its own, while it runs.",
+    "shot": "sample-looks",
+    "alt": "The sample Looks: a row of buttons for the themes, and a recorder below it",
+    "package": "XenoAtom.UI.Demo.Looks",
+    "command": "dnx XenoAtom.UI.Demo.Looks",
+    "source": "samples/Looks"
+  },
+  {
+    "name": "Motion",
+    "slug": "motion",
+    "group": "Small samples",
+    "summary": "See what glides, fades and scrolls, also while the code of the app is busy.",
+    "shot": "sample-motion",
+    "alt": "The sample Motion: a list of tracks, three lamps and a long list of fields",
+    "package": "XenoAtom.UI.Demo.Motion",
+    "command": "dnx XenoAtom.UI.Demo.Motion",
+    "source": "samples/Motion"
+  },
+  {
+    "name": "Windows",
+    "slug": "windows",
+    "group": "Small samples",
+    "summary": "Open each kind of window that an app can have: tools, questions, notes, menus and title bars.",
+    "shot": "sample-windows",
+    "alt": "The sample Windows: a button for each kind of window, and what the system says about this one",
+    "package": "XenoAtom.UI.Demo.Windows",
+    "command": "dnx XenoAtom.UI.Demo.Windows",
+    "source": "samples/Windows"
+  },
+  {
+    "name": "Packing",
+    "slug": "packing",
+    "group": "Small samples",
+    "summary": "Tick off a packing list: the app that the tutorial of the guide builds step by step.",
+    "shot": "small-app",
+    "alt": "A packing list: two of six things are packed",
+    "package": "XenoAtom.UI.Demo.Packing",
+    "command": "dnx XenoAtom.UI.Demo.Packing",
+    "source": "samples/Packing"
+  },
+  {
+    "name": "Counter",
+    "slug": "counter",
+    "group": "Small samples",
+    "summary": "Count clicks: the smallest app, with one value, a text and a button.",
+    "shot": "sample-counter",
+    "alt": "The sample Counter: Clicked 3 times, and a button",
+    "package": "XenoAtom.UI.Demo.Counter",
+    "command": "dnx XenoAtom.UI.Demo.Counter",
+    "source": "samples/Counter"
+  },
+  {
+    "name": "Faults",
+    "slug": "faults",
+    "group": "Small samples",
+    "summary": "Let an agent find six faults in a small app, of the kind that people write.",
+    "shot": "sample-faults",
+    "alt": "The sample Faults: a list of measuring stations, with a few things that are not right",
+    "package": "XenoAtom.UI.Demo.Faults",
+    "command": "dnx XenoAtom.UI.Demo.Faults -- --agent",
+    "source": "samples/Faults"
+  }
+]

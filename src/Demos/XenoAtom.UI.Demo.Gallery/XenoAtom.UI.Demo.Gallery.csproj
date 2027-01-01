@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <SampleFolder>$(MSBuildProjectDirectory)\..\..\..\samples\Gallery\</SampleFolder>
+    <Description>Try all controls: change their properties, see each theme, and copy the code.</Description>
+    <ApplicationManifest>$(SampleFolder)app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <Import Project="..\Demo.props" />
+
+  <ItemGroup>
+    <Using Include="XenoAtom.Drawing" />
+    <Compile Include="$(SampleFolder)*\*.cs" Exclude="$(SampleFolder)bin\**;$(SampleFolder)obj\**" Link="Gallery\%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(SampleFolder)Samples\*.cs" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(SampleFolder)Svg\*.svg" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\XenoAtom.UI\Text\Recursive.ttf" LogicalName="Recursive.ttf" />
+    <PackageReference Include="XenoAtom.Drawing.Svg" />
+    <PackageReference Include="Tint.Grammars" />
+    <PackageReference Include="Tint.Themes" />
+    <ProjectReference Include="..\..\XenoAtom.UI.Tint\XenoAtom.UI.Tint.csproj" />
+    <ProjectReference Include="..\..\..\samples\Studio\Studio.csproj" />
+  </ItemGroup>
+
+  <Import Project="..\..\..\samples\Pictures\GalleryPictures.targets" />
+  <Import Project="..\Demo.targets" />
+</Project>

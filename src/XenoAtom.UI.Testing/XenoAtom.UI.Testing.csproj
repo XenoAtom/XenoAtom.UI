@@ -4,6 +4,7 @@
   <PropertyGroup>
     <Description>Runs an application of XenoAtom.UI in a test, without a window: it finds controls by role and name, presses them, counts allocations and takes pictures.</Description>
     <PackageTags>ui;gui;desktop;testing;headless</PackageTags>
+    <PackageSkills>xenoatom-ui-testing</PackageSkills>
   </PropertyGroup>
 
   <ItemGroup>

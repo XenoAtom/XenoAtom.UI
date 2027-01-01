@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <SampleFolder>$(MSBuildProjectDirectory)\..\..\..\samples\Settings\Settings.Desktop\</SampleFolder>
+    <Description>Change settings in forms that come from a JSON Schema, with search, errors, Undo and two languages.</Description>
+  </PropertyGroup>
+
+  <Import Project="..\Demo.props" />
+
+  <ItemGroup>
+    <Using Include="XenoAtom.Drawing" />
+    <ProjectReference Include="..\..\..\samples\Settings\Settings.Views\Settings.Views.csproj" />
+  </ItemGroup>
+
+  <Import Project="..\Demo.targets" />
+</Project>

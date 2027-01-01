@@ -70,6 +70,8 @@ internal static class ToolStart
         var isOpen = false;
         if (word is not null)
         {
+            // The command line has been read, so its relative paths are done with. Nobody can delete the folder of a terminal on Windows while a program runs in it.
+            Environment.CurrentDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             new Thread(EndWithTheOther) { IsBackground = true, Name = "Starter" }.Start();
         }
 
@@ -145,12 +147,16 @@ internal static class ToolStart
             RedirectStandardInput = true,
             RedirectStandardError = true,
             StandardErrorEncoding = Encoding.UTF8,
-            // Nobody can delete the folder of a terminal on Windows while a program runs in it.
-            WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
         };
         if (Path.GetFileNameWithoutExtension(program).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
         {
             start.ArgumentList.Add(Path.GetFullPath(Environment.GetCommandLineArgs()[0]));
+        }
+
+        if (OperatingSystem.IsWindows())
+        {
+            // Otherwise the window keeps the output of this process open, and a program that reads it, such as a script or an agent, waits until somebody closes the window.
+            start.InheritedHandles = [];
         }
 
         // First, because "--" ends the options.

@@ -2,7 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
-// The guide and the pages of the controls as plain Markdown, for agents. Run it after lunet has built the site:
+// The guide and the pages of the controls and the samples as plain Markdown, for agents. Run it after lunet has built the site:
 //
 //   node eng/site/markdown.mjs [address]
 //
@@ -35,7 +35,7 @@ const lines = [
   "",
   "> A .NET framework for desktop apps on Windows, macOS and Linux. The interface is written in code and follows its data.",
   "",
-  "The guide has one short page for each question, and each control has a page with an example, its properties and its keys. Each page here is plain Markdown.",
+  "The guide has one short page for each question, and each control has a page with an example, its properties and its keys. The samples are complete apps, with the parts of their code that are worth a look. Each page here is plain Markdown.",
   "",
   `The [API reference](${address}/api/) has every type and member of XenoAtom.UI and XenoAtom.Reactive with its namespace, as HTML. The types of XenoAtom.Drawing, such as \`Color\`, are in [its own reference](https://xenoatom.github.io/drawing/api/). Most examples leave out the \`using\` lines: [Your first app](${address}/docs/first-app.md) lists them.`,
 ];
@@ -117,5 +117,16 @@ for (const control of controls) {
   lines.push(`- [${control.name}](${address}/controls/${control.slug}.md): ${control.summary}`);
 }
 
+/** The page of a sample: what is in the list that eng/site/Shots writes, and then what is written by hand. */
+const getSample = sample => [`# ${sample.name}`, sample.summary, "## Start it", "```sh\n" + sample.command + "\n```", `The code is in [\`${sample.source}\`](https://github.com/XenoAtom/XenoAtom.UI/tree/main/${sample.source}).`, convert(read(site, "samples", `${sample.slug}.md`)).trim()].join("\n\n") + "\n";
+
+const samples = JSON.parse(read(site, ".lunet/data/samples.json"));
+mkdirSync(join(output, "samples"), { recursive: true });
+lines.push("", "## Samples", "");
+for (const sample of samples) {
+  writeFileSync(join(output, "samples", `${sample.slug}.md`), getSample(sample));
+  lines.push(`- [${sample.name}](${address}/samples/${sample.slug}.md): ${sample.summary}`);
+}
+
 writeFileSync(join(output, "llms.txt"), lines.join("\n") + "\n");
-console.log(`${listed.size} pages of the guide, ${controls.length} of controls and llms.txt are in ${output}`);
+console.log(`${listed.size} pages of the guide, ${controls.length} of controls, ${samples.length} of samples and llms.txt are in ${output}`);

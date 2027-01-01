@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <SampleFolder>$(MSBuildProjectDirectory)\..\..\..\samples\Packing\</SampleFolder>
+    <Description>Tick off a packing list: the app that the tutorial of the guide builds step by step.</Description>
+  </PropertyGroup>
+
+  <Import Project="..\Demo.props" />
+
+  <Import Project="..\Demo.targets" />
+</Project>

@@ -33,6 +33,9 @@ public sealed partial class LinkTests
         Assert.IsTrue(Exists("doc/motion.md", "https://xenoatom.github.io/ui/docs/navigation/#tabs"));
         Assert.IsFalse(Exists("doc/motion.md", "https://xenoatom.github.io/ui/docs/navigation/#none"));
         Assert.IsFalse(Exists("doc/motion.md", "https://xenoatom.github.io/ui/docs/none/"));
+        Assert.IsTrue(Exists("doc/motion.md", "https://xenoatom.github.io/ui/docs/navigation.md#tabs"));
+        Assert.IsTrue(Exists("doc/motion.md", "https://xenoatom.github.io/ui/controls/button.md"));
+        Assert.IsFalse(Exists("doc/motion.md", "https://xenoatom.github.io/ui/controls/none.md"));
         Assert.IsFalse(Exists("doc/window-systems.md", "#from-the-mouse"));
         Assert.IsFalse(Exists("doc/motion.md", "Testing.md"), "GitHub makes a difference between a and A");
         Assert.IsFalse(Exists("doc/motion.md", "https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/none.md"));
@@ -75,7 +78,7 @@ public sealed partial class LinkTests
         else if (GuideAddress.Match(target) is { Success: true } guide)
         {
             var name = guide.Groups["name"].Value;
-            (page, target) = ("readme.md", $"site/docs/{(name.Length > 0 ? name : "readme")}.md{guide.Groups["heading"].Value}");
+            (page, target) = ("readme.md", $"site/{guide.Groups["folder"].Value}/{(name.Length > 0 ? name : "readme")}.md{guide.Groups["heading"].Value}");
         }
         else if (target.StartsWith(SiteAddress, StringComparison.Ordinal))
         {
@@ -99,7 +102,7 @@ public sealed partial class LinkTests
             && (parts.Length == 1 || !path.EndsWith(".md", StringComparison.Ordinal) || GetHeadings(new DocPage(path, Repository.Read(path))).Contains(parts[1]));
     }
 
-    private static IEnumerable<(int Line, string Target)> GetLinks(DocPage page)
+    internal static IEnumerable<(int Line, string Target)> GetLinks(DocPage page)
         => from line in page.Prose
            let text = InlineCode.Replace(line.Text, "code")
            from match in Link.Matches(text).SelectMany(static link => Link.Matches(link.Groups["text"].Value).Prepend(link)) // A picture can be a link
@@ -160,8 +163,8 @@ public sealed partial class LinkTests
     [GeneratedRegex("^https://(?:github.com/XenoAtom/XenoAtom.UI/(?:blob|tree|raw)|raw.githubusercontent.com/XenoAtom/XenoAtom.UI)/main/")]
     private static partial Regex OwnAddress { get; }
 
-    /// <summary>The published guide. Its pages are the files of <c>site/docs</c>.</summary>
-    [GeneratedRegex("^https://xenoatom.github.io/ui/docs/(?:(?<name>[a-z0-9-]+)/)?(?<heading>#.+)?$")]
+    /// <summary>The published guide. Its pages are the files of <c>site/docs</c> and <c>site/controls</c>, and an agent reads each one as Markdown.</summary>
+    [GeneratedRegex(@"^https://xenoatom.github.io/ui/(?<folder>docs|controls)/(?:(?<name>[a-z0-9-]+)(?:/|\.md))?(?<heading>#.+)?$")]
     private static partial Regex GuideAddress { get; }
 
     [GeneratedRegex(@"https://[^\s""()<>]+")]

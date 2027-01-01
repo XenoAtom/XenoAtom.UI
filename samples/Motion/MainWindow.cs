@@ -7,7 +7,7 @@ using XenoAtom.UI;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Rendering;
 
-namespace MotionSample;
+namespace MotionDemo;
 
 /// <summary>Everything that moves. Press "Work for 2 seconds" and scroll: the handler sleeps, and nothing that the user sees waits for it.</summary>
 internal static class MainWindow

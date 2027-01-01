@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <SampleFolder>$(MSBuildProjectDirectory)\..\..\..\samples\Files\Files.Desktop\</SampleFolder>
+    <Description>Browse, preview, copy and rename files, in tabs and side by side, with Undo for each step.</Description>
+  </PropertyGroup>
+
+  <Import Project="..\Demo.props" />
+
+  <ItemGroup>
+    <Using Include="XenoAtom.Drawing" />
+    <ProjectReference Include="..\..\..\samples\Files\Files.Views\Files.Views.csproj" />
+  </ItemGroup>
+
+  <Import Project="..\Demo.targets" />
+</Project>

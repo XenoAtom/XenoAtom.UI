@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using System.Globalization;
+using XenoAtom.Drawing;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
 

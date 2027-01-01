@@ -29,6 +29,8 @@ Copy [`macos.sh`](https://github.com/XenoAtom/XenoAtom.UI/blob/main/eng/ship/mac
 
 `third-party-notices.txt` is in the [package `XenoAtom.UI`](publish.md#licenses). The script adds the texts for SDL, MoltenVK and AccessKit by itself.
 
+Without an `.app`, such as during development or as a [tool for dnx](publish.md#a-tool-for-dnx), the Dock shows the `Icon` of `ApplicationInfo`.
+
 ## Apple silicon and Intel
 
 `osx-arm64` is for Macs with Apple silicon, and `osx-x64` for those with Intel. Publish once for each. XenoAtom.UI is not tested on a Mac with Intel, so try your app there before you ship it.

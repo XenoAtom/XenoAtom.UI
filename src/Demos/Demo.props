@@ -1,0 +1,37 @@
+<Project>
+  <!--
+    What the packages of the samples have in common: dnx XenoAtom.UI.Demo.Files opens the sample Files. A project here sets SampleFolder and its Description before it imports this file.
+    It compiles the program of the sample itself, unless it has a Program.cs of its own.
+  -->
+  <Import Project="..\Library.props" />
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>$(MSBuildProjectName.ToLowerInvariant().Replace('.', '-'))</ToolCommandName>
+    <PackageTags>ui;gui;desktop;demo;sample;reactive</PackageTags>
+    <PackageIcon>icon.png</PackageIcon>
+    <DefineConstants>$(DefineConstants);DEMO</DefineConstants>
+    <!-- Nobody calls it from code. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <IsTrimmable>false</IsTrimmable>
+    <!-- Nobody listens unless the person asks for it with an option of the command line. -->
+    <AllowMcpEndpointInRelease>true</AllowMcpEndpointInRelease>
+  </PropertyGroup>
+
+  <Import Project="..\..\samples\Shared\Sample.props" />
+
+  <ItemGroup>
+    <Using Include="XenoAtom.Reactive" />
+    <Compile Include="$(SampleFolder)*.cs" Link="Sample\%(Filename)%(Extension)" />
+    <Compile Remove="$(SampleFolder)Program.cs" Condition="Exists('$(MSBuildProjectDirectory)\Program.cs')" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\XenoAtom.UI.Generators\XenoAtom.UI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <!-- nuget.org shows a page about the sample with its icon, and not those of the library. -->
+  <ItemGroup>
+    <None Remove="$(MSBuildThisFileDirectory)../../readme.md;$(MSBuildThisFileDirectory)../../img/XenoAtom.UI.png" />
+    <None Update="readme.md" Pack="true" PackagePath="/" />
+    <None Include="$(SampleFolder)icon.png" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
+</Project>

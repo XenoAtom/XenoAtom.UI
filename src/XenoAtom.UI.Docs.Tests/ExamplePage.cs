@@ -14,8 +14,7 @@ internal static class ExamplePage
     /// <summary>The file with what the examples use and do not show.</summary>
     public const string GivenPath = "src/XenoAtom.UI.Docs.Tests/Examples.cs";
 
-    // Above what only the examples of one file use, and right below it the class or the method around them
-    private const string OnlyFor = "// only for: ";
+    // Right below the line that names the source file: the class or the method around its examples
     private const string In = "// in: ";
 
     /// <summary>Gets the page that all others use, and behind it one for each source file with an example.</summary>
@@ -50,16 +49,7 @@ internal static class ExamplePage
 
     private static DocPage[] GetAll()
     {
-        var shared = new List<string>();
-        var own = new Dictionary<string, PageCode>();
-        var lines = Repository.Read(GivenPath).Split('\n');
-        var starts = lines.Index().Where(static line => line.Item.StartsWith(OnlyFor, StringComparison.Ordinal)).Select(static line => line.Index).Append(lines.Length).ToArray();
-        foreach (var (start, end) in starts.Zip(starts.Skip(1)))
-        {
-            own.Add(lines[start][OnlyFor.Length..], new PageCode(start + 1, string.Join('\n', lines[start..end])));
-        }
-
-        var all = new DocPage(GivenPath, [], [new PageCode(1, string.Join('\n', lines[..starts[0]]))]);
+        var (all, own) = GivenFile.Read(GivenPath);
         var pages = from path in Repository.GetFiles("src", "*.cs")
                     where !path.Contains("/obj/", StringComparison.Ordinal) && !path.Contains(".Tests/", StringComparison.Ordinal)
                     let source = Repository.Read(path)

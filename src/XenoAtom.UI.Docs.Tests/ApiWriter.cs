@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using static XenoAtom.UI.PackageDocs.PublicSymbols;
 using Visibility = Microsoft.CodeAnalysis.Accessibility;
 
 namespace XenoAtom.UI.Docs.Tests;
@@ -560,33 +561,5 @@ internal sealed class ApiWriter
 
     private static bool IsVisual(INamedTypeSymbol? type) => type is not null && (type is { Name: "Visual", ContainingNamespace.Name: "UI" } || IsVisual(type.BaseType));
 
-    // ---- Who can use it
-
-    private static IEnumerable<INamedTypeSymbol> GetTypes(INamespaceOrTypeSymbol around)
-        => around.GetMembers().OfType<INamespaceOrTypeSymbol>().SelectMany(static member => member is INamedTypeSymbol type ? GetTypes(type).Prepend(type) : GetTypes(member)).Where(static type => !type.IsExtension);
-
     private static bool IsGenerated(ISymbol member) => HasAttribute(member, "CompilerGeneratedAttribute");
-
-    private static bool IsVisible(ISymbol symbol)
-    {
-        for (var current = symbol; current is not (null or INamespaceSymbol); current = current.ContainingType)
-        {
-            // Nobody derives from a class without a constructor, so what is protected there is for nobody
-            if (current.DeclaredAccessibility is Visibility.Protected or Visibility.ProtectedOrInternal
-                ? current.ContainingType is { IsSealed: true } or { TypeKind: TypeKind.Class, IsStatic: false } && !CanBeDerived(current.ContainingType)
-                : current.DeclaredAccessibility != Visibility.Public)
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private static bool CanBeDerived(INamedTypeSymbol type)
-        => !type.IsSealed && (type.InstanceConstructors.Any(static constructor => constructor.DeclaredAccessibility is Visibility.Public or Visibility.Protected or Visibility.ProtectedOrInternal) || HasOpenHeir(type));
-
-    /// <summary>Gets whether another class of the package stands between this one and those of the callers, which then get its protected members too.</summary>
-    private static bool HasOpenHeir(INamedTypeSymbol type)
-        => type.ContainingAssembly is { } assembly && GetTypes(assembly.GlobalNamespace).Any(heir => SymbolEqualityComparer.Default.Equals(heir.BaseType?.OriginalDefinition, type.OriginalDefinition) && IsVisible(heir) && CanBeDerived(heir));
 }

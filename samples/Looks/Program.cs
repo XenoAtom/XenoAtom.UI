@@ -4,25 +4,17 @@
 
 using Looks;
 using XenoAtom.CommandLine;
-using XenoAtom.UI;
-using XenoAtom.UI.Sdl;
+using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Tools;
 
-Desktop.UseParentConsole();
-var renderer = RendererKind.Default;
-
+var start = new SampleStart(args);
 var commandApp = new CommandApp("Looks", "Sample with themes, skins and a renderer of its own")
 {
     new CommandUsage(),
     "",
     "Options:",
-    { "r|renderer=", $"Draw with {{RENDERER}}: {EnumWrapper<RendererKind>.Names}", (EnumWrapper<RendererKind> v) => renderer = v },
-    new HelpOption(),
-    (_, _) =>
-    {
-        Application.Run(renderer.CreatePlatform(), MainWindow.Create);
-        return ValueTask.FromResult(0);
-    }
+    start.Options,
+    (_, _) => start.RunAsync(new ApplicationInfo { AppId = "io.xenoatom.ui.samples.looks", Name = "Looks" }, MainWindow.Create)
 };
 
 return await commandApp.RunAsync(args).ConfigureAwait(false);
