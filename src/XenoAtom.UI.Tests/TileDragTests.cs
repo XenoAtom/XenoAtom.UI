@@ -112,8 +112,9 @@ public sealed class TileDragTests
     private static BindableList<string> CreateItems() => new(["a", "b", "c", "d", "e", "f", "g"]);
 
     /// <summary>4 tiles in a line, and 3 in the next one.</summary>
-    private static TileView<string, string> Create(BindableList<string> items) => new(items, static item => item, static item => new TextBlock(() => item.Value) { Height = 40 })
+    private static TileView<string, string> Create(BindableList<string> items) => new(items, static item => item)
     {
+        ItemContent = static (item, _) => new TextBlock(() => item.Value) { Height = 40 },
         Name = "Tiles",
         Width = 440,
         Height = 300,

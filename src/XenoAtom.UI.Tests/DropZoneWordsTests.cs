@@ -177,7 +177,7 @@ public sealed class DropZoneWordsTests
     public void WhatHasLandedInIt_IsMarked_AlsoWithoutAWay(string from)
     {
         var items = new BindableList<string>(["a", "b"]);
-        var list = new ListView<string, string>(items, static item => item, static item => new TextBlock(() => item.Value)) { ItemText = static item => item };
+        var list = new ListView<string, string>(items, static item => item) { ItemContent = static (item, _) => new TextBlock(() => item.Value), ItemText = static item => item };
         var zone = new DropZone("Drop here") { ShowsContent = true, Content = list }.Take((string text) => items.Insert(1, text)).TakeFiles((FileList files) => items.Insert(1, files[0].Name));
         using var app = Show(new TextBlock("new").Drag(static () => new DragData("new")), zone);
         if (from == "paste")

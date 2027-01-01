@@ -98,8 +98,8 @@ public sealed class SelectionBoxFollowTests
     [DataRow(false)]
     public void TilesInAnotherWidth_AreThoseUnderTheRectangle(bool isMoved)
     {
-        var tiles = new TileView<int, int>(new BindableList<int>(Enumerable.Range(0, 100)), static item => item, static item => new TextBlock($"{item}") { Height = 30 })
-            { Width = 360, Height = 240, TileWidth = 95, Spacing = 12, SelectionMode = SelectionMode.Several, HorizontalAlignment = HorizontalAlignment.Start, VerticalAlignment = VerticalAlignment.Top };
+        var tiles = new TileView<int, int>(new BindableList<int>(Enumerable.Range(0, 100)), static item => item)
+            { ItemContent = static (item, _) => new TextBlock($"{item}") { Height = 30 }, Width = 360, Height = 240, TileWidth = 95, Spacing = 12, SelectionMode = SelectionMode.Several, HorizontalAlignment = HorizontalAlignment.Start, VerticalAlignment = VerticalAlignment.Top };
         using var app = Show(tiles);
         Press(app, 20);
         Move(app, 110);
@@ -138,8 +138,8 @@ public sealed class SelectionBoxFollowTests
 
     private static ListView<int, int> CreateList() => CreateList(new BindableList<int>(Enumerable.Range(0, 100)));
 
-    private static ListView<int, int> CreateList(BindableList<int> items) => new(items, static item => item, static item => new TextBlock(() => $"{item.Value}"))
-        { Width = 300, Height = 240, RowHeight = Row, SelectionMode = SelectionMode.Several, HorizontalAlignment = HorizontalAlignment.Start, VerticalAlignment = VerticalAlignment.Top };
+    private static ListView<int, int> CreateList(BindableList<int> items) => new(items, static item => item)
+        { ItemContent = static (item, _) => new TextBlock(() => $"{item.Value}"), Width = 300, Height = 240, RowHeight = Row, SelectionMode = SelectionMode.Several, HorizontalAlignment = HorizontalAlignment.Start, VerticalAlignment = VerticalAlignment.Top };
 
     private static TestApplication Show(Visual list) => new(() => new Window("Test") { Width = 760, Height = 460, Content = new ZStack(list) });
 

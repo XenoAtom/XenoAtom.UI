@@ -25,11 +25,12 @@ internal static class SparklineSample
         }));
 
         var step = 0;
-        var list = new ListView<Service, string>(services, static service => service.Name, static service => new HStack(
-            new TextBlock(() => service.Value.Name).Grow(1),
-            new Sparkline { Minimum = 0, Maximum = 100, Unit = "%" }.Name(() => service.Value.Name).History(() => service.Value.Load).IsLive(() => service.Value.Load.Value > 50),
-            new TextBlock(() => $"{service.Value.Load.Value:0} %") { Width = 48, TextAlign = TextAlign.End }.Color(ThemeColor.InkSoft)) { Spacing = 12 })
+        var list = new ListView<Service, string>(services, static service => service.Name)
         {
+            ItemContent = static (service, _) => new HStack(
+                new TextBlock(() => service.Value.Name).Grow(1),
+                new Sparkline { Minimum = 0, Maximum = 100, Unit = "%" }.Name(() => service.Value.Name).History(() => service.Value.Load).IsLive(() => service.Value.Load.Value > 50),
+                new TextBlock(() => $"{service.Value.Load.Value:0} %") { Width = 48, TextAlign = TextAlign.End }.Color(ThemeColor.InkSoft)) { Spacing = 12 },
             Name = "Services",
             ItemText = static service => service.Name,
             Height = 180,

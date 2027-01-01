@@ -112,7 +112,7 @@ public sealed class ItemRowsAgreementTests
         {
             _isUniform = isUniform;
             _items.AddRange(Enumerable.Range(0, count).Select(i => Create(i * 7)));
-            _list = new ListView<Item, int>(_items, static item => item.Key, CreateContent) { SelectionMode = SelectionMode.None, RowMotion = Motion.None };
+            _list = new ListView<Item, int>(_items, static item => item.Key) { ItemContent = (item, _) => CreateContent(item), SelectionMode = SelectionMode.None, RowMotion = Motion.None };
             _simpleRows = new VStack(new ForEach<Item, int>(_items, static item => item.Key, static item => new SimpleRow(CreateContent(item)))) { Margin = new InsetsF64(4), HorizontalAlignment = HorizontalAlignment.Stretch };
             _simple = new ScrollViewer(new ZStack(_simpleRows) { HorizontalAlignment = HorizontalAlignment.Stretch }) { LeavesKeys = true };
             Place();

@@ -96,5 +96,5 @@ public sealed class ListFrameTests
 
     private static ListView<int, int> Create(int count) => Create(new BindableList<int>(Enumerable.Range(0, count)));
 
-    private static ListView<int, int> Create(BindableList<int> items) => new(items, static number => number, static number => new TextBlock(() => $"{number.Value}")) { RowHeight = 28 };
+    private static ListView<int, int> Create(BindableList<int> items) => new(items, static number => number) { ItemContent = static (number, _) => new TextBlock(() => $"{number.Value}"), RowHeight = 28 };
 }

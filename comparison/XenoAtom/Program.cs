@@ -34,16 +34,17 @@ internal static class MainWindow
         tools.Height = 48;
         tools.Padding = new InsetsF64(12, 8, 12, 8);
 
-        var list = new ListView<Row, int>(rows, static r => r.Index, static r =>
+        var list = new ListView<Row, int>(rows, static r => r.Index)
         {
-            var row = new HStack(
-                new Square().Color(() => r.Value.Color),
-                new TextBlock(() => r.Value.Name) { Width = 160 },
-                new TextBlock(() => r.Value.Machine).Grow(1),
-                new TextBlock(() => r.Value.Memory)).Spacing(10);
-            return row;
-        })
-        {
+            ItemContent = static (r, _) =>
+            {
+                var row = new HStack(
+                    new Square().Color(() => r.Value.Color),
+                    new TextBlock(() => r.Value.Name) { Width = 160 },
+                    new TextBlock(() => r.Value.Machine).Grow(1),
+                    new TextBlock(() => r.Value.Memory)).Spacing(10);
+                return row;
+            },
             Name = "Services",
             Width = 500,
             RowHeight = 32,

@@ -173,6 +173,9 @@ internal sealed class ContractChecks(Func<ActionProbe, Visual> create, ContractO
         }
 
         var forth = Go(stage.Before, stage.After, KeyModifiers.None);
+
+        // Some parts are there only while the control has the keyboard, such as the buttons of the current row of a list. Nobody comes to them from behind, and each can be reached.
+        forth.RemoveAll(static visual => !visual.IsEffectivelyVisible);
         var back = Go(stage.After, stage.Before, KeyModifiers.Shift);
         back.Reverse();
         Expect(forth.SequenceEqual(back), $"Tab goes to {Write(forth)}, and Shift+Tab on another way to {Write(back)}.");

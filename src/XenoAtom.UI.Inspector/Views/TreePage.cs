@@ -23,8 +23,9 @@ internal sealed class TreePage
     public TreePage(InspectorSession session, Action showNode, Func<bool> hasDetails)
     {
         _session = session;
-        Tree = new TreeView<TreeNode, string>(session.Tree.Roots, static node => node.Key, static node => node.Children, CreateRow)
+        Tree = new TreeView<TreeNode, string>(session.Tree.Roots, static node => node.Key, static node => node.Children)
         {
+            ItemContent = (item, _) => CreateRow(item),
             Name = "Tree",
             Expanded = session.Tree.Expanded,
             Selection = session.Tree.Selection,

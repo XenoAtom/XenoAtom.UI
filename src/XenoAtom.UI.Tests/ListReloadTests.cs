@@ -22,8 +22,9 @@ public sealed class ListReloadTests
         {
             Width = 400,
             Height = 300,
-            Content = new ZStack(new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 100)), static item => item, static item => new TextBlock(() => $"{item.Value}"))
+            Content = new ZStack(new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 100)), static item => item)
             {
+                ItemContent = static (item, _) => new TextBlock(() => $"{item.Value}"),
                 Name = "Numbers",
                 Width = 300,
                 Height = 160,

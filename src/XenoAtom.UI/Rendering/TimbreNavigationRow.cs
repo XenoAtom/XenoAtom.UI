@@ -45,12 +45,24 @@ public class TimbreNavigationRow : ControlRenderer<NavigationRow>
         if (!control.ShowsName)
         {
             context.Arrange(control.Label, context.Bounds, HorizontalAlignment.Center, VerticalAlignment.Center);
+            if (control.ActionsPart is { } hidden)
+            {
+                // There is only room for the icon. The menu has the actions too.
+                context.Arrange(hidden, default);
+            }
+
             return;
         }
 
-        var padding = context.Round(GetPadding(control, context.Sizes, context.Measure(control.NumberPart, LayoutConstraints.Unbounded).Natural.Width));
-        context.Arrange(control.Label, context.Bounds.Deflate(padding), HorizontalAlignment.Start, VerticalAlignment.Center);
-        context.Arrange(control.NumberPart, context.Bounds.Deflate(context.Round(new InsetsF64(RowShape.Side, 0))), HorizontalAlignment.End, VerticalAlignment.Center);
+        // While the actions are there, they have the place of the number.
+        var (last, before) = (control.ActionsPart ?? control.NumberPart, context.Round(GetPadding(control, context.Sizes, 0)));
+        var end = Math.Min(context.Measure(last, LayoutConstraints.Unbounded).Natural.Width, Math.Max(0, context.Bounds.Width - before.Size.Width - RowShape.Gap));
+        context.Arrange(control.Label, context.Bounds.Deflate(context.Round(GetPadding(control, context.Sizes, end))), HorizontalAlignment.Start, VerticalAlignment.Center);
+        context.Arrange(last, RectF64.FromSize(context.Bounds.Width - context.Round(RowShape.Side) - end, 0, end, context.Bounds.Height), HorizontalAlignment.Stretch, VerticalAlignment.Center);
+        if (control.ActionsPart is not null)
+        {
+            context.Arrange(control.NumberPart, default);
+        }
     }
 
     /// <inheritdoc/>
@@ -68,7 +80,7 @@ public class TimbreNavigationRow : ControlRenderer<NavigationRow>
 
         if (control.ShowsName)
         {
-            context.Draw(control.NumberPart, GetNumberInk(control));
+            context.Draw(control.ActionsPart ?? control.NumberPart, GetNumberInk(control));
         }
         else if (control is { IsUrgent: true, NumberText: not null })
         {

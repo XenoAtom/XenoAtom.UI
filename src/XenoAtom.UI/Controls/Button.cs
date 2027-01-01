@@ -120,6 +120,9 @@ public sealed partial class Button : Pressable
     /// <summary>Gets or sets whether a press leaves the keyboard where it is, because the button is in a bar and acts on what somebody works with.</summary>
     internal bool IsTool { get; set; }
 
+    /// <summary>Gets or sets whether it stands in a row of a list. Then it is a little lower than the row, and not as high as another button.</summary>
+    internal bool IsInRow { get; set; }
+
     /// <inheritdoc/>
     internal override bool IsFocusedByPress => !IsTool;
 

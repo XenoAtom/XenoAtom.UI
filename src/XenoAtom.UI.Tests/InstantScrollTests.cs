@@ -286,7 +286,7 @@ public sealed class InstantScrollTests
 
     private static ListView<int, int> CreateList(int count) => CreateList(new BindableList<int>(Enumerable.Range(0, count)));
 
-    private static ListView<int, int> CreateList(BindableList<int> items) => new(items, static i => i, static item => new TextBlock(() => $"Item {item.Value}"));
+    private static ListView<int, int> CreateList(BindableList<int> items) => new(items, static i => i) { ItemContent = static (item, _) => new TextBlock(() => $"Item {item.Value}") };
 
     private static PointF64 GetSeen(ScrollViewer viewer)
     {

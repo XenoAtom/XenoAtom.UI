@@ -12,7 +12,7 @@ namespace XenoAtom.UI.Controls;
 /// <remarks>
 /// <code>
 /// var search = new SearchBox { Name = "Search" };
-/// var list = new ListView&lt;string, string&gt;(names, static name => name, CreateRow).Filter(() =>
+/// var list = new ListView&lt;string, string&gt;(names, static name => name).Filter(() =>
 /// {
 ///     var term = search.Term;
 ///     return name => name.Contains(term, StringComparison.CurrentCultureIgnoreCase);

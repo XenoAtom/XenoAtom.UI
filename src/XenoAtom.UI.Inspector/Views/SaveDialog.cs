@@ -46,9 +46,10 @@ internal static class SaveDialog
     private static VStack CreatePart(string name, State<bool> isIn, IReadOnlyList<string> texts, string? missing) => new VStack(
         new CheckBox($"{name} ({texts.Count.ToString("N0", CultureInfo.CurrentCulture)})").IsOn(isIn).IsEnabled(texts.Count > 0),
         new TextBlock(missing ?? "") { Color = ThemeColor.InkSoft, IsVisible = missing is not null },
-        new ListView<(int Index, string Text), int>([.. texts.Index()], static text => text.Index, static text => new TextBlock(() => text.Value.Text) { Kind = TextKind.Code, Color = ThemeColor.InkSoft, Wrapping = TextWrapping.Wrap })
+        new ListView<(int Index, string Text), int>([.. texts.Index()], static text => text.Index)
         {
             // All of them, because all of them are written.
+            ItemContent = static (text, _) => new TextBlock(() => text.Value.Text) { Kind = TextKind.Code, Color = ThemeColor.InkSoft, Wrapping = TextWrapping.Wrap },
             MaxHeight = 112,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             IsVisible = texts.Count > 0,

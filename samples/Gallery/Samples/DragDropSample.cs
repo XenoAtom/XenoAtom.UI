@@ -46,8 +46,9 @@ internal static class DragDropSample
     private static Visual CreateList(string name, BindableList<Song> songs)
     {
         var list = new ListView<Song, string>(
-            songs, static song => song.Name, CreateRow)
+            songs, static song => song.Name)
         {
+            ItemContent = (item, _) => CreateRow(item),
             Name = name,
             ItemText = static song => song.Name,
             SelectionMode = SelectionMode.Several,

@@ -101,8 +101,8 @@ internal static class DragChecks
     /// <summary>A row goes to a place that can only be seen after the list has scrolled below the pointer.</summary>
     private static void SelectsWithARectangle(CheckOptions options)
     {
-        var tiles = new TileView<int, int>(new BindableList<int>(Enumerable.Range(0, 300)), static item => item, static item => new TextBlock(() => $"Tile {item.Value}") { Height = 40 })
-            { TileWidth = 80, Spacing = 12, Width = 300, Height = 200, SelectionMode = SelectionMode.Several }.DragItems(static items => new DragData(string.Join(' ', items)));
+        var tiles = new TileView<int, int>(new BindableList<int>(Enumerable.Range(0, 300)), static item => item)
+            { ItemContent = static (item, _) => new TextBlock(() => $"Tile {item.Value}") { Height = 40 }, TileWidth = 80, Spacing = 12, Width = 300, Height = 200, SelectionMode = SelectionMode.Several }.DragItems(static items => new DragData(string.Join(' ', items)));
         CheckRun.Start(options, () => Create("Tiles", tiles), async (run, window) =>
         {
             RequireLinux(run);
@@ -144,7 +144,7 @@ internal static class DragChecks
     {
         const double Height = 24;
         var items = new BindableList<int>(Enumerable.Range(0, 200));
-        var list = new ListView<int, int>(items, static item => item, static item => new TextBlock(() => $"Item {item.Value}")) { RowHeight = Height, Width = 200, Height = 144 }.CanMoveItems();
+        var list = new ListView<int, int>(items, static item => item) { ItemContent = static (item, _) => new TextBlock(() => $"Item {item.Value}"), RowHeight = Height, Width = 200, Height = 144 }.CanMoveItems();
         CheckRun.Start(options, () => Create("Rows", list), async (run, window) =>
         {
             RequireLinux(run);

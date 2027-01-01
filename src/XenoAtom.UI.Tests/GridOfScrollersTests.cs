@@ -24,7 +24,7 @@ public sealed class GridOfScrollersTests
         TileView<string, string> list = null!;
         using var app = new TestApplication(() =>
         {
-            list = new TileView<string, string>(items, static item => item, static _ => new Shape(.66)) { TileWidth = 100, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
+            list = new TileView<string, string>(items, static item => item) { ItemContent = static (_, _) => new Shape(.66), TileWidth = 100, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
             return new Window("Test") { Width = width, Height = 300, Content = new Grid { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch }.Columns(Track.Share(1), Track.Auto).Rows(Track.Share(1)).Cell(0, 0, list).Cell(0, 1, new If(() => !isWide.Value, static () => new TextBlock("") { Width = 120 })) };
         });
         app.FinishMotion();

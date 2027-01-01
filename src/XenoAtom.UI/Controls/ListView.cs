@@ -11,12 +11,13 @@ namespace XenoAtom.UI.Controls;
 /// <typeparam name="TKey">The type of the keys.</typeparam>
 /// <example>
 /// <code>
-/// new ListView&lt;Service, string&gt;(services, static s => s.Name, static s => new HStack(
-///     new TextBlock(() => s.Value.Name).Grow(1),
-///     new TextBlock(() => $"{s.Value.Memory} MiB")))
+/// new ListView&lt;Service, string&gt;(services, static s => s.Name)
 /// {
 ///     Name = "Services",
 ///     ItemText = static s => s.Name,
+///     ItemContent = static (s, _) => new HStack(
+///         new TextBlock(() => s.Value.Name).Grow(1),
+///         new TextBlock(() => $"{s.Value.Memory} MiB")),
 /// };
 /// </code>
 /// </example>
@@ -30,29 +31,32 @@ namespace XenoAtom.UI.Controls;
 public sealed partial class ListView<T, TKey> : ItemsView<T, TKey>
     where TKey : notnull
 {
-    private readonly Func<State<T>, Visual> _create;
+    // What the rows were made with.
+    private Func<State<T>, ListRow, Visual>? _content;
 
     /// <summary>Initializes a new instance of the <see cref="ListView{T, TKey}"/> class.</summary>
     /// <param name="items">The items.</param>
     /// <param name="getKey">Gets what is different for each item, such as its name or its number.</param>
-    /// <param name="create">Makes the visual of an item.</param>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    public ListView(BindableList<T> items, Func<T, TKey> getKey, Func<State<T>, Visual> create) : base(new ListItems<T>(items ?? throw new ArgumentNullException(nameof(items))), getKey)
+    public ListView(BindableList<T> items, Func<T, TKey> getKey) : base(new ListItems<T>(items ?? throw new ArgumentNullException(nameof(items))), getKey)
     {
-        ArgumentNullException.ThrowIfNull(create);
-        _create = create;
     }
 
     /// <summary>Initializes a new instance of the <see cref="ListView{T, TKey}"/> class for items that are loaded when somebody looks at them.</summary>
     /// <param name="items">The items. Where they come from has to filter and sort them, so <see cref="ItemsView{T, TKey}.ItemFilter"/>, <see cref="ItemsView{T, TKey}.ItemOrder"/> and <see cref="ItemsView{T, TKey}.ItemGroup"/> cannot be used.</param>
     /// <param name="getKey">Gets what is different for each item, such as its name or its number.</param>
-    /// <param name="create">Makes the visual of an item.</param>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    public ListView(PagedItems<T> items, Func<T, TKey> getKey, Func<State<T>, Visual> create) : base(new PagedSource<T>(items ?? throw new ArgumentNullException(nameof(items))), getKey)
+    public ListView(PagedItems<T> items, Func<T, TKey> getKey) : base(new PagedSource<T>(items ?? throw new ArgumentNullException(nameof(items))), getKey)
     {
-        ArgumentNullException.ThrowIfNull(create);
-        _create = create;
     }
+
+    /// <summary>Gets or sets what makes the visual of an item, or <see langword="null"/> for a line with its <see cref="ItemsView{T, TKey}.ItemText"/>.</summary>
+    /// <remarks>
+    /// The function gets the item and its row. A row that is scrolled away shows another item later, so the visual reads the item in functions, and keeps nothing of it. The row says whether it
+    /// is pointed at or selected: <c>new TextBlock(() =&gt; item.Value.Name).Color(() =&gt; row.IsHovered ? ThemeColor.Ink : ThemeColor.InkSoft)</c>.
+    /// </remarks>
+    [Bindable]
+    public partial Func<State<T>, ListRow, Visual>? ItemContent { get; set; }
 
     /// <summary>Shows only some of the items.</summary>
     /// <param name="filter">Says whether an item is there.</param>
@@ -183,10 +187,16 @@ public sealed partial class ListView<T, TKey> : ItemsView<T, TKey>
     }
 
     /// <inheritdoc/>
+    private protected override bool TakeRowParts() => !ReferenceEquals(_content, _content = ItemContent);
+
+    /// <inheritdoc/>
+    private protected override string? GetDefaultText(T item) => item as string ?? (ItemContent is null ? $"{item}" : null);
+
+    /// <inheritdoc/>
     private protected override ItemRow CreateRow(State<T> item)
     {
         var row = new ListRow(this);
-        row.SetContent(_create(item) ?? throw new InvalidOperationException($"{this} has got no visual for {item.Value}."));
+        row.SetContent(Create(ItemContent, item, row) ?? CreateText(item));
         return row;
     }
 

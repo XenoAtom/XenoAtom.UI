@@ -263,6 +263,9 @@ public sealed partial class LogView : ItemsView<LogLine, long>
     private protected override ItemRow CreateRow(State<LogLine> item) => new LogRow(this, item);
 
     /// <inheritdoc/>
+    private protected override bool HasRowActions => false;
+
+    /// <inheritdoc/>
     protected override ControlRenderer GetRenderer(Skin skin)
     {
         ArgumentNullException.ThrowIfNull(skin);

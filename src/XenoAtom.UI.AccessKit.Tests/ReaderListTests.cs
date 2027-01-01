@@ -181,7 +181,7 @@ public class ReaderListTests
         var app = new TestApplication(
             () =>
             {
-                var list = new ListView<int, int>(items, static item => item, static item => new TextBlock(() => item.Value.ToString(CultureInfo.InvariantCulture))) { Name = "Numbers", Width = 200, Height = 200 };
+                var list = new ListView<int, int>(items, static item => item) { ItemContent = static (item, _) => new TextBlock(() => item.Value.ToString(CultureInfo.InvariantCulture)), Name = "Numbers", Width = 200, Height = 200 };
                 set?.Invoke(list);
                 return new Window("Test") { Content = list };
             },

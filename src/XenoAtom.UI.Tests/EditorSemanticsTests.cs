@@ -110,7 +110,7 @@ public sealed class EditorSemanticsTests
     public void AClickOfAScreenReader_ChoosesARow_AndDoesNotOpenIt()
     {
         var opened = 0;
-        var list = new ListView<string, string>(new BindableList<string>(["A", "B"]), static item => item, static item => new TextBlock { Text = item.Value }).OnActivated(_ => opened++);
+        var list = new ListView<string, string>(new BindableList<string>(["A", "B"]), static item => item) { ItemContent = static (item, _) => new TextBlock { Text = item.Value } }.OnActivated(_ => opened++);
         using var app = TestApplication.Show(list);
         var row = app.FindAll(Role.ListItem)[1];
         Assert.AreEqual(SemanticActions.Press | SemanticActions.Select, row.Node.Actions & (SemanticActions.Press | SemanticActions.Select));

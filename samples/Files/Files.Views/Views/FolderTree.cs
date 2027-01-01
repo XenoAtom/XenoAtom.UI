@@ -23,10 +23,11 @@ internal sealed class FolderTree
     {
         var session = context.Session;
         (_session, _getPane) = (session, getPane);
-        Tree = new TreeView<Folder, long>(session.Places, static folder => folder.Id, static folder => folder.Children, item => new HStack(
-            Drawing.ForFolder(context, () => item.Value, 17),
-            new TextBlock(() => VisibleText.Of(item.Value.Name)) { MaxLines = 1, Trimming = TextTrimming.End }) { Spacing = 8 })
+        Tree = new TreeView<Folder, long>(session.Places, static folder => folder.Id, static folder => folder.Children)
         {
+            ItemContent = (item, _) => new HStack(
+                Drawing.ForFolder(context, () => item.Value, 17),
+                new TextBlock(() => VisibleText.Of(item.Value.Name)) { MaxLines = 1, Trimming = TextTrimming.End }) { Spacing = 8 },
             Name = "Folders",
             ItemText = static folder => VisibleText.Of(folder.Name),
             VerticalAlignment = VerticalAlignment.Stretch,

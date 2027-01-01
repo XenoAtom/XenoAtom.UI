@@ -460,7 +460,7 @@ public sealed class AgentTests
     {
         Width = 300,
         Height = 300,
-        Content = new ListView<string, string>(new BindableList<string>(Enumerable.Range(0, 6).Select(static i => $"Row {i}")), static name => name, static item => new TextBlock(() => item.Value)) { SelectionMode = SelectionMode.Several },
+        Content = new ListView<string, string>(new BindableList<string>(Enumerable.Range(0, 6).Select(static i => $"Row {i}")), static name => name) { ItemContent = static (item, _) => new TextBlock(() => item.Value), SelectionMode = SelectionMode.Several },
     };
 
     private static Window CreateArea(List<string> events, List<PointF64> places) => new("Area") { Width = 400, Height = 300, Content = new Area(events, places) { Id = "area", Width = 400, Height = 300 } };

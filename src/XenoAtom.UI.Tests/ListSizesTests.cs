@@ -50,5 +50,5 @@ public sealed class ListSizesTests
     }
 
     private static Visual Create(string name, params string[] items)
-        => new ListView<string, string>(new BindableList<string>(items), static name => name, static item => new TextBlock(() => item.Value)) { Name = name, Height = 120 }.Grow(1);
+        => new ListView<string, string>(new BindableList<string>(items), static name => name) { ItemContent = static (item, _) => new TextBlock(() => item.Value), Name = name, Height = 120 }.Grow(1);
 }

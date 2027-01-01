@@ -178,7 +178,7 @@ internal sealed class FilesList : IDisposable
     private TileView<FileEntry, long> CreateTiles(bool isWall)
     {
         var session = _context.Session;
-        var tiles = new TileView<FileEntry, long>(_view.Items, static entry => entry.Id, item => new FileTile(_context, _pane, item, isWall, CreateEditor, _renamed));
+        var tiles = new TileView<FileEntry, long>(_view.Items, static entry => entry.Id) { ItemContent = (item, _) => new FileTile(_context, _pane, item, isWall, CreateEditor, _renamed) };
         tiles.Bind.TileWidth.BindTo(new Computed<double>(() => session.Options.TileWidth * GetGrowth()));
         if (isWall)
         {

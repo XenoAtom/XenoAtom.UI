@@ -22,7 +22,7 @@ public sealed class ListInPopupTests
 
         static double Measure(int current, bool opensBefore)
         {
-            var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(10, 48)), static item => item, static item => new TextBlock(() => $"{item.Value}"));
+            var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(10, 48)), static item => item) { ItemContent = static (item, _) => new TextBlock(() => $"{item.Value}") };
             var popup = new Popup(list) { Padding = default };
             var owner = new Button("Owner");
             using var app = new TestApplication(() => new Window("Test") { Content = new VStack(owner), Width = 400, Height = 700 });

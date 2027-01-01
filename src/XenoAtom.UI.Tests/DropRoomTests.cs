@@ -73,7 +73,7 @@ public sealed class DropRoomTests
     private static BindableList<string> CreateItems(string items) => new(items.Split(' '));
 
     private static ListView<string, string> Create(BindableList<string> items)
-        => new ListView<string, string>(items, static item => item, static item => new TextBlock(() => item.Value)) { RowHeight = Height, Width = 160 }
+        => new ListView<string, string>(items, static item => item) { ItemContent = static (item, _) => new TextBlock(() => item.Value), RowHeight = Height, Width = 160 }
             .CanMoveItems()
             .DragItems(static rows => new DragData(string.Join(' ', rows)) { Allowed = DropEffect.Move })
             .DropBetweenItems((DropEvent e, int index, string text) =>

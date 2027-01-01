@@ -17,11 +17,12 @@ internal static class ListSample
     {
         var files = new BindableList<TakeFile>(Enumerable.Range(1, 5000).Select(static i => new TakeFile(i, 20 + (i * 37 % 200), i % 7 != 0)));
         var selected = new ItemSelection<int>();
-        var list = new ListView<TakeFile, int>(files, static file => file.Number, static file => new HStack(
-            new Lamp().State(() => file.Value.IsGood ? LampState.Ok : LampState.Fault).Text(() => file.Value.IsGood ? "Good" : "Clipped"),
-            new TextBlock(() => $"Take {file.Value.Number}").Grow(1),
-            new TextBlock(() => $"{file.Value.Seconds / 60}:{file.Value.Seconds % 60:00}").Color(ThemeColor.InkSoft)) { Spacing = 12 })
+        var list = new ListView<TakeFile, int>(files, static file => file.Number)
         {
+            ItemContent = static (file, _) => new HStack(
+                new Lamp().State(() => file.Value.IsGood ? LampState.Ok : LampState.Fault).Text(() => file.Value.IsGood ? "Good" : "Clipped"),
+                new TextBlock(() => $"Take {file.Value.Number}").Grow(1),
+                new TextBlock(() => $"{file.Value.Seconds / 60}:{file.Value.Seconds % 60:00}").Color(ThemeColor.InkSoft)) { Spacing = 12 },
             Name = "Takes",
             ItemText = static file => $"Take {file.Number}",
             SelectionMode = SelectionMode.Several,

@@ -179,7 +179,7 @@ public sealed class KeyDropOrderTests
     }
 
     private ListView<string, string> List(DropEffect allowed)
-        => new ListView<string, string>(_items, static item => item, static item => new TextBlock(() => item.Value)) { Name = "List" }
+        => new ListView<string, string>(_items, static item => item) { ItemContent = static (item, _) => new TextBlock(() => item.Value), Name = "List" }
             .DragItems(rows => new DragData(string.Join(' ', rows)) { Allowed = allowed, Ended = effect => _said.Add($"ended {effect}") });
 
     private static TestApplication Show(params Visual[] content)
