@@ -330,9 +330,7 @@ Most of the work is done for each frame and not for each value, so the number of
 | KosmicKrisp | 10.8 % of a core | 7.0 % of a core |
 | MoltenVK | 10.9 % | 6.7 % |
 
-These are medians of 2026-12-30. The computer was busy with other work, so compare the columns and do not take one number alone.
-
-Metal needs less: on 2027-01-01, with each second refresh and nothing else running, the app used 9.9 % of a core with Metal and 15.4 % with MoltenVK. The GPU had 0.13 and 0.56 ms of work for a frame. Do not compare these percentages with the table, which is from a busy computer.
+These are medians of 2026-12-30. The computer was busy with other work, so compare the columns and do not take one number alone. With Metal the GPU has 0.13 ms of work for such a frame, and with MoltenVK 0.56 ms.
 
 **The command palette** with 5,000 commands opens in 1 ms, and a letter takes 0.4 ms.
 
@@ -413,10 +411,10 @@ The native [Counter](../samples/Counter) for macOS on Arm, in bytes:
 
 | | |
 | :--- | ---: |
-| `Desktop.Software` | 5,987,784 |
-| `Desktop.Metal` | 7,097,768 |
-| `Desktop.Vulkan` | 7,840,920 |
-| `Desktop.Default`, with all three | 9,928,472 |
+| `Desktop.Software` | 5,987,800 |
+| `Desktop.Metal` | 7,097,832 |
+| `Desktop.Vulkan` | 7,840,936 |
+| `Desktop.Default`, with all three | 9,928,536 |
 
 Beside the program are SDL with 2.4 MB, HarfBuzz with 1.9 MB, with the bridge to the screen readers AccessKit with 0.8 MB, and on macOS MoltenVK with 5.3 MB. The complete `Gallery.app` has 26.3 MB, and the archive of the gallery for Linux on Arm 11.2 MB.
 
@@ -445,11 +443,11 @@ On a Mac with Apple silicon and macOS 26, `Desktop.Default` draws with Metal. Th
 | :--- | ---: | ---: |
 | `Counter`, from the start of the process to its first picture | 98 ms (best 95) | 105 ms (best 101) |
 | `Gallery`, a slider that moves: time of the GPU for a frame | 0.11 ms | 1.24 ms |
-| The same: CPU of the process | 23 % of a core | 33 % |
 | `Gallery`, a progress bar without a value: time of the GPU | 0.20 ms | 1.34 ms |
-| The same: CPU of the process | 22 % | 32 % |
+| A window of texts with a slider that moves: work of the CPU for a frame | 2.8 million instructions | 3.7 million |
+| The same, when all texts change | 23.2 million | 24.1 million |
 
-These are the middle of 20 starts, and of three runs of four seconds. The windows of `Gallery` had 3,400 × 1,946 pixels. It was an Apple M4 Pro with macOS 27.3 on 2027-01-01, with nothing else running and a display that was asleep. [Window systems](window-systems.md#metal) says how a frame comes to the screen with Metal.
+These are the middle of 20 starts, and of three runs of a few seconds. The windows except `Counter` had 3,400 × 1,946 pixels. It was an Apple M4 Pro with macOS 27.3 on 2027-01-01, with nothing else running and a display that was asleep. Compare instructions and not percentages of a core: the processor changes its speed from run to run. [Window systems](window-systems.md#metal) says how a frame comes to the screen with Metal.
 
 Other Macs need a driver for Vulkan, which macOS does not have, so the packages bring MoltenVK. The Vulkan SDK also has another driver, KosmicKrisp of Mesa. All 2,930 GPU tests of XenoAtom.Drawing 0.6.0 pass with MoltenVK 1.4.2, and it starts much faster:
 
