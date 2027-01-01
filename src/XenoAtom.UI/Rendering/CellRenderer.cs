@@ -51,6 +51,34 @@ public abstract class CellRenderer : ControlRenderer<CellStrip>
         context.Fill(place, isEdge ? ThemeColor.LineStrong : ThemeColor.Line);
     }
 
+    /// <summary>Draws what stands in the place of a cell of a <see cref="CellGrid"/> that is not loaded: a quiet bar, and a sign when it could not be loaded.</summary>
+    /// <param name="control">The cells.</param>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="place">The place of the cell.</param>
+    /// <param name="hasFailed">Whether it could not be loaded. Otherwise it is on its way.</param>
+    protected internal virtual void DrawWaiting(CellStrip control, DrawContext context, RectF64 place, bool hasFailed)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        const double Side = 7;
+        if (place.Width <= 2 * Side || place.Height < 8)
+        {
+            return;
+        }
+
+        if (hasFailed)
+        {
+            var side = Math.Min(context.Theme.Sizes.SmallIcon, place.Height - 4);
+            var left = control.IsRightToLeft ? place.Right - Side - side : place.Left + Side;
+            context.Icon(Icons.Warning, RectF64.FromSize(left, place.Top + ((place.Height - 1 - side) / 2), side, side), control.IsEffectivelyEnabled ? ThemeColor.CautionInk : ThemeColor.InkOff);
+            return;
+        }
+
+        const double Height = 6;
+        var width = Math.Min(44, (place.Width - (2 * Side)) * .6);
+        var start = control.IsRightToLeft ? place.Right - Side - width : place.Left + Side;
+        context.Fill(RectF64.FromSize(start, place.Top + ((place.Height - 1 - Height) / 2), width, Height), Height / 2, ThemeColor.Line);
+    }
+
     /// <summary>Draws the ground of a cell. What belongs to a selected row and to the one under the pointer stays visible above it.</summary>
     /// <param name="control">The cells.</param>
     /// <param name="context">What it draws with.</param>

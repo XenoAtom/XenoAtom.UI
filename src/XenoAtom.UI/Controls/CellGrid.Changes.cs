@@ -208,6 +208,11 @@ public partial class CellGrid
         {
             if (!from.Rows.IsHidden(cell.Row) && !from.Columns.IsHidden(cell.Column))
             {
+                if (!from.IsLoaded(cell))
+                {
+                    return RefuseMissing(from, cell);
+                }
+
                 texts[new CellPosition(cell.Row - origin.Row + target.Row, cell.Column - origin.Column + target.Column)] = from.GetEditText(cell) ?? "";
             }
         }
@@ -247,6 +252,14 @@ public partial class CellGrid
         {
             Refuse(new CellAddress(source, seed.Start), UIStrings.Of(this).TooManyCells);
             return false;
+        }
+
+        foreach (var range in GetVisible([seed]))
+        {
+            if (source.FindMissing(range) is { } missing)
+            {
+                return RefuseMissing(source, missing);
+            }
         }
 
         var fill = new CellFill(source, seed, rest, direction, turnsSeries, System.Globalization.CultureInfo.CurrentCulture);
@@ -311,6 +324,11 @@ public partial class CellGrid
                 return false;
             }
 
+            if (!source.IsLoaded(cell))
+            {
+                return RefuseMissing(source, cell);
+            }
+
             if (!source.CanWrite(cell))
             {
                 return RefuseLocked(source, cell);
@@ -320,7 +338,12 @@ public partial class CellGrid
         foreach (var cell in change.GetEmptied())
         {
             first ??= cell;
-            if (!change.OriginSource!.CanWrite(cell))
+            if (!change.OriginSource!.IsLoaded(cell))
+            {
+                return RefuseMissing(change.OriginSource, cell);
+            }
+
+            if (!change.OriginSource.CanWrite(cell))
             {
                 return RefuseLocked(change.OriginSource, cell);
             }
@@ -351,6 +374,13 @@ public partial class CellGrid
             Refuse(new CellAddress(sheet, cell), words.CellIsLocked(ReferenceEquals(sheet, Source) ? GetCellName(cell) : $"{cell.Row + 1}, {cell.Column + 1}"));
             return false;
         }
+    }
+
+    /// <summary>Nobody changes or copies what nobody knows.</summary>
+    private bool RefuseMissing(CellSource source, CellPosition cell)
+    {
+        Refuse(new CellAddress(source, cell), UIStrings.Of(this).CellsAreLoading);
+        return false;
     }
 
     private void Restore(bool isUndone)

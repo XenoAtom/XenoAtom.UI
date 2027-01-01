@@ -59,19 +59,37 @@ public partial class CellGrid
     /// <param name="cancellationToken">Ends the wait.</param>
     /// <returns>
     /// Whether they are in the clipboard. They are not when nothing is selected, when several ranges have neither the same rows nor the same columns, when it is more than 5,000,000 cells, when a
-    /// handler of <see cref="Copying"/> has done it, or when there is no clipboard.
+    /// handler of <see cref="Copying"/> has done it, or when there is no clipboard. They are not either when rows or columns come or go while it waits for cells, or when the source does not have them
+    /// after <see cref="CellSource.LoadAsync"/>.
     /// </returns>
-    /// <remarks>Of whole rows and columns it copies what is in the <see cref="CellSource.UsedRange"/>.</remarks>
+    /// <remarks>
+    /// Of whole rows and columns it copies what is in the <see cref="CellSource.UsedRange"/>. Cells that are not loaded yet are asked from the source, some after the others, and the task fails with what
+    /// <see cref="CellSource.LoadAsync"/> throws.
+    /// </remarks>
     /// <exception cref="InvalidOperationException">The task fails with it when the system refuses, for example because another program holds the clipboard.</exception>
     /// <exception cref="OperationCanceledException">The task ends with it when the wait has ended, or the application.</exception>
     public async Task<bool> CopyAsync(CancellationToken cancellationToken = default)
     {
         VerifyAccess();
-        if (SystemWindow?.Application?.Clipboard is not { } clipboard || CreateCopy() is not { } copy)
+        if (SystemWindow?.Application?.Clipboard is not { } clipboard || PlanCopy() is not { } plan)
         {
             return false;
         }
 
+        while (plan.Read() is { } missing)
+        {
+            foreach (var range in missing)
+            {
+                await plan.Source.LoadAsync(range, cancellationToken).ConfigureAwait(true);
+            }
+
+            if (SystemWindow is null || !plan.CanGoOn(missing))
+            {
+                return false;
+            }
+        }
+
+        var copy = plan.ToEvent();
         Raise(CopyingEvent, copy);
         if (copy.IsHandled)
         {
@@ -224,6 +242,9 @@ public partial class CellGrid
             case Key.Backspace when modifiers == KeyModifiers.None && CanEditActive():
                 _ = BeginEdit(new CellEditStart(CellEditMode.Enter, ""));
                 break;
+            case Key.Enter when modifiers == KeyModifiers.None && Selection.Active is { } missing && !Source.IsLoaded(missing):
+                _ = _surface.Loader.Retry(Source, missing);
+                break;
             case Key.Enter when modifiers is KeyModifiers.None or KeyModifiers.Shift && CanEditActive():
                 _ = GoOn(isTab: false, extends);
                 break;
@@ -375,7 +396,13 @@ public partial class CellGrid
         var source = Source;
         var last = axis.GetVisible(isForward ? axis.VisibleCount - 1 : 0);
         var end = isVertical ? begin with { Row = last } : begin with { Column = last };
-        if (!source.IsEmpty(Selection.FindFirst(begin)) && !source.IsEmpty(Selection.FindFirst(next)))
+        if (!source.IsLoaded(Selection.FindFirst(next)))
+        {
+            // Nobody knows where the cells go on.
+            return next;
+        }
+
+        if (IsFilled(begin) && IsFilled(next))
         {
             if (source.FindEdge(next, direction, toFilled: false) is not { } empty)
             {
@@ -388,7 +415,7 @@ public partial class CellGrid
             return isVertical ? begin with { Row = line } : begin with { Column = line };
         }
 
-        if (!source.IsEmpty(Selection.FindFirst(next)))
+        if (IsFilled(next))
         {
             return next;
         }
@@ -401,6 +428,8 @@ public partial class CellGrid
         }
 
         return found ?? end;
+
+        bool IsFilled(CellPosition cell) => Selection.FindFirst(cell) is var first && source.IsLoaded(first) && !source.IsEmpty(first);
     }
 
     private void MovePage(bool isForward, bool isAcross, bool extends)
@@ -764,25 +793,32 @@ public partial class CellGrid
         SelectToPointer();
     }
 
-    private void CopyByKey()
+    /// <summary>Like a handler of an event: nobody waits for the end.</summary>
+    private async void CopyByKey()
     {
-        if (CreateCopy() is { } copy)
+        var source = Source;
+        try
         {
-            Raise(CopyingEvent, copy);
-            if (!copy.IsHandled)
-            {
-                ClipboardWriter.Write(SystemWindow?.Application?.Clipboard, copy.Data);
-            }
+            _ = await CopyAsync();
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or OperationCanceledException)
+        {
+            // The system does not take it, for example because another program holds the clipboard, or the application ends.
+        }
+        catch (Exception) when (SystemWindow is not null)
+        {
+            // The source has not got the cells.
+            Refuse(new CellAddress(source, Selection.Active ?? default), UIStrings.Of(this).CellsNotLoaded);
         }
     }
 
-    /// <summary>Gets what is selected for the clipboard, or <see langword="null"/> when nobody can copy it.</summary>
-    private CellCopyingEventArgs? CreateCopy()
+    /// <summary>Finds what to copy, or <see langword="null"/> when nobody can copy what is selected.</summary>
+    private CellCopy? PlanCopy()
     {
         using var untracked = Run.Untracked();
-        var (source, rows, columns) = (Source, Source.Rows, Source.Columns);
+        var source = Source;
         var ranges = new List<CellRange>();
-        var (hasSameRows, hasSameColumns) = (true, true);
+        var count = 0L;
         foreach (var selected in Selection.Span)
         {
             var range = selected;
@@ -792,64 +828,33 @@ public partial class CellGrid
                 range = range.Intersect(source.UsedRange ?? CellRange.All) ?? default;
             }
 
-            range = range.Clamp(rows, columns);
-            if (range.IsEmpty)
+            range = range.Clamp(source.Rows, source.Columns);
+            if (!range.IsEmpty)
             {
-                continue;
+                ranges.Add(range);
+                count += CellSelection.CountVisible(range, source.Rows, source.Columns);
             }
-
-            ranges.Add(range);
-            (hasSameRows, hasSameColumns) = (hasSameRows && (range.Row, range.RowCount) == (ranges[0].Row, ranges[0].RowCount), hasSameColumns && (range.Column, range.ColumnCount) == (ranges[0].Column, ranges[0].ColumnCount));
         }
 
-        var count = 0L;
-        foreach (var range in ranges)
-        {
-            count += CellSelection.CountVisible(range, rows, columns);
-        }
+        return count is 0 or > MostCopied ? null : CellCopy.Create(source, ranges);
+    }
 
-        if (count == 0 || count > MostCopied || !(hasSameRows || hasSameColumns))
+    /// <summary>Gets what is selected for the clipboard, or <see langword="null"/> when nobody can cut it now.</summary>
+    private CellCopyingEventArgs? CreateCopy()
+    {
+        using var untracked = Run.Untracked();
+        if (PlanCopy() is not { } copy)
         {
             return null;
         }
 
-        // Ranges beside each other or below each other are one table.
-        ranges.Sort(static (a, b) => a.Row != b.Row ? a.Row.CompareTo(b.Row) : a.Column.CompareTo(b.Column));
-        var (text, merges) = (new StringBuilder(), source.Merges);
-        var isFirstRow = true;
-        for (var i = 0; i < (hasSameRows ? 1 : ranges.Count); i++)
+        if (copy.Read() is { Count: > 0 } missing)
         {
-            for (var row = ranges[i].Row; row < ranges[i].RowEnd; row++)
-            {
-                if (rows.IsHidden(row))
-                {
-                    continue;
-                }
-
-                text.Append(isFirstRow ? "" : "\n");
-                (isFirstRow, var isFirst) = (false, true);
-                for (var j = i; j < (hasSameRows ? ranges.Count : i + 1); j++)
-                {
-                    for (var column = ranges[j].Column; column < ranges[j].ColumnEnd; column++)
-                    {
-                        if (columns.IsHidden(column))
-                        {
-                            continue;
-                        }
-
-                        text.Append(isFirst ? "" : "\t");
-                        isFirst = false;
-                        var cell = new CellPosition(row, column);
-                        if (merges?.Find(cell) is not { } merged || merged.Start == cell)
-                        {
-                            TabText.Append(text, source.GetText(cell) ?? "");
-                        }
-                    }
-                }
-            }
+            _ = RefuseMissing(Source, missing[0].Start);
+            return null;
         }
 
-        return new CellCopyingEventArgs(ranges, new ClipboardData { Text = text.ToString() });
+        return copy.ToEvent();
     }
 
     /// <summary>What is under the pointer: a cell, or the title of rows or columns.</summary>

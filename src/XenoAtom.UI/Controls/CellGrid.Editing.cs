@@ -233,7 +233,7 @@ public partial class CellGrid : IEditBarOwner
 
     /// <summary>Gets whether the keys are in a cell in which somebody can write.</summary>
     private bool CanEditActive()
-        => Bind.SelectionMode.Peek() != CellSelectionMode.None && Selection.Active is { } active && Source.CanWrite(active);
+        => Bind.SelectionMode.Peek() != CellSelectionMode.None && Selection.Active is { } active && Source.IsLoaded(active) && Source.CanWrite(active);
 
     private bool Begin(CellEditStart start, bool handsOver)
     {

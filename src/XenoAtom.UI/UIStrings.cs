@@ -767,6 +767,12 @@ public class UIStrings
     /// <summary>Gets what a <see cref="CellGrid"/> says when somebody wants to change more cells at once than it does.</summary>
     public virtual string TooManyCells => "These are too many cells at once.";
 
+    /// <summary>Gets what a <see cref="CellGrid"/> says when somebody wants to change or to cut cells that are not loaded yet.</summary>
+    public virtual string CellsAreLoading => "These cells are not loaded yet.";
+
+    /// <summary>Gets what a <see cref="CellGrid"/> says when somebody copies cells that could not be loaded.</summary>
+    public virtual string CellsNotLoaded => "These cells could not be loaded.";
+
     /// <summary>Gets the words for a visual: those that are the nearest to it. A run that asks runs again when they change.</summary>
     /// <param name="visual">The visual. One that is in no window yet has the English words, and one that goes to a part with other words has to ask again.</param>
     /// <returns>The words.</returns>

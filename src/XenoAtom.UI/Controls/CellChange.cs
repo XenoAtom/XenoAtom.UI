@@ -96,7 +96,7 @@ public sealed class CellChange
                     for (var column = range.Column; column < range.ColumnEnd; column++)
                     {
                         var cell = new CellPosition(row, column);
-                        if ((merges?.Find(cell) is not { } merged || merged.Start == cell) && (Kind != CellChangeKind.Clear || !Source.IsEmpty(cell)))
+                        if ((merges?.Find(cell) is not { } merged || merged.Start == cell) && (Kind != CellChangeKind.Clear || !Source.IsKnownEmpty(cell)))
                         {
                             yield return cell;
                         }
