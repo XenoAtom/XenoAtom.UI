@@ -76,15 +76,12 @@ public sealed class ItemAction<T>
 
     internal Func<ItemsView, IRowItems<T>, RowActions<T>> CreatePart { get; }
 
-    /// <summary>Makes the command for the item of a row. The row can get another item later, so nothing here keeps one.</summary>
-    /// <param name="item">The item.</param>
-    internal Command CreateCommand(State<T> item)
-    {
-        var (canExecute, checkedWhen) = (CanExecute, CheckedWhen);
-        Func<bool>? canRun = canExecute is null ? null : () => canExecute(item.Value);
-        Func<bool>? isChecked = checkedWhen is null ? null : () => checkedWhen(item.Value);
-        return _executeAsync is { } executeAsync
-            ? new Command(Text, () => executeAsync(item.Value)) { Icon = Icon, CanExecute = canRun, CheckedWhen = isChecked }
-            : new Command(Text, () => _execute!(item.Value)) { Icon = Icon, CanExecute = canRun, CheckedWhen = isChecked };
-    }
+    /// <summary>Gets whether it takes a while.</summary>
+    internal bool IsAsync => _executeAsync is not null;
+
+    /// <summary>Does it with an item, when it does not take a while.</summary>
+    internal void Execute(T item) => _execute!(item);
+
+    /// <summary>Does it with an item, when it takes a while.</summary>
+    internal Task ExecuteAsync(T item) => _executeAsync!(item);
 }

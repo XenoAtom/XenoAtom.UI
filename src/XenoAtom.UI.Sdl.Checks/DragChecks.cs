@@ -20,6 +20,7 @@ internal static class DragChecks
         ("drag-text", static options => TakesFromAnotherProgram(options, "text", ["First line", "Second line"])),
         ("drag-windows", DragsBetweenWindows),
         ("drag-rows", MovesARow),
+        ("drag-tree", MovesAnItemIntoAnother),
         ("drag-box", SelectsWithARectangle),
         ("window-on-top", FindsTheWindowOnTop),
     ];
@@ -140,6 +141,44 @@ internal static class DragChecks
         });
     }
 
+    /// <summary>An item of a tree goes between two others on another level, and into a closed one that opens when the pointer rests over it.</summary>
+    private static void MovesAnItemIntoAnother(CheckOptions options)
+    {
+        const double Height = 28;
+        var water = new Node("Water", new Node("Front"), new Node("Back"));
+        var items = new BindableList<Node> { new("Boat"), water, new("Sky", new Node("Moon")) };
+        var tree = new TreeView<Node, Node>(items, static item => item, static item => item.Items) { ItemText = static item => item.Name, RowHeight = Height, Width = 220, Height = 220 }.CanMoveItems();
+        tree.Expanded.Add(water);
+        CheckRun.Start(options, () => Create("Tree", tree), async (run, window) =>
+        {
+            RequireLinux(run);
+            await Place(run, window, Left);
+            await Drag(run, window, At(.5), At(3.1));
+            await run.Settle();
+            await run.ShowsItsScene(window);
+            run.User.Release(PointerButton.Left);
+            await run.Until(() => Say(items) == "Water[Front Boat Back] Sky[Moon]");
+
+            // Two presses that are too close are a double click.
+            await Task.Delay(500);
+            await Drag(run, window, At(2.5), At(4.5));
+            await run.Until(() => tree.Expanded.Contains(items[1]));
+            await Move(run, window, At(4.5), At(5.1));
+            await run.Settle();
+            run.User.Release(PointerButton.Left);
+            await run.Until(() => Say(items) == "Water[Front Back] Sky[Boat Moon]");
+            await run.ShowsItsScene(window);
+        });
+
+        PointF64 At(double row)
+        {
+            var origin = tree.Rows.GetPositionInWindow();
+            return new PointF64(origin.X + 90, origin.Y + tree.Rows.Padding.Top + (row * Height));
+        }
+
+        static string Say(BindableList<Node> items) => string.Join(' ', items.Select(static item => item.Items.Count > 0 ? $"{item.Name}[{Say(item.Items)}]" : item.Name));
+    }
+
     private static void MovesARow(CheckOptions options)
     {
         const double Height = 24;
@@ -246,6 +285,13 @@ internal static class DragChecks
             run.User.Move(window, new PointF64(from.X + ((to.X - from.X) * i / steps), from.Y + ((to.Y - from.Y) * i / steps)));
             await Task.Delay(20);
         }
+    }
+
+    private sealed class Node(string name, params Node[] items)
+    {
+        public string Name => name;
+
+        public BindableList<Node> Items { get; } = [.. items];
     }
 
     /// <summary>The other program.</summary>

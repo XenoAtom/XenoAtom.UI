@@ -36,6 +36,10 @@ public abstract partial class ItemsView : Control, IItemList
     // The row whose press counts when the button goes up: a finger can scroll too, and who presses one of several selected rows can drag all of them.
     private ItemRow? _waiting;
 
+    // What a click uses, where one is enough: the item that was pressed, and its row.
+    private RoutedEventArgs? _click;
+    private ItemRow? _clickRow;
+
     /// <summary>Gets or sets a row that changes move with its item, also when the item has another key after them. It is -1 when the item has gone.</summary>
     private protected int FollowedRow { get; set; } = -1;
 
@@ -608,8 +612,16 @@ public abstract partial class ItemsView : Control, IItemList
         }
 
         Sync();
+        _click = null;
         var row = FindRow(e.Source);
         var index = row?.Bind.Index.Peek() ?? -1;
+        if (e.Button != PointerButton.Right && row?.Strip?.IsSelfOrAround((Visual)e.Source!) == true)
+        {
+            // Beside a button of the row, or on one that is off. Nobody means the item there.
+            e.IsHandled = true;
+            return;
+        }
+
         var canDraw = e.Button == PointerButton.Left && e.Kind != PointerKind.Touch && SelectionMode == SelectionMode.Several;
         if (index < 0 || !CanUse(index))
         {
@@ -689,11 +701,13 @@ public abstract partial class ItemsView : Control, IItemList
         if (_box is { IsPressed: true } box && e.Button == PointerButton.Left)
         {
             e.IsHandled = box.HasPointer;
+            _click = box.IsDrawn ? null : _click;
             box.Finish();
         }
 
         var row = _waiting;
         _waiting = null;
+        RowDrag?.Press(-1);
         if (row is null || e.Button is not (PointerButton.Left or PointerButton.Middle) || !e.IsInside || e.IsDragging)
         {
             return;
@@ -711,7 +725,7 @@ public abstract partial class ItemsView : Control, IItemList
             else
             {
                 Press(row, index, e);
-                ActivateByClick(row, e);
+                _ = Click();
             }
         }
     }
@@ -719,21 +733,24 @@ public abstract partial class ItemsView : Control, IItemList
     /// <inheritdoc/>
     protected internal override void OnPointerClicked(ref PointerEvent e)
     {
-        if (!e.IsHandled && FindRow(e.Source) is { } row)
+        // The pointer can have gone to another row. When it has not, the app can have given the row another item, or none.
+        if (!e.IsHandled && (!e.IsDragging || ReferenceEquals(FindRow(e.Source), _clickRow)))
         {
-            Sync();
-            e.IsHandled = ActivateByClick(row, e);
+            e.IsHandled = Click();
         }
+
+        _click = null;
     }
 
-    /// <summary>Uses the item of a row that was clicked, where one click is enough.</summary>
-    private bool ActivateByClick(ItemRow row, in PointerEvent e)
+    /// <summary>Uses the item that was pressed, where one click is enough.</summary>
+    private bool Click()
     {
-        if (!ActivatesOnClick || e.ClickCount != 1 || e.Modifiers != KeyModifiers.None || row.Bind.Index.Peek() is not (>= 0 and var index) || !CanUse(index) || CreateActivation(index) is not { } activation)
+        if (_click is not { } activation)
         {
             return false;
         }
 
+        _click = null;
         Activate(activation);
         return true;
     }
@@ -741,7 +758,8 @@ public abstract partial class ItemsView : Control, IItemList
     /// <inheritdoc/>
     protected internal override void OnPointerCanceled()
     {
-        _waiting = null;
+        (_waiting, _click) = (null, null);
+        RowDrag?.Press(-1);
         _box?.End();
     }
 
@@ -864,7 +882,7 @@ public abstract partial class ItemsView : Control, IItemList
     internal int FindPressed(Visual? pressed)
     {
         Sync();
-        return FindRow(pressed) is { } row && row.Bind.Index.Peek() is >= 0 and var index && CanUse(index) && row.Strip?.IsSelfOrAround(pressed!) != true ? index : -1;
+        return FindRow(pressed) is { } row && row.Bind.Index.Peek() is >= 0 and var index && CanUse(index) && !row.HasOwnPress(pressed!) ? index : -1;
     }
 
     /// <summary>Finds the row around a visual.</summary>
@@ -961,7 +979,12 @@ public abstract partial class ItemsView : Control, IItemList
         var from = _rangeStart >= 0 ? _rangeStart : Bind.CurrentIndex.Peek();
 
         // The app can change the items when it hears of the selection, and the user means the one that was pressed.
-        var activation = clicks == 2 && modifiers == KeyModifiers.None && !ActivatesOnClick ? CreateActivation(index) : null;
+        var activation = modifiers == KeyModifiers.None && clicks == (ActivatesOnClick ? 1 : 2) ? CreateActivation(index) : null;
+        if (ActivatesOnClick)
+        {
+            (_click, _clickRow, activation) = (activation, row, null);
+        }
+
         SetCurrent(index, ControlMotions.Scroll);
         var isPrimary = (modifiers & PrimaryKey) != 0;
         if (SelectionMode == SelectionMode.Several && (modifiers & KeyModifiers.Shift) != 0)
@@ -978,6 +1001,7 @@ public abstract partial class ItemsView : Control, IItemList
         {
             RowDrag?.Press(-1);
             _box?.End();
+            _click = null;
         }
         else if (activation is not null)
         {

@@ -29,7 +29,6 @@ internal sealed partial class SourceFile(string name, GitState state = GitState.
     [Bindable]
     public partial GitState State { get; set; } = state;
 
-
     public static void Mark(IReadOnlyList<SourceFile> files, GitState state)
     {
         foreach (var file in files)
@@ -40,10 +39,18 @@ internal sealed partial class SourceFile(string name, GitState state = GitState.
 
     public static BindableList<SourceFile> CreateProject() => new(
     [
+        new("bin", GitState.Ignored,
+            new("Shop.dll", GitState.Ignored),
+            new("Shop.pdb", GitState.Ignored)),
+        Folder("data",
+            new("001-products.sql"),
+            new("002-discounts.sql", GitState.New),
+            new("local.db", GitState.Ignored)),
         Folder("src",
             Folder("Basket",
                 new("Basket.cs", GitState.Changed),
                 new("BasketLine.cs"),
+                new("Coupon.cs", GitState.Deleted),
                 new("Discount.cs", GitState.New),
                 new("PriceRules.cs", GitState.Changed)),
             Folder("Catalog",
@@ -56,18 +63,9 @@ internal sealed partial class SourceFile(string name, GitState state = GitState.
             Folder("Pages",
                 new("Checkout.razor", GitState.Changed),
                 new("Home.razor"),
-                new("OldCheckout.razor", GitState.Deleted),
                 new("Product.razor")),
             new("Program.cs"),
             new("Shop.csproj")),
-        Folder("data",
-            new("001-products.sql"),
-            new("002-discounts.sql", GitState.New),
-            new("prices.csv"),
-            new("local.db", GitState.Ignored)),
-        new("bin", GitState.Ignored,
-            new("Shop.dll", GitState.Ignored),
-            new("Shop.pdb", GitState.Ignored)),
         Folder("wwwroot",
             new("shop.css", GitState.Changed),
             new("logo.svg"),
@@ -75,6 +73,7 @@ internal sealed partial class SourceFile(string name, GitState state = GitState.
         new("appsettings.json"),
         new("appsettings.local.json", GitState.Ignored),
         new("license.txt"),
+        new("prices.csv"),
         new("readme.md", GitState.Staged),
     ]);
 
