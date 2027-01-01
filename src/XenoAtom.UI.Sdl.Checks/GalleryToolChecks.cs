@@ -27,6 +27,14 @@ internal static class GalleryToolChecks
         CheckRun.AreEqual(1, exitCode);
         CheckRun.IsTrue(error.Contains("Unknown page", StringComparison.Ordinal));
 
+        // Who writes this wants no agent.
+        foreach (var option in new[] { "--agent=false", "--agent:false", "-agent=0", "/agent:no" })
+        {
+            (exitCode, error) = Run(new ProcessStartInfo("dotnet", [library, option]));
+            CheckRun.AreEqual(1, exitCode);
+            CheckRun.IsTrue(error.Contains("has no value", StringComparison.Ordinal));
+        }
+
         // A folder of its own: other apps with an endpoint run on this computer.
         var folder = Directory.CreateTempSubdirectory("xaui-gallery-").FullName;
         try
