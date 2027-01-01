@@ -4136,9 +4136,19 @@
         "shot": "control-data-grid-1"
       },
       {
+        "title": "Totals, and a title above several columns",
+        "text": "The footer counts all items that the filters leave. The first and the last column stay, and a month that costs more than 2,000 has a color.",
+        "shot": "control-data-grid-2"
+      },
+      {
+        "title": "Another control in each row",
+        "text": "A column can show each item as another column does: a number, a text, a check box, or nothing.",
+        "shot": "control-data-grid-3"
+      },
+      {
         "title": "Controls in a column",
         "text": "Any visual can be in a cell. It costs more than a text that the grid draws.",
-        "shot": "control-data-grid-2"
+        "shot": "control-data-grid-4"
       }
     ],
     "properties": [
@@ -4153,6 +4163,10 @@
       {
         "name": "ShowsFilters",
         "text": "Whether there is a field below each title in which the user filters the column."
+      },
+      {
+        "name": "ShowsFooter",
+        "text": "Whether there is a row below all others with the <code>DataGridColumn.Footer</code> or the <code>NumberColumn.Summary</code> of each column."
       },
       {
         "name": "SortsItems",
@@ -4177,10 +4191,6 @@
       {
         "name": "FilterMode",
         "text": "What the <code>ItemsView.ItemFilter</code> does in a tree."
-      },
-      {
-        "name": "RowFill",
-        "text": "What gets the ground of a row, such as <code>ThemeColor.FaultSoft</code> for an item that needs somebody, or <code>null</code> for all without one."
       },
       {
         "name": "SelectionMode",
@@ -4276,6 +4286,10 @@
         "text": "Whether there is a field below each title in which the user filters the column."
       },
       {
+        "name": "ShowsFooter",
+        "text": "Whether there is a row below all others with the <code>DataGridColumn.Footer</code> or the <code>NumberColumn.Summary</code> of each column."
+      },
+      {
         "name": "SortsItems",
         "text": "Whether the grid puts its items into the order of <code>Sorts</code>."
       },
@@ -4306,10 +4320,6 @@
       {
         "name": "Selection",
         "text": "Which items are selected."
-      },
-      {
-        "name": "ItemText",
-        "text": "What gets the text by which somebody finds an item with the first letters of it."
       }
     ],
     "hasMoreProperties": true,
