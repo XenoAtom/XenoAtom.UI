@@ -4,10 +4,14 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 failed=0
 
-publish() { # project folder, options
+host=$(dotnet --info | awk '$1 == "RID:" { print $2 }')
+
+publish() { # project folder, options. Another system than this one is the first of them: -r <system>
+  local system=$host
+  [ "${2:-}" != -r ] || system=$3
   dotnet publish "$1" -c Release -p:IlcGenerateMapFile=true --nologo -v:q "${@:2}"
-  map=$(find "$1/obj/Release" -name '*.map.xml' | sort | head -1)
-  [ -n "$map" ] || { echo "error: $1 has no map file"; exit 1; }
+  map=$(find "$1/obj/Release" -path "*/$system/*" -name '*.map.xml')
+  [ -n "$map" ] || { echo "error: $1 has no map file for $system"; exit 1; }
 }
 
 lacks() { # program, names
@@ -35,7 +39,7 @@ within_limit() { # program, file
 }
 
 publish samples/Counter
-within_limit Counter "$(find samples/Counter/bin/Release -path '*/publish/Counter' -type f | head -1)"
+within_limit Counter "$(find samples/Counter/bin/Release -path "*/$host/publish/Counter" -type f)"
 has Counter TimbreButton
 # Each window has a title bar, with its three buttons and their icons.
 has Counter TimbreTitleBar
@@ -396,7 +400,6 @@ if [ "$(uname -sm)" = "Darwin arm64" ]; then
   for name in "${metal[@]}"; do has Frames "$name"; done
   # A Mac of Intel is the one system where only the processor says that there is no Metal for us.
   publish eng/native/Frames -r osx-x64
-  map=$(find eng/native/Frames/obj/Release -path '*/osx-x64/*' -name '*.map.xml')
   has Intel VulkanSurfaces
   lacks Intel "${metal[@]}"
   publish eng/native/Frames -p:Metal=true
