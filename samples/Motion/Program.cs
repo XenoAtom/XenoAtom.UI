@@ -11,6 +11,9 @@ using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Mcp;
 #endif
 
+#if DEBUG
+Desktop.UseParentConsole();
+#endif
 Application.Run(Desktop.Default, static () =>
 {
 #if DEBUG

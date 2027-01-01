@@ -16,6 +16,7 @@ using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Mcp;
 #endif
 
+Desktop.UseParentConsole();
 var (isPractice, isSoftware, folder) = (false, false, (string?)null);
 
 var commandApp = new CommandApp("files", "File manager sample application.")
