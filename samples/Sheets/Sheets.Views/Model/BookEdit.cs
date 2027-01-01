@@ -19,7 +19,7 @@ internal interface IBookChange
 /// <summary>
 /// One step of somebody. Each method changes the document at once, and <see cref="Commit"/> calculates what depends on it and gives the step to the history. Who does not commit takes everything back.
 /// </summary>
-public sealed class BookEdit : IDisposable
+public sealed partial class BookEdit : IDisposable
 {
     private readonly Workbook _book;
     private readonly List<IBookChange> _changes = [];
@@ -142,8 +142,20 @@ public sealed class BookEdit : IDisposable
     public Sheet AddSheet(string name, SheetColor color, int index)
     {
         var sheet = new Sheet(_book, name, color);
-        Do(new SheetListChange(sheet, index, isAdded: true));
+        AddSheet(sheet, index);
         return sheet;
+    }
+
+    /// <summary>Adds a sheet that has its cells already. They need no step of their own.</summary>
+    internal void AddSheet(Sheet sheet, int index) => Do(new SheetListChange(sheet, index, isAdded: true));
+
+    /// <summary>Gives the tab of a sheet another color.</summary>
+    public void SetColor(Sheet sheet, SheetColor color)
+    {
+        if (sheet.Color != color)
+        {
+            Do(new ColorChange(sheet, sheet.Color, color));
+        }
     }
 
     /// <summary>Takes a sheet away. Formulas that read it have an error then.</summary>
@@ -349,6 +361,13 @@ public sealed class BookEdit : IDisposable
             sheet.SetName(name);
             edit.Rebuild();
         }
+    }
+
+    private sealed class ColorChange(Sheet sheet, SheetColor before, SheetColor after) : IBookChange
+    {
+        public void Redo(BookEdit edit) => sheet.SetColor(after);
+
+        public void Undo(BookEdit edit) => sheet.SetColor(before);
     }
 
     private sealed class MergeChange(Sheet sheet, CellRange range, bool isMerged) : IBookChange

@@ -19,6 +19,18 @@ internal static class SheetIcons
 
     public static IconData Borders { get; } = new("M2.5 2.5h11v11h-11zM8 2.5v11M2.5 8h11");
 
+    public static IconData InsertRows { get; } = new("M2.5 9h11v4.5h-11zM8 2v5M5.5 4.5h5");
+
+    public static IconData InsertColumns { get; } = new("M9 2.5h4.5v11H9zM2 8h5M4.5 5.5v5");
+
+    public static IconData RemoveRows { get; } = new("M2.5 9h11v4.5h-11zM6.2 2.5l3.6 3.6M9.8 2.5L6.2 6.1");
+
+    public static IconData RemoveColumns { get; } = new("M9 2.5h4.5v11H9zM2.5 6.2l3.6 3.6M6.1 6.2L2.5 9.8");
+
+    public static IconData SortUp { get; } = new("M4.5 13V3M2.3 5.2L4.5 3l2.2 2.2M9.3 4h1.6M9.3 8h3M9.3 12h4.5");
+
+    public static IconData SortDown { get; } = new("M4.5 3v10M2.3 10.8L4.5 13l2.2-2.2M9.3 4h4.5M9.3 8h3M9.3 12h1.6");
+
     public static IconData Merge { get; } = new("M2.5 2.5h11v11h-11zM4.8 8h1.9M11.2 8H9.3M5.6 6.6L7 8 5.6 9.4M10.4 6.6L9 8l1.4 1.4");
 
     public static IconData Freeze { get; } = new("M2.5 2.5h11v11h-11zM2.5 6h11M6 2.5v11M3.4 4.3h.01M8 4.3h3.4M4.3 8.4v2.8");

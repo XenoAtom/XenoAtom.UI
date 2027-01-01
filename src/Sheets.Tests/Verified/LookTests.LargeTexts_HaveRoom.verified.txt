@@ -30,10 +30,13 @@
     ToggleButton "Merge cells" = off
     Separator
     Button "Sum"
+    Button "Sort ascending"
+    Button "Sort descending"
     ToggleButton "Keep titles in view" = on
     Separator
-    ToggleButton "Show sums and chart" = on
-    Button "Run a command"
+    Button "Open a CSV file"
+    Button "Save the sheet as CSV"
+    Button "More"
   TextBox "Name of the cells" = "A5:M6"
   TextBox "Formula" = "Income"
     ScrollArea
