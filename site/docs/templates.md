@@ -9,7 +9,7 @@ Try the controls in the gallery, start a project from a template, and read a sam
 ## Try the gallery
 
 ```sh
-dnx XenoAtom.UI.Gallery
+dnx XenoAtom.UI.Demo.Gallery
 ```
 
 {{ include "gallery-before-release.md" }}
@@ -21,8 +21,8 @@ The gallery shows every control. Change its properties, try it with another them
 The terminal is free again when the window is open. Options go after `--`:
 
 ```sh
-dnx XenoAtom.UI.Gallery -- button --theme aubade
-dnx XenoAtom.UI.Gallery -- --help
+dnx XenoAtom.UI.Demo.Gallery -- button --theme aubade
+dnx XenoAtom.UI.Demo.Gallery -- --help
 ```
 
 With `--agent`, [a coding agent](agents.md) on your computer can see and use the gallery too.
@@ -54,29 +54,28 @@ Both are ready to ship: `dotnet publish` creates a native program, screen reader
 
 ## Samples
 
-The samples are in the [repository](https://github.com/XenoAtom/XenoAtom.UI/tree/main/samples). Clone it and run one:
+[Each sample has a page](../samples/readme.md) that shows how it is made, and a package that starts it without a project:
 
 ```sh
-dotnet run --project samples/Counter
+dnx XenoAtom.UI.Demo.Files -- --practice
 ```
 
-| Sample | What it shows |
+| You want to see | Sample |
 | :--- | :--- |
-| `Counter` | The smallest app |
-| `Packing` | A packing list, built [step by step](small-app.md) in this guide |
-| `Gallery` | The source of [the gallery](#try-the-gallery) |
-| `Looks`, `Motion` | Themes, skins, a custom renderer, animation |
-| `Windows` | Every kind of window |
-| `Settings` | Forms, search, errors, undo, two languages |
-| `System` | Live values, a grid that stays sorted while it changes, menus, a log |
-| `Files` | Tabs, tiles, drag and drop, background work, undo |
-| `Editor` | Docking, a code editor, search in files, running a build |
+| The smallest app | [Counter](../samples/counter.md) |
+| The app that this guide builds [step by step](small-app.md) | [Packing](../samples/packing.md) |
+| Themes, skins and a custom renderer | [Looks](../samples/looks.md) |
+| Animation, also while the app is busy | [Motion](../samples/motion.md) |
+| Every kind of window | [Windows](../samples/windows.md) |
+| Forms, search, errors, undo, two languages | [Settings](../samples/settings.md) |
+| Live values, a grid that stays sorted while it changes, a log | [System](../samples/system.md) |
+| Tabs, tiles, drag and drop, background work | [Files](../samples/files.md) |
+| Docking, a code editor, running a build | [Editor](../samples/editor.md) |
+| A grid with a million rows, formulas | [Sheets](../samples/sheets.md) |
 
-The last four are complete apps. `System`, `Files` and `Editor` can also run with sample data, so your own files are safe:
+With `--practice`, `System`, `Files` and `Editor` use sample data, so your own files are safe.
 
-```sh
-dotnet run --project samples/Files/Files.Desktop -- --practice
-```
+Their code is in the [repository](https://github.com/XenoAtom/XenoAtom.UI/tree/main/samples). In a clone of it, `dotnet run --project samples/Counter` starts one.
 
 ## Next step
 

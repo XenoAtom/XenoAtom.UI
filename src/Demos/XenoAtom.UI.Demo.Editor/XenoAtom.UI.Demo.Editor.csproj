@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <SampleFolder>$(MSBuildProjectDirectory)\..\..\..\samples\Editor\Editor.Desktop\</SampleFolder>
+    <Description>Write and build the code of a folder, with panes that you drag where you want them, search in all files, and the changes of git.</Description>
+  </PropertyGroup>
+
+  <Import Project="..\Demo.props" />
+
+  <ItemGroup>
+    <Using Include="XenoAtom.Drawing" />
+    <ProjectReference Include="..\..\..\samples\Editor\Editor.Views\Editor.Views.csproj" />
+  </ItemGroup>
+
+  <Import Project="..\Demo.targets" />
+</Project>

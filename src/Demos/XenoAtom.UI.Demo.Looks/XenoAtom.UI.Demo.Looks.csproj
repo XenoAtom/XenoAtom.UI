@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <SampleFolder>$(MSBuildProjectDirectory)\..\..\..\samples\Looks\</SampleFolder>
+    <Description>Switch one window between themes, skins and a renderer of its own, while it runs.</Description>
+  </PropertyGroup>
+
+  <Import Project="..\Demo.props" />
+
+  <Import Project="..\Demo.targets" />
+</Project>

@@ -1,0 +1,23 @@
+---
+layout: default
+---
+{{~
+  # The page of a sample: what it is, its picture and how to start it. This comes from samples.json, which eng/site/Shots writes.
+  # The page itself has what is written by hand: what to try, and how the sample is made.
+  for entry in site.data.samples
+    if entry.name == page.title
+      sample = entry
+    end
+  end
+  width = site.data.shots[sample.shot + "-light"].width
+  width = width > 860 ? 860 : width
+  arguments = sample.command | string.split " -- "
+~}}
+<h1 class="sample-title"><img src="{{ site.basepath }}/img/samples/{{ sample.slug }}.png" alt="" width="52" height="52">{{ sample.name }}</h1>
+<p>{{ sample.summary | html.escape }}</p>
+<div class="motion sample-picture">{{ include "shot.sbn-html" sample.shot (sample.alt | html.escape) ("(max-width: " + (width + 40) + "px) 94vw, " + width + "px") }}</div>
+<h2 id="start">Start it</h2>
+<pre><code class="language-sh">{{ sample.command }}</code></pre>
+{{ include "demos-before-release.sbn-html" sample.package arguments[1] }}
+<p>It runs on Windows, macOS and Linux, and the terminal is free again when the window is open. <code>--help</code> shows all options. The code is in <a href="https://github.com/XenoAtom/XenoAtom.UI/tree/main/{{ sample.source }}"><code>{{ sample.source }}</code></a>.</p>
+{{ content }}

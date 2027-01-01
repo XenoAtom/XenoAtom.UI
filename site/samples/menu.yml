@@ -1,0 +1,19 @@
+# eng/site/Shots writes this file from its list of the samples
+samples:
+  - {path: readme.md, title: "All samples"}
+
+  - {separator: true, title: "Complete apps"}
+  - {path: gallery.md, title: "Gallery"}
+  - {path: files.md, title: "Files"}
+  - {path: editor.md, title: "Editor"}
+  - {path: sheets.md, title: "Sheets"}
+  - {path: system.md, title: "System"}
+  - {path: settings.md, title: "Settings"}
+
+  - {separator: true, title: "Small samples"}
+  - {path: looks.md, title: "Looks"}
+  - {path: motion.md, title: "Motion"}
+  - {path: windows.md, title: "Windows"}
+  - {path: packing.md, title: "Packing"}
+  - {path: counter.md, title: "Counter"}
+  - {path: faults.md, title: "Faults"}

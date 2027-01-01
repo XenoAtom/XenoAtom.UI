@@ -14,12 +14,12 @@ Desktop.UseParentConsole();
 
 var commandApp = GalleryOptions.CreateCommandApp(
     options => options.Waits || options.Starter is not null || ToolStart.IsStartedByAgent ? ValueTask.FromResult(Show(options)) : new ValueTask<int>(ToolStart.RunApartAsync(args)),
-    "xenoatom-ui-gallery");
+    "xenoatom-ui-demo-gallery");
 return await commandApp.RunAsync(args).ConfigureAwait(false);
 
 int Show(GalleryOptions options)
 {
-    var info = new ApplicationInfo { AppId = "io.xenoatom.ui.samples.gallery", Name = "Gallery" };
+    var info = new ApplicationInfo { AppId = "io.xenoatom.ui.samples.gallery", Name = "Gallery", Icon = SampleStart.LoadIcon() };
     return ToolStart.Run(options.Starter, options.Renderer.CreatePlatform().WithScreenReaders(), info, () =>
     {
         if (options.HasAgent)

@@ -7,7 +7,7 @@ using XenoAtom.UI.Controls;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Rendering;
 
-namespace WindowsSample;
+namespace WindowsDemo;
 
 /// <summary>What gets a window of its own when it does not fit into the one that opens it, and the pictures of the pointer.</summary>
 internal static class Popups

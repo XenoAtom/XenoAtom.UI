@@ -46,6 +46,12 @@ public sealed record ApplicationInfo
     public string? Version { get; init; }
 
     /// <summary>
+    /// Gets the icon of each window without an <see cref="Window.Icon"/> of its own, in the task bar and the Dock, or <see langword="null"/> for the one of the program. Set it when the
+    /// program is not yours, such as <c>dotnet</c> for a tool. It should be a square with 256 pixels.
+    /// </summary>
+    public Bitmap? Icon { get; init; }
+
+    /// <summary>
     /// Gets whether a <see cref="Controls.Component"/> that fails shows this in its place, so that the rest of the window works. By default
     /// <see langword="true"/>. Without it, such an exception is like one of a handler, see <see cref="Application.Failed"/>. A test wants this.
     /// </summary>

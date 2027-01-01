@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <SampleFolder>$(MSBuildProjectDirectory)\..\..\..\samples\Faults\</SampleFolder>
+    <Description>Let an agent find six faults in a small app, of the kind that people write.</Description>
+  </PropertyGroup>
+
+  <Import Project="..\Demo.props" />
+
+  <Import Project="..\Demo.targets" />
+</Project>

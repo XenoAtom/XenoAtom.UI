@@ -6,7 +6,7 @@ using XenoAtom.Drawing;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
 
-namespace WindowsSample;
+namespace WindowsDemo;
 
 /// <summary>A window with more on its title bar: an icon, a second text and a menu.</summary>
 internal static class OwnTitle
