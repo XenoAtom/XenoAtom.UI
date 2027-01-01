@@ -221,7 +221,7 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
 
         ScrollTo(index, Motion.None);
         var text = new State<string>(name);
-        var editor = new TextBox { Name = GetItemText(item) }.Text(text).Validate(next => next == name ? null : rename.Validate?.Invoke(GetEditedItem(item), next));
+        var editor = rename.CreateField(GetItemText(item) ?? name, text, next => next == name ? null : rename.Validate?.Invoke(GetEditedItem(item), next));
         row.StartEdit(editor);
         (_edit, IsRenaming) = ((row, editor, text), true);
         editor.Focus();
@@ -278,6 +278,44 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
         ArgumentNullException.ThrowIfNull(over);
         ArgumentNullException.ThrowIfNull(drop);
         Drags.AddTarget(over, drop);
+        return this;
+    }
+
+    /// <summary>
+    /// Lets the user drop something at a place in the tree: between two items on each level, or on an item that can have others in it. A line begins at the level where it will be, and below the last item in
+    /// another one the pointer says with its place from the side in which one of them it goes. An item that is closed opens when somebody rests above it.
+    /// </summary>
+    /// <typeparam name="TData">What the tree takes, as with <see cref="DragDropFluent"/>.</typeparam>
+    /// <param name="over">Called for each move over a place. It sets <see cref="DropEvent.Effect"/> to <see cref="DropEffect.None"/> where nothing can go. The data is <see langword="null"/> as long as nobody knows it.</param>
+    /// <param name="drop">Called when it was dropped. The app puts it into its list.</param>
+    /// <returns>The tree.</returns>
+    /// <remarks>While the tree filters or sorts its items, and where they come in pages, there are no places between two, but still those on an item. There is none in an item of this tree that somebody drags.</remarks>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    public TreeView<T, TKey> DropInTree<TData>(Action<DropEvent, TreePlace<T>, TData?> over, Action<DropEvent, TreePlace<T>, TData> drop)
+        where TData : class
+    {
+        ArgumentNullException.ThrowIfNull(over);
+        ArgumentNullException.ThrowIfNull(drop);
+        Drags.AddTarget(_tree.Source, over, drop);
+        return this;
+    }
+
+    /// <summary>Lets the user move items to another place in the tree, with all that is in them: with the pointer, with Cut and Paste, and with Alt and the arrows among those beside them.</summary>
+    /// <returns>The tree.</returns>
+    /// <remarks>
+    /// The tree moves the items in the <see cref="BindableList{T}"/> of the app. So it is not possible in <see cref="LazyItems{T}"/> and <see cref="PagedItems{T}"/>, and not while the tree filters or sorts its
+    /// items. Where the app has to do more, it uses <see cref="DragItems"/> and <see cref="DropInTree"/>.
+    /// </remarks>
+    public TreeView<T, TKey> CanMoveItems() => CanMoveItems(static (_, _) => true);
+
+    /// <summary>Lets the user move items to those places that a function allows. See <see cref="CanMoveItems()"/>.</summary>
+    /// <param name="canMove">Called for each move of the pointer, with an item and the place to which it would go. The tree never moves an item into itself.</param>
+    /// <returns>The tree.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="canMove"/> is <see langword="null"/>.</exception>
+    public TreeView<T, TKey> CanMoveItems(Func<T, TreePlace<T>, bool> canMove)
+    {
+        ArgumentNullException.ThrowIfNull(canMove);
+        Drags.SetMove(_tree.Source, canMove);
         return this;
     }
 
@@ -359,14 +397,14 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
 
     private CheckBox? CreateCheck(State<T> item, TreeRow row)
     {
-        if (Checks is null)
+        if (Checks is not { } parts)
         {
             return null;
         }
 
         // It asks the app once for all that the box shows.
         var state = new Computed<(bool IsShown, bool? IsOn)>(() => Checks is { } checks && checks.ShownWhen?.Invoke(item.Value) != false ? (true, checks.IsChecked(item.Value)) : default);
-        var box = new CheckBox { IsInRow = true }.Name(() => GetItemText(item.Value)).IsOn(() => state.Value.IsOn == true).IsMixed(() => state.Value.IsOn is null).IsVisible(() => state.Value.IsShown);
+        var box = parts.CreateBox().Name(() => GetItemText(item.Value)).IsOn(() => state.Value.IsOn == true).IsMixed(() => state.Value.IsOn is null).IsVisible(() => state.Value.IsShown);
         return box.OnToggled(_ =>
         {
             if (row.Bind.Index.Peek() is >= 0 and var index)

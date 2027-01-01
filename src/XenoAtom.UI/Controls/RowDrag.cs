@@ -34,7 +34,7 @@ internal abstract class RowDrag
 }
 
 /// <inheritdoc cref="RowDrag"/>
-internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
+internal sealed partial class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
     where TKey : notnull
 {
     private readonly List<BetweenRows> _between = [];
@@ -51,11 +51,14 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
     private Dragged? _lifted;
     private List<int>? _places;
 
+    // The places of a tree, when something can go to one.
+    private TreeMoves? _tree;
+
     // The item that was pressed, and where it was then. Its row can get another item while the button is down.
     private (int Index, TKey Key)? _pressed;
 
     /// <inheritdoc/>
-    public override bool CanDrag => _create is not null || CanMove;
+    public override bool CanDrag => _create is not null || CanMove || _tree?.CanMove == true;
 
     /// <inheritdoc/>
     public override bool HasData => _create is not null;
@@ -116,6 +119,12 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
     /// <inheritdoc/>
     public override bool Move(int step)
     {
+        if (_tree?.CanMove == true)
+        {
+            _tree.Move(step);
+            return true;
+        }
+
         if (!CanMove)
         {
             return false;
@@ -127,18 +136,23 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
             return true;
         }
 
-        // Rows that are apart come together at the first place.
-        var isTogether = rows[^1] - rows[0] == rows.Count - 1;
-        var place = step < 0 ? rows[0] - (isTogether ? 1 : 0) : rows[^1] + (isTogether ? 2 : 1);
+        var place = GetNextPlace(rows[0], rows[^1], rows.Count, step);
         if (place >= 0 && place <= list.RowCount)
         {
             list.Rows.KeepPlacesForDrop();
-            var first = Move(rows, place);
+            var first = Move(list.MovableItems!, rows, place);
             list.GoTo(list.IndexOf(key));
-            Land(first, rows.Count, isOwn: true);
+            Land(first, rows.Count, first);
         }
 
         return true;
+    }
+
+    /// <summary>Gets where items go with the next step of a key. Those that are apart come together at the first place.</summary>
+    private static int GetNextPlace(int first, int last, int count, int step)
+    {
+        var isTogether = last - first == count - 1;
+        return step < 0 ? first - (isTogether ? 1 : 0) : last + (isTogether ? 2 : 1);
     }
 
     private void BeSource()
@@ -208,12 +222,12 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
     }
 
     /// <summary>Moves items of the app to another place.</summary>
+    /// <param name="items">The list of them.</param>
     /// <param name="rows">Where they are, in their order.</param>
     /// <param name="place">The index of the item before which they go, before any of them has moved.</param>
     /// <returns>The index of the first one of them now. The others are behind it.</returns>
-    private int Move(List<int> rows, int place)
+    private static int Move(BindableList<T> items, List<int> rows, int place)
     {
-        var items = list.MovableItems!;
         var after = rows.BinarySearch(place);
         after = after < 0 ? ~after : after;
         for (var (i, to) = (after - 1, place); i >= 0; i--)
@@ -232,12 +246,12 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
     /// <summary>Shows and says where rows have landed, also when somebody has moved them with the keyboard.</summary>
     /// <param name="first">The first one of them.</param>
     /// <param name="count">How many of them are together.</param>
-    /// <param name="isOwn">Whether they were in this list before.</param>
-    private void Land(int first, int count, bool isOwn)
+    /// <param name="place">Where the first one is now among those around it, or <see langword="null"/> when they were not in this list before.</param>
+    private void Land(int first, int count, int? place)
     {
         list.Rows.MarkLanded(first, count);
         var words = UIStrings.Of(list);
-        list.SystemWindow?.Announce(isOwn ? UIText.FillCount(words.GetMovedTo(first + 1), first + 1) : UIText.FillCount(words.GetAddedCount(count), count));
+        list.SystemWindow?.Announce(place is { } index ? UIText.FillCount(words.GetMovedTo(index + 1), index + 1) : UIText.FillCount(words.GetAddedCount(count), count));
     }
 
     /// <summary>Finds the row at the place of a drop.</summary>
@@ -294,7 +308,7 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
     }
 
     /// <inheritdoc/>
-    public override bool IsLifted(int index) => _lifted is not null && _places?.BinarySearch(index) >= 0;
+    public override bool IsLifted(int index) => _lifted is not null && _places is { } places && (places.BinarySearch(index) >= 0 || _tree?.IsInLifted(index, places) == true);
 
     /// <inheritdoc/>
     public override void FinishChanges()
@@ -329,9 +343,9 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
 
         // A copy leaves the rows where they are.
         var isMove = IsOwn(data) && _lifted is not null && e.Effect == DropEffect.Move;
-        if (_lifted is { } lifted && !IsRight(_places, lifted.Keys))
+        if (_lifted is { } lifted)
         {
-            _places = list.FindRows(lifted.Keys);
+            _ = FindAgain(lifted);
         }
 
         if (e.HasRoom && !(isMove && _places is { Count: 0 }))
@@ -342,6 +356,18 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
         {
             list.Rows.CloseRoom();
         }
+    }
+
+    /// <summary>Finds the rows that somebody drags, and keeps them for the next move.</summary>
+    private List<int> FindAgain(Dragged rows)
+    {
+        if (ReferenceEquals(rows, _lifted))
+        {
+            return IsRight(_places, rows.Keys) ? _places! : _places = list.FindRows(rows.Keys);
+        }
+
+        // Nobody holds what was cut.
+        return list.FindRows(rows.Keys);
     }
 
     /// <summary>Gets whether rows are still where they were found. It is asked for each move, so it makes no list.</summary>
@@ -418,6 +444,11 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
     private bool HasBetween(DropEvent e, DragData? data)
     {
         if (IsOwn(data) && CanMove && WouldMove(e))
+        {
+            return true;
+        }
+
+        if (_tree?.HasBetween(e, data) == true)
         {
             return true;
         }
@@ -527,7 +558,7 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
                 _new = findNew();
                 if (_new is var (first, count))
                 {
-                    Owner.Land(first, count, isOwn: false);
+                    Owner.Land(first, count, place: null);
                 }
             }
             else
@@ -606,10 +637,10 @@ internal sealed class RowDrag<T, TKey>(ItemsView<T, TKey> list) : RowDrag
             e.Effect = DropEffect.None;
             if (place >= 0 && Owner.CanMove && Owner.List.FindRows(((Dragged)content).Keys) is { Count: > 0 } rows)
             {
-                Owner.Move(rows, place);
+                _ = RowDrag<T, TKey>.Move(Owner.List.MovableItems!, rows, place);
                 if (Owner.List.FindRows(((Dragged)content).Keys) is { Count: > 0 } landed)
                 {
-                    Owner.Land(landed[0], landed.Count, isOwn: true);
+                    Owner.Land(landed[0], landed.Count, landed[0]);
                 }
             }
         }

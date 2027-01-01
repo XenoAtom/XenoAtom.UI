@@ -42,4 +42,7 @@ public sealed class TreeChecks<T>(Func<T, bool?> isChecked, Action<T, bool> setC
 
     /// <summary>Gets what says which items have a box, or <see langword="null"/> when all have one.</summary>
     public Func<T, bool>? ShownWhen { get; init; }
+
+    /// <summary>Gets what creates the box of a row. Only an app that makes a <see cref="TreeChecks{T}"/> needs boxes, so NativeAOT leaves them out of the others.</summary>
+    internal Func<CheckBox> CreateBox { get; } = static () => new CheckBox { IsInRow = true };
 }
