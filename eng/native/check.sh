@@ -421,6 +421,12 @@ publish eng/native/Frames -p:Software=true
 has Software SoftwareSurfaces
 lacks Software DefaultSurfaces "${vulkan[@]}" "${metal[@]}"
 
+publish eng/native/Rows
+has Rows Controls_ListRow
+has Rows Controls_TreeRow
+# What comes with the first ItemAction, ItemMenu, TreeRename or TreeChecks, or with items that the user moves.
+lacks Rows RowActionsPart ActionStrip___ctor OverflowRow MenuItem Controls_Menu_ FloatPlate___ctor TextBox TextEditor TimbreField CheckBox___ctor TimbreCheckBox RowDrag TreePlaces DragSession
+
 publish eng/native/Area
 has Area Controls_TextArea
 has Area EditorPart
