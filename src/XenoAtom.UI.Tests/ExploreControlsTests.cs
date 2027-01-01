@@ -114,6 +114,32 @@ public sealed class ExploreControlsTests
         }.SelectionMode(() => (SelectionMode)(count.Value % 3)).OnActivated(_ => count.Value++);
         tree.Bind.ItemFilter.BindTo(new Computed<Func<Twig, bool>?>(() => count.Value % 4 == 3 ? static twig => twig.Key % 5 != 2 : null));
 
+        // Items with all that a row can have, which the user also moves.
+        var checkedBranches = new ItemSelection<int>();
+        checkedBranches.Add([20, 21, 30]);
+        var starred = new ItemSelection<int>();
+        var branches = new BindableList<Branch>(Enumerable.Range(1, 4).Select(static key => new Branch(key, [.. Enumerable.Range(key * 10, key).Select(static inner => new Branch(inner, []))])));
+        var branchTree = new TreeView<Branch, int>(branches, static branch => branch.Key, static branch => branch.Branches)
+        {
+            Name = "Branches",
+            Width = 190,
+            Height = 120,
+            ItemText = static branch => $"Branch {branch.Key}",
+            ItemDetail = static branch => branch.Key % 3 == 0 ? "With a second line" : null,
+            ItemEnd = branch => branch.Key % 2 == 0 ? $"{count.Value}" : null,
+            ItemColor = branch => starred.Contains(branch.Key) ? ThemeColor.CautionInk : ThemeColor.Inherited,
+            IconContent = static (item, _) => new Lamp().State(() => item.Value.Key % 2 == 0 ? LampState.Ok : LampState.Off),
+            BadgeContent = (item, row) => new TextBlock(() => $"{item.Value.Branches.Count}").IsVisible(() => row.IsSelected || count.Value % 2 == 0),
+            Checks = new TreeChecks<Branch>(branch => branch.GetState(checkedBranches), (branch, isOn) => branch.Check(checkedBranches, isOn)) { ShownWhen = static branch => branch.Key != 3 },
+            ItemActions =
+            [
+                new("Star", Icons.Star, branch => { if (!starred.Remove(branch.Key)) { starred.Add(branch.Key); } }) { CheckedWhen = branch => starred.Contains(branch.Key) },
+                new("Add", Icons.Plus, branch => branch.Branches.Insert(0, new Branch(1000 + count.Value++, []))) { ShownWhen = static branch => branch.Key < 1000, CanExecute = _ => count.Value % 4 != 3 },
+            ],
+            ItemMenu = new ItemMenu<Branch>(items => new Menu(new MenuItem($"Count {items.Count}", () => count.Value += items.Count), new MenuItem("Empty", () => items[0].Branches.Clear()))) { ShownWhen = static branch => branch.Key % 5 != 0 },
+        }.CanMoveItems(static (branch, _) => branch.Key % 4 != 1).SelectionMode(() => (SelectionMode)(count.Value % 3)).ShowsLines(() => count.Value % 2 == 1).MarkedText(() => count.Value % 3 == 0 ? "an" : null);
+        branchTree.ActivatesOnClick(() => count.Value % 5 == 0);
+
         // The same items with columns, where a filter keeps the parents in some of the states.
         var twigGrid = new DataGrid<Twig, int>(twigs, static twig => twig.Key, static twig => twig.Children)
         {
@@ -336,7 +362,7 @@ public sealed class ExploreControlsTests
                         EmptyContent = () => new Button("The first row").Click(() => rows.Add(next++)),
                         RowMotion = isAnimated ? Motion.Eighth : Motion.None,
                     }.SelectionMode(() => (SelectionMode)(count.Value % 3)).OnActivated(_ => count.Value++),
-                    new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 1000)), static row => row) { ItemContent = static (row, _) => new TextBlock(() => $"{row.Value}"), Name = "Numbers", RowHeight = 24, ItemGroup = static row => $"{row / 7:000}", Width = 80, Height = 100, SelectionMode = SelectionMode.Several },
+                    new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 1000)), static row => row) { ItemContent = static (row, _) => new TextBlock(() => $"{row.Value}"), Name = "Numbers", ItemActions = [new("More", Icons.Plus, _ => count.Value++)], RowHeight = 24, ItemGroup = static row => $"{row / 7:000}", Width = 80, Height = 100, SelectionMode = SelectionMode.Several },
                     new ListView<int, int>(pages, static row => row) { ItemContent = static (row, _) => new TextBlock(() => $"{row.Value}"), Name = "Pages", ItemText = static row => $"{row}", Width = 80, Height = 100, EmptyContent = static () => new TextBlock("None") }.SelectionMode(() => (SelectionMode)((count.Value + 1) % 3))),
                 new HStack(
                     new TileView<int, int>(rows, static row => row)
@@ -365,6 +391,7 @@ public sealed class ExploreControlsTests
                 }.ShowsFilters(() => count.Value % 2 == 1).FrozenColumns(() => count.Value % 3).SelectionMode(() => (SelectionMode)(count.Value % 3)),
                 new WrapStack(
                     tree,
+                    branchTree,
                     twigGrid,
                     new Button("Graft").Click(() => (twigs[0].Children is { IsLoaded: true } inner ? inner.Items : twigs).Insert(0, new Twig(1000 + next++, count))),
                     new Button("Prune").IsEnabled(() => twigs.Count > 1).Click(() => twigs.RemoveAt(count.Value % twigs.Count)),
@@ -415,6 +442,34 @@ public sealed class ExploreControlsTests
         {
             context.Surface(context.Bounds, CornerRadius, ThemeColor.Float, Relief.Float);
             context.Text($"{Name} {_count.Value}", context.Bounds.Deflate(6), TextKind.Label, ThemeColor.Ink);
+        }
+    }
+
+    /// <summary>An item of a tree with a list of others, which the user changes.</summary>
+    private sealed class Branch(int key, BindableList<Branch> branches)
+    {
+        public int Key { get; } = key;
+
+        public BindableList<Branch> Branches { get; } = branches;
+
+        public bool? GetState(ItemSelection<int> keys)
+        {
+            if (Branches.Count == 0)
+            {
+                return keys.Contains(Key);
+            }
+
+            var first = Branches[0].GetState(keys);
+            return Branches.All(branch => branch.GetState(keys) == first) ? first : null;
+        }
+
+        public void Check(ItemSelection<int> keys, bool isOn)
+        {
+            _ = isOn ? keys.Add(Key) : keys.Remove(Key);
+            foreach (var branch in Branches)
+            {
+                branch.Check(keys, isOn);
+            }
         }
     }
 
