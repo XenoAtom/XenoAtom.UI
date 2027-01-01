@@ -821,7 +821,7 @@ public sealed class Application
     internal void Open(Window window)
     {
         VerifyCanOpen(window);
-        var view = new WindowView(window, Loop, _windowLoop, window.CreateRequest(), window.Owner is { } owner ? (owner.SystemWindow ?? owner).View : null) { PlacedIn = window.Seen?.View };
+        var view = new WindowView(window, Loop, _windowLoop, window.CreateRequest(this), window.Owner is { } owner ? (owner.SystemWindow ?? owner).View : null) { PlacedIn = window.Seen?.View };
         window.Seen = null;
 
         // It counts from here on, because its visuals can open and close windows while they come into it.

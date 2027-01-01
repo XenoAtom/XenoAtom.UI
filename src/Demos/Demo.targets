@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <Description>$(Description) A demo of XenoAtom.UI, the reactive UI framework for desktop apps in .NET. Start it with: dnx $(MSBuildProjectName)</Description>
+  </PropertyGroup>
+
+  <Import Project="..\Tool.targets" />
+</Project>

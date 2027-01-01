@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <SampleFolder>$(MSBuildProjectDirectory)\..\..\..\samples\Motion\</SampleFolder>
+    <Description>See what glides, fades and scrolls, also while the code of the app is busy.</Description>
+  </PropertyGroup>
+
+  <Import Project="..\Demo.props" />
+
+  <Import Project="..\Demo.targets" />
+</Project>

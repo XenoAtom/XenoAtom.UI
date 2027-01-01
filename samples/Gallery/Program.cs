@@ -17,7 +17,7 @@ using XenoAtom.UI.Mcp;
 Desktop.UseParentConsole();
 var commandApp = GalleryOptions.CreateCommandApp(options =>
 {
-    var info = new ApplicationInfo { AppId = "io.xenoatom.ui.samples.gallery", Name = "Gallery" };
+    var info = new ApplicationInfo { AppId = "io.xenoatom.ui.samples.gallery", Name = "Gallery", Icon = SampleStart.LoadIcon() };
     Application.Run(options.Renderer.CreatePlatform().WithScreenReaders(), info, () =>
     {
 #if DEBUG

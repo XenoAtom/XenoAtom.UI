@@ -558,6 +558,28 @@ public sealed class HostingTests
     }
 
     [TestMethod]
+    public void WindowWithoutAnIcon_HasTheOneOfTheApplication()
+    {
+        var (common, own) = (CreateIcon(), CreateIcon());
+        var platform = new ScriptedPlatform();
+        var first = new Window("First");
+        using var runner = new ApplicationRunner(platform, new ApplicationInfo { Icon = common }, () => first);
+        runner.Application.Show(new Window("Second") { Icon = own });
+        runner.Turn();
+        Assert.AreSame(common, platform.Windows.Single(static window => window.Request.Title == "First").Request.Icon);
+        Assert.AreSame(own, platform.Windows.Single(static window => window.Request.Title == "Second").Request.Icon);
+
+        first.Icon = own;
+        runner.Turn();
+        Assert.AreSame(own, platform.Windows.Single(static window => window.Request.Title == "First").Request.Icon);
+        first.Icon = null;
+        runner.Turn();
+        Assert.AreSame(common, platform.Windows.Single(static window => window.Request.Title == "First").Request.Icon);
+
+        static Bitmap CreateIcon() => new(new Size32(4, 4), BitmapFormat.Rgba8Srgb, BitmapAlpha.Opaque, new byte[4 * 4 * 4]);
+    }
+
+    [TestMethod]
     public void OwnedWindow_ClosesBeforeItsOwner()
     {
         var first = new Window("First");

@@ -7,15 +7,8 @@
 
   <ItemGroup>
     <Using Include="XenoAtom.Drawing" />
-    <Compile Include="..\..\..\src\Renderers\*.cs" Link="%(Filename)%(Extension)" />
-    <PackageReference Include="XenoAtom.CommandLine" />
     <ProjectReference Include="..\Settings.Views\Settings.Views.csproj" />
-    <ProjectReference Include="..\..\..\src\XenoAtom.UI.AccessKit\XenoAtom.UI.AccessKit.csproj" />
-    <ProjectReference Include="..\..\..\src\XenoAtom.UI.Sdl\XenoAtom.UI.Sdl.csproj" />
   </ItemGroup>
 
-  <!-- An agent can see and drive the app during development. What users get does not have it. -->
-  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
-    <ProjectReference Include="..\..\..\src\XenoAtom.UI.Mcp\XenoAtom.UI.Mcp.csproj" />
-  </ItemGroup>
+  <Import Project="..\..\Shared\Sample.props" />
 </Project>

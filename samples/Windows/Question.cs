@@ -5,7 +5,7 @@
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
 
-namespace WindowsSample;
+namespace WindowsDemo;
 
 /// <summary>A window that is as large as its content. The user must answer it before its owner goes on.</summary>
 internal static class Question

@@ -17,7 +17,7 @@ var commandApp = new CommandApp("shots", "Make the pictures and the data of the 
     new HelpOption(),
     "",
     "Commands:",
-    new Command("take", "Take pictures. All of them also writes the data")
+    new Command("take", "Take pictures. All of them also writes the icons and the data")
     {
         new CommandUsage(),
         "",
@@ -29,7 +29,7 @@ var commandApp = new CommandApp("shots", "Make the pictures and the data of the 
         { "<shots>*", "Names of the shots. Without one, all are taken, and files that no shot makes any more are removed", names },
         (_, _) => ValueTask.FromResult(Take())
     },
-    new Command("data", "Write the menu of the controls, what their pages show besides pictures, and the code on the front page")
+    new Command("data", "Write what the pages of the controls and the samples show besides pictures, their menus, the readmes of the demos, and the code on the front page")
     {
         new CommandUsage(),
         "",
@@ -38,6 +38,18 @@ var commandApp = new CommandApp("shots", "Make the pictures and the data of the 
         (_, _) =>
         {
             WriteData();
+            return ValueTask.FromResult(0);
+        }
+    },
+    new Command("icons", "Write the icons of the samples")
+    {
+        new CommandUsage(),
+        "",
+        "Options:",
+        new HelpOption(),
+        (_, _) =>
+        {
+            SampleIcons.Write(ShotFolder.Find());
             return ValueTask.FromResult(0);
         }
     },
@@ -86,6 +98,7 @@ int Take()
 
     if (names.Count == 0)
     {
+        SampleIcons.Write(ShotFolder.Find());
         LinkPreview.Draw().Save(LinkPreview.GetFile(ShotFolder.Find()));
         WriteData();
     }
@@ -98,4 +111,5 @@ static void WriteData()
 {
     ControlData.Write(ShotFolder.Find());
     HomeShots.WriteIncludes(ShotFolder.Find());
+    SampleList.Write(ShotFolder.Find());
 }

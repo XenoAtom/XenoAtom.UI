@@ -527,3 +527,5 @@ This is the same computer, with a display that was asleep.
 ## Icons
 
 [eng/icons](../eng/icons/readme.md) has the icons that are not in the design system, and the tool that writes `Icons.cs`.
+
+The icons of the samples are drawn by [eng/site/Shots](../eng/site/Shots/readme.md), with the pictures of the website.

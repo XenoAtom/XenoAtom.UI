@@ -182,7 +182,7 @@ SDL knows no anchor, so its platform finds the place: on the other side of the a
 Application.Run(Desktop.Default, new ApplicationInfo { AppId = "com.example.letters", Name = "Letters" }, CreateWindow);
 ```
 
-`AppId` names the folders of the app and groups its windows. `Application.Identity` has the folders for settings and for caches, and is `null` without an id. A test gives a clock with `TimeProvider`, and the whole app uses it.
+`AppId` names the folders of the app and groups its windows. `Application.Identity` has the folders for settings and for caches, and is `null` without an id. `Icon` is the one of each window that has none of its own. A program that runs in `dotnet` needs it, and on a Mac each program that is no `.app`: SDL gives the icon of a window to the Dock. A test gives a clock with `TimeProvider`, and the whole app uses it.
 
 ## SDL
 
