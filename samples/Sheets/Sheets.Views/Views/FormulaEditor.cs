@@ -52,11 +52,11 @@ internal sealed class FormulaColorizer : ITextColorizer
 
     public bool IsQuick => true;
 
-    public int ColorLine(ReadOnlySpan<char> line, int state, TextColorSpans colors)
+    public TextColorState ColorLine(ReadOnlySpan<char> line, TextColorState state, TextColorSpans colors)
     {
-        if (line is not ['=', ..])
+        if (!colors.IsRequested || line is not ['=', ..])
         {
-            return 0;
+            return default;
         }
 
         var text = line.ToString();
@@ -80,7 +80,7 @@ internal sealed class FormulaColorizer : ITextColorizer
             }
         }
 
-        return 0;
+        return default;
     }
 }
 

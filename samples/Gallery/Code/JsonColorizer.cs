@@ -18,8 +18,9 @@ public sealed class JsonColorizer : ITextColorizer
     public bool IsQuick => true;
 
     /// <inheritdoc/>
-    public int ColorLine(ReadOnlySpan<char> line, int state, TextColorSpans colors)
+    public TextColorState ColorLine(ReadOnlySpan<char> line, TextColorState previous, TextColorSpans colors)
     {
+        var state = previous.Value;
         var place = 0;
         while (place < line.Length)
         {
@@ -66,6 +67,6 @@ public sealed class JsonColorizer : ITextColorizer
             }
         }
 
-        return state;
+        return new TextColorState(state);
     }
 }

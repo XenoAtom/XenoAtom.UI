@@ -41,7 +41,7 @@ public sealed class MeanwhileTests
     {
         // It has the file open, so another name does not stop it.
         using var bench = CreateWithStick().With("a/one=old", "a/two=2");
-        On(bench, "OpenRead", static path => path.EndsWith("/one", StringComparison.Ordinal) && FileNames.IsPart(Path.GetFileName(Path.GetDirectoryName(path))) && !path.Contains("usb", StringComparison.Ordinal), path => bench.Disk.Write(path, "longer"));
+        On(bench, "OpenRead", static path => Path.GetFileName(path) == "one" && FileNames.IsPart(Path.GetFileName(Path.GetDirectoryName(path))) && !path.Contains("usb", StringComparison.Ordinal), path => bench.Disk.Write(path, "longer"));
         bench.Fail(bench.CreateTransfer("a", "usb", isMove: true).Run, "still at its old place");
         AssertHas(bench, "a/one=longer", "a/two=2");
     }
@@ -324,7 +324,7 @@ public sealed class MeanwhileTests
     public void ALinkThatChangesWhileItIsCopied_IsLeftOut()
     {
         using var bench = WorkBench.Create(isReal: false).With("a/one=1", "a/way->a", "c/");
-        On(bench, "Look", path => path.EndsWith("/way", StringComparison.Ordinal) && path.Contains(".part", StringComparison.Ordinal), _ =>
+        On(bench, "Look", path => Path.GetFileName(path) == "way" && path.Contains(".part", StringComparison.Ordinal), _ =>
         {
             bench.Disk.Remove("a/way");
             bench.Disk.AddLink("a/way", "c");

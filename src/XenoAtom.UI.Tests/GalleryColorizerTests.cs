@@ -98,7 +98,7 @@ public sealed class GalleryColorizerTests
 
     private static List<(string Text, List<TextColorSpan> Spans)> Find(ITextColorizer colorizer, string text)
     {
-        var (result, state) = (new List<(string, List<TextColorSpan>)>(), 0);
+        var (result, state) = (new List<(string, List<TextColorSpan>)>(), default(TextColorState));
         foreach (var line in text.Split('\n'))
         {
             var spans = new List<TextColorSpan>();

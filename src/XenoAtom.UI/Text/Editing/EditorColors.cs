@@ -33,7 +33,7 @@ internal sealed class EditorColors(EditorLines lines, Func<bool> keepText, Actio
     private readonly ColorScan _quickScan = new();
 
     // The states at the starts of the lines after a known one, for lines that are asked for from the end to the start.
-    private readonly List<int> _walk = [];
+    private readonly List<TextColorState> _walk = [];
     private int _walkStart = -1;
 
     private ITextColorizer? _colorizer;
@@ -41,12 +41,16 @@ internal sealed class EditorColors(EditorLines lines, Func<bool> keepText, Actio
     // One that has thrown an exception, and is not asked again.
     private ITextColorizer? _failed;
     private EditorPartRenderer? _renderer;
+    private Theme? _theme;
     private TextNode? _root;
     private List<TextColorSpan> _made = [];
     private Job? _job;
 
     // The lines that can have other colors than before.
     private ColorRange _old = ColorRange.None;
+
+    // Whether somebody has asked for a line whose colors another thread still looks for.
+    private bool _isAwaited;
 
     /// <summary>Gets whether nothing is left to do.</summary>
     public bool IsDone => _colorizer is null || (_job is null && _states.AreRight);
@@ -83,20 +87,20 @@ internal sealed class EditorColors(EditorLines lines, Func<bool> keepText, Actio
     }
 
     /// <summary>Sets who finds the colors, and who says how they look.</summary>
-    public void Set(ITextColorizer? colorizer, EditorPartRenderer? renderer)
+    public void Set(ITextColorizer? colorizer, EditorPartRenderer? renderer, Theme theme)
     {
         if (ReferenceEquals(colorizer, _failed))
         {
             colorizer = null;
         }
 
-        if (ReferenceEquals(colorizer, _colorizer) && ReferenceEquals(renderer, _renderer))
+        if (ReferenceEquals(colorizer, _colorizer) && ReferenceEquals(renderer, _renderer) && ReferenceEquals(theme, _theme))
         {
             return;
         }
 
         var isOther = !ReferenceEquals(colorizer, _colorizer);
-        (_colorizer, _renderer) = (colorizer, renderer);
+        (_colorizer, _renderer, _theme) = (colorizer, renderer, theme);
         if (isOther)
         {
             Reset();
@@ -104,6 +108,9 @@ internal sealed class EditorColors(EditorLines lines, Func<bool> keepText, Actio
 
         lines.FindColors = colorizer is null ? null : FindColors;
         lines.Invalidate(0, int.MaxValue);
+
+        // No glyph of before is drawn again, and a palette looks different in each theme.
+        lines.Colors.Clear();
     }
 
     /// <summary>Brings the lines that have glyphs to the text as it is now, as far as this can be done at once. It comes before the glyphs are made.</summary>
@@ -204,24 +211,39 @@ internal sealed class EditorColors(EditorLines lines, Func<bool> keepText, Actio
         foreach (ref readonly var span in CollectionsMarshal.AsSpan(colors.Spans))
         {
             var (first, last) = (Math.Max(span.Start, part.Start), Math.Min(span.End, end));
-            if (first < last && (span.Color.IsInherited ? _renderer?.GetTextColor(span.Kind) : span.Color) is { IsInherited: false } color)
+            if (first >= last)
             {
-                spans.Add(new TextSpan(first - part.Start, last - first) { Color = color });
+                continue;
+            }
+
+            var color = CodeInks.Get(span.Color, _renderer?.GetTextColor(span.Kind) ?? default, _theme!, ThemeColor.Plate);
+            if (!color.IsInherited || span.Weight != 0 || span.Decorations != 0)
+            {
+                spans.Add(new TextSpan(first - part.Start, last - first) { Color = color, Weight = span.Weight, Decorations = span.Decorations });
             }
         }
     }
 
-    /// <summary>Gets the parts of any line that have a color, as far as this is known without another thread. They are gone with the next call.</summary>
-    public ReadOnlySpan<TextColorSpan> GetSpans(int index)
+    /// <summary>Gets the parts of a line until the next call. A pending result is not the same as a line without comments or strings.</summary>
+    public bool TryGetSpans(int index, out ReadOnlySpan<TextColorSpan> spans)
     {
-        if (_colorizer is not null && lines.Find(index) is { Colors.IsRight: true } line)
+        spans = default;
+        if (_colorizer is null)
         {
-            return CollectionsMarshal.AsSpan(line.Colors.Spans);
+            return true;
         }
 
-        if (_colorizer is null || !IsQuick)
+        var line = lines.Find(index);
+        if (line is { Colors.IsRight: true })
         {
-            return default;
+            spans = CollectionsMarshal.AsSpan(line.Colors.Spans);
+            return true;
+        }
+
+        if (!IsQuick)
+        {
+            _isAwaited |= line is not null;
+            return false;
         }
 
         _made.Clear();
@@ -232,18 +254,21 @@ internal sealed class EditorColors(EditorLines lines, Func<bool> keepText, Actio
         catch (Exception exception)
         {
             Fail(exception);
-            return default;
+            return false;
         }
 
-        return CollectionsMarshal.AsSpan(_made);
+        spans = CollectionsMarshal.AsSpan(_made);
+        return true;
     }
 
     private void Reset()
     {
         _states.Reset();
+        _quickScan.Begin(default, 0);
+        _walk.Clear();
         _job?.Cancel();
         _job = null;
-        (_walkStart, _old) = (-1, ColorRange.None);
+        (_walkStart, _old, _isAwaited) = (-1, ColorRange.None, false);
         foreach (var line in lines.Kept)
         {
             line.Colors.Clear();
@@ -281,7 +306,7 @@ internal sealed class EditorColors(EditorLines lines, Func<bool> keepText, Actio
         foreach (var line in lines.Kept)
         {
             var colors = line.Colors;
-            int state;
+            TextColorState state;
             if (before is not null && before.Index + 1 == line.Index)
             {
                 state = before.Colors.End;
@@ -305,7 +330,7 @@ internal sealed class EditorColors(EditorLines lines, Func<bool> keepText, Actio
 
     /// <summary>Finds the colors of a line.</summary>
     /// <returns>Whether they are other ones than before.</returns>
-    private bool Paint(EditorLine line, int state)
+    private bool Paint(EditorLine line, TextColorState state)
     {
         _made.Clear();
         var end = Find(_root, _colorizer!, line.Index, state, _made);
@@ -313,7 +338,7 @@ internal sealed class EditorColors(EditorLines lines, Func<bool> keepText, Actio
     }
 
     /// <summary>Finds the colors of a line and the state for the next one.</summary>
-    private static int Find(TextNode? root, ITextColorizer colorizer, int index, int state, List<TextColorSpan> spans)
+    private static TextColorState Find(TextNode? root, ITextColorizer colorizer, int index, TextColorState state, List<TextColorSpan> spans)
     {
         var line = TextNode.GetLine(root, index);
         if (line.Length > LongestLine)
@@ -327,7 +352,7 @@ internal sealed class EditorColors(EditorLines lines, Func<bool> keepText, Actio
     }
 
     /// <summary>Gets the state at the start of a line, or a guess.</summary>
-    private int GetState(int line)
+    private TextColorState GetState(int line)
     {
         var start = GetStart(_states, line);
         if (_walkStart != start.Line)
@@ -345,11 +370,11 @@ internal sealed class EditorColors(EditorLines lines, Func<bool> keepText, Actio
     private static LineState GetStart(ColorStates states, int line)
     {
         var start = states.Find(line);
-        return line - start.Line <= MaxWalk ? start : new LineState(line - GuessWalk, 0);
+        return line - start.Line <= MaxWalk ? start : new LineState(line - GuessWalk, default);
     }
 
     /// <summary>Goes from a line whose state is known to another one, and remembers all states behind the first one when there is a list for them.</summary>
-    private static int Walk(TextNode? root, ITextColorizer colorizer, LineState start, int line, List<int>? passed)
+    private static TextColorState Walk(TextNode? root, ITextColorizer colorizer, LineState start, int line, List<TextColorState>? passed, CancellationToken cancel = default)
     {
         var state = start.State;
         if (start.Line == line)
@@ -358,7 +383,7 @@ internal sealed class EditorColors(EditorLines lines, Func<bool> keepText, Actio
         }
 
         using var reader = new DocumentLineReader(root, start.Line) { LongestText = LongestLine };
-        for (var i = start.Line; i < line && reader.MoveNext(); i++)
+        for (var i = start.Line; i < line && !cancel.IsCancellationRequested && reader.MoveNext(); i++)
         {
             if (reader.Line.Length <= LongestLine)
             {
@@ -414,6 +439,14 @@ internal sealed class EditorColors(EditorLines lines, Func<bool> keepText, Actio
                     lines.Invalidate(line.Index, 1);
                     hasOther = true;
                 }
+            }
+
+            if (_isAwaited && job.Paint.Results.Count > 0)
+            {
+                // The marks of two brackets depend on what is known, also when no letter gets another color.
+                _isAwaited = false;
+                lines.Invalidate(0, 0);
+                hasOther = true;
             }
 
             if (hasOther)
@@ -600,7 +633,7 @@ internal sealed class EditorColors(EditorLines lines, Func<bool> keepText, Actio
 
         public void Run(TextNode? root, ITextColorizer colorizer, CancellationToken cancel)
         {
-            var (state, made) = (0, new List<TextColorSpan>());
+            var (state, made) = (default(TextColorState), new List<TextColorSpan>());
             foreach (ref readonly var item in CollectionsMarshal.AsSpan(_items))
             {
                 if (cancel.IsCancellationRequested)
@@ -608,7 +641,12 @@ internal sealed class EditorColors(EditorLines lines, Func<bool> keepText, Actio
                     return;
                 }
 
-                state = item.Follows ? state : Walk(root, colorizer, item.From, item.Index, null);
+                state = item.Follows ? state : Walk(root, colorizer, item.From, item.Index, null, cancel);
+                if (cancel.IsCancellationRequested)
+                {
+                    return;
+                }
+
                 if (item.IsRight && item.State == state)
                 {
                     state = item.End;
@@ -623,9 +661,9 @@ internal sealed class EditorColors(EditorLines lines, Func<bool> keepText, Actio
             }
         }
 
-        private readonly record struct Item(int Index, bool Follows, LineState From, bool IsRight, int State, int End);
+        private readonly record struct Item(int Index, bool Follows, LineState From, bool IsRight, TextColorState State, TextColorState End);
 
-        public readonly record struct Result(int Index, int Start, int End, int First, int Count);
+        public readonly record struct Result(int Index, TextColorState Start, TextColorState End, int First, int Count);
     }
 }
 
@@ -637,10 +675,10 @@ internal sealed class LineColors
     public List<TextColorSpan> Spans => _spans;
 
     /// <summary>Gets the state at the start of the line.</summary>
-    public int Start { get; private set; }
+    public TextColorState Start { get; private set; }
 
     /// <summary>Gets the state for the next line.</summary>
-    public int End { get; private set; }
+    public TextColorState End { get; private set; }
 
     /// <summary>Gets or sets whether they are those of the text of now. Otherwise they are the ones of before, which are better than none.</summary>
     public bool IsRight { get; set; }
@@ -648,6 +686,7 @@ internal sealed class LineColors
     public void Clear()
     {
         _spans.Clear();
+        Start = End = default;
         IsRight = false;
     }
 
@@ -656,7 +695,7 @@ internal sealed class LineColors
     /// <param name="end">The state for the next line.</param>
     /// <param name="spans">The parts. It gets the memory of the ones of before.</param>
     /// <returns>Whether the parts are not the same.</returns>
-    public bool Set(int start, int end, ref List<TextColorSpan> spans)
+    public bool Set(TextColorState start, TextColorState end, ref List<TextColorSpan> spans)
     {
         (Start, End, IsRight) = (start, end, true);
         if (CollectionsMarshal.AsSpan(_spans).SequenceEqual(CollectionsMarshal.AsSpan(spans)))

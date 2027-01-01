@@ -104,7 +104,7 @@ internal sealed class DateColumn : DataGridColumn<FileEntry>
 }
 
 /// <summary>The folder of a file below the open one, which only a search shows.</summary>
-internal sealed class PlaceColumn(Func<string?> getFolder) : DataGridColumn<FileEntry>("Folder")
+internal sealed class PlaceColumn(IFileSource source, Func<string?> getFolder) : DataGridColumn<FileEntry>("Folder")
 {
     protected override void Show(FileEntry item, in CellWriter cell) => cell.Text(GetPlace(item), ThemeColor.InkSoft);
 
@@ -113,7 +113,14 @@ internal sealed class PlaceColumn(Func<string?> getFolder) : DataGridColumn<File
     private string GetPlace(FileEntry item)
     {
         var place = item.Folder;
-        return VisibleText.Of(getFolder() is { } folder && place.StartsWith(folder, StringComparison.Ordinal) ? place[folder.Length..].TrimStart('/', '\\') : place);
+        if (getFolder() is { } folder && place.StartsWith(folder, StringComparison.Ordinal))
+        {
+            // The practice disk shows the same relative names everywhere. A local path keeps the host's separators.
+            var relative = place[folder.Length..].TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            return VisibleText.Of(source.GetLocalPath(place) is null ? relative.Replace(Path.DirectorySeparatorChar, '/') : relative);
+        }
+
+        return VisibleText.Of(place);
     }
 }
 

@@ -277,7 +277,7 @@ internal static class PageCompiler
     private static ILookup<string, Type> GetTypes()
     {
         string[] libraries = ["XenoAtom.Drawing", "XenoAtom.Drawing.Primitives", "XenoAtom.Drawing.Svg", "XenoAtom.Drawing.Text", "XenoAtom.Reactive",
-            "XenoAtom.UI", "XenoAtom.UI.AccessKit", "XenoAtom.UI.Mcp", "XenoAtom.UI.Metal", "XenoAtom.UI.Sdl", "XenoAtom.UI.Testing", "XenoAtom.UI.Vulkan"];
+            "XenoAtom.UI", "XenoAtom.UI.AccessKit", "XenoAtom.UI.Mcp", "XenoAtom.UI.Metal", "XenoAtom.UI.Sdl", "XenoAtom.UI.Testing", "XenoAtom.UI.Tint", "XenoAtom.UI.Vulkan"];
         return libraries.SelectMany(static name => System.Reflection.Assembly.Load(name).GetExportedTypes()).ToLookup(static type => type.Name.Split('`')[0]);
     }
 }

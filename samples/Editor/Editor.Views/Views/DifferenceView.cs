@@ -28,7 +28,7 @@ internal sealed class DifferenceView : IOutlined
     {
         (_session, Way, Name) = (context.Session, way, way[(way.LastIndexOf('/') + 1)..]);
         Kind = FileKind.Get(Name);
-        Editor = new DifferenceEditor { Name = "Changes", Colorizer = new DifferenceColorizer(Kind.Colorizer), TabSize = Kind.TabSize, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
+        Editor = new DifferenceEditor { Name = "Changes", Colorizer = new DifferenceColorizer(Kind.GetColorizer(Name)), TabSize = Kind.TabSize, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
         var news = new TextBlock(() => _session.Changes is { Status: null, Error: { } error } ? VisibleText.OfLines(error) : _news.Value ?? "") { Color = ThemeColor.InkSoft, Wrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new InsetsF64(16) };
 
         // It asks again when git has something new to say of the folder.

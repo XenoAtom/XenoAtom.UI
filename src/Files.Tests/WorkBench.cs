@@ -74,6 +74,11 @@ internal sealed class WorkBench : IFileQuestions, IDisposable
                 {
                     disk.AddLink(Get(link), Get(target));
                 }
+                else if (Directory.Exists(Get(target)))
+                {
+                    // On Windows a link to a folder must be a directory link.
+                    Directory.CreateSymbolicLink(Get(link), Get(target));
+                }
                 else
                 {
                     File.CreateSymbolicLink(Get(link), Get(target));

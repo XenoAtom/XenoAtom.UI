@@ -13,7 +13,7 @@ internal static class CodeColors
 {
     public static List<TextSpan> Find(string code)
     {
-        var (spans, found, state) = (new List<TextSpan>(), new List<TextColorSpan>(), 0);
+        var (spans, found, state) = (new List<TextSpan>(), new List<TextColorSpan>(), default(TextColorState));
         using var reader = new TextSnapshot(code).ReadLines(0);
         while (reader.MoveNext())
         {

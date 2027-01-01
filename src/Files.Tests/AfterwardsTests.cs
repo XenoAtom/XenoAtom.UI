@@ -42,19 +42,22 @@ public sealed class AfterwardsTests
     }
 
     [TestMethod]
-    public void AFolderOfTheComputer_SaysWhenItWasMade()
+    public void AFolderOfTheComputer_KeepsItsIdentity()
     {
         using var temp = new TempFolder();
         var source = new ComputerFiles(null, temp.Path);
         var folder = Directory.CreateDirectory(temp.Get("Made")).FullName;
         var before = source.Look(folder)!.Value;
-        if (before.Created == default)
+        Assert.IsNotNull(before.Id);
+        if (before.Created != default)
         {
-            Assert.IsFalse(OperatingSystem.IsMacOS() || OperatingSystem.IsWindows(), "Only some disks of Linux do not know it.");
-            Assert.Inconclusive("This disk does not know when a folder was made.");
+            Assert.IsLessThan(60, (DateTime.UtcNow - before.Created).Duration().TotalSeconds);
         }
-
-        Assert.IsLessThan(60, (DateTime.UtcNow - before.Created).Duration().TotalSeconds);
+        else
+        {
+            // NativeFiles uses the file number alone on Windows. Some Linux disks have no birth time.
+            Assert.IsTrue(OperatingSystem.IsWindows() || OperatingSystem.IsLinux());
+        }
 
         // It stays with another name, and when something comes into the folder.
         temp.Write("Made/a.txt", "a");

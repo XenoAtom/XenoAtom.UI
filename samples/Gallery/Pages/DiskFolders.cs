@@ -14,16 +14,20 @@ internal static class DiskFolders
 {
     private static readonly EnumerationOptions s_all = new() { IgnoreInaccessible = false, AttributesToSkip = FileAttributes.Hidden | FileAttributes.System };
 
-    public static Visual Create()
+    public static Visual Create() => Create(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+        OperatingSystem.IsWindows() ? DriveInfo.GetDrives().Where(static drive => drive.DriveType == DriveType.Fixed).Select(static drive => drive.Name) : null);
+
+    /// <summary>The website gives the example a home folder and a single root, whatever computer takes the picture.</summary>
+    internal static Visual Create(string home, IEnumerable<string>? drives)
     {
-        var disk = new BindableList<Node> { new("Home", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), IsFolder: true, 0, null) };
-        if (OperatingSystem.IsWindows())
+        var disk = new BindableList<Node> { new("Home", home, IsFolder: true, 0, null) };
+        if (drives is null)
         {
-            disk.AddRange([.. DriveInfo.GetDrives().Where(static drive => drive.DriveType == DriveType.Fixed).Select(static drive => new Node(drive.Name, drive.Name, IsFolder: true, 0, null))]);
+            disk.Add(new Node("Computer", "/", IsFolder: true, 0, null));
         }
         else
         {
-            disk.Add(new Node("Computer", "/", IsFolder: true, 0, null));
+            disk.AddRange([.. drives.Select(static path => new Node(path, path, IsFolder: true, 0, null))]);
         }
 
         return new DataGrid<Node, string>(disk, static node => node.Path, static node => node.Children)

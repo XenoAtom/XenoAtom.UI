@@ -38,6 +38,7 @@ Application.Run(Desktop.Default, static () =>
 - **[Two threads](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/window-systems.md).** A slow handler never blocks the window.
 - **Quiet.** No allocation while a user moves the pointer, and no frame while nothing changes.
 - **[Lists](https://xenoatom.github.io/ui/docs/lists/), [trees](https://xenoatom.github.io/ui/docs/trees/), [grids](https://xenoatom.github.io/ui/docs/grids/) and [logs](https://xenoatom.github.io/ui/docs/logs/).** A million rows cost as much as those that can be seen. Sort, filter, group, edit, and load pages when somebody looks at them.
+- **[Code editor](https://xenoatom.github.io/ui/docs/code-editor/).** Use your own line scanner or add `XenoAtom.UI.Tint` for incremental [TextMate highlighting](https://github.com/sebastienros/tint) with a choice of grammars and themes.
 - **[Any window system](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/window-systems.md#your-own).** SDL on the desktop, or your own behind three small interfaces.
 - **[Tests without a window](https://xenoatom.github.io/ui/docs/testing/).** Find a button as a screen reader does, click it, and look at the pixels.
 - **[Screen readers](https://xenoatom.github.io/ui/docs/screen-readers/).** The controls say what they are, and a package connects them with the system.

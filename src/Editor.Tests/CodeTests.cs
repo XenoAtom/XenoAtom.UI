@@ -9,6 +9,7 @@ using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Text;
+using XenoAtom.UI.Tint;
 
 namespace Editor.Tests;
 
@@ -17,6 +18,23 @@ namespace Editor.Tests;
 public class CodeTests
 {
     private static readonly string s_root = Path.Join(PracticeDisk.Root, "work");
+
+    [TestMethod]
+    public void FileViews_SelectTheGrammarOfThePath()
+    {
+        var disk = new PracticeDisk(TimeProvider.System);
+        disk.Write(Get("a.py"), "print(42)");
+        disk.Write(Get("b.ts"), "let answer = 42;");
+        using var bench = new EditorBench(disk: disk, folder: s_root);
+        var python = bench.Open("a.py");
+        Assert.AreEqual("source.python", bench.Get(() => (python.Editor.Colorizer as TintColorizer)?.ScopeName));
+        var script = bench.Open("b.ts");
+        Assert.AreEqual("source.ts", bench.Get(() => (script.Editor.Colorizer as TintColorizer)?.ScopeName));
+        Assert.IsTrue(FileKind.CSharp.GetColorizer("a.cs")?.IsQuick);
+        Assert.IsNull(FileKind.Words.GetColorizer("a.txt"));
+        Assert.AreEqual("source.cpp", (FileKind.Code.GetColorizer("sample.cpp") as TintColorizer)?.ScopeName);
+        Assert.AreEqual("text.html.php", (FileKind.Code.GetColorizer("sample.php") as TintColorizer)?.ScopeName);
+    }
 
     [TestMethod]
     public void Words_ComeFromTheTextAroundTheCaret_TheLanguage_AndOtherFiles()

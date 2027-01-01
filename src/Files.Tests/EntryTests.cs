@@ -115,6 +115,29 @@ public class EntryTests
     }
 
     [TestMethod]
+    public void ThePracticeRoot_HasNoParentButItsChildrenCanBeWatched()
+    {
+        var disk = new PracticeFiles(TimeProvider.System);
+        var hints = 0;
+        using var watch = disk.Watch(PracticeFiles.Root, _ => hints++);
+        Assert.IsNotNull(watch);
+        disk.AddFolder(PracticeFiles.Root);
+        Assert.AreEqual(0, hints);
+        disk.Write("note.txt", "hello");
+        Assert.AreEqual(1, hints);
+        disk.AddDisk("usb");
+        Assert.IsNotNull(disk.Look(Path.Join(PracticeFiles.Root, "usb")));
+        Assert.ThrowsExactly<DirectoryNotFoundException>(() => disk.Remove(PracticeFiles.Root));
+    }
+
+    [TestMethod]
+    public void TemporaryNames_UseTheSeparatorsOfTheComputer()
+    {
+        using var temp = new TempFolder();
+        Assert.AreEqual(Path.Join(temp.Path, "folder", "note.txt"), temp.Get("folder/note.txt"));
+    }
+
+    [TestMethod]
     public void ARealFolder_IsReadAsItIs()
     {
         using var temp = new TempFolder();
