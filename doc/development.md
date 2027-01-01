@@ -58,7 +58,7 @@ dotnet run --project XenoAtom.UI.LongRuns -c Release -- --offline --minutes 180 
 
 - **It fails** when a window that has closed stays in memory, when the memory, the handles or the threads still grow after the first quarter, when an exception comes, and when the app hangs or never comes to rest. The exit code is 1 then, and 3 when it hangs. The last actions are in the output.
 - **The numbers** of each minute are in the file. Growth needs at least 12 of them. What only begins to grow in the last minutes, or grows by less than 16 MB outside of .NET, does not make the run fail, so look at the file too. Two caches have a limit of 64 MB and take hours to come there, so the run empties them before each measurement: the images of files, and with `--software` the pictures of letters. On Linux it also lets `malloc` give back what is free: about 100 MB after an hour, most of it left by the compiler of .NET. The code that it has compiled stays, so the memory still grows a little.
-- **`--software` and `--vulkan`** open real windows, which take the keyboard. Use them where nobody works, such as in the container of [Real windows](#real-windows).
+- **`--software`, `--vulkan` and `--metal`** open real windows, which take the keyboard. Use them where nobody works, such as in the container of [Real windows](#real-windows).
 - **`--world Files`** plays only one of the apps.
 - **`--hold`** keeps the process after a failure. In Linux, `dotnet-dump collect -p <id>` and its command `gcroot` say who holds the window.
 - **The same seed plays the same actions.** Editor, Files, Settings and the large text also work on real threads, so after a while two runs of them can differ.

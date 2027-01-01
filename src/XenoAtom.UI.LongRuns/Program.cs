@@ -35,11 +35,11 @@ for (var i = 0; i < args.Length; i++)
         case "--hold":
             holds = true;
             break;
-        case "--software" or "--vulkan" or "--offline":
+        case "--software" or "--vulkan" or "--metal" or "--offline":
             host = args[i][2..];
             break;
         default:
-            Console.Error.WriteLine("XenoAtom.UI.LongRuns [--offline|--software|--vulkan] [--minutes 180] [--seed 1] [--world Controls] [--file numbers.csv] [--steps steps.txt] [--hold]");
+            Console.Error.WriteLine("XenoAtom.UI.LongRuns [--offline|--software|--vulkan|--metal] [--minutes 180] [--seed 1] [--world Controls] [--file numbers.csv] [--steps steps.txt] [--hold]");
             return 2;
     }
 }
@@ -56,7 +56,7 @@ if (host == "offline")
 }
 
 var result = 1;
-var platform = new PostingPlatform(host == "vulkan" ? Desktop.Vulkan : Desktop.Software);
+var platform = new PostingPlatform(host switch { "metal" => Desktop.Metal, "vulkan" => Desktop.Vulkan, _ => Desktop.Software });
 Application.Run(platform, () =>
 {
     var application = Application.Current;
