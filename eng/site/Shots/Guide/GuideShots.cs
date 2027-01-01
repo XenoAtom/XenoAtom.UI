@@ -174,11 +174,22 @@ internal static class GuideShots
         Part("trees", new Example("trees", 1), steps: static app => app.Find(Role.TreeItem, "Projects").Expand()),
         Part("trees-parts", new Example("trees", 3), 360, steps: static app => { app.Find(Role.TreeItem, "Low Tide").Expand(); app.Find(Role.TreeItem, "Draw the curve").Hover(); }),
         Part("trees-checks", new Example("trees", 6), steps: static app => app.Find(Role.TreeItem, "Editor").Expand()),
-        Part("tree-pages", new Example("trees", 9, ("Task.FromResult(new Page", "start > 0 ? new TaskCompletionSource<Page<Box>>().Task : Task.FromResult(new Page")), 420, 260, static app =>
+        Part("trees-move", new Example("trees", 7), 360, steps: static app =>
+        {
+            app.Find(Role.TreeItem, "Water").Expand();
+            app.FinishMotion();
+            app.Find(Role.TreeItem, "Boat").Hover();
+            app.PointerDown();
+            var place = app.Find(Role.TreeItem, "Back wave").Bounds;
+            app.MovePointer(new PointF64(place.Left + 30, place.Top + 8));
+            app.MovePointer(new PointF64(place.Left + 28, place.Top + 3));
+        }),
+        Part("tree-pages", new Example("trees", 11,
+            ("Task.FromResult(new Page", "start > 0 ? new TaskCompletionSource<Page<Box>>().Task : Task.FromResult(new Page"),
+            ("request.Start, request.Count, cancel))),", "request.Start, request.Count, cancel)) { PageSize = 4 }),")), 420, 260, static app =>
         {
             app.Find(Role.TreeItem, "Archive").Expand();
             app.Advance(TimeSpan.FromSeconds(1));
-            app.Find(Role.Tree, "Archive").GoToItem(104);
         }),
         Part("charts", new Example("charts", 0,
             ("packages.Add(DateTimeOffset.UtcNow, 24.3);", $"for (var i = 0; i < 180; i++) packages.Add(new DateTimeOffset(2026, 7, 9, 16, 17, 0, TimeSpan.Zero).AddSeconds(i), 17 + ({Wave}) * .7);"),

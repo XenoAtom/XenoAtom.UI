@@ -40,6 +40,18 @@ internal static class ControlCards
 
     public static Visual Work() => Only(TreeWorkSample.Create, 0)();
 
+    /// <summary>The first project, with as many rows as a card has room for.</summary>
+    public static Visual WorkCard()
+    {
+        var work = Work();
+        var tree = (TreeView<Work, Work>)((Panel)work).Children[0];
+        var open = tree.Selection.Keys.Single();
+        tree.Expanded.Clear();
+        tree.Expanded.Add(open.Parent!);
+        (tree.MinWidth, tree.Height) = (316, 230);
+        return work;
+    }
+
     public static Visual Tools() => new Plate(new ToolBar(
         [Tool("Write", IconList.Edit), Tool("Undo", IconList.Undo), Tool("Copy", IconList.Copy)],
         [Tool("Star", IconList.Star, isChecked: true), Tool("Search", IconList.Search)])) { Padding = new InsetsF64(5), HorizontalAlignment = HorizontalAlignment.Start };

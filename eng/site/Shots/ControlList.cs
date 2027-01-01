@@ -129,7 +129,7 @@ internal static class ControlList
 
         new("List", typeof(ListView<,>)) { Moves = Scroll, Parts = [typeof(ListRow), typeof(ListHeader), typeof(WaitingRow)] },
         new("Tiles", typeof(TileView<,>)) { Parts = [typeof(TileRow)] },
-        new("Tree", typeof(TreeView<,>)) { Parts = [typeof(TreeRow), typeof(TreeWaitingRow)], Main = ControlCards.Work, Card = ControlCards.Work, Steps = static app => app.Find(Role.TreeItem, "Harbor map").Hover(), ExampleSteps = static app => app.Advance(TimeSpan.FromSeconds(1)), Room = new SizeF64(460, 480) },
+        new("Tree", typeof(TreeView<,>)) { Parts = [typeof(TreeRow), typeof(TreeWaitingRow)], Main = ControlCards.Work, Card = ControlCards.WorkCard, Steps = static app => { app.Find(Role.TreeItem, "Harbor map").Hover(); app.Advance(TimeSpan.FromSeconds(1)); }, ExampleSteps = static app => app.Advance(TimeSpan.FromSeconds(1)), Room = new SizeF64(460, 480) },
         new("Selection list", typeof(SelectionList<,>)) { Parts = [typeof(CheckRow)], Card = ControlCards.Only(SelectionListSample.Create, 0, 1) },
         new("Data grid", typeof(DataGrid<,>)) { Parts = [typeof(DataGridRow), typeof(DataGridHeader), typeof(DataGridTitle)] },
         new("Tree grid", typeof(DataGrid<,>)) { Parts = [typeof(DataGridRow), typeof(TreeWaitingRow)], Room = new SizeF64(560, 400) },
