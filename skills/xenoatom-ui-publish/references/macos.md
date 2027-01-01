@@ -4,7 +4,7 @@
 dotnet publish Letters -c Release -r osx-arm64
 ./macos.sh Letters/bin/Release/net11.0/osx-arm64/publish out \
   --program Letters --name Letters --id com.example.letters \
-  --version 1.0.0 --icon icon.png \
+  --version 1.0.0 --icon icon.png --languages en,de \
   --license license.txt --license third-party-notices.txt \
   --sign "Developer ID Application: Your Name (TEAMID)"
 ```
@@ -21,12 +21,7 @@ xcrun notarytool submit Letters.zip --keychain-profile <profile> --wait
 xcrun stapler staple out/Letters.app
 ```
 
-- **Languages:** without a list of them the app is in English for everybody, also with a `Texts.de.resx`. Add this line to your copy of `macos.sh`, before `plutil -lint`:
-
-```sh
-plutil -insert CFBundleLocalizations -json '["en","de"]' "$plist"
-```
-
+- **`--languages`** has all languages of the app, first the one of `Texts.resx`. Without it the app is in English for everybody, also with a `Texts.de.resx`. `dotnet run` does not show this. The option writes `CFBundleLocalizations`, which an `Info.plist` of your own needs too.
 - **Warnings of `dsymutil`** in the publish, about a "duplicate name" and `.pcm` files, come from the libraries of .NET. They change nothing in the app.
 - **Intel:** publish again with `osx-x64`. It is not tested by the library.
 - **Graphics:** `Desktop.Default` draws with Metal on macOS 26 with Apple silicon, and otherwise with Vulkan through MoltenVK, which is in the package. Only `Desktop.Metal` or `Desktop.Software`? Leave it out with `<XenoAtomGraphicsMoltenVK>false</XenoAtomGraphicsMoltenVK>`.
