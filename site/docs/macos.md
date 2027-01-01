@@ -24,6 +24,7 @@ Copy [`macos.sh`](https://github.com/XenoAtom/XenoAtom.UI/blob/main/eng/ship/mac
 | `--id` | The same id as in `ApplicationInfo` |
 | `--version` | Three numbers |
 | `--icon` | A square PNG with at least 512 pixels |
+| `--languages` | The [languages](languages.md) of your app, such as `en,de`. First the one of `Texts.resx`. Without this option, macOS only offers `en` to the app, and your other texts never appear |
 | `--license` | A license text. You can use it more than once |
 
 `third-party-notices.txt` is in the [package `XenoAtom.UI`](publish.md#licenses). The script adds the texts for SDL, MoltenVK and AccessKit by itself.
