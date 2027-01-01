@@ -1,6 +1,6 @@
 ---
 title: "UI 32: the front page shows more"
-status: in-progress
+status: done
 created: 2027-01-01
 summary: The front page of the website gets a row of large screens from the sample apps and the Gallery, by mouse, touch, trackpad and keyboard, and a part about speed right below it. What said the same twice goes away. All pictures come from one command.
 ---
@@ -53,12 +53,13 @@ Measured in Edge at 1440 x 900, with an empty cache.
 
 | | Before | After |
 | :--- | ---: | ---: |
-| Pictures when the page opens | 317 KB | 341 KB |
-| Everything when the page opens | 1,284 KB | 1,320 KB |
-| After a scroll to the end | 2,702 KB | 2,541 KB |
-| Height of the page | 9,742 px | 8,693 px |
+| Pictures when the page opens | 317 KB | 337 KB |
+| Everything when the page opens | 1,284 KB | 1,316 KB |
+| After a scroll to the end | 2,702 KB | 2,532 KB |
+| Height of the page | 9,741 px | 8,693 px |
+| On a phone, everything when the page opens | 1,250 KB | 1,344 KB |
 
-The page opens with 36 KB more: on a display that is 900 px high the windows are narrower, so the browser already loads the third one.
+The page opens with 32 KB more, and with 94 KB more on a phone. The browser loads pictures before they are in sight, and the first three of the row are near enough. They come late, so the first window does not wait for them.
 
 ## The reviews
 
