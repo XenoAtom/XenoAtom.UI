@@ -50,6 +50,7 @@ doc:
   - {path: gauges.md, title: "Progress bars, meters and gauges"}
   - {path: charts.md, title: "Charts"}
   - {path: canvas.md, title: "Canvas"}
+  - {path: 3d-scenes.md, title: "Embed a 3D scene"}
   - {path: documents.md, title: "Documents and large texts"}
   - {path: code-editor.md, title: "Code editor"}
 

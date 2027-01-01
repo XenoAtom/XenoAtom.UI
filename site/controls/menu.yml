@@ -55,6 +55,7 @@ controls:
   - {path: line-chart.md, title: "Line chart"}
   - {path: bar-chart.md, title: "Bar chart"}
   - {path: canvas.md, title: "Canvas"}
+  - {path: 3d-scene.md, title: "3D scene"}
   - {path: document-flow.md, title: "Document flow"}
 
   - {separator: true, title: "Data"}

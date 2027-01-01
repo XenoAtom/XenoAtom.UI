@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <PackageReference Include="XenoAtom.CommandLine" />
+    <ProjectReference Include="..\..\samples\Studio\Studio.csproj" />
     <ProjectReference Include="..\XenoAtom.UI.AccessKit\XenoAtom.UI.AccessKit.csproj" />
     <ProjectReference Include="..\XenoAtom.UI.Inspector\XenoAtom.UI.Inspector.csproj" />
     <ProjectReference Include="..\XenoAtom.UI.Sdl\XenoAtom.UI.Sdl.csproj" />

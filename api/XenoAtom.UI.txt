@@ -2585,6 +2585,8 @@ sealed class Rule : Control
   Rule()
   bool IsVertical { get; init; }
 
+enum SceneDepth { None, Depth, DepthAndStencil }
+
 abstract class SceneEngine
 
 abstract class SceneEngine<TState> : SceneEngine
@@ -2592,6 +2594,13 @@ abstract class SceneEngine<TState> : SceneEngine
   protected TState State { get; }
 
 enum SceneStatus { Waiting, Shown, NotSupported, Failed }
+
+sealed class SceneTargetOptions
+  SceneTargetOptions()
+  static SceneTargetOptions Default { get; }
+  SceneDepth Depth { get; init; }
+  bool IsOpaque { get; init; }
+  int SampleCount { get; init; }
 
 abstract class SceneView : Control
   [Bindable] double CornerRadius { get; set; }
@@ -3530,6 +3539,7 @@ abstract class SceneSurface
   protected virtual bool IsLost { get; }
   protected long LastFrame { get; }
   protected void BeginFrame()
+  protected virtual Bitmap? Capture()
   void DisposeLater(IDisposable resource)
   protected abstract bool IsCompleted(long frame)
   protected virtual bool IsLoss(Exception exception)

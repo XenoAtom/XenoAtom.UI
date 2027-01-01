@@ -24,5 +24,6 @@
     <PackageVersion Include="XenoAtom.Interop.sdl3" Version="1.0.1" />
     <PackageVersion Include="XenoAtom.JsonRpc" Version="1.5.0" />
     <PackageVersion Include="XenoAtom.Reactive" Version="0.8.1" />
+    <PackageVersion Include="XenoAtom.ShaderCompiler.Build" Version="2.1.0" />
   </ItemGroup>
 </Project>
