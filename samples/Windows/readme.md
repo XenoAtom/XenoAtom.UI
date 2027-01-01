@@ -7,6 +7,8 @@ dotnet run                          # with the GPU
 dotnet run -- --renderer software   # with the CPU
 ```
 
+The terminal is free again when the window is open. `--wait` keeps it, and shows what the app writes.
+
 A program checks most of this on Linux and macOS: [XenoAtom.UI.Sdl.Checks](../../src/XenoAtom.UI.Sdl.Checks). The list has what only a person sees. Go through it once on Windows 11, macOS, GNOME and KDE with Wayland, and X11, and write what differs into [Window systems](../../doc/window-systems.md).
 
 ## What a person checks

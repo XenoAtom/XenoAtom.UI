@@ -39,7 +39,7 @@ var commandApp = new CommandApp("xenoatom-ui-inspector", "Look into a running ap
             throw new CommandException($"There is no running app and no file `{app}`.");
         }
 
-        if (waits || starter is not null || ToolStart.IsStartedByAgent)
+        if (waits || starter is not null || ToolStart.StaysHere)
         {
             return ValueTask.FromResult(Show());
         }

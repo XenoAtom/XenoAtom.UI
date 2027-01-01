@@ -12,12 +12,18 @@ public sealed class GalleryPackageTests
 {
     [TestMethod]
     [DataRow("--agent")]
-    [DataRow("--wait")]
     [DataRow("--version")]
     public void OnlyThePackage_HasTheOption(string option)
     {
         Assert.IsTrue(GalleryOptions.CreateCommandApp().Parse([option]).HasErrors);
         Assert.IsFalse(GalleryOptions.CreateCommandApp(tool: "xenoatom-ui-demo-gallery").Parse([option]).HasErrors);
+    }
+
+    [TestMethod]
+    public void ThePackageAndTheSample_CanKeepTheTerminal()
+    {
+        Assert.IsFalse(GalleryOptions.CreateCommandApp().Parse(["--wait"]).HasErrors);
+        Assert.IsFalse(GalleryOptions.CreateCommandApp(tool: "xenoatom-ui-demo-gallery").Parse(["--wait"]).HasErrors);
     }
 
     [TestMethod]

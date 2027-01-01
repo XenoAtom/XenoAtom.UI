@@ -73,7 +73,7 @@ dnx XenoAtom.UI.Demo.Files -- --practice
 
 With `--practice`, `System`, `Files` and `Editor` use sample data, so your own files are safe.
 
-Their code is in the [repository](https://github.com/XenoAtom/XenoAtom.UI/tree/main/samples). In a clone of it, `dotnet run --project samples/Counter` starts one.
+Their code is in the [repository](https://github.com/XenoAtom/XenoAtom.UI/tree/main/samples). In a clone of it, `dotnet run --project samples/Files/Files.Desktop` starts one.
 
 ## Next step
 

@@ -7,6 +7,8 @@ dotnet run                          # with the GPU
 dotnet run -- --renderer software   # with the CPU
 ```
 
+The terminal is free again when the window is open. `--wait` keeps it, and shows what the app writes.
+
 | What a person sees | Where | Why |
 | :--- | :--- | :--- |
 | "60 stations" stays when one is added | `MainWindow.cs`, the label beside the title | The text is made once. `() => $"…"` would follow the list |
