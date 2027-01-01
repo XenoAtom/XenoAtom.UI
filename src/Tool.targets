@@ -20,7 +20,7 @@
     <None Include="$(MSBuildThisFileDirectory)../third-party-notices.txt" Pack="true" PackagePath="/" Visible="false" />
   </ItemGroup>
 
-  <!-- Each package of others has to be in this file: all with native libraries, and those that are not from XenoAtom. -->
+  <!-- Each package of others has to be in this file: those that are not from XenoAtom, and those of XenoAtom with a native library. Pomme is from the same author, its native library too. -->
   <Target Name="CheckNotices" AfterTargets="AddNativeNotices">
     <PropertyGroup>
       <Notices>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../third-party-notices.txt'))</Notices>
@@ -31,6 +31,7 @@
     <ItemGroup>
       <ShippedFile Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.NuGetPackageId)' != ''" />
       <ShippedFile Remove="@(ShippedFile)" Condition="$([System.String]::new('%(ShippedFile.NuGetPackageId)').StartsWith('XenoAtom.')) and '%(ShippedFile.AssetType)' != 'native'" />
+      <ShippedFile Remove="@(ShippedFile)" Condition="'%(ShippedFile.NuGetPackageId)' == 'Pomme' or $([System.String]::new('%(ShippedFile.NuGetPackageId)').StartsWith('Pomme.'))" />
       <PackageOfOthers Include="@(ShippedFile->Metadata('NuGetPackageId')->Distinct())" />
       <PackageWithoutNotice Include="@(PackageOfOthers)" Condition="!$(Notices.Contains('|%(PackageOfOthers.Identity)|'))" />
     </ItemGroup>
