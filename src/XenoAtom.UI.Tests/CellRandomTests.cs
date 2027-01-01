@@ -12,6 +12,29 @@ namespace XenoAtom.UI.Tests;
 public sealed class CellRandomTests
 {
     [TestMethod]
+    public void WhatIsBesideTheView_IsMadeInTheNextFrames()
+    {
+        var shown = new HashSet<CellPosition>();
+        var source = CellSource.Create(100_000, 1000, cell =>
+        {
+            shown.Add(cell);
+            return "7";
+        });
+        var grid = new CellGrid(source);
+        using var app = Show(grid);
+        app.Advance(TimeSpan.FromSeconds(1));
+        shown.Clear();
+
+        // Half a view in each direction is there, so the next steps of a scroll draw nothing.
+        app.Run(() => grid.ScrollPart.ScrollTo(new PointF64(0, 200), Motion.None));
+        Assert.DoesNotContain(static cell => cell.Row < 30, shown);
+        app.Advance(TimeSpan.FromSeconds(1));
+        shown.Clear();
+        app.Run(() => grid.ScrollPart.ScrollTo(new PointF64(200, 200), Motion.None));
+        Assert.DoesNotContain(static cell => cell.Column < 10, shown);
+    }
+
+    [TestMethod]
     [DataRow("B3")]
     [DataRow("B2:B3")]
     public void AMove_LosesNothing_WhenTheAppRefusesATextThatItHasHadFromTheStart(string name)

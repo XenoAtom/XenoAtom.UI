@@ -37,6 +37,7 @@ This is a complete program. Move the slider, and the text follows. There is no e
 - **A window that does not freeze.** It keeps scrolling and moving while your code is busy. Clicks and keys wait until [your code is done](two-threads.md).
 - **The same look on every system**, in dark, light and high contrast. You can change its colors, or draw a control your own way.
 - **Tests without a window.** A test finds a button by its name, clicks it and checks the result.
+- **Speed.** Scrolling and animations create no objects, and a window at rest does nothing. [XenoAtom.Drawing](https://xenoatom.github.io/drawing/), our 2D engine, [draws it](performance.md#where-the-speed-comes-from) on the GPU.
 - **Native programs.** Your users do not need to install .NET.
 
 ## Is it for me?

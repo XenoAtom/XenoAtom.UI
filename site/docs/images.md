@@ -60,7 +60,7 @@ var reason = new TextBlock(() => photo.Error?.Message ?? "");
 
 ## SVG
 
-An SVG file stays sharp at every size and every display scale. The package `XenoAtom.Drawing.Svg` reads it:
+An SVG file stays sharp at every size and every display scale. The package `XenoAtom.Drawing.Svg` [reads it](https://xenoatom.github.io/drawing/docs/svg/):
 
 ```csharp
 var file = SvgPicture.Load("logo.svg");
