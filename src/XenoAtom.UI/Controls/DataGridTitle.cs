@@ -17,14 +17,16 @@ public sealed partial class DataGridTitle : Pressable
 
     internal DataGridTitle(DataGridHeader header, DataGridColumn column)
     {
-        (_header, Column) = (header, column);
+        _header = header;
+        Column = column;
         VerticalAlignment = VerticalAlignment.Stretch;
         HorizontalAlignment = HorizontalAlignment.Stretch;
-        SetOnlyChild(new TextBlock { Wrapping = TextWrapping.NoWrap, Trimming = TextTrimming.End }.Text(() => column.ShownTitle));
+        SetOnlyChild(new TextBlock { Wrapping = TextWrapping.NoWrap, Trimming = TextTrimming.End }.Text(() => Column.ShownTitle));
     }
 
-    /// <summary>Gets the column.</summary>
-    public DataGridColumn Column { get; }
+    /// <summary>Gets the column. A title whose column is scrolled far away gets another one.</summary>
+    [Bindable]
+    public partial DataGridColumn Column { get; internal set; }
 
     /// <summary>Gets the text of the title.</summary>
     public Visual Label => GetOnlyChild()!;

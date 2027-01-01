@@ -14,7 +14,6 @@ internal sealed partial class DataGridSeam : Visual
     public const double Thickness = 8;
 
     private readonly DataGridHeader _header;
-    private readonly DataGridColumn _column;
 
     // Where the hand has taken it, the width there, and the widths before the first move.
     private double _hand;
@@ -23,9 +22,12 @@ internal sealed partial class DataGridSeam : Visual
 
     public DataGridSeam(DataGridHeader header, DataGridColumn column)
     {
-        (_header, _column) = (header, column);
+        (_header, Column) = (header, column);
         Cursor = CursorShape.ResizeHorizontal;
     }
+
+    /// <summary>Gets or sets the column before it.</summary>
+    public DataGridColumn Column { get; set; }
 
     [Bindable]
     private partial bool IsHeld { get; set; }
@@ -51,7 +53,7 @@ internal sealed partial class DataGridSeam : Visual
     /// <inheritdoc/>
     protected internal override void OnPointerPressed(ref PointerEvent e)
     {
-        if (e.Button != PointerButton.Left || _header.Columns.Bind.Places.Peek() is not { } places || places.IndexOf(_column) is not (>= 0 and var index))
+        if (e.Button != PointerButton.Left || _header.Columns.Bind.Places.Peek() is not { } places || places.IndexOf(Column) is not (>= 0 and var index))
         {
             return;
         }
@@ -59,7 +61,11 @@ internal sealed partial class DataGridSeam : Visual
         e.IsHandled = true;
         if (e.ClickCount == 2)
         {
-            _header.Columns.Fit(_column);
+            if (Column.IsResizable)
+            {
+                _header.Columns.Fit(Column);
+            }
+
             return;
         }
 
@@ -91,7 +97,7 @@ internal sealed partial class DataGridSeam : Visual
         }
 
         var way = e.PositionInWindow.X - _hand;
-        _header.Columns.Resize(_column, _width + (IsRightToLeft ? -way : way));
+        _header.Columns.Resize(Column, _width + (IsRightToLeft ? -way : way));
     }
 
     /// <inheritdoc/>

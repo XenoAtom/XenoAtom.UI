@@ -19,7 +19,7 @@ public class EveryCallTests
     [TestMethod]
     public void EachCallOfTheEndpointHasATool()
     {
-        using var scope = new ToolScope(static () => new Window("Test") { Width = 200, Height = 100, Content = new Button("Click") { Id = "click" } });
+        using var scope = new ToolScope(static () => new Window("Test") { Width = 200, Height = 100, Content = new VStack(new Button("Click") { Id = "click" }, new CellGrid(CellSource.Create(2, 2, static _ => "x")) { Id = "cells", Name = "Cells", Height = 40 }) });
         var counted = DispatchProxy.Create<IInspectedApp, CountingApp>();
         var calls = ((CountingApp)counted).Start(scope.Client);
         var folder = Path.Combine(Path.GetTempPath(), "XenoAtom.UI.Mcp.Tests", Guid.NewGuid().ToString("N"));
@@ -32,6 +32,7 @@ public class EveryCallTests
             Call("ui_find", """{ "x": 5, "y": 5 }""");
             Call("ui_find", """{ "under_pointer": true }""");
             Call("ui_get", """{ "node": "#click" }""");
+            Call("ui_cells", """{ "node": "#cells" }""");
             Call("ui_screenshot", "{}");
             Call("ui_act", """{ "node": "#click", "action": "press" }""");
             Call("ui_input", """{ "kind": "click", "node": "#click" }""");

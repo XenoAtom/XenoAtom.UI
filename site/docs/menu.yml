@@ -44,6 +44,7 @@ doc:
   - {path: filter-and-group.md, title: "Filtering, sorting and grouping"}
   - {path: trees.md, title: "Trees"}
   - {path: grids.md, title: "Data grids"}
+  - {path: cell-grids.md, title: "Cell grids"}
   - {path: many-items.md, title: "Large lists and paging"}
   - {path: logs.md, title: "Log view"}
   - {path: live-values.md, title: "Live data"}

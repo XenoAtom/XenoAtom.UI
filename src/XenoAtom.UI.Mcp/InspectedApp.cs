@@ -20,6 +20,9 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
 {
     // A message has at most 64 KiB.
     private const int MaxPageBytes = 52 * 1024;
+
+    // A cell with more is a document, and a person sees only its start too.
+    private const int MaxCellText = 500;
     private const int MaxNodeBytes = 45 * 1024;
     private const int MaxTextLength = 400;
     private const int MaxLineLength = 1500;
@@ -634,6 +637,60 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
         },
         cancellationToken);
 
+    public Task<CellPage> GetCellsAsync(CellQuery query, CancellationToken cancellationToken = default)
+    {
+        if (query.Row < 0 || query.Column < 0 || query.RowCount <= 0 || query.ColumnCount <= 0)
+        {
+            throw new JsonRpcException(InspectedAppErrors.Refused, "The first row and column begin at 0, and there has to be at least one of each.");
+        }
+
+        return CallAsync(
+            inspector =>
+            {
+                var target = Resolve(inspector, query.Node);
+                var cells = inspector.GetCells(target, new CellRange(query.Row, query.Column, query.RowCount, query.ColumnCount))
+                    ?? throw new JsonRpcException(InspectedAppErrors.Refused, $"[{target}] is no grid whose cells can be read: that is a CellGrid or a DataGrid, and no secret.");
+                var node = CreateInfo(inspector.Capture(new SnapshotOptions { Target = target, MaxNodes = 1, MaxTextLength = MaxTextLength }).Nodes is [var first, ..] ? first : throw CreateGone(query.Node));
+                var titles = new List<string>();
+                var size = GetSize(node);
+                foreach (var title in cells.ColumnTitles)
+                {
+                    titles.Add(Cut(title, MaxCellText)!);
+                    size += GetSize(titles[^1]);
+                    if (size > MaxPageBytes / 2)
+                    {
+                        // One row has to fit too.
+                        break;
+                    }
+                }
+
+                var rows = new List<CellRowInfo>();
+                foreach (var row in cells.Rows)
+                {
+                    var info = new CellRowInfo(Cut(row.Title, MaxCellText)!, [.. row.Texts.Take(titles.Count).Select(static text => Cut(text, MaxCellText))]);
+                    var (more, longest) = (50 + GetSize(info.Title) + info.Texts.Sum(GetSize), MaxCellText);
+                    while (rows.Count == 0 && size + more > MaxPageBytes && longest > 1)
+                    {
+                        // The first row always comes, with less of each cell.
+                        longest /= 2;
+                        info = info with { Texts = [.. info.Texts.Select(text => Cut(text, longest))] };
+                        more = 50 + GetSize(info.Title) + info.Texts.Sum(GetSize);
+                    }
+
+                    if (rows.Count > 0 && size + more > MaxPageBytes)
+                    {
+                        break;
+                    }
+
+                    size += more;
+                    rows.Add(info);
+                }
+
+                return new CellPage(node, cells.RowCount, cells.ColumnCount, cells.Range.Row, cells.Range.Column, titles, rows);
+            },
+            cancellationToken);
+    }
+
     public Task<ActResult> SetPropertyAsync(PropertyRequest request, CancellationToken cancellationToken = default)
     {
         return ShowAsync($"set {request.Property}", request.Node, () => ChangeAsync(Change, afterChange: null, cancellationToken), cancellationToken);
@@ -691,7 +748,7 @@ internal sealed partial class InspectedApp(Application application, McpEndpointO
 
         if ((action is SemanticActions.SetValue or SemanticActions.GoToItem) != (value is not null))
         {
-            throw new JsonRpcException(InspectedAppErrors.Refused, "A value belongs to fill, and to no other action.");
+            throw new JsonRpcException(InspectedAppErrors.Refused, "A value belongs to fill and to go_to_item, and to no other action.");
         }
     }
 

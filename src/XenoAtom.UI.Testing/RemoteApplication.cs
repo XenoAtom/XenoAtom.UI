@@ -9,6 +9,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using XenoAtom.JsonRpc;
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
@@ -379,6 +380,28 @@ public sealed class RemoteApplication : TestScope, IDisposable, ITestDriver
     WindowProgress ITestDriver.GetProgress(NodeRef window) => throw CreateNotSupported("progress");
 
     bool ITestDriver.Perform(NodeRef target, SemanticActions action, string? value) => Change(client => client.ActAsync(new ActRequest(target.ToString(), action.ToString(), value)));
+
+    CellTexts? ITestDriver.GetCells(NodeRef target, CellRange range)
+    {
+        CellPage page;
+        try
+        {
+            page = Call(client => client.GetCellsAsync(new CellQuery(target.ToString(), range.Row, range.Column, range.RowCount, range.ColumnCount)));
+        }
+        catch (TestFailedException exception) when (GetCode(exception) == InspectedAppErrors.Refused)
+        {
+            return null;
+        }
+
+        return new CellTexts
+        {
+            RowCount = page.TotalRows,
+            ColumnCount = page.TotalColumns,
+            Range = new CellRange(page.Row, page.Column, page.Rows.Count, page.ColumnTitles.Count),
+            ColumnTitles = [.. page.ColumnTitles],
+            Rows = [.. page.Rows.Select(static row => new CellRowTexts(row.Title, [.. row.Texts]))],
+        };
+    }
 
     bool ITestDriver.IsPointerDown => _heldButtons != 0;
 

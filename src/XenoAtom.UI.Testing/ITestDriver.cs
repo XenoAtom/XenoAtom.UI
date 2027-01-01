@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
@@ -43,6 +44,9 @@ internal interface ITestDriver
     WindowProgress GetProgress(NodeRef window);
 
     bool Perform(NodeRef target, SemanticActions action, string? value);
+
+    /// <summary>Gets what is in some cells of a grid, or <see langword="null"/> when the visual is none.</summary>
+    CellTexts? GetCells(NodeRef target, CellRange range);
 
     /// <summary>Moves the pointer.</summary>
     void MovePointer(NodeRef window, PointF64 place);

@@ -27,7 +27,7 @@ internal sealed class Scroller : Run
     private PointF64 _told;
 
     // Where the offsets count from, see SceneScroll.Origin.
-    private double _origin;
+    private SizeF64 _origin;
 
     // The window thread has scrolled, and the app wants it back.
     private bool _isRefused;
@@ -53,8 +53,8 @@ internal sealed class Scroller : Run
     /// <summary>Gets the place in the scroll viewer in which the content is seen.</summary>
     public RectF64 Viewport => _viewer.Viewport;
 
-    /// <summary>Gets in which directions the content goes. One of a grid lets only its cells go to the side.</summary>
-    public SizeF64 ContentFactor => new(_viewer.GetWidthAcross is null ? 1 : 0, 1);
+    /// <summary>Gets in which directions the content goes. One of a grid lets only its cells go to the side, or in both directions.</summary>
+    public SizeF64 ContentFactor => _viewer.FixedExtent is not null ? default : new(_viewer.GetWidthAcross is null ? 1 : 0, 1);
 
     /// <summary>Gets the scroll viewer for a scene.</summary>
     public ref readonly SceneScroll Scroll => ref _scroll;
@@ -84,7 +84,7 @@ internal sealed class Scroller : Run
     /// <param name="clock">The time of that frame.</param>
     /// <param name="isElastic">Whether it can be beyond its end. What stands at something in the content does not go there.</param>
     public SizeF64 GetSeenShift(MotionClock clock, bool isElastic)
-        => clock.Scrolls.IndexOf(_viewer.Number) is >= 0 and var index ? GetShift(Move(clock.Scrolls.GetSeenOffsetOfRows(index, clock.Time, isElastic), clock.Scrolls[index].Origin)) : ShiftInScene;
+        => clock.Scrolls.IndexOf(_viewer.Number) is >= 0 and var index ? GetShift(Move(clock.Scrolls.GetSeenOffsetOfMade(index, clock.Time, isElastic), clock.Scrolls[index].Origin)) : ShiftInScene;
 
     /// <summary>
     /// Gets the offset of the content now, when it is on its way to where it goes. Otherwise it is where it goes, also when no frame has shown this yet. A list makes its rows there. The current run
@@ -129,18 +129,18 @@ internal sealed class Scroller : Run
     }
 
     /// <summary>Lets all offsets count from another place, see <see cref="ScrollViewer.MoveOrigin"/>.</summary>
-    public void MoveOrigin(double by, PointF64 old, PointF64 next)
+    public void MoveOrigin(SizeF64 by, PointF64 old, PointF64 next)
     {
         _origin += by;
 
         // An offset of the app that is newer than what is known here stays newer.
         _read = old == _read ? next : _read;
-        _known = new PointF64(_known.X, _known.Y == old.Y ? next.Y : _known.Y + by);
+        _known = new PointF64(_known.X == old.X ? next.X : _known.X + by.Width, _known.Y == old.Y ? next.Y : _known.Y + by.Height);
         Invalidate();
     }
 
     /// <summary>Gets an offset that has counted from another place. When it is the same place, it is exactly the same offset.</summary>
-    private PointF64 Move(PointF64 offset, double origin) => new(offset.X, offset.Y + (_origin - origin));
+    private PointF64 Move(PointF64 offset, SizeF64 origin) => offset + (_origin - origin);
 
     /// <summary>Gets the offset between the ends of the content, without a dependency of the current run.</summary>
     public PointF64 PeekOffset()
@@ -172,7 +172,8 @@ internal sealed class Scroller : Run
         _told = scroll.Offset;
 
         // Who scrolls to the start wants to see what is there now.
-        var offset = scroll.Offset.Y > 0 ? Move(scroll.Offset, scroll.Origin) : scroll.Offset;
+        var moved = Move(scroll.Offset, scroll.Origin);
+        var offset = new PointF64(scroll.Offset.X > 0 ? moved.X : scroll.Offset.X, scroll.Offset.Y > 0 ? moved.Y : scroll.Offset.Y);
         _known = _read = ScrollPlaces.Clamp(offset, _viewer.PeekMaxOffset());
         _viewer.Offset = _known;
         UserScrolls = unchecked(UserScrolls + 1);
@@ -256,6 +257,7 @@ internal sealed class Scroller : Run
             Target = wanted,
             Origin = _origin,
             Rows = _viewer.MadeRows,
+            Columns = _viewer.MadeColumns,
             Duration = isAtOnce ? TimeSpan.Zero : duration,
             Viewport = viewport,
             Max = max,

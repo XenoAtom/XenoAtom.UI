@@ -54,6 +54,7 @@ internal static class Guide
     public static WebPage FilterAndGroup { get; } = new("docs/filter-and-group/", "Filtering, sorting and grouping");
     public static WebPage Trees { get; } = new("docs/trees/", "Trees");
     public static WebPage Grids { get; } = new("docs/grids/", "Data grids");
+    public static WebPage CellGrids { get; } = new("docs/cell-grids/", "Cell grids");
     public static WebPage Logs { get; } = new("docs/logs/", "Log view");
     public static WebPage LiveValues { get; } = new("docs/live-values/", "Live data");
     public static WebPage Gauges { get; } = new("docs/gauges/", "Progress bars, meters and gauges");

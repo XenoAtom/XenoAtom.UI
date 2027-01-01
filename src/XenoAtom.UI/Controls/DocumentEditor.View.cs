@@ -446,7 +446,7 @@ public abstract partial class DocumentEditor
 
         // What goes to the start still does so.
         var target = ScrollPart.Bind.Offset.Peek().Y;
-        ScrollPart.MoveOrigin(by, target <= 0 && seen > 0 ? 0 : Math.Clamp(target + by, 0, Math.Max(0, height - ScrollPart.Bind.Viewport.Peek().Height)));
+        ScrollPart.MoveOrigin(new SizeF64(0, by), new PointF64(ScrollPart.Bind.Offset.Peek().X, target <= 0 && seen > 0 ? 0 : Math.Clamp(target + by, 0, Math.Max(0, height - ScrollPart.Bind.Viewport.Peek().Height))));
         Surface.Invalidate();
     }
 

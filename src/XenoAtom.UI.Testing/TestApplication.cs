@@ -7,6 +7,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
@@ -860,6 +861,13 @@ public sealed class TestApplication : TestScope, IDisposable, ITestDriver
     WindowState ITestDriver.GetState(NodeRef window) => FindPlatformWindow(window).State;
 
     WindowProgress ITestDriver.GetProgress(NodeRef window) => FindPlatformWindow(window).Progress;
+
+    CellTexts? ITestDriver.GetCells(NodeRef target, CellRange range)
+    {
+        VerifyThread();
+        ((ITestDriver)this).Turn();
+        return Inspector.GetCells(target, range);
+    }
 
     bool ITestDriver.Perform(NodeRef target, SemanticActions action, string? value)
     {

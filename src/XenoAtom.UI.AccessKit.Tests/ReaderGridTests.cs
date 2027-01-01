@@ -69,6 +69,31 @@ public class ReaderGridTests
         }
     }
 
+    [TestMethod]
+    public void TheCellWithTheKeys_IsReadInAGridOfCells()
+    {
+        var bridge = new ModelBridge();
+        var grid = new CellGrid(CellSource.Create(1_000_000, 1_000, static cell => string.Create(CultureInfo.InvariantCulture, $"{cell.Row} and {cell.Column}"))) { Name = "Sheet" };
+        using var app = new TestApplication(() => new Window("Test") { Width = 500, Height = 300, Content = grid }, new TestOptions { ScreenReaders = bridge });
+        app.PressKey(Key.Tab);
+        AssertCell("A1", "0 and 0", 0, 0);
+        app.PressKey(Key.Right);
+        app.PressKey(Key.End, KeyModifiers.Control);
+        AssertCell("ALL1000000", "999999 and 999", 999_999, 999);
+
+        void AssertCell(string name, string value, int row, int column)
+        {
+            app.Turn();
+            var model = bridge.Window.Model;
+            var sheet = model.Find("Sheet");
+            Assert.AreEqual(sheet.Id, model.Focus);
+            Assert.AreEqual((accesskit_role.ACCESSKIT_ROLE_GRID, 1_000_000), (sheet.Role, sheet.RowCount));
+            var cell = model[sheet.ActiveDescendant!.Value];
+            Assert.AreEqual((name, value, column), (cell.Label, cell.Value, cell.ColumnIndex));
+            Assert.IsTrue(model.Nodes.Any(other => other.Role == accesskit_role.ACCESSKIT_ROLE_ROW && other.RowIndex == row));
+        }
+    }
+
     private static void AssertActive(ModelBridge bridge, int index, string? name = null)
     {
         var model = bridge.Window.Model;

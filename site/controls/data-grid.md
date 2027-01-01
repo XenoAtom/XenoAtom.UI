@@ -22,4 +22,5 @@ sealed record Service(string Name, double Memory, bool StartsAlone);
 
 - One text in each row: [List](list.md)
 - Names and values of one object: [Property grid](property-grid.md)
+- Cells as in a spreadsheet: [Cell grid](cell-grid.md)
 - A few cells that never change: [Grid](grid.md)

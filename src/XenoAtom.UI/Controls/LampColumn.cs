@@ -30,7 +30,7 @@ public sealed class LampColumn<T> : DataGridColumn<T>
     private protected override bool HasOrder => true;
 
     /// <inheritdoc/>
-    protected internal override void Show(T item, in DataGridCell cell)
+    protected internal override void Show(T item, in CellWriter cell)
     {
         var state = _getState(item);
         cell.Lamp(state);

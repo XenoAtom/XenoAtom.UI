@@ -54,6 +54,7 @@ There is no release yet, so use a build of this repository:
 | `ui_tree` | What is there, as text |
 | `ui_find` | Nodes by role, name, id, type or text, the node at a place, and the one at which the user points |
 | `ui_get` | All about one node: its properties and where each value comes from, what its layout reads, what turns it off or lies over it. For a window also its commands |
+| `ui_cells` | The texts of a `CellGrid` or a `DataGrid` as a table, also of what is scrolled away. `ui_act` with `go_to_item` and `7,3` goes to a cell |
 | `ui_screenshot` | A window, a node or a region. `keep` and `compare` tell what has changed since, also after a restart of the app |
 | `ui_act` | Press, toggle, select and fill with the pointer and the keyboard, and focus, expand and more as a screen reader does |
 | `ui_input` | The pointer, the wheel, keys and text, as a person does: a click, a drag, a shortcut, or any gesture as a list of steps. Files are dropped on a node, or answer a dialog of an app without a window |

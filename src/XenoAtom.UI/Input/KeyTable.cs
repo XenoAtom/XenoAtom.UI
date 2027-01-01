@@ -30,6 +30,12 @@ internal interface IKeyTable
     /// <param name="press">Where and how it was pressed.</param>
     /// <returns>What it has done.</returns>
     KeyUse Press(KeyGesture? first, KeyGesture pressed, in KeyPress press);
+
+    /// <summary>Gets whether a command begins with a key. A control leaves it to the command then.</summary>
+    /// <param name="pressed">The key.</param>
+    /// <param name="style">The style of the keyboard.</param>
+    /// <returns>Whether one does, also when it is off.</returns>
+    bool Has(KeyGesture pressed, KeyboardStyle style);
 }
 
 /// <summary>Where and how a key was pressed.</summary>

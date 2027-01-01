@@ -27,8 +27,9 @@ public abstract partial class DataGridColumn
     public partial string? Title { get; set; }
 
     /// <summary>
-    /// Gets or sets how wide the column is. By default <see cref="Track.Auto"/>: as wide as the widest cell that somebody has seen, and never less than its title. A <see cref="Track.Share"/> takes
-    /// what the others leave. When the user changes the width, it becomes <see cref="Track.Fixed"/>. They cannot change one that follows a function.
+    /// Gets or sets how wide the column is. By default <see cref="Track.Auto"/>: as wide as the widest of the first cells, and never less than its title. It grows when a value in view changes or
+    /// an item comes, and not when somebody scrolls to a wider one. A <see cref="Track.Share"/> takes what the others leave. When the user changes the width, it becomes <see cref="Track.Fixed"/>.
+    /// They cannot change one that follows a function.
     /// </summary>
     [Bindable]
     public partial Track Width { get; set; }
@@ -89,6 +90,12 @@ public abstract partial class DataGridColumn
 
     /// <summary>Gets or sets the same before the next frame knows it.</summary>
     internal double Widest { get; set; }
+
+    /// <summary>Gets or sets in which frame the cells have first told how wide they are, from 1 on, or 0. In this frame all cells in view count, and after it those do not that somebody only scrolls into view.</summary>
+    internal long ToldIn { get; set; }
+
+    /// <summary>Gets or sets where the column was the last time that somebody looked for it, see <see cref="ColumnPlaces.IndexOf"/>.</summary>
+    internal int LastIndex { get; set; }
 
     /// <summary>Gets the text after each number, which all rows share.</summary>
     internal Text.TextLines? UnitLines { get; set; }
