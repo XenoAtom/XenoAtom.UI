@@ -376,7 +376,8 @@ unused_by_counter=(
 lacks Counter "${unused_by_counter[@]}"
 
 # What draws with Metal is only in a program for a Mac with Apple silicon, and only when the app can use it.
-metal=(XenoAtom_UI_Metal XenoAtom_Drawing_Metal MetalSurfaces Pomme)
+# The other systems keep the getter that says so, MetalGraphics.IsSupported, so the list does not name its namespace.
+metal=(MetalSurfaces MetalPresenter XenoAtom_Drawing_Metal Pomme)
 vulkan=(VulkanSurfaces XenoAtom_UI_Vulkan XenoAtom_Drawing_Vulkan XenoAtom_Graphics XenoAtom_Interop_vulkan)
 lacks Counter "${metal[@]}"
 
@@ -392,8 +393,7 @@ has Frames VulkanSurfaces
 has Frames SoftwareSurfaces
 has Frames CellRenderer
 if [ "$(uname -sm)" = "Darwin arm64" ]; then
-  has Frames MetalSurfaces
-  has Frames Pomme
+  for name in "${metal[@]}"; do has Frames "$name"; done
   publish eng/native/Frames -p:Metal=true
   has Metal MetalSurfaces
   lacks Metal DefaultSurfaces SoftwareSurfaces "${vulkan[@]}"
