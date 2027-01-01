@@ -36,6 +36,12 @@ internal sealed class ConstantNode(CellValue value) : FormulaNode
     public override CellValue Evaluate(IFormulaCells cells) => value;
 }
 
+/// <summary>A reference to cells that do not exist any more.</summary>
+internal sealed class LostNode : FormulaNode
+{
+    public override CellValue Evaluate(IFormulaCells cells) => CellError.Reference;
+}
+
 internal sealed class ReferenceNode(FormulaReference reference) : FormulaNode
 {
     public FormulaReference Reference => reference;

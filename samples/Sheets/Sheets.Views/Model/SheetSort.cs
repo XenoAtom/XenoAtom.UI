@@ -89,12 +89,16 @@ internal static class SheetSort
         {
             var (from, to) = (order[i], range.Row + i);
             var (coming, going) = (rows.GetValueOrDefault(from), rows.GetValueOrDefault(to));
-            if (from == to || (coming ?? going) is null)
+
+            // A row can have a look for all its cells, also for those with nothing in them.
+            var hasOtherLook = sheet.RowLooks.GetValueOrDefault(from) != sheet.RowLooks.GetValueOrDefault(to);
+            if (from == to || (!hasOtherLook && (coming ?? going) is null))
             {
                 continue;
             }
 
-            foreach (var at in (coming?.Keys.AsEnumerable() ?? []).Union(going?.Keys.AsEnumerable() ?? []))
+            var columns = hasOtherLook ? Enumerable.Range(range.Column, range.ColumnCount) : (coming?.Keys.AsEnumerable() ?? []).Union(going?.Keys.AsEnumerable() ?? []);
+            foreach (var at in columns)
             {
                 var content = coming?.GetValueOrDefault(at) ?? default;
                 var (cell, origin) = (new CellPosition(to, at), new CellPosition(from, at));

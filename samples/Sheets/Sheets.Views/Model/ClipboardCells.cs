@@ -21,17 +21,20 @@ internal sealed record ClipboardCells(List<ClipboardCell> Cells)
         var (used, all) = (sheet.UsedRange, range.Clamp(sheet.Rows, sheet.Columns));
         var rows = GetShown(sheet.Rows, all.Row, range.IsWholeColumns ? used?.RowEnd ?? 0 : all.RowEnd);
         var columns = GetShown(sheet.Columns, all.Column, range.IsWholeRows ? used?.ColumnEnd ?? 0 : all.ColumnEnd);
+        var hasMerges = sheet.Merges.Touches(all);
         var cells = new List<ClipboardCell>();
         foreach (var (row, rowAt) in rows)
         {
             foreach (var (column, columnAt) in columns)
             {
+                // What is in merged cells belongs to their first one, and stands in the first one that is shown.
                 var cell = new CellPosition(row, column);
-                var (value, formula, _) = sheet.GetContent(cell);
-                var look = sheet.GetLook(cell);
+                var origin = hasMerges && sheet.Merges.Find(cell) is { } merged && IsFirstShown(merged, cell) ? merged.Start : cell;
+                var (value, formula, _) = sheet.GetContent(origin);
+                var look = sheet.GetLook(origin);
                 if (formula is not null || !value.IsEmpty || look != CellLook.Default)
                 {
-                    cells.Add(new ClipboardCell(rowAt, columnAt, row, column)
+                    cells.Add(new ClipboardCell(rowAt, columnAt, origin.Row, origin.Column)
                     {
                         Formula = formula?.Text,
                         Number = value.Kind == CellValueKind.Number ? value.Number : null,
@@ -44,6 +47,19 @@ internal sealed record ClipboardCells(List<ClipboardCell> Cells)
         }
 
         return new ClipboardCells(cells);
+
+        bool IsFirstShown(CellRange merged, CellPosition cell)
+            => IsHidden(sheet.Rows, merged.Row, cell.Row) && IsHidden(sheet.Columns, merged.Column, cell.Column);
+
+        static bool IsHidden(CellAxis axis, int first, int end)
+        {
+            while (first < end && axis.IsHidden(first))
+            {
+                first++;
+            }
+
+            return first == end;
+        }
     }
 
     public byte[] Write() => JsonSerializer.SerializeToUtf8Bytes(this, ClipboardJson.Default.ClipboardCells);
