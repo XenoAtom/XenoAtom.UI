@@ -93,7 +93,7 @@ public sealed class DropFeedbackTests
     public void ATree_MarksTheRowFromItsDepthOn()
     {
         BindableList<string> roots = ["a"];
-        var tree = new TreeView<string, string>(roots, static item => item, static item => item.Length < 3 ? [item + "b"] : null) { Width = 200, Height = 120, ItemText = static item => item }
+        var tree = new TreeView<string, string>(roots, static item => item, static item => item.Length < 3 ? new BindableList<string>([item + "b"]) : null) { Width = 200, Height = 120, ItemText = static item => item }
             .DragItems(static items => new DragData(items[0])).DropOnItems<string>(static (_, _, _) => { }, static (_, _, _) => { });
         tree.Expanded.Add(["a", "ab"]);
         var source = new TextBlock("new").Drag(static () => new DragData("new"));

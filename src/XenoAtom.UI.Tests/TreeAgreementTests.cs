@@ -191,7 +191,15 @@ public sealed class TreeAgreementTests
                     Tree.Expanded.Clear();
                     return "close all";
                 case 11 when Tree.ItemCount > 0:
-                    Tree.GoTo(_random.Next(Tree.ItemCount));
+                    try
+                    {
+                        Tree.GoTo(_random.Next(Tree.ItemCount));
+                    }
+                    catch (ArgumentOutOfRangeException)
+                    {
+                        // The number is the one of the last frame, and the changes before this one can have taken the row away.
+                    }
+
                     return "go";
                 default:
                     if (any is null)

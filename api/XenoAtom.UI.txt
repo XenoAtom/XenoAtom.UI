@@ -1680,15 +1680,20 @@ abstract class Control : Visual
 
 sealed class DataGrid<T, TKey> : ItemsView<T, TKey> where TKey : notnull
   DataGrid(BindableList<T> items, Func<T, TKey> getKey)
+  DataGrid(BindableList<T> items, Func<T, TKey> getKey, Func<T, TreeItems<T>> getChildren)
   DataGrid(PagedItems<T> items, Func<T, TKey> getKey)
+  DataGrid(PagedItems<T> items, Func<T, TKey> getKey, Func<T, TreeItems<T>> getChildren)
   BindableList<DataGridColumn<T>> Columns { get; }
   [Bindable] DataGridColumn? CurrentColumn { get; set; }
   [Bindable] bool EditsWithEnter { get; set; }
+  [Bindable] ItemSelection<TKey> Expanded { get; set; }
+  [Bindable] TreeFilterMode FilterMode { get; set; }
   [Bindable] int FrozenColumns { get; set; }
   [Bindable] bool IsEditing { get; }
   [Bindable] bool ShowsFilters { get; set; }
   BindableList<DataGridSort> Sorts { get; }
   [Bindable] bool SortsItems { get; set; }
+  [Bindable] DataGridColumn? TreeColumn { get; set; }
   bool BeginEdit()
   DataGrid<T, TKey> CanMoveItems()
   DataGrid<T, TKey> CanMoveItems(Func<bool> canMove)
@@ -1696,12 +1701,15 @@ sealed class DataGrid<T, TKey> : ItemsView<T, TKey> where TKey : notnull
   DataGrid<T, TKey> DropBetweenItems<TData>(Action<DropEvent, int, TData> drop) where TData : class
   DataGrid<T, TKey> DropOnItems<TData>(Action<DropEvent, T, TData?> over, Action<DropEvent, T, TData> drop) where TData : class
   bool EndEdit(bool keeps)
+  void ExpandTo(int level)
   DataGrid<T, TKey> Filter(Func<Func<T, bool>?> filter)
   DataGrid<T, TKey> Filter(Func<T, bool> filter)
   DataGrid<T, TKey> GroupBy(Func<Func<T, string>?> group)
   DataGrid<T, TKey> GroupBy(Func<T, string> group)
   DataGrid<T, TKey> Order(Comparison<T> order)
   DataGrid<T, TKey> Order(Func<Comparison<T>?> order)
+  Task<bool> RevealAsync(IReadOnlyList<TKey> path)
+  Task<bool> RevealAtAsync(IReadOnlyList<TreeStep<TKey>> path)
 
 readonly ref struct DataGridCell
   ThemeSizes Sizes { get; }
@@ -1747,6 +1755,9 @@ sealed class DataGridHeader : Control // only the library creates one
 
 sealed class DataGridRow : ItemRow // only the library creates one
   DataGridCells? FrozenPart { get; }
+  bool HasChildren { get; }
+  bool IsExpanded { get; }
+  int Level { get; }
   DataGridCells ScrolledPart { get; }
   bool ShowsCurrentCell { get; }
   void ArrangeCells(ArrangeContext context)
@@ -3027,12 +3038,17 @@ sealed class ToolBar : Control
   void Add(Visual tool)
   void BeginGroup()
 
-sealed class TreeFailureRow : ItemRow // only the library creates one
-  int DeepestLevel { get; }
-  Visual Label { get; }
-  [Bindable] int Level { get; }
-  [Bindable] string Message { get; }
-  Visual RetryPart { get; }
+enum TreeFilterMode { Levels, WithParents }
+
+readonly struct TreeItems<T> : IEquatable<TreeItems<T>>
+  bool IsNone { get; }
+  static TreeItems<T> None { get; }
+  bool Equals(TreeItems<T> other)
+  static bool operator ==(TreeItems<T> left, TreeItems<T> right)
+  static implicit operator TreeItems<T>(BindableList<T>? items)
+  static implicit operator TreeItems<T>(LazyItems<T>? items)
+  static implicit operator TreeItems<T>(PagedItems<T>? items)
+  static bool operator !=(TreeItems<T> left, TreeItems<T> right)
 
 sealed class TreeRename<T>
   TreeRename(Func<T, string?> getName, Action<T, string> setName)
@@ -3053,23 +3069,37 @@ sealed class TreeRow : ItemRow // only the library creates one
   [Bindable] int Level { get; }
   [Bindable] Spinner? SpinnerPart { get; }
 
+readonly record struct TreeStep<TKey>(TKey Key, int? Place) where TKey : notnull
+  TreeStep(TKey key)
+
 sealed class TreeView<T, TKey> : ItemsView<T, TKey> where TKey : notnull
-  TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, BindableList<T>?> getChildren)
-  TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, BindableList<T>?> getChildren, Func<State<T>, Visual>? create)
-  TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, LazyItems<T>?> getChildren)
-  TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, LazyItems<T>?> getChildren, Func<State<T>, Visual>? create)
+  TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, TreeItems<T>> getChildren)
+  TreeView(BindableList<T> items, Func<T, TKey> getKey, Func<T, TreeItems<T>> getChildren, Func<State<T>, Visual>? create)
+  TreeView(PagedItems<T> items, Func<T, TKey> getKey, Func<T, TreeItems<T>> getChildren)
+  TreeView(PagedItems<T> items, Func<T, TKey> getKey, Func<T, TreeItems<T>> getChildren, Func<State<T>, Visual>? create)
   [Bindable] ItemSelection<TKey> Expanded { get; set; }
+  [Bindable] TreeFilterMode FilterMode { get; set; }
   [Bindable] bool IsRenaming { get; }
   [Bindable] Func<T, IconData?>? ItemIcon { get; set; }
   [Bindable] TreeRename<T>? Rename { get; set; }
   bool BeginRename()
   TreeView<T, TKey> DragItems(Func<IReadOnlyList<T>, DragData?> create)
   TreeView<T, TKey> DropOnItems<TData>(Action<DropEvent, T, TData?> over, Action<DropEvent, T, TData> drop) where TData : class
+  void ExpandTo(int level)
   TreeView<T, TKey> Filter(Func<Func<T, bool>?> filter)
   TreeView<T, TKey> Filter(Func<T, bool> filter)
   TreeView<T, TKey> Order(Comparison<T> order)
   TreeView<T, TKey> Order(Func<Comparison<T>?> order)
   Task<bool> RevealAsync(IReadOnlyList<TKey> path)
+  Task<bool> RevealAtAsync(IReadOnlyList<TreeStep<TKey>> path)
+
+sealed class TreeWaitingRow : ItemRow // only the library creates one
+  int DeepestLevel { get; }
+  [Bindable] bool HasFailed { get; }
+  Visual Label { get; }
+  [Bindable] int Level { get; }
+  [Bindable] string Message { get; }
+  Visual RetryPart { get; }
 
 sealed class VStack : Panel
   VStack(params ReadOnlySpan<Visual> children)
@@ -4470,6 +4500,7 @@ delegate void CanvasPainter(CanvasContext context)
 
 abstract class CellRenderer : ControlRenderer<DataGridCells>
   protected CellRenderer()
+  protected virtual void DrawArrow(DataGridCells control, DrawContext context, RectF64 place, bool isExpanded)
   protected abstract void DrawCheck(DataGridCells control, DrawContext context, RectF64 place, bool isOn, bool canChange)
   protected abstract void DrawCurrent(DataGridCells control, DrawContext context, RectF64 place)
   protected abstract void DrawLamp(DataGridCells control, DrawContext context, RectF64 place, LampState state)
@@ -4820,13 +4851,13 @@ class DraftToggleButton : ControlRenderer<ToggleButton>
   protected virtual void DrawMark(ToggleButton control, DrawContext context)
   protected virtual ThemeColor GetInk(ToggleButton control)
 
-class DraftTreeFailureRow : TimbreTreeFailureRow
-  DraftTreeFailureRow()
-  static DraftTreeFailureRow Default { get; }
-
 class DraftTreeRow : TimbreTreeRow
   DraftTreeRow()
   static DraftTreeRow Default { get; }
+
+class DraftTreeWaitingRow : TimbreTreeWaitingRow
+  DraftTreeWaitingRow()
+  static DraftTreeWaitingRow Default { get; }
 
 class DraftWaitingRow : TimbreWaitingRow
   DraftWaitingRow()
@@ -5115,8 +5146,8 @@ class Skin
   virtual ControlRenderer<TitleBar> GetTitleBar(TitleBar bar)
   virtual ControlRenderer<ToggleButton> GetToggleButton(ToggleButton button)
   virtual ControlRenderer<ToolBar> GetToolBar(ToolBar bar)
-  virtual ControlRenderer<TreeFailureRow> GetTreeFailureRow(TreeFailureRow row)
   virtual ControlRenderer<TreeRow> GetTreeRow(TreeRow row)
+  virtual ControlRenderer<TreeWaitingRow> GetTreeWaitingRow(TreeWaitingRow row)
   virtual ControlRenderer<WaitingRow> GetWaitingRow(WaitingRow row)
   virtual ControlRenderer<WindowBorder> GetWindowBorder(WindowBorder border)
   virtual ControlRenderer<WindowButton> GetWindowButton(WindowButton button)
@@ -5721,12 +5752,6 @@ class TimbreToolBar : ControlRenderer<ToolBar>
   TimbreToolBar()
   static TimbreToolBar Default { get; }
 
-class TimbreTreeFailureRow : ControlRenderer<TreeFailureRow>
-  TimbreTreeFailureRow()
-  static TimbreTreeFailureRow Default { get; }
-  protected virtual void DrawCurrent(TreeFailureRow control, DrawContext context)
-  protected virtual void DrawFace(TreeFailureRow control, DrawContext context)
-
 class TimbreTreeRow : ControlRenderer<TreeRow>
   TimbreTreeRow()
   static TimbreTreeRow Default { get; }
@@ -5734,6 +5759,13 @@ class TimbreTreeRow : ControlRenderer<TreeRow>
   protected virtual void DrawCurrent(TreeRow control, DrawContext context)
   protected virtual void DrawFace(TreeRow control, DrawContext context)
   protected static IconData GetArrow(TreeRow control)
+
+class TimbreTreeWaitingRow : ControlRenderer<TreeWaitingRow>
+  TimbreTreeWaitingRow()
+  static TimbreTreeWaitingRow Default { get; }
+  protected virtual void DrawBar(TreeWaitingRow control, DrawContext context, RectF64 bounds)
+  protected virtual void DrawCurrent(TreeWaitingRow control, DrawContext context)
+  protected virtual void DrawFace(TreeWaitingRow control, DrawContext context)
 
 class TimbreWaitingRow : ControlRenderer<WaitingRow>
   TimbreWaitingRow()

@@ -17,6 +17,9 @@ internal abstract class ItemsSource<T>
     /// <summary>Gets the item of a row.</summary>
     public abstract T this[int index] { get; }
 
+    /// <summary>Gets whether the current item can still be there when nobody finds it after a change, because its page is not here.</summary>
+    public virtual bool CanMissCurrent => IsPaged;
+
     /// <summary>Gets whether a row has no item, because it is the header of a group.</summary>
     public virtual bool IsHeader(int index) => false;
 

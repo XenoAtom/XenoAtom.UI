@@ -192,6 +192,21 @@ public sealed class PagedItems<T>
         Post();
     }
 
+    /// <summary>An item of a tree is closed. When no other list shows what is in it, only the first page stays, so that it opens at once the next time.</summary>
+    internal void ForgetUnseen()
+    {
+        if (_sources.Count == 0 && _shown is { } shown)
+        {
+            foreach (var page in shown.Pages.Keys)
+            {
+                if (page != 0)
+                {
+                    shown.Pages.Remove(page);
+                }
+            }
+        }
+    }
+
     /// <summary>Gets the keys or another part of items that are not here, without keeping the items.</summary>
     /// <param name="start">The number of the first one.</param>
     /// <param name="count">How many.</param>
@@ -281,6 +296,7 @@ public sealed class PagedItems<T>
         catch (Exception exception)
         {
             _error.Value = exception;
+            TellSources();
             return;
         }
 
@@ -343,6 +359,11 @@ public sealed class PagedItems<T>
         _isLoading.Value = isMissing;
         _error.Value = error;
         Forget(answer);
+        if (error is not null && answer.Count is null)
+        {
+            // No list shows a row that could say it.
+            TellSources();
+        }
     }
 
     private void FindNeeded(Answer answer)
@@ -492,6 +513,11 @@ public sealed class PagedItems<T>
     private void Tell()
     {
         _changed.Value++;
+        TellSources();
+    }
+
+    private void TellSources()
+    {
         foreach (var source in _sources.ToArray())
         {
             source.Changed?.Invoke();

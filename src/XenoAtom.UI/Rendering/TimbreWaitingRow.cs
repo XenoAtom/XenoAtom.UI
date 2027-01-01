@@ -9,11 +9,6 @@ namespace XenoAtom.UI.Rendering;
 /// <summary>Draws a row whose item is on its way as a quiet bar in the place of the text. One that could not be loaded has a sign.</summary>
 public class TimbreWaitingRow : ControlRenderer<WaitingRow>
 {
-    private const double Bar = 8;
-
-    // The bars are not all as long as each other, as names are not.
-    private static ReadOnlySpan<byte> Lengths => [52, 38, 60, 44, 34, 56, 48];
-
     /// <summary>Gets the renderer.</summary>
     public static TimbreWaitingRow Default { get; } = new();
 
@@ -38,9 +33,7 @@ public class TimbreWaitingRow : ControlRenderer<WaitingRow>
         }
         else
         {
-            var width = Math.Max(0, bounds.Width - (2 * RowShape.Side)) * Lengths[Math.Max(0, control.Index) % Lengths.Length] / 100;
-            var left = control.IsRightToLeft ? bounds.Width - RowShape.Side - width : RowShape.Side;
-            DrawBar(control, context, RectF64.FromSize(left, (bounds.Height - Bar) / 2, width, Bar));
+            DrawBar(control, context, RowShape.GetWaitingBar(control, bounds.Size, RowShape.Side));
         }
 
         if (control.ShowsCurrent)
