@@ -94,7 +94,7 @@ public sealed partial class Knob : Control
         _ => base.OnAction(request),
     };
 
-    protected override void OnReloaded(Visual old) => Value = ((Knob)old).Value;
+    protected override void OnReloaded(Visual old) => Bind.Value.TrySetValue(((Knob)old).Value);
 
     private bool Change(double value) => Bind.Value.TrySetValue(Math.Clamp(value, 0, 1));
 }

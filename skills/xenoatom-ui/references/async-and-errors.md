@@ -85,7 +85,7 @@ Setting a `State<T>` on a wrong thread throws, with the name of the value.
 | Where | What happens |
 | :--- | :--- |
 | In a handler, command or function, not caught | `Application.Current.Failed` gets it, and the app goes on. Without a handler there, the app ends |
-| Inside a `Component` that you wrote | It shows the error in its place, `Failed` gets it too, the app goes on |
+| While something in a `Component` is built, laid out or drawn | The component shows the error in its place, `Failed` gets it too, the app goes on |
 | In a task that nobody awaits | It is lost. Await it, or use `BackgroundTask` |
 | In `AsyncState<T>` | It is the value |
 

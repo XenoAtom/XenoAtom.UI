@@ -27,7 +27,7 @@ new VStack(content).OnKeyDown((sender, ref e) =>
 - An event goes from the visual to its parents, until `e.IsHandled = true`.
 - The handler is `(sender, ref e) =>` and cannot be `async`: `e` is valid only in the call. Copy what you need, then call an async method.
 - Hover needs no event: read `visual.IsHovered` in a function.
-- A panel gets the pointer only where a child is. Put a `Plate` around it for an area.
+- A panel with a handler for the pointer gets it in all its area. Without one, it gets it only where a child is.
 
 ## Drag with the pointer
 

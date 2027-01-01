@@ -11,6 +11,8 @@ sealed class Costs(double[,] costs) : CellSource(
 
     public override string GetText(CellPosition cell) => costs[cell.Row, cell.Column].ToString("N2");
 
+    public override string GetEditText(CellPosition cell) => costs[cell.Row, cell.Column].ToString();      // all digits
+
     public override bool CanWrite(CellPosition cell) => cell.Column > 0;
 
     public override string? SetText(CellPosition cell, string text)
@@ -36,7 +38,7 @@ That is all for typing, F2, Delete, the fill handle, moving, cut and paste, and,
 
 | You want | Override or set |
 | :--- | :--- |
-| Another text to edit than the one shown, such as a formula | `GetEditText` |
+| Another text to edit than the one shown, such as a formula or all digits | `GetEditText`. Undo and redo write this text too: one that is rounded loses digits |
 | Other cells change with one that is written, such as sums | Call `Invalidate(range)` in `SetText` |
 | One change of many cells, all or nothing | `Write(CellChange)` instead of `SetText` |
 | A cell that is a check box or a button | `Press(cell, in press)`, and `writer.Check(isOn, canChange: true)` in `Show` |

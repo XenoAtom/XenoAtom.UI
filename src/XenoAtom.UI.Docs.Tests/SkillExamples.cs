@@ -217,6 +217,7 @@ IAsyncEnumerable<string> words = null!;
 
 // only for: skills/xenoatom-ui-data/references/editor.md
 FileGrant file = null!;
+TextDocument document = null!;
 DocumentEditor editor = null!;
 
 // only for: skills/xenoatom-ui-data/references/syntax-colors.md
@@ -304,6 +305,8 @@ sealed class SettingsView : Component { protected override Visual Build() => "";
 TestNode row = null!;
 
 // only for: skills/xenoatom-ui-testing/references/time-and-work.md
+sealed class Model { public Task LoadAsync() => Task.CompletedTask; }
+Model model = null!;
 sealed class CityView(Func<Task<string>> load) : Component { protected override Visual Build() => load().Status.ToString(); }
 
 // only for: skills/xenoatom-ui-testing/references/own-controls.md

@@ -4,7 +4,7 @@
 Application.Run(Desktop.Default.WithScreenReaders(), info, CreateWindow);
 ```
 
-`WithScreenReaders` is in the package `XenoAtom.UI.AccessKit`. It costs nothing while no reader runs. All controls of the library tell what they are.
+`WithScreenReaders` is in the package `XenoAtom.UI.AccessKit`. While no reader runs, it only loads AccessKit and makes no tree. All controls of the library tell what they are.
 
 ## Names
 

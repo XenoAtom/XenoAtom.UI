@@ -25,7 +25,7 @@ new PersonCard().PersonName(() => person.Name);              // the fluent metho
 
 - `[Bindable]` needs `partial` on the property, the class and all classes around it.
 - `Build` runs once. Read what changes in functions.
-- There is no `OnXChanged`: compute from the property where it is used, or subscribe with `Effect` in a `Component`.
+- There is no `OnXChanged`: compute from the property where it is used, or react with `.Watch(() => PersonName, name => …)` on a visual in `Build`.
 
 Usings: `XenoAtom.Drawing`, `XenoAtom.UI`, `XenoAtom.UI.Controls`, `XenoAtom.UI.Input`, `XenoAtom.UI.Accessibility`, and `XenoAtom.UI.Rendering` for `MeasureContext`, `DrawContext` and renderers.
 
@@ -56,6 +56,8 @@ public sealed partial class Turner : Visual
     [RoutedEvent]
     public partial event EventHandler<RoutedEventArgs>? Turned;
 
+    protected override bool IsPointerTarget => true;              // without it the pointer goes to what is behind
+
     protected override void OnPointerPressed(ref PointerEvent e)
     {
         Raise(TurnedEvent);
@@ -78,7 +80,7 @@ public sealed partial class Lever : Pressable
 
     protected override void OnPress() => Bind.IsOn.TrySetValue(!IsOn);
 
-    protected override void OnReloaded(Visual old) => IsOn = ((Lever)old).IsOn;
+    protected override void OnReloaded(Visual old) => Bind.IsOn.TrySetValue(((Lever)old).IsOn);
 
     protected override void Describe(ref Semantics semantics)
     {

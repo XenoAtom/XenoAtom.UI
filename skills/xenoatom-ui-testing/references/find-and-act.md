@@ -20,7 +20,7 @@ A node looks again each time you use it, so keep it and ask it after a click. Pr
 | `ListView` and its rows | `List`, `ListItem` |
 | `DataGrid`, its rows, its titles | `Grid`, `Row`, `ColumnHeader` |
 | `TreeView` and its rows | `Tree`, `TreeItem` |
-| A toast, a `Lamp`, a `StatusItem` | `Status` |
+| A toast, a `Lamp`, a `StatusItem` | `Status`. A `StatusItem` with a command is a `Button` |
 | `Select`, `ComboBox` | `ComboBox` |
 | `ToggleButton`, a `Button` with `IsChecked` | `ToggleButton` |
 | Charts, `Sparkline`, `Scope` | `Chart` |
@@ -51,7 +51,7 @@ Assert.AreEqual("Dune, 412, No", app.FindAll(Role.Row, static r => r.Name is not
 row.Click();                                             // edits a cell of a DataGrid
 app.PressKey(Key.F2);
 
-var sheet = app.Find(Role.Grid, "Budget");               // a CellGrid has no nodes for its cells
+var sheet = app.Find(Role.Grid, "Budget");               // only the current cell of a CellGrid has a node
 Assert.AreEqual("1,200", sheet.GetCellText(row: 6, column: 1));
 sheet.GoToCell(row: 6, column: 1);
 ```

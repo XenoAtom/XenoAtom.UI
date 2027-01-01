@@ -70,7 +70,7 @@ Keep one state for the field and write the other in a handler, or use a field fo
 slider.Watch(() => zoom.Value, zoom => Settings.Save("zoom", zoom));
 ```
 
-- `Watch` belongs to a visual and runs while this is in a window. The handler gets the first value too, then each new one, once per frame.
+- `Watch` belongs to a visual and runs while this is in a window. The handler gets the first value too, then each new one that is still there when a frame is made. When the handler itself changes what it watches, it is called again in the same frame.
 - It is for saving, logging, calling a method of a control. A value that depends on another is a `Computed<T>`, not a `Watch`.
 - Do not load in it: an older load can end last. Use `AsyncState<T>`.
 

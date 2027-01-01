@@ -47,14 +47,13 @@ using XenoAtom.UI.AccessKit;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
-using XenoAtom.UI.Mcp;
 using XenoAtom.UI.Sdl;
 
 var info = new ApplicationInfo { AppId = "com.example.letters", Name = "Letters" };
 Application.Run(Desktop.Default.WithScreenReaders(), info, static () =>
 {
-#if DEBUG
-    McpEndpoint.Start(Application.Current);
+#if DEBUG      // also no using for XenoAtom.UI.Mcp outside of it: the package is not there in Release
+    XenoAtom.UI.Mcp.McpEndpoint.Start(Application.Current);
     AppInspector.Get(Application.Current).OverlayKey = Key.F12;
 #endif
     return MainWindow.Create();

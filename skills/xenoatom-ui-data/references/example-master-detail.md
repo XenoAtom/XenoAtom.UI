@@ -10,9 +10,9 @@ using XenoAtom.UI.Input;
 
 namespace People;
 
-public sealed partial class Person(int id)
+public sealed partial class Person
 {
-    public int Id { get; } = id;
+    public Guid Id { get; init; } = Guid.NewGuid();       // never used twice, also after a delete and its undo
 
     [Bindable]
     public partial string Name { get; set; } = "";
@@ -25,11 +25,11 @@ public static class PeopleView
 {
     public static Visual Create(BindableList<Person> people)
     {
-        var selected = new ItemSelection<int>();
+        var selected = new ItemSelection<Guid>();
         var current = new Computed<Person?>(() => people.FirstOrDefault(p => selected.Contains(p.Id)));
         var search = new SearchBox { Name = "Search" };
 
-        var list = new ListView<Person, int>(people, static p => p.Id)
+        var list = new ListView<Person, Guid>(people, static p => p.Id)
         {
             Name = "People",
             ItemText = static p => p.Name,
@@ -51,7 +51,7 @@ public static class PeopleView
 
         var add = new Command("Add", () =>
         {
-            var person = new Person(people.Count == 0 ? 1 : people.Max(static p => p.Id) + 1);
+            var person = new Person();
             people.Add(person);
             selected.Set(person.Id);
         })
@@ -78,7 +78,7 @@ public static class PeopleView
             ? new VStack(
                 new TextBlock(() => person.Name).Kind(TextKind.Title),
                 new Form(
-                    new Field("Name", new TextBox().Text(person.Bind.Name)) { IsRequired = true },
+                    new Field("Name", new TextBox().Text(person.Bind.Name).OnCommitted(_ => list.Refresh())) { IsRequired = true },
                     new Field("E-mail", new TextBox().Text(person.Bind.Mail))) { MaxWidth = 420 },
                 new Button(delete)).Spacing(16).Padding(24)
             : new TextBlock("Select a person").Color(ThemeColor.InkSoft)
@@ -92,4 +92,4 @@ public static class PeopleView
 - The selection holds keys, and `current` is a `Computed<T>`: it is `null` by itself when the item goes.
 - The `ComputedVisual` reads only `current`. The fields bind to the person, so typing does not create them again, and the row follows each letter.
 - Items are a class with `[Bindable]` properties here, because a form edits them. With records, edit a copy and replace the item at Save.
-- The list sorts itself again when a name changes.
+- Filter and order do not follow a property of an item. `list.Refresh()` sorts again, here when the user leaves the field: at each letter the row would jump. An item that is replaced goes to its place by itself.

@@ -26,7 +26,7 @@ Application.Current.Show(letter);                   // Show(letter, button): bes
 | `Title` | `.Title(() => isChanged.Value ? $"● {name.Value}" : name.Value)` |
 | `Icon` | A `Bitmap` for the task bar |
 
-- The same `Window` object can be shown again after it was closed? No: create a new one.
+- A closed `Window` can be shown again, with its content, as long as the app runs. It ends with its last window.
 - `Application.Current.Windows` lists the open ones, `window.Activate()` brings one to the front.
 - The size of a window includes its title bar.
 - A hidden window lays out and draws nothing.

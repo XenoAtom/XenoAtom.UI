@@ -16,7 +16,7 @@ window.Closing += async e =>
 window.Closed += (_, _) => timer.Stop();
 ```
 
-- `TrySaveAsync` returns `false` when saving fails or the user cancels the file dialog, and shows why. It catches its exceptions: one that leaves `Closing` ends the app.
+- `TrySaveAsync` returns `false` when saving fails or the user cancels the file dialog, and shows why. It catches its exceptions: one that leaves `Closing` goes to `Application.Failed`, and the window stays open. Without a handler there the app ends.
 - `Closing` is a `Func<WindowClosingEvent, ValueTask>`: an `async` lambda, or `return ValueTask.CompletedTask`.
 - `e.Reason` is `User`, `Dismissed` or `System` (the computer shuts down).
 - `Closed` always comes, and it is too late to save there.

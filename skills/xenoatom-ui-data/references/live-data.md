@@ -21,9 +21,9 @@ load.Add(37);
 ```
 
 - However often it is written, the window shows the last value once per frame. So no throttle of your own.
-- A `LiveHistory` stores the average of what comes in one interval. Its `Value` is `double.NaN` before the first one: show a dash. `Add(double.NaN)` is a gap.
+- A `LiveHistory` stores the average of what comes in one interval. Its `Value` is `double.NaN` before the first one: show a dash. An interval in which only `double.NaN` comes is a gap.
 - A `Scope` and a `Sparkline` move by themselves. `.IsPaused(state)` of a `Scope` holds the picture, and the values go on.
-- What is hidden draws nothing. Nothing runs when no value comes.
+- What is hidden draws nothing. When no more values come, a `Scope` shows once that they are missing, and then nothing runs.
 
 ## In rows
 
@@ -47,5 +47,7 @@ var stop = new CancellationTokenSource();
 _ = Task.Run(() => ReadSensorAsync(memory, stop.Token));
 window.Closed += (_, _) => stop.Cancel();
 ```
+
+Nobody awaits this task, so its exception would be lost: catch it in `ReadSensorAsync`, and show it in a `LiveState<string>` or a `LogDocument`.
 
 In a test, a second `Set` is seen with the next frame: `app.Advance(TimeSpan.FromMilliseconds(17))`. More: <https://xenoatom.github.io/ui/docs/live-values.md>

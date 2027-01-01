@@ -13,9 +13,9 @@ A name can have characters that turn the direction of the text, so that `.exe` l
 | Pictures | Refuses files that are far too large | |
 | Long texts | Get slow and large in a `TextBlock` | `VisibleText.Of(text, 100)`, or a `TextArea` |
 | Dropped files | | The ending of a name proves nothing. Limit sizes before you read |
-| Passwords | A `PasswordBox` shows them in no log, picture or tool, and does not copy | Turn it into a string as late as possible. Keep secrets in the store of the system, not in the settings file |
+| Passwords | A `PasswordBox` shows them in no log, picture or tool, and does not copy | Pass on the span that `password.Use(characters => …)` gives, and call `Clear()`. A string of it stays in memory. Keep secrets in the store of the system, not in the settings file |
 
-- **Write files with `FileGrant.ReplaceAsync`:** the old one stays when the program stops in the middle.
+- **Write files with `FileGrant.ReplaceAsync`:** the old one stays when the program stops in the middle. Only where the app may not create a second file in the folder, it writes over the old one.
 - **`McpEndpoint.Start` only in `#if DEBUG`.** Each program of the same user can connect.
 - **A handler for something that only a person may decide** checks `e.IsFromProgram`: true for tools and agents.
 - **Regular expressions of the user** need a timeout.

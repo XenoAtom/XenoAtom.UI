@@ -43,7 +43,7 @@ new NumberColumn<Setting, int>("Value", static s => s.Value)
 };
 ```
 
-Enter, F2 or a double-click opens the cell, Tab goes to the next editable one. `EditsWithEnter = false` when Enter should activate. A grid opens the cell with its current column, or else the first that can be edited.
+F2 opens the cell of the current column, or else of the first that can be edited. Enter and a double-click open it only in a column that can be edited, and not with `EditsWithEnter = false`: then they activate the row. Tab goes to the next one that can be edited. A `CheckColumn` with `Write` is not opened: a click or Space changes it.
 
 `Editor` of a `TextColumn` gives the cell another control. With a `Select` or `ComboBox`, end the edit when the user has chosen. Without that a `Select` opens its list again at Enter, and the value does not arrive:
 
@@ -79,4 +79,4 @@ new DataGrid<Cost, int>(budget, static c => c.Id, static c => c.Parts)
 
 The third function is that of a [tree](trees.md). `Expanded`, `ExpandTo`, `RevealAsync`, `FilterMode` work too. `TreeColumn` chooses the column with the arrows. No groups here.
 
-Values that change often: items with `[Bindable]` properties, and the grid draws only the cells that changed. More: <https://xenoatom.github.io/ui/docs/grids.md>
+Values that change often: items with `[Bindable]` properties, and the grid draws only the rows that changed. So a function of a column runs also when another cell of its row has changed: keep it cheap. More: <https://xenoatom.github.io/ui/docs/grids.md>

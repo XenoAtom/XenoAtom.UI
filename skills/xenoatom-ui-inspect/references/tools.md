@@ -7,7 +7,7 @@ The schema of each tool has all arguments. This is what it does not say at a gla
 | `app_list` | Running apps, and projects below the folder that can be started. `name`: how the user sees you |
 | `app_start` | Builds, starts, waits for the first picture. `offline`, `size: "1300x800"`, `scale`, `theme: "dark"` |
 | `app_stop` | Ends what `app_start` has started |
-| `ui_tree` | Roles, names, values, numbers. At most 200 nodes: give a `node` for a part |
+| `ui_tree` | Roles, names, values, numbers. At most 200 nodes, or `limit` up to 2000. Better give a `node` for a part |
 | `ui_find` | By role, name, id, type, text, or place |
 | `ui_get` | One node: properties and their source, layout, what disables or covers it |
 | `ui_cells` | A `DataGrid` or `CellGrid` as a table, also what is scrolled away |

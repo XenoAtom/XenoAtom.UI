@@ -1,6 +1,6 @@
 # It is slow
 
-Debug shows what runs too often. Times need `app_start` with `configuration: "Release"`, and `AllowMcpEndpointInRelease` in the project, only while you measure. Do the slow thing with `ui_input`, then ask at once:
+Debug shows what runs too often. Times need `app_start` with `configuration: "Release"`, and the endpoint in this build. Only while you measure: take the conditions for Debug away from the package `XenoAtom.UI.Mcp` and from `McpEndpoint.Start`, and set `AllowMcpEndpointInRelease` to `true` against the warning. Do the slow thing with `ui_input`, then ask at once:
 
 | Call | Answers |
 | :--- | :--- |

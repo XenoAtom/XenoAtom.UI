@@ -29,17 +29,24 @@ public sealed class Machines
     // On any thread
     public async Task RunAsync(Machine[] machines, CancellationToken cancel)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(500));
-        while (await timer.WaitForNextTickAsync(cancel))
+        try
         {
-            foreach (var machine in machines)
+            using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(500));
+            while (await timer.WaitForNextTickAsync(cancel))
             {
-                machine.Load.Add(Random.Shared.NextDouble() * 100);
-                machine.Memory.Set(Random.Shared.NextDouble() * 32);
-            }
+                foreach (var machine in machines)
+                {
+                    machine.Load.Add(Random.Shared.NextDouble() * 100);
+                    machine.Memory.Set(Random.Shared.NextDouble() * 32);
+                }
 
-            Requests.Add(DateTimeOffset.UtcNow, Random.Shared.Next(20, 60));
-            Log.Add(LogSeverity.Info, "monitor", "Values of all machines are here");
+                Requests.Add(DateTimeOffset.UtcNow, Random.Shared.Next(20, 60));
+                Log.Add(LogSeverity.Info, "monitor", "Values of all machines are here");
+            }
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            Log.Add(LogSeverity.Error, "monitor", $"No more values. {error.Message}");      // nobody awaits this task
         }
     }
 }
@@ -100,5 +107,5 @@ public static class MonitorWindow
 ```
 
 - `LiveState<T>`, `LiveHistory`, `ChartData` and `LogDocument` take values from any thread. Only the `BindableList<T>` needs the UI thread: for a new machine `Dispatcher.Post(() => machines.Items.Add(machine))`.
-- A `NumberColumn` that reads a `LiveState<T>` draws again only the cells whose value has changed.
+- A `NumberColumn` that reads a `LiveState<T>` draws again only the rows whose value has changed.
 - In a test, give the window a model without `RunAsync` and set the values yourself.

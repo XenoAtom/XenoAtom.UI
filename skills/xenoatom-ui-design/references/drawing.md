@@ -73,7 +73,7 @@ In a visual three things differ from their examples: you never make, clear or re
 
 ## Sharp and right
 
-- **In high contrast all grounds are black.** A `Fill` with `Well` or `Plate` cannot be seen there: use `Surface`, which draws a line then, or an `Outline`.
+- **In high contrast `Plate`, `Well` and the ground of the window are black.** A `Fill` with them cannot be seen there: use `Surface`, which draws a line then, or an `Outline`.
 - A line of 1 unit as a `Fill` of a thin rectangle is sharp. `context.RoundUp` and `context.Round` in `OnMeasure` and `OnArrange` keep edges on whole pixels at 125 %.
 - Sizes come from `context.Sizes`: `Control`, `Row`, `Icon`, `SmallIcon`, `ControlRadius`, `TextScale`.
 - From right to left you mirror what you draw yourself: `IsRightToLeft`.

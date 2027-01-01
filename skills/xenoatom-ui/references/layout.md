@@ -15,7 +15,7 @@
 ## Who gets the space
 
 - A stack gives each child its natural size. What is left goes to those with `Grow`, in the direction of the stack. In the other direction they stay small, unless they have `Stretch`.
-- As `Content` of a window, or in the center of an `EdgeLayout`: `EdgeLayout`, `Plate`, `ScrollViewer`, `TabView`, `Splitter`, `Canvas` and lists fill it. Stacks, `Grid`, `TextArea`, charts and controls keep their natural size at the start: call `.Stretch()` for these.
+- As `Content` of a window `EdgeLayout`, `Plate`, `ScrollViewer`, `TabView`, `Splitter`, `Canvas` and lists fill it. Stacks, `Grid`, `TextArea`, charts and controls keep their natural size at the start: call `.Stretch()` for these. In an `EdgeLayout` all children fill their part, unless they have an alignment of their own.
 - `Stretch` fills the parent and not more. When it seems to do nothing, the parent is narrow: stretch that one too.
 - In a stack, a list or a `ScrollViewer` takes the rest of the height only when the stack has it: stretch the stack.
 
