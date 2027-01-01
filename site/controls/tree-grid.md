@@ -4,7 +4,10 @@ layout: control
 ---
 ```csharp
 BindableList<Folder> folders =
-    [new("Projects", 1_310, [new("Drawing", 870, []), new("Tideline", 440, [])]), new("Trash", 12, [])];
+[
+    new("Projects", 1_310, [new("Drawing", 870, []), new("Tideline", 440, [])]),
+    new("Trash", 12, []),
+];
 var grid = new DataGrid<Folder, string>(folders, static folder => folder.Name,
     static folder => folder.Children)
 {

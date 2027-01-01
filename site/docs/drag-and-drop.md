@@ -69,10 +69,10 @@ var basket = new Plate(new TextBlock("Trash")).Drop(
 ## Reorder a list
 
 ```csharp
-var list = new ListView<Note, string>(
-    notes,
-    static note => note.Name,
-    static note => new TextBlock(() => note.Value.Name)).CanMoveItems();
+var list = new ListView<Note, string>(notes, static note => note.Name)
+{
+    ItemText = static note => note.Name,
+}.CanMoveItems();
 ```
 
 The rows make room while the user drags, and the list changes your `BindableList` at the drop. With the keyboard, <kbd>Alt</kbd> and an arrow key move the row.
