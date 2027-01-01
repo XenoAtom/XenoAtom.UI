@@ -17,6 +17,8 @@ double[,] rain = { { 255, 190, 200, 140, 105, 135 }, { 63, 49, 54, 51, 60, 57 },
 CellSource source = CellSource.Create(40, 12, static cell => $"{cell.Row}, {cell.Column}");
 CellSource other = CellSource.Create(10, 10, static cell => "");
 CellGrid grid = new(CellSource.Create(40, 12, static cell => $"{cell.Row}, {cell.Column}"));
+sealed class Meters { public Task<IReadOnlyList<double>> GetAsync(CellRange range, CancellationToken cancel) => Task.FromResult<IReadOnlyList<double>>(new double[range.RowCount * range.ColumnCount]); }
+Meters server = new();
 -->
 
 For cells that only show a text, a function is enough:
@@ -302,6 +304,40 @@ grid.Source = other;
 grid.Source = source;
 grid.SetView(place);
 ```
+
+## Load cells when they are needed
+
+If the cells are on a server or in a large file, keep them in `CellPages`. It asks for a block of cells when the user looks at it, and forgets the blocks that nobody has seen for a long time:
+
+```csharp
+var usage = new CellGrid(new Usage(server)) { Name = "Electricity" };
+
+sealed class Usage : CellSource
+{
+    private readonly CellPages<double> _pages;
+
+    public Usage(Meters server) : base(new CellAxis(1_000_000, 24), new CellAxis(1_000, 72))
+        => _pages = new CellPages<double>(Rows, Columns, server.GetAsync);
+
+    public override bool IsLoaded(CellPosition cell) => _pages.IsLoaded(cell);
+
+    public override ValueTask LoadAsync(CellRange range, CancellationToken cancel)
+        => _pages.LoadAsync(range, cancel);
+
+    public override string GetText(CellPosition cell)
+        => _pages.TryGet(cell, out var value) ? value.ToString("0.0") : "";
+
+    public override void Show(CellPosition cell, in CellWriter writer)
+        => writer.Text(GetText(cell), new CellTextStyle { Align = TextAlign.End });
+}
+```
+
+Your function gets a `CellRange` and returns its values, row after row. With a store of your own, override `IsLoaded` and `LoadAsync` without `CellPages`.
+
+- **Until the cells arrive**, the grid shows a gray bar in each of them, and `IsLoading` is `true`.
+- **If a request fails**, the cells show a warning sign, and `LoadError` has the reason. A click on such a cell asks again.
+- **Nobody can write** in a cell that is not loaded. It is not empty: its value is only not known yet.
+- **Copying loads** what is missing in the selection first.
 
 ## Find a place
 

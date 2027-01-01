@@ -40,7 +40,7 @@ Your function gets the start and the number of items. It returns a `Page`: the i
 - **At most three requests** run at the same time. One that nobody needs any more is canceled.
 - **If a request fails**, an empty list shows the error with a button to try again. `Error` has it too.
 
-`PagedItems` works in a `ListView`, a `TileView` and a `DataGrid`. In a [tree](trees.md#load-millions-of-children-page-by-page), each item can have its own.
+`PagedItems` works in a `ListView`, a `TileView` and a `DataGrid`. In a [tree](trees.md#load-millions-of-children-page-by-page), each item can have its own. For a sheet of cells, there is [`CellPages`](cell-grids.md#load-cells-when-they-are-needed).
 
 ## The server sorts and filters
 
