@@ -5,7 +5,6 @@
 using System.Diagnostics.CodeAnalysis;
 using XenoAtom.Drawing.Text;
 using XenoAtom.UI.Accessibility;
-using XenoAtom.UI.Helpers;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Rendering;
 
@@ -38,7 +37,7 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
 
     // What the rows were made with.
     private RowParts _parts;
-    private (TreeRow Row, TextBox Editor, State<string> Text)? _edit;
+    private RowEdit? _edit;
 
     // The marks that names have got.
     private List<TextSpan[]>? _marks;
@@ -227,7 +226,7 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
         var text = new State<string>(name);
         var editor = rename.CreateField(GetItemText(item) ?? name, text, next => next == name ? null : rename.Validate?.Invoke(GetEditedItem(item), next));
         row.StartEdit(editor);
-        (_edit, IsRenaming) = ((row, editor, text), true);
+        (_edit, IsRenaming) = (new RowEdit(row, editor, text), true);
         editor.Focus();
         editor.Select(new SemanticSelection(0, Math.Clamp(rename.GetSelected?.Invoke(item, name) ?? name.Length, 0, name.Length)));
         return true;
@@ -656,7 +655,7 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
         {
             case Key.Enter or Key.Tab when (e.Modifiers & ~KeyModifiers.Shift) == 0:
                 e.IsHandled = true;
-                if (_edit!.Value.Editor.Error is null)
+                if (_edit!.Editor.Error is null)
                 {
                     EndRename(keeps: true, takesKeyboard: true);
                 }
@@ -666,7 +665,7 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
                 e.IsHandled = true;
                 EndRename(keeps: false, takesKeyboard: true);
                 break;
-            case Key.Up or Key.Down or Key.PageUp or Key.PageDown or Key.Home or Key.End when _edit!.Value.Editor.Error is not null:
+            case Key.Up or Key.Down or Key.PageUp or Key.PageDown or Key.Home or Key.End when _edit!.Editor.Error is not null:
                 // Nobody leaves the field with a name that the item cannot have.
                 e.IsHandled = true;
                 break;
@@ -683,8 +682,7 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
         // Whatever the keyboard or the app does now, this has ended.
         using var untracked = Run.Untracked();
         var isValid = editor.Error is null;
-        FieldHelper.Clear(ref _edit);
-        IsRenaming = false;
+        (_edit, IsRenaming) = (null, false);
         if (takesKeyboard)
         {
             Focus();
@@ -702,6 +700,9 @@ public sealed partial class TreeView<T, TKey> : ItemsView<T, TKey>, ITree, ITree
 
     /// <summary>Gets the item that somebody renames, as it is now.</summary>
     private T GetEditedItem(T item) => _edit?.Row.Bind.Index.Peek() is >= 0 and var index && index < _tree.Source.Count && _tree.Source.IsLoaded(index) ? GetItem(index) : item;
+
+    /// <summary>The name that somebody writes now, in its row.</summary>
+    private sealed record RowEdit(TreeRow Row, TextBox Editor, State<string> Text);
 
     /// <summary>What a row is made of.</summary>
     private readonly record struct RowParts(Func<State<T>, TreeRow, Visual>? Content, Func<State<T>, TreeRow, Visual>? IconContent, Func<State<T>, TreeRow, Visual>? Badge, Func<State<T>, TreeRow, Visual>? EndContent,
