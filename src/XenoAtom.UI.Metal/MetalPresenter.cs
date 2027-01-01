@@ -81,7 +81,7 @@ public sealed class MetalPresenter : IDisposable
         _shown = new ShownFrames();
 
         // The thread of the images can still be in a call of the layer after the end of this object.
-        _images = new DrawableSource(GetNextImage, static image => objc_release(new ObjCObject(image)), () => objc_release(layer));
+        _images = new DrawableSource(GetNextImage, static image => GiveBack(new ObjCObject(image)), () => GiveBack(layer));
         graphics.Add(this);
     }
 
@@ -403,8 +403,18 @@ public sealed class MetalPresenter : IDisposable
         if (picture.Handle != 0)
         {
             // The commands of the GPU keep it.
-            objc_release(picture);
+            GiveBack(picture);
         }
+    }
+
+    /// <summary>
+    /// Releases something on any thread. What the system says of it on the way goes to the pool of the thread, and a thread of .NET has none: an image would leave its layer there, and
+    /// with it the window.
+    /// </summary>
+    private static void GiveBack(ObjCObject value)
+    {
+        using var pool = new AutoreleasePool();
+        objc_release(value);
     }
 
     /// <summary>Gets whether it is less work to draw all pixels than to draw the changes and copy the picture. The copy costs the GPU about a third of drawing them all.</summary>
