@@ -43,6 +43,26 @@ public static class Desktop
     /// </summary>
     public static IWindowPlatform Software => new SdlPlatform(new SoftwareSurfaces());
 
+    /// <summary>Shows what the application writes with <see cref="Console"/> in the terminal from which somebody has started it, also when it is a <c>WinExe</c> on Windows.</summary>
+    /// <remarks>
+    /// <para>
+    /// A <c>WinExe</c> gives the terminal back at once, but has no console: the help, a wrong option, an error and the lines of a trace would be lost. After this call they are in the
+    /// terminal, below the next prompt. An unhandled exception is there too. Output that goes to a file or to another program stays as it is.
+    /// </para>
+    /// <para>The application does not belong to the terminal. It goes on when somebody closes the terminal or presses Ctrl+C there. On macOS and Linux this does nothing.</para>
+    /// <code>
+    /// Desktop.UseParentConsole();
+    /// Application.Run(Desktop.Default, () => new Window("Hello") { Content = "Hello" });
+    /// </code>
+    /// </remarks>
+    public static void UseParentConsole()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            ParentConsole.Use();
+        }
+    }
+
     /// <summary>Lets the application run only once for each user. A second start gives its files to the first one, whose <see cref="Application.Opened"/> gets them, and ends.</summary>
     /// <param name="platform">The window system, before the application runs with it.</param>
     /// <returns>The same window system.</returns>

@@ -1,8 +1,8 @@
 <Project>
-  <!-- The settings of the libraries, for programs that nobody packs -->
+  <!-- The settings of the libraries, for programs that nobody packs. On Windows they have no console window, and give the terminal back at once. -->
   <Import Project="..\src\Directory.Build.props" />
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
+    <OutputType>WinExe</OutputType>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 

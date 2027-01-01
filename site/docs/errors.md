@@ -93,7 +93,7 @@ A wrong date in a field is not an exception. [Forms and validation](forms.md) sh
 
 ## While you develop
 
-The framework warns about mistakes that do not throw, such as two values that change each other forever. The warnings go to the debugger, and in an app from the [template](templates.md) also to the console.
+The framework warns about mistakes that do not throw, such as two values that change each other forever. The warnings go to the debugger, and in an app from the [template](templates.md) also to the terminal.
 
 Run with a debugger to stop at the first exception. A wrong thread, for example, throws right where it happens, with the name of the value.
 

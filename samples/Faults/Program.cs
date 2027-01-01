@@ -12,6 +12,7 @@ using XenoAtom.UI.Inspection;
 using XenoAtom.UI.Mcp;
 #endif
 
+Desktop.UseParentConsole();
 var isSoftware = false;
 
 var commandApp = new CommandApp("Stations", "Sample application with intentional faults for diagnostics.")

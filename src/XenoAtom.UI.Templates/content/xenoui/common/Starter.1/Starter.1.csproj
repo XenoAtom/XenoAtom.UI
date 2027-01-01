@@ -1,13 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
+    <!-- On Windows: no console window, and the terminal is free at once. -->
+    <OutputType>WinExe</OutputType>
     <PublishAot>true</PublishAot>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-  </PropertyGroup>
-
-  <!-- Users get no console window on Windows. During development it shows the errors. -->
-  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
-    <OutputType>WinExe</OutputType>
   </PropertyGroup>
 
   <ItemGroup>

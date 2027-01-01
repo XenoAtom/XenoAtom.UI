@@ -20,11 +20,35 @@ It needs three lines in the project file. An app from the [template](templates.m
 </PropertyGroup>
 ```
 
-- **`WinExe`** avoids a console window on Windows. Other systems ignore it. During development, `Exe` is better, because you see errors in the console.
+- **`WinExe`** avoids a console window on Windows, and a terminal is free again as soon as the app starts. Other systems ignore it. Use it during development too: the [next section](#starting-from-a-terminal) shows how you still see errors.
 - **`PublishAot`** creates native code. .NET can only do this for the system it runs on, so publish on Windows for Windows, on a Mac for macOS, and on Linux for Linux.
 
 > [!NOTE]
 > To compile native code, .NET needs the C++ tools of the system: Visual Studio with C++ on Windows, Xcode on a Mac, and `clang` on Linux. Its [documentation](https://learn.microsoft.com/dotnet/core/deploying/native-aot/) has the list.
+
+## Starting from a terminal
+
+An app does not need a terminal, but developers and scripts start it from one. Each system has its own habit:
+
+| System | What happens |
+| :--- | :--- |
+| Windows | With `WinExe`, the terminal is free at once. The app keeps running when you close the terminal |
+| macOS | `open Letters.app` gives the terminal back at once. The program inside the bundle keeps the terminal until it ends |
+| Linux | The program keeps the terminal until it ends. `letters &` gives it back. Menus and desktop icons use no terminal |
+
+`dotnet run` always waits for the app, on every system. Press <kbd>Ctrl+C</kbd> to close both.
+
+A `WinExe` has no console, so its texts are lost on Windows: the help, a wrong option, an error. One line at the start of `Program.cs` shows them in the terminal:
+
+```csharp
+using XenoAtom.UI;
+using XenoAtom.UI.Sdl;
+
+Desktop.UseParentConsole();
+Application.Run(Desktop.Default, static () => new Window("Letters"));
+```
+
+The app still does not belong to the terminal. Output that goes to a file or to another program, as in `letters --help > help.txt`, works with and without this line.
 
 ## Before the first release
 
