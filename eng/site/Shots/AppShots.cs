@@ -72,7 +72,7 @@ internal static class AppShots
             app.WaitUntil(() => system.Session.Snapshot is not null);
             Pass(app, 66);
             app.PressKey(Key.D1, KeyModifiers.Control);
-        }) { Size = new SizeF64(1000, 660), Widths = [800, 1500, 2000] },
+        }) { Size = new SizeF64(1000, 560), Widths = [800, 1500, 2000] },
         // An agent finds the service that has failed, and starts it.
         new Shot<SystemWindow>("agent", static () => (SystemWindow.Create(new StudioSource(Application.Current.TimeProvider), out var system), system), static (app, system) =>
         {
