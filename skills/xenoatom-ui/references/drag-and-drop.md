@@ -42,7 +42,16 @@ new DropZone("Drop pictures here") { Hint = "JPG or PNG", Icon = Icons.Image }
 new ListView<Note, string>(notes, static note => note.Name) { ItemText = static note => note.Name }.CanMoveItems();
 ```
 
-`CanMoveItems` reorders the `BindableList`, with the pointer or Alt and an arrow. `TreeView` has it too. `DragItems` takes rows elsewhere, and `DropBetweenItems` takes something at a place.
+`CanMoveItems` reorders the `BindableList`, with the pointer or Alt and an arrow. `TreeView` has it too. `DropBetweenItems` takes something at a place. From a list onto the items of another list or a tree:
+
+```csharp
+list.DragItems(static dragged => new DragData(new DraggedNotes(dragged)) { Text = $"{dragged.Count} notes" });
+tree.DropOnItems<DraggedNotes>(
+    over: static (e, folder, dragged) => { if (folder.IsLocked) { e.Refuse("This folder is locked"); } },
+    drop: (e, folder, dragged) => Move(dragged.Notes, folder));
+
+sealed record DraggedNotes(IReadOnlyList<Note> Notes);
+```
 
 ## Keys
 

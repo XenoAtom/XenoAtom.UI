@@ -4,16 +4,17 @@
 
 | Property | |
 | :--- | :--- |
-| `ItemText` | The text of a row, for typing ahead and for screen readers. Set it also with `ItemContent` |
+| `ItemText` | The text of a row, and what typing ahead looks for. Set it also with `ItemContent` |
 | `ItemContent` | `(State<T> item, ListRow row) => Visual`, when a text is not enough |
 | `SelectionMode`, `Selection` | `None`, `One`, `Several`. The selection holds keys |
 | `.OnActivated(e => Open(e.Value))` | Double-click or Enter. With `ActivatesOnClick = true` one click |
 | `EmptyContent` | `Func<Visual>` for no items |
-| `RowHeight` | The same for all rows. Faster and an exact scroll bar |
+| `RowHeight` | The same for all rows, for thousands of them: an exact scroll bar. Texts of two lines overlap when the user has larger text, so let it grow: `.RowHeight(() => 40 * Application.Current.Theme.Sizes.TextScale)` |
 | `RowMotion = Motion.Eighth` | Rows glide when items come, go or move |
 | `ItemCount` | Number of items after the filter |
 
 - The row knows `IsHovered`, `IsSelected`, `IsCurrent`: `.IsVisible(() => row.IsHovered)`.
+- A screen reader and a test name a row by the texts in its `ItemContent`, not by `ItemText`. Without a text in it, give an icon or image a `Name`.
 - Different parts for some items: an `If` in the row.
 
 ```csharp
@@ -70,7 +71,7 @@ list.ItemMenu = new(items => new Menu(
     new MenuItem(items.Count == 1 ? "Delete" : $"Delete {items.Count}", () => Delete(items)) { IsDanger = true }));
 ```
 
-Actions appear at the end of the row under the pointer, and are reached with the keys. The menu gets all selected items when the row is one of them. It opens with the right button, and has the actions at its top: do not repeat them. Use these instead of own buttons in `ItemContent`.
+Actions appear at the end of the row under the pointer, and are reached with the keys. They cover what stands there, such as a date: give it `.Margin(() => new InsetsF64(0, 0, row.ShowsActions ? 32 : 0, 0))`, with 32 for each button. The menu gets all selected items when the row is one of them. It opens with the right button, and has the actions at its top: do not repeat them. Use these instead of own buttons in `ItemContent`.
 
 ## Check boxes
 

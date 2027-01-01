@@ -67,5 +67,6 @@ public sealed partial class TwoColumns : Panel
 - **Never set a value** in `OnMeasure` or `OnArrange`: the layout would start over again and again.
 - **Round** distances with `context.Round`, and compare with `context.Fits(length, room)`.
 - **Right to left** is mirrored for you. Count from the start.
+- `Children` is a span, read-only: `Children.Length`, no `Add`. What comes and goes is a `ForEach` or an `If`.
 - Hidden children (`IsVisible = false`) take no room: skip them with `child.IsVisible`.
 - `Padding` of a `Panel` is a property that you have to respect yourself.

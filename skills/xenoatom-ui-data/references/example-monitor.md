@@ -59,7 +59,6 @@ public static class MonitorWindow
         var list = new DataGrid<Machine, string>(machines.Items, static m => m.Name)
         {
             Name = "Machines",
-            RowHeight = 36,
             Columns =
             {
                 new TextColumn<Machine>("Name", static m => m.Name) { Width = Track.Share(1).Min(120) },
@@ -69,7 +68,7 @@ public static class MonitorWindow
                         .History(() => m.Value.Load),
                     static m => $"{m.Load.Value:0} %") { Width = Track.Fixed(140) },
             },
-        };
+        }.RowHeight(static () => 36 * Application.Current.Theme.Sizes.TextScale);      // higher with larger text
         var chart = new LineChart
         {
             Name = "Requests",

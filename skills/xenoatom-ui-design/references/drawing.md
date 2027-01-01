@@ -7,7 +7,7 @@
 | `Fill(rect, color)`, `Fill(rect, radius, color)` | A rectangle. A circle has the radius of half its width |
 | `Outline(rect, radius, width, color)` | A line inside the rectangle |
 | `Surface(rect, radius, color, Relief.Key)` | A ground with its light and edge: `Plate`, `Key`, `Well`, `Float`, `Selection`… It is right in high contrast too |
-| `Text(text, rect, TextKind.Body, color)`, `(…, TextAlign.End)` | One line, in the middle of the height. Takes a span, and cuts with `…` |
+| `Text(text, rect, TextKind.Body, color)`, `(…, TextAlign.End)` | From the top of `rect` on, as many lines as fit in its height, cut with `…`. It is not centered vertically: `rect.Top + (rect.Height - context.MeasureText(text, kind).Height) / 2` is the top for that. Takes a span, and returns the height |
 | `Icon(Icons.Star, rect, color)` | An icon |
 | `FocusRing(rect, radius)` | The ring of the keyboard |
 | `Shadow(rect, radius, context.Theme.FloatShadow)` | Only below what floats |

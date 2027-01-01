@@ -112,6 +112,10 @@ void Refresh() { }
 
 // only for: skills/xenoatom-ui/references/drag-and-drop.md
 Note note = null!;
+ListView<Note, string> list = null!;
+TreeView<NoteFolder, string> tree = null!;
+void Move(IReadOnlyList<Note> notes, NoteFolder folder) { }
+sealed record NoteFolder(string Name, bool IsLocked);
 BindableList<Note> notes = [];
 Plate basket = null!;
 void Open(FileList files) { }

@@ -39,8 +39,8 @@ var list = new ListView<Service, string>(
 
 - **The items** are a `BindableList<T>`. Change it, and the list follows.
 - **The key** is different for each item, such as an id. The selection belongs to it, so it stays correct when the list is sorted or loaded again.
-- **`ItemText`** is the text of a row. The user can jump to an item by typing its first letters, and screen readers use it too.
-- **`ItemContent`** creates the row when a text is not enough.
+- **`ItemText`** is the text of a row. The user can jump to an item by typing its first letters.
+- **`ItemContent`** creates the row when a text is not enough. Screen readers then read the texts in it. If it has only an icon or an image, give that one a `Name`.
 - **`Activated`** is raised on a double-click or <kbd>Enter</kbd>.
 
 ## Read the item in functions
@@ -142,7 +142,7 @@ new SelectionList<Service, string>(services, static service => service.Name)
 ## Good to know
 
 - **`EmptyContent`** is what the list shows when there are no items. Say why it is empty and what to do.
-- **`RowHeight`** gives all rows the same height. The scroll bar is exact then.
+- **`RowHeight`** gives all rows the same height. The scroll bar is exact then. To make room for [larger text](readable.md), let it grow: `.RowHeight(() => 40 * Application.Current.Theme.Sizes.TextScale)`.
 - **`RowMotion = Motion.Eighth`** lets the rows glide when items come, go or move. After more than eight changes at once they do not, because nobody could follow.
 - **A list has no background.** Put it on a `Plate` if it needs one.
 - **For fewer than about a hundred items** that never scroll, a [`ForEach`](changing-content.md#one-visual-per-item) is simpler.

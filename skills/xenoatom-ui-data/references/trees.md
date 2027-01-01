@@ -65,6 +65,6 @@ new TreeView<Feature, string>(features, static f => f.Name, static f => f.Parts)
 };
 ```
 
-Files dropped into the tree: `DropInTree<FileList>(over, drop)`, with a `TreePlace` that has the `Parent` and the `Index`.
+Something dropped on an item, such as a mail on a folder: `DropOnItems<Mail>(over, drop)`, see `xenoatom-ui`, drag and drop. Files dropped between items: `DropInTree<FileList>(over, drop)`, with a `TreePlace` that has the `Parent` and the `Index`.
 
 Items with several values: a [data-grid](data-grid.md) whose rows open. More: <https://xenoatom.github.io/ui/docs/trees.md>

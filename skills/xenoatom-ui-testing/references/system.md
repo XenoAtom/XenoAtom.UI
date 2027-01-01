@@ -36,7 +36,7 @@ app.Find(Role.Button, "Cancel").Click();                 // the app has asked
 Assert.IsTrue(app.IsRunning);
 ```
 
-With several open windows: `app.FindWindow("Details")` has `Find`, `Capture`, `Resize` and `RequestClose` for one of them. `app.Capture()` and `app.Type(…)` need to know which one: capture that window, and click in it before you type. A dialog is in the window that has opened it.
+With several open windows: `app.FindWindow("Details")` has `Find`, `Capture`, `Resize` and `RequestClose` for one of them. `app.Capture()`, `app.Type(…)` and `app.PressKey(…)` need to know which one: capture that window, and call its `Activate()` before keys. A click in it is not enough. A dialog is in the window that has opened it.
 
 The title bar is not in a test, because the system draws it there. To have it in trees and pictures: `new TestOptions { Features = new TestOptions().Features | PlatformFeatures.WindowParts }` (`XenoAtom.UI.Hosting`).
 

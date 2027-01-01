@@ -36,7 +36,7 @@ new VStack(
 | `Grow` | Share of the free space: 2 gets twice as much as 1 |
 | `HorizontalAlignment`, `VerticalAlignment` | `Start`, `Center`, `End`, `Stretch`. `.Stretch()` sets both |
 | `MinWidth`, `MaxWidth`, `MinHeight`, `MaxHeight` | Limits. Prefer them to `Width` and `Height` |
-| `Margin`, `Padding` | `.Margin(8)`, or `new InsetsF64(left, top, right, bottom)` |
+| `Margin`, `Padding` | `.Margin(8)`, or `new InsetsF64(left, top, right, bottom)`, `new InsetsF64(sides, topAndBottom)`. In an initializer always an `InsetsF64` |
 | `IsVisible` | `false` takes no space |
 
 Units are pixels at a scale of 100 %. In an `HStack` the first lines of all texts line up by themselves, also those in buttons and fields.
@@ -69,7 +69,7 @@ new Grid { ColumnSpacing = 12, RowSpacing = 8 }
 new Splitter(new Plate(sidebar).MinWidth(120), new Plate(content).MinWidth(200)).Share(share);
 ```
 
-`Track.Auto`, `Track.Fixed(80)`, `Track.Share(2)`, each with `.Min()` and `.Max()`. `Share` of a `Splitter` is the part of the first pane, 0 to 1. `{ IsVertical = true }` puts one pane below the other.
+`Track.Auto`, `Track.Fixed(80)`, `Track.Share(2)`, each with `.Min()` and `.Max()`. A share never gets narrower than its content can, also with `.Min(0)`: texts wrap or cut, but a row of buttons sticks out of a narrow window. Tiles that should wrap are a `TileView` or a `WrapStack`. A line between parts is a `Rule`. `Share` of a `Splitter` is the part of the first pane, 0 to 1. `{ IsVertical = true }` puts one pane below the other.
 
 ## Scroll
 

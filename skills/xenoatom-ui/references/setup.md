@@ -78,7 +78,7 @@ Application.Run(Desktop.Default.WithScreenReaders(), info, static () =>
 | `XenoAtom.UI.Docking` | `DockView` and its panes |
 | `XenoAtom.UI.Text` | `TextDocument`, and what an editor uses |
 | `XenoAtom.UI.Sdl` | `Desktop` |
-| `XenoAtom.Drawing` | `Color`, `RectF64` (`Left`, `Top`, `Right`, `Bottom`, `Width`, `Height`), `PointF64`, `SizeF64`, `InsetsF64`, `Bitmap` |
+| `XenoAtom.Drawing` | `Color`, `RectF64` (`new RectF64(left, top, right, bottom)`, `RectF64.FromSize(left, top, width, height)`), `PointF64`, `SizeF64`, `InsetsF64`, `Bitmap` |
 | `XenoAtom.Drawing.Text` | `TextWrapping`, `FontCollection` |
 
 Warnings `XUI001` to `XUI006` of the compiler are always real mistakes: <https://xenoatom.github.io/ui/docs/warnings.md>.
