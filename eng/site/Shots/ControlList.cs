@@ -123,7 +123,7 @@ internal static class ControlList
 
         new("List", typeof(ListView<,>)) { Moves = Scroll, Parts = [typeof(ListRow), typeof(ListHeader), typeof(WaitingRow)] },
         new("Tiles", typeof(TileView<,>)) { Parts = [typeof(TileRow)] },
-        new("Tree", typeof(TreeView<,>)) { Parts = [typeof(TreeRow), typeof(TreeFailureRow)], Steps = static app => { Expand(app, "Projects"); Expand(app, "Melody"); }, Room = new SizeF64(460, 400) },
+        new("Tree", typeof(TreeView<,>)) { Parts = [typeof(TreeRow), typeof(TreeWaitingRow)], Steps = static app => { Expand(app, "Projects"); Expand(app, "Melody"); }, Room = new SizeF64(460, 400) },
         new("Selection list", typeof(SelectionList<,>)) { Parts = [typeof(CheckRow)], Card = ControlCards.Only(SelectionListSample.Create, 0, 1) },
         new("Data grid", typeof(DataGrid<,>)) { Parts = [typeof(DataGridRow), typeof(DataGridHeader), typeof(DataGridTitle)] },
         new("Log", typeof(LogView)) { Parts = [typeof(LogRow), typeof(LogBar)] },

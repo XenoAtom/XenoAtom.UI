@@ -171,6 +171,12 @@ internal static class GuideShots
             app.PointerUp();
         }),
         Part("trees", new Example("trees", 1), steps: static app => app.Find(Role.TreeItem, "Projects").Expand()),
+        Part("tree-pages", new Example("trees", 4, ("Task.FromResult(new Page", "start > 0 ? new TaskCompletionSource<Page<Box>>().Task : Task.FromResult(new Page")), 420, 260, static app =>
+        {
+            app.Find(Role.TreeItem, "Archive").Expand();
+            app.Advance(TimeSpan.FromSeconds(1));
+            app.Find(Role.Tree, "Archive").GoToItem(104);
+        }),
         Part("charts", new Example("charts", 0,
             ("packages.Add(DateTimeOffset.UtcNow, 24.3);", $"for (var i = 0; i < 180; i++) packages.Add(new DateTimeOffset(2026, 7, 9, 16, 17, 0, TimeSpan.Zero).AddSeconds(i), 17 + ({Wave}) * .7);"),
             ("images.Add(DateTimeOffset.UtcNow, 11.8);", $"for (var i = 0; i < 180; i++) images.Add(new DateTimeOffset(2026, 7, 9, 16, 17, 0, TimeSpan.Zero).AddSeconds(i), 7 + i * .03 + ({Wave}) * .2);")), 600),
