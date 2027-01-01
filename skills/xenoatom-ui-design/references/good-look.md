@@ -5,11 +5,11 @@ new EdgeLayout()
     .Top(new ToolBar(open, save))
     .Bottom(new StatusBar(new StatusItem("Files").Value(() => $"{count.Value}")))
     .Center(new Splitter(
-        new Plate(places) { IsQuiet = true },                 // navigation
+        new Plate(places) { IsQuiet = true, Padding = default },     // navigation: a list touches the edges
         new Plate(new VStack(
             new TextBlock("Services").Kind(TextKind.Heading),
             new TextBlock("12 run, 1 has failed").Color(ThemeColor.InkSoft),
-            details).Spacing(8).Padding(16))) { Share = .25 });
+            details).Spacing(8))) { Share = .25 });
 ```
 
 ## The window
