@@ -224,7 +224,7 @@ public abstract class CellRenderer : ControlRenderer<CellStrip>
     /// <param name="place">The place of the cell.</param>
     protected internal abstract void DrawCurrent(CellStrip control, DrawContext context, RectF64 place);
 
-    /// <summary>Draws the ground of selected cells in a <see cref="CellGrid"/>, above what is in them. The active cell is left out.</summary>
+    /// <summary>Draws the ground of selected cells, above what is in them. The active cell is left out.</summary>
     /// <param name="control">What is above the cells.</param>
     /// <param name="context">What it draws with.</param>
     /// <param name="place">The place of the cells. It can go beyond the edge.</param>
@@ -234,7 +234,7 @@ public abstract class CellRenderer : ControlRenderer<CellStrip>
         context.Fill(place, GetTint(context, control.HasKeyboard ? ThemeColor.Accent : ThemeColor.InkSoft, .13f));
     }
 
-    /// <summary>Draws the frame of a selected range in a <see cref="CellGrid"/>.</summary>
+    /// <summary>Draws the frame of a selected range.</summary>
     /// <param name="control">What is above the cells.</param>
     /// <param name="context">What it draws with.</param>
     /// <param name="place">The place of the range. It can go beyond the edge.</param>

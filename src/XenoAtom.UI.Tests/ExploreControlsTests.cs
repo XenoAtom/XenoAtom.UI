@@ -158,7 +158,7 @@ public sealed class ExploreControlsTests
                 new NumberColumn<Twig, int>("Size", static twig => twig.Key * 7 % 10) { Summary = NumberSummary.Average },
                 new CheckColumn<Twig>("Open", static twig => twig.Key % 2 == 0),
             },
-        }.ShowsFooter(() => count.Value % 3 != 1).ShowsFilters(() => count.Value % 2 == 0).FrozenColumns(() => count.Value % 2).FilterMode(() => (TreeFilterMode)(count.Value / 2 % 2));
+        }.SelectionUnit(() => count.Value % 7 > 3 ? DataGridSelectionUnit.Cells : DataGridSelectionUnit.Rows).ShowsFooter(() => count.Value % 3 != 1).ShowsFilters(() => count.Value % 2 == 0).FrozenColumns(() => count.Value % 2).FilterMode(() => (TreeFilterMode)(count.Value / 2 % 2));
         twigGrid.SelectionMode(() => (SelectionMode)(count.Value % 3)).OnActivated(_ => count.Value++);
         twigGrid.Bind.ItemFilter.BindTo(new Computed<Func<Twig, bool>?>(() => count.Value % 4 == 1 ? static twig => twig.Key % 4 == 2 : null));
         twigGrid.Bind.TreeColumn.BindTo(new Computed<DataGridColumn?>(() => count.Value % 5 == 3 ? twigGrid.Columns[count.Value % 3] : null));
@@ -412,7 +412,7 @@ public sealed class ExploreControlsTests
                         new CheckColumn<int>("Check", row => row % 2 == 0 ? isOn.Value : isOpen.Value) { Write = (row, value) => (row % 2 == 0 ? isOn : isOpen).Value = value },
                         new VisualColumn<int>("Act", row => new Button("Add").Name(() => $"Add {row.Value}").Click(() => count.Value++), static _ => "") { Priority = 1 },
                     },
-                }.ShowsFilters(() => count.Value % 2 == 1).FrozenColumns(() => count.Value % 3).FrozenColumnsAtEnd(() => count.Value / 3 % 3).ShowsFooter(() => count.Value % 4 > 1)
+                }.SelectionUnit(() => count.Value % 5 < 2 ? DataGridSelectionUnit.Cells : DataGridSelectionUnit.Rows).ShowsFilters(() => count.Value % 2 == 1).FrozenColumns(() => count.Value % 3).FrozenColumnsAtEnd(() => count.Value / 3 % 3).ShowsFooter(() => count.Value % 4 > 1)
                     .GroupBy(() => isOpen.Value ? static row => $"{row % 3}" : null).ClosedGroups(() => count.Value % 5 == 4 ? null : closedGroups)
                     .SelectionMode(() => (SelectionMode)(count.Value % 3)),
                 new WrapStack(

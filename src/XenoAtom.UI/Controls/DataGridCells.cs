@@ -72,15 +72,17 @@ public abstract partial class DataGridCells : CellStrip
     public override bool HasKeyboard => Row is { IsListFocused: true };
 
     /// <inheritdoc/>
-    internal override RectF64 CellPlace
+    internal override RectF64 CellPlace => GetPlace(_index);
+
+    private RectF64 GetPlace(int index)
     {
-        get
-        {
-            var places = Columns.Bind.Places.Peek()!;
-            var (_, left, width) = places.Items[_index];
-            return Mirror(RectF64.FromSize(left - places.GetLeft(Part), 0, width, Bounds.Height));
-        }
+        var places = Columns.Bind.Places.Peek()!;
+        var (_, left, width) = places.Items[index];
+        return Mirror(RectF64.FromSize(left - places.GetLeft(Part), 0, width, Bounds.Height));
     }
+
+    /// <summary>Gets where the cell of a column is that has its place here.</summary>
+    internal RectF64 FindPlace(DataGridColumn column) => GetPlace(Columns.Bind.Places.Peek()!.IndexOf(column));
 
     internal GridColumns Columns { get; }
 
@@ -91,6 +93,10 @@ public abstract partial class DataGridCells : CellStrip
     /// <summary>Gets or sets where these cells are seen in the row.</summary>
     [Bindable]
     internal partial RectF64 SeenPart { get; set; }
+
+    /// <summary>Gets or sets which cells of the row are selected, also those in its other parts.</summary>
+    [Bindable]
+    internal partial RowCells Selected { get; set; }
 
     /// <summary>Gets a number that changes when there are other visuals.</summary>
     [Bindable]
@@ -407,6 +413,52 @@ public abstract partial class DataGridCells : CellStrip
                 renderer.DrawCurrent(this, context, Mirror(RectF64.FromSize(left - start, 0, width, context.Bounds.Height)));
             }
         }
+
+        if (Selected is { First: var from, End: var to } selected && from < to)
+        {
+            DrawSelected(context, renderer, places, selected);
+        }
+    }
+
+    /// <summary>Draws the ground of the selected cells and their frame. The frame goes on beyond the edges where other rows or other parts of the row have the rest of it.</summary>
+    private void DrawSelected(DrawContext context, CellRenderer renderer, ColumnPlaces places, in RowCells selected)
+    {
+        const double Beyond = 8;
+        var (first, end) = places.GetRange(Part);
+        var (from, to) = (Math.Max(first, selected.First), Math.Min(end, selected.End));
+        if (from >= to)
+        {
+            return;
+        }
+
+        var (start, height) = (places.GetLeft(Part), context.Bounds.Height);
+        var (left, right) = (places.Items[from].Left - start, places.Items[to - 1].Right - start);
+        using var clip = context.Clipping(Mirror(new RectF64(left, 0, right, height)));
+        if (selected.Active >= from && selected.Active < to)
+        {
+            // The current cell looks as if it was not selected, so everybody sees where the keys are.
+            var active = places.Items[selected.Active];
+            DrawGround(context, left, active.Left - start);
+            DrawGround(context, active.Right - start, right);
+        }
+        else
+        {
+            DrawGround(context, left, right);
+        }
+
+        renderer.DrawSelectionFrame(this, context, Mirror(new RectF64(
+            from > selected.First ? left - Beyond : left,
+            selected.IsTop ? 0 : -Beyond,
+            to < selected.End ? right + Beyond : right,
+            selected.IsBottom ? height : height + Beyond)), isActive: true);
+
+        void DrawGround(DrawContext context, double left, double right)
+        {
+            if (left < right)
+            {
+                renderer.DrawSelection(this, context, Mirror(new RectF64(left, 0, right, height)));
+            }
+        }
     }
 
     /// <inheritdoc/>
@@ -608,6 +660,14 @@ public abstract partial class DataGridCells : CellStrip
 
         return lines;
     }
+
+    /// <summary>Which cells of a row are selected.</summary>
+    /// <param name="First">The place of the first column.</param>
+    /// <param name="End">The place after the last one. With 0 no cell is selected.</param>
+    /// <param name="Active">The place of the column to which the keys have gone when this is their row, or -1.</param>
+    /// <param name="IsTop">Whether the row above is not selected.</param>
+    /// <param name="IsBottom">Whether the row below is not selected.</param>
+    internal readonly record struct RowCells(int First, int End, int Active, bool IsTop, bool IsBottom);
 
     /// <summary>What is kept for a cell.</summary>
     private struct Cell

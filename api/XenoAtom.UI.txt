@@ -877,6 +877,7 @@ class UIStrings
   virtual string Incomplete { get; }
   virtual string InsertLineAbove { get; }
   virtual string InsertLineBelow { get; }
+  virtual string InvalidCheck { get; }
   virtual string InvalidColor { get; }
   virtual string InvalidNumber { get; }
   virtual string InvalidValue { get; }
@@ -2018,6 +2019,8 @@ sealed class DataGrid<T, TKey> : ItemsView<T, TKey> where TKey : notnull
   [Bindable] int FrozenColumnsAtEnd { get; set; }
   [Bindable] bool IsEditing { get; }
   [Bindable] Func<T, ThemeColor?>? RowFill { get; set; }
+  [Bindable] DataGridRange<TKey>? SelectedCells { get; }
+  [Bindable] DataGridSelectionUnit SelectionUnit { get; set; }
   [Bindable] bool ShowsFilters { get; set; }
   [Bindable] bool ShowsFooter { get; set; }
   BindableList<DataGridSort> Sorts { get; }
@@ -2025,9 +2028,12 @@ sealed class DataGrid<T, TKey> : ItemsView<T, TKey> where TKey : notnull
   [Bindable] DataGridColumn? TreeColumn { get; set; }
   bool BeginEdit()
   DataGrid<T, TKey> CanMoveItems()
+  DataGrid<T, TKey> CanMoveItems(Func<T, TreePlace<T>, bool> canMove)
   DataGrid<T, TKey> CanMoveItems(Func<bool> canMove)
+  Task<bool> CopyAsync(CancellationToken cancellationToken = default)
   DataGrid<T, TKey> DragItems(Func<IReadOnlyList<T>, DragData?> create)
   DataGrid<T, TKey> DropBetweenItems<TData>(Action<DropEvent, int, TData> drop) where TData : class
+  DataGrid<T, TKey> DropInTree<TData>(Action<DropEvent, TreePlace<T>, TData?> over, Action<DropEvent, TreePlace<T>, TData> drop) where TData : class
   DataGrid<T, TKey> DropOnItems<TData>(Action<DropEvent, T, TData?> over, Action<DropEvent, T, TData> drop) where TData : class
   bool EndEdit(bool keeps)
   void ExpandTo(int level)
@@ -2038,8 +2044,10 @@ sealed class DataGrid<T, TKey> : ItemsView<T, TKey> where TKey : notnull
   DataGrid<T, TKey> GroupBy(Func<T, string> group)
   DataGrid<T, TKey> Order(Comparison<T> order)
   DataGrid<T, TKey> Order(Func<Comparison<T>?> order)
+  Task<bool> PasteAsync(CancellationToken cancellationToken = default)
   Task<bool> RevealAsync(IReadOnlyList<TKey> path)
   Task<bool> RevealAtAsync(IReadOnlyList<TreeStep<TKey>> path)
+  bool SelectCells(DataGridRange<TKey> range)
 
 abstract class DataGridCellEditor<T>
   protected DataGridCellEditor(Visual visual)
@@ -2073,6 +2081,7 @@ abstract class DataGridColumn<T> : DataGridColumn
   protected virtual bool CanToggle(T item)
   protected virtual DataGridCellEditor<T> CreateEditor(T item)
   protected abstract string GetText(T item)
+  protected virtual Action<T>? ReadText(T item, string text, UIStrings words, out string? error)
   protected abstract void Show(T item, in CellWriter cell)
   protected virtual void Toggle(T item)
 
@@ -2090,6 +2099,8 @@ sealed class DataGridHeader : Control // only the library creates one
   void DrawTitles(DrawContext context)
   SizeHints MeasureTitles(MeasureContext context)
 
+readonly record struct DataGridRange<TKey>(TKey StartKey, DataGridColumn StartColumn, TKey EndKey, DataGridColumn EndColumn) where TKey : notnull
+
 sealed class DataGridRow : ItemRow // only the library creates one
   ThemeColor? Fill { get; }
   DataGridCells? FrozenAtEndPart { get; }
@@ -2102,6 +2113,8 @@ sealed class DataGridRow : ItemRow // only the library creates one
   void ArrangeCells(ArrangeContext context)
   void DrawCells(DrawContext context, ThemeColor ink)
   SizeHints MeasureCells(MeasureContext context)
+
+enum DataGridSelectionUnit { Rows, Cells }
 
 readonly record struct DataGridSort(DataGridColumn Column, bool IsDescending)
 

@@ -233,6 +233,9 @@ public class UIStrings
     /// <summary>Gets what a field for a number says while its text is none.</summary>
     public virtual string InvalidNumber => "Use a number.";
 
+    /// <summary>Gets what a grid says when somebody pastes a text into a cell with a check box, and it is none of the words for it.</summary>
+    public virtual string InvalidCheck => "Use Yes or No.";
+
     /// <summary>Gets what a field for a number says while the number is too small or too large.</summary>
     /// <param name="minimum">The smallest number, as it is written, or <see langword="null"/> when there is none.</param>
     /// <param name="maximum">The largest one, or <see langword="null"/>.</param>

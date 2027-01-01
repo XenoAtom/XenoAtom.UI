@@ -376,6 +376,58 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
         return place.Bottom < corner.Y + viewport.Top || place.Top > corner.Y + viewport.Bottom ? null : place;
     }
 
+    /// <summary>Gets the index in the list of the app of the item in a row, or -1 when there is no such list.</summary>
+    private protected int GetSourceIndex(int row) => _source is not ListItems<T> ? -1 : _view is null ? row : _view.GetNumber(row);
+
+    /// <summary>Finds an item as it is now, after the app has changed some of them.</summary>
+    /// <param name="key">The key.</param>
+    /// <param name="sourceIndex">What <see cref="GetSourceIndex"/> has said before. It gets the index where the item is now.</param>
+    /// <param name="row">The row that it had before.</param>
+    /// <param name="isInPlace">Whether the item is at its place for sure, also with another key.</param>
+    /// <param name="item">The item.</param>
+    private protected bool TryFindNow(TKey key, ref int sourceIndex, int row, bool isInPlace, [MaybeNullWhen(false)] out T item)
+    {
+        if (_source is ListItems<T> { Items: var items })
+        {
+            // The list of the app knows it at once. The rows would have to be sorted again first.
+            if ((uint)sourceIndex >= (uint)items.Count || (!isInPlace && !IsSameKey(GetKey(items[sourceIndex]), key)))
+            {
+                sourceIndex = -1;
+                for (var i = 0; i < items.Count && sourceIndex < 0; i++)
+                {
+                    sourceIndex = IsSameKey(GetKey(items[i]), key) ? i : -1;
+                }
+            }
+
+            item = sourceIndex >= 0 ? items[sourceIndex] : default;
+            return sourceIndex >= 0;
+        }
+
+        Sync();
+        row = isInPlace || Has(row, key) ? row : IndexOf(key);
+        var isHere = GetKeyAt(row).IsHere;
+        item = isHere ? _items[row] : default;
+        return isHere;
+    }
+
+    /// <summary>Gets a mark for <see cref="HasOnlyReplaced"/>.</summary>
+    private protected long MarkChanges()
+    {
+        var position = 0L;
+        _ = _source.TryGetChanges(ref position, out _);
+        return position;
+    }
+
+    /// <summary>Gets whether the app has done nothing since a mark but put another object in the place of one item.</summary>
+    /// <param name="position">The mark.</param>
+    /// <param name="sourceIndex">The index of the item in the list of the app.</param>
+    private protected bool HasOnlyReplaced(long position, int sourceIndex)
+        => _source.TryGetChanges(ref position, out var changes) && (changes.IsEmpty || (changes is [{ Kind: ListChangeKind.Replace, Count: 1, Index: var index }] && index == sourceIndex));
+
+    /// <summary>Gets the items of some rows, also of those that are not here.</summary>
+    /// <returns>The items, or <see langword="null"/> when that was not possible.</returns>
+    private protected Task<IReadOnlyList<T>?> LoadRowsAsync(int first, int count, CancellationToken cancellationToken) => _source.LoadRangeAsync(first, count, cancellationToken);
+
     /// <summary>Gets the key of a row, when it has an item that is here.</summary>
     internal (bool IsHere, TKey? Key) GetKeyAt(int index)
         => (uint)index < (uint)_items.Count && GetKind(index) == RowKind.Item ? (true, GetKey(index)) : default;
@@ -408,7 +460,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
     internal List<int>? GetDraggedRows(int index)
     {
         using var untracked = Run.Untracked();
-        if (SelectionMode == SelectionMode.None || !IsItemSelected(index) || !HasSeveralSelected)
+        if (RowSelection == SelectionMode.None || !IsItemSelected(index) || !HasSeveralSelected)
         {
             return [index];
         }
@@ -443,7 +495,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
     {
         using var untracked = Run.Untracked();
         var current = CurrentIndex;
-        if (SelectionMode != SelectionMode.None && !Selection.IsEmpty && !(GetKeyAt(current).IsHere && IsItemSelected(current)))
+        if (RowSelection != SelectionMode.None && !Selection.IsEmpty && !(GetKeyAt(current).IsHere && IsItemSelected(current)))
         {
             // The user can take the current row out of the selection. Then nobody means it, also when a filter hides all that is selected.
             for (var i = 0; i < _items.Count; i++)
@@ -527,6 +579,7 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
             foreach (var change in changes)
             {
                 OrderVersion += change.Kind == ListChangeKind.Replace ? 0 : 1;
+                OnChanging(change);
                 ApplyChange(change);
                 (first, end) = AddTouched(first, end, change);
             }
@@ -537,6 +590,18 @@ public abstract partial class ItemsView<T, TKey> : ItemsView, IRowItems<T>
 
         OrderVersion += isKnown ? 0 : 1;
         FindAgain(first, end, isReset: !isKnown, old, range, top);
+        OnFoundAgain(isReset: !isKnown);
+    }
+
+    /// <summary>Called before the rows follow a change of the items.</summary>
+    private protected virtual void OnChanging(in ListChange change)
+    {
+    }
+
+    /// <summary>Called when the rows have their items again after changes.</summary>
+    /// <param name="isReset">Whether all can have another order.</param>
+    private protected virtual void OnFoundAgain(bool isReset)
+    {
     }
 
     /// <summary>Before very many items get their new order, this keeps where the source has those that are found again after it.</summary>

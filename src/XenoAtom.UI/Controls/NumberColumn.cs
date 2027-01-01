@@ -5,6 +5,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Numerics;
+using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Controls;
 
@@ -151,4 +152,11 @@ public sealed class NumberColumn<T, TValue> : ValueColumn<T, TValue>
     }
 
     private protected override Visual CreateEditor(State<TValue> value) => Editor is { } create ? create(value) : new NumberBox<TValue>(value) { Unit = Unit }.Validate(value => Validate?.Invoke(value));
+
+    private protected override bool TryRead(string text, UIStrings words, out TValue value, out string? error)
+    {
+        var isNumber = NumberReader.TryRead(text, Unit, CultureInfo.CurrentCulture, out value);
+        error = isNumber ? null : words.InvalidNumber;
+        return isNumber;
+    }
 }

@@ -12,7 +12,6 @@ namespace XenoAtom.UI.Controls;
 
 public partial class CellGrid : IEditBarOwner
 {
-    private static readonly TimeSpan s_refusalTime = TimeSpan.FromSeconds(5);
 
     private CellEditHost? _host;
     private TextArea? _editBar;
@@ -28,8 +27,7 @@ public partial class CellGrid : IEditBarOwner
     // The column where a row of Tab has begun. Enter goes below it.
     private (CellPosition At, int Column)? _tabbed;
 
-    private Layer? _refusal;
-    private UITimer? _refusalTimer;
+    private CellHint? _hint;
 
     /// <summary>Somebody wants something that is not possible, such as a value that the source refuses. Without a handler that sets <see cref="RoutedEventArgs.IsHandled"/>, a hint at the cell says why.</summary>
     [RoutedEvent]
@@ -629,24 +627,12 @@ public partial class CellGrid : IEditBarOwner
             return;
         }
 
-        window.Announce(message, isUrgent: true);
         var place = ReferenceEquals(cell.Source, Source) ? GetBounds(Source.Merges?.Find(cell.Cell) ?? new CellRange(cell.Cell)) : null;
-        var point = place is { } bounds ? new PointF64(Math.Clamp(bounds.Left, 0, Bounds.Width), Math.Clamp(bounds.Bottom, 0, Bounds.Height)) : default;
-        var text = new TextBlock { Text = message, MaxWidth = 320 };
-        var plate = new FloatPlate(text) { IsSmall = true, IsHitTestVisible = false, Padding = new InsetsF64(8, 5) };
-        Layer.OpenFloat(FloatKind.Tooltip, plate, this, new FloatPlace(this, PopupSide.Bottom, new InsetsF64(0, 4)) { Point = point }, isDismissedOutside: false, layer =>
-        {
-            _refusal = layer;
-            layer.Closed += _ => _refusal = null;
-        });
-        (_refusalTimer ??= new UITimer(s_refusalTime, CloseRefusal)).Start();
+        _hint ??= new CellHint(this);
+        _hint.Show(window, message, place);
     }
 
-    private void CloseRefusal()
-    {
-        _refusalTimer?.Stop();
-        _refusal?.Close();
-    }
+    private void CloseRefusal() => _hint?.Close();
 
     /// <summary>A cell in which somebody writes.</summary>
     private sealed class CellEdit(CellPlace place, CellEditor editor, object? before, Window window)

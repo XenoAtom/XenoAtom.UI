@@ -112,6 +112,12 @@ public sealed class TextColumn<T> : ValueColumn<T, string>
 
     private protected override Visual CreateEditor(State<string> value) => Editor is { } create ? create(value) : new TextBox().Text(value).Validate(value => Validate?.Invoke(value));
 
+    private protected override bool TryRead(string text, UIStrings words, out string value, out string? error)
+    {
+        (value, error) = (text, null);
+        return true;
+    }
+
     private string GetShown(T item) => Shown is { } show ? show(Get(item)) : Get(item);
 
     private static Func<T, string> ToText(Func<T, string?> get)
