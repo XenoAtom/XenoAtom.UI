@@ -54,6 +54,19 @@ internal readonly record struct CellAxisChange(CellAxisChangeKind Kind, int Firs
         }
     }
 
+    /// <summary>Gets the first part of a range after the change, or an empty one when all of it has gone.</summary>
+    public CellRange Map(CellRange range, bool isRows)
+    {
+        Span<(int First, int End)> parts = stackalloc (int, int)[4];
+        if (range.IsEmpty || (isRows ? Map(range.Row, range.RowEnd, parts) : Map(range.Column, range.ColumnEnd, parts)) == 0)
+        {
+            return default;
+        }
+
+        var (first, end) = parts[0];
+        return isRows ? CellRange.FromEnds(first, range.Column, end, range.ColumnEnd) : CellRange.FromEnds(range.Row, first, range.RowEnd, end);
+    }
+
     /// <summary>Gets where neighboring lines are after the change. Lines that come between them belong to them.</summary>
     /// <param name="first">The first one.</param>
     /// <param name="end">The one after the last one, or the largest number when there is no last one.</param>

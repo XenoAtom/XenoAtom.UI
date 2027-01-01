@@ -80,6 +80,9 @@ internal sealed partial class CellPane : Visual
         }
     }
 
+    /// <summary>Gets whether the columns on the other side of the line at the columns that stay are the next ones, and not some that were scrolled there.</summary>
+    public bool GoesOnBeyondEdge => ColumnPart.Kind == CellPartKind.Start ? _surface.Joins.AtStart : _surface.Joins.AtEnd;
+
     /// <summary>Takes what it shows.</summary>
     /// <returns>Whether it is another source.</returns>
     public bool SetSource(CellSource source)

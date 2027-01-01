@@ -746,7 +746,7 @@ public sealed class CellSelectionTests
         grid.Activated += (_, e) => used.Add(e.Value);
         var start = At(grid, 8, 2);
         Touch(InputEventKind.PointerPressed, start);
-        Assert.IsNull(grid.Selection.Active, "It can still become a scroll.");
+        Assert.AreEqual(default(CellPosition), grid.Selection.Active, "It can still become a scroll.");
         Touch(InputEventKind.PointerReleased, start);
         Is(grid, 8, 2, new CellRange(8, 2, 1, 1));
 

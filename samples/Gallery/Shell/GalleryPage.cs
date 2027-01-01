@@ -63,4 +63,7 @@ internal sealed record Stage(Visual Control, params Knob[] Knobs)
 {
     /// <summary>Gets whether the control takes the whole width, such as a list. Otherwise it stands in the middle.</summary>
     public bool FillsWidth { get; init; }
+
+    /// <summary>Gets what belongs to the control and stands below it, such as the results of a search.</summary>
+    public Visual? Below { get; init; }
 }

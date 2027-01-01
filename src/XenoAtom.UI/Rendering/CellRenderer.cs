@@ -153,6 +153,47 @@ public abstract class CellRenderer : ControlRenderer<CellStrip>
         context.Outline(place, 0, isActive ? 2 : 1, control.HasKeyboard ? ThemeColor.Accent : ThemeColor.InkFaint);
     }
 
+    /// <summary>Draws a frame around cells of a <see cref="CellGrid"/> that are marked: a <see cref="CellMark"/> of the app, what was cut, or the place to which the hand moves cells.</summary>
+    /// <param name="control">What is above the cells.</param>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="place">The place of the cells. It can go beyond the edge.</param>
+    /// <param name="color">The color.</param>
+    /// <param name="isDashed">Whether the frame is dashed.</param>
+    /// <param name="hasGround">Whether the cells have a light ground of this color.</param>
+    protected internal virtual void DrawMark(CellStrip control, DrawContext context, RectF64 place, ThemeColor color, bool isDashed, bool hasGround)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        if (hasGround)
+        {
+            context.Fill(place, GetTint(context, color, .13f));
+        }
+
+        if (!isDashed)
+        {
+            context.Outline(place, 0, 2, color);
+            return;
+        }
+
+        const double Width = 2;
+        DrawLine(context, RectF64.FromSize(place.Left, place.Top, place.Width, Width), isVertical: false, color, CellLine.Dashed);
+        DrawLine(context, RectF64.FromSize(place.Left, place.Bottom - Width, place.Width, Width), isVertical: false, color, CellLine.Dashed);
+        DrawLine(context, RectF64.FromSize(place.Left, place.Top, Width, place.Height), isVertical: true, color, CellLine.Dashed);
+        DrawLine(context, RectF64.FromSize(place.Right - Width, place.Top, Width, place.Height), isVertical: true, color, CellLine.Dashed);
+    }
+
+    /// <summary>Draws the handle at the corner of the selected range in a <see cref="CellGrid"/>, with which somebody goes on with its cells.</summary>
+    /// <param name="control">What is above the cells.</param>
+    /// <param name="context">What it draws with.</param>
+    /// <param name="corner">The corner of the frame around the range.</param>
+    protected internal virtual void DrawFillHandle(CellStrip control, DrawContext context, PointF64 corner)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        const double Size = 7;
+        var place = RectF64.FromSize(corner.X - (Size / 2) - 1, corner.Y - (Size / 2) - 1, Size, Size);
+        context.Fill(place.Inflate(1), ThemeColor.Plate);
+        context.Fill(place, control.HasKeyboard ? ThemeColor.Accent : ThemeColor.InkFaint);
+    }
+
     /// <summary>Draws the sign at the titles of rows or columns in a <see cref="CellGrid"/> that have selected cells, above their texts.</summary>
     /// <param name="control">What is above the titles. Its <see cref="CellStrip.Area"/> says which ones they are.</param>
     /// <param name="context">What it draws with.</param>
@@ -161,13 +202,9 @@ public abstract class CellRenderer : ControlRenderer<CellStrip>
     protected internal virtual void DrawSelectedTitle(CellStrip control, DrawContext context, RectF64 place, bool isWhole)
     {
         ArgumentNullException.ThrowIfNull(control);
-        const double Mark = 2;
-        var color = control.HasKeyboard ? ThemeColor.Accent : ThemeColor.InkSoft;
-        context.Fill(place, GetTint(context, color, isWhole ? .32f : .13f));
-        context.Fill(
-            control.Area == CellArea.ColumnTitles ? RectF64.FromSize(place.Left, place.Bottom - Mark, place.Width, Mark)
-                : RectF64.FromSize(control.IsRightToLeft ? place.Left : place.Right - Mark, place.Top, Mark, place.Height),
-            color);
+
+        // The frame of the selection often begins right beside the titles, so they have no line of their own.
+        context.Fill(place, GetTint(context, control.HasKeyboard ? ThemeColor.Accent : ThemeColor.InkSoft, isWhole ? .36f : .2f));
     }
 
     /// <summary>Draws the ground of a cell, and above it what belongs to its row. Both can be told.</summary>

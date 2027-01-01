@@ -64,7 +64,17 @@ internal sealed record ControlPage(string Name, params Type[] Types)
     public GalleryPage Gallery { get; } = PageList.Find(Name) ?? throw new ArgumentException($"The gallery has no page {Name}.", nameof(Name));
 
     /// <summary>Gets the heading in the overview. The page about text and the one about icons are among the basics in the gallery.</summary>
-    public string Group => Gallery.Group == "Base" ? "Show" : Gallery.Group;
+    public string Group => Gallery.Group switch
+    {
+        "Act" => "Buttons and commands",
+        "Choose" => "Selection and sliders",
+        "Edit" => "Text and input",
+        "Show" or "Base" => "Display and charts",
+        "Data" => "Lists, tables and trees",
+        "Place" => "Layout and navigation",
+        "Above" => "Dialogs and popups",
+        var other => throw new InvalidOperationException($"The group {other} of the gallery has no name on the website."),
+    };
 
     /// <summary>Gets the name of the page in addresses and files, such as <c>combo-box</c>.</summary>
     public string Slug => Website.GetSlug(Name);

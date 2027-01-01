@@ -277,6 +277,81 @@ public sealed class CellSelection : ICellAxisFollower
     /// <summary>Selects the cell where the keys have gone.</summary>
     internal void GoTo(CellPosition lane) => Replace(new CellRange(lane), lane);
 
+    /// <summary>Goes to the next cell in what is selected, and from the last one to the first one. The ranges stay.</summary>
+    /// <param name="isAcross">Whether it goes along the rows, as Tab does. Otherwise along the columns, as Enter does.</param>
+    /// <param name="isBack">Whether it goes the other way.</param>
+    /// <returns>Whether there is another cell. In a single one there is none.</returns>
+    internal bool GoInRange(bool isAcross, bool isBack)
+    {
+        Start();
+        using var untracked = Run.Untracked();
+        var (rows, columns) = (_source!.Rows, _source.Columns);
+        if (_active is not { } cell)
+        {
+            return false;
+        }
+
+        var at = 0;
+        while (!_ranges[at].Contains(cell))
+        {
+            at++;
+        }
+
+        // Of merged cells only the first one counts, and there can be many of them without another cell.
+        var most = 0L;
+        foreach (var range in _ranges)
+        {
+            most += CountVisible(range, rows, columns);
+        }
+
+        for (var i = 0L; i < Math.Min(most, 100_000); i++)
+        {
+            var range = _ranges[at].Clamp(rows, columns);
+            var (row, column) = (rows.CountVisibleBefore(cell.Row), columns.CountVisibleBefore(cell.Column));
+            var (firstRow, lastRow) = (rows.CountVisibleBefore(range.Row), rows.CountVisibleBefore(range.RowEnd) - 1);
+            var (firstColumn, lastColumn) = (columns.CountVisibleBefore(range.Column), columns.CountVisibleBefore(range.ColumnEnd) - 1);
+            var (along, across) = isAcross ? (column, row) : (row, column);
+            var (first, last, top, bottom) = isAcross ? (firstColumn, lastColumn, firstRow, lastRow) : (firstRow, lastRow, firstColumn, lastColumn);
+            along += isBack ? -1 : 1;
+            if (along < first || along > last)
+            {
+                (along, across) = (isBack ? last : first, across + (isBack ? -1 : 1));
+            }
+
+            if (across < top || across > bottom || first > last)
+            {
+                // The next range with a cell that somebody sees.
+                do
+                {
+                    at = (at + (isBack ? _ranges.Count - 1 : 1)) % _ranges.Count;
+                }
+                while (CountVisible(_ranges[at], rows, columns) == 0);
+
+                range = _ranges[at].Clamp(rows, columns);
+                (row, column) = isBack ? (rows.CountVisibleBefore(range.RowEnd) - 1, columns.CountVisibleBefore(range.ColumnEnd) - 1) : (rows.CountVisibleBefore(range.Row), columns.CountVisibleBefore(range.Column));
+            }
+            else
+            {
+                (row, column) = isAcross ? (across, along) : (along, across);
+            }
+
+            cell = new CellPosition(rows.GetVisible(row), columns.GetVisible(column));
+            if (FindFirst(cell) == cell)
+            {
+                if (cell == _active)
+                {
+                    return false;
+                }
+
+                (_active, _lane, _from, _end) = (cell, cell, new CellRange(cell), cell);
+                _version.Value = _version.Peek() + 1;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Makes the last range go from where it has begun to some cells.</summary>
     /// <param name="range">The cells, which are whole rows or columns when the hand is at their titles.</param>
     /// <param name="end">The corner that the keys move from here on.</param>
@@ -635,7 +710,7 @@ public sealed class CellSelection : ICellAxisFollower
             }
 
             Map(_others, change, isRows);
-            _from = Map(_from, change, isRows);
+            _from = change.Map(_from, isRows);
             (_active, _end, _lane) = (Map(active, change, isRows), Map(_end, change, isRows), Map(_lane, change, isRows));
         }
 
@@ -713,19 +788,6 @@ public sealed class CellSelection : ICellAxisFollower
         }
 
         ranges.RemoveRange(0, count);
-    }
-
-    /// <summary>Gets the first part of a range after a change, or an empty one.</summary>
-    private static CellRange Map(CellRange range, in CellAxisChange change, bool isRows)
-    {
-        Span<(int First, int End)> parts = stackalloc (int, int)[4];
-        if (range.IsEmpty || (isRows ? change.Map(range.Row, range.RowEnd, parts) : change.Map(range.Column, range.ColumnEnd, parts)) == 0)
-        {
-            return default;
-        }
-
-        var (first, end) = parts[0];
-        return isRows ? CellRange.FromEnds(first, range.Column, end, range.ColumnEnd) : CellRange.FromEnds(range.Row, first, range.RowEnd, end);
     }
 
     /// <summary>Gets where a cell is after a change. When it has gone, it is the one that has come to its place.</summary>

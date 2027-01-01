@@ -23,6 +23,10 @@ public partial class Window
     // Whether the last event was an empty text in work. On a Mac, the key that confirms a text comes directly after it, and then the result.
     private bool _isResultNext;
 
+    // While a visual gives the keyboard and the text in work to another one, and the kind of text that the input method has begun with.
+    private bool _isHandingOver;
+    private (TextInputKind Kind, bool IsMultiline)? _handedOver;
+
     /// <summary>Handles a text of the window system, and tells the logs that there is one. They do not get to know the text.</summary>
     /// <param name="input">The text.</param>
     /// <param name="session">The <see cref="WindowView.TextSession"/> in which it was written.</param>
@@ -98,6 +102,36 @@ public partial class Window
     private Visual? FindWriter()
         => !_isComposing && _focused is { IsEffectivelyEnabled: true } focused && CanUse(focused) && (focused.CanAcceptText || focused.GetTextInput() is not null) ? focused : null;
 
+    /// <summary>
+    /// Gives the keyboard to a visual that goes on with the text of the one that has it, such as the field that a cell gets with the first letter. The input method does not hear of it, so a text in work
+    /// goes on in the new one.
+    /// </summary>
+    /// <param name="next">The visual, or one around it.</param>
+    /// <returns>Whether it has the keyboard.</returns>
+    internal bool HandTextOver(Visual next)
+    {
+        var request = _focused?.GetTextInput();
+        _isHandingOver = true;
+        bool hasKeyboard;
+        try
+        {
+            hasKeyboard = next.FocusFirst();
+        }
+        finally
+        {
+            _isHandingOver = false;
+        }
+
+        if (!hasKeyboard || !next.IsSelfOrAround(_focused))
+        {
+            EndComposition();
+            return false;
+        }
+
+        _handedOver = request is { } before ? (before.Kind, before.IsMultiline) : null;
+        return true;
+    }
+
     /// <summary>Gets whether a text that comes now can be the result of a text in work. Otherwise it is a letter of the keyboard.</summary>
     internal bool HasComposed => _hasComposed;
 
@@ -120,6 +154,11 @@ public partial class Window
     /// <param name="visual">The visual that shows it, or <see langword="null"/> for the one with the keyboard.</param>
     internal void EndComposition(Visual? visual = null)
     {
+        if (_isHandingOver)
+        {
+            return;
+        }
+
         if (View is not { } view)
         {
             _isComposing = false;
@@ -164,6 +203,19 @@ public partial class Window
         {
             // What was written until now is not for the next visual that takes text.
             view.TextSession++;
+        }
+
+        if (_handedOver is var (kind, isMultiline))
+        {
+            if (request is { } next && (_isComposing || _hasComposed))
+            {
+                // With another kind of text the system would begin again, and lose what is in work.
+                request = next with { Kind = kind, IsMultiline = isMultiline };
+            }
+            else
+            {
+                _handedOver = null;
+            }
         }
 
         view.SetTextInput(request);

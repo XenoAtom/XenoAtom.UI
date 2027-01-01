@@ -143,7 +143,8 @@ internal static class PageView
     private static Visual CreateStage(Stage stage)
     {
         var alignment = stage.FillsWidth ? HorizontalAlignment.Stretch : HorizontalAlignment.Center;
-        var control = new ZStack(stage.Control.HorizontalAlignment(alignment).VerticalAlignment(VerticalAlignment.Center)) { Padding = stage.FillsWidth ? new InsetsF64(20) : new InsetsF64(24, 36), MinHeight = 120, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
+        var content = stage.Below is { } below ? new VStack(stage.Control, below.HorizontalAlignment(HorizontalAlignment.Stretch)) { Spacing = 8 } : stage.Control;
+        var control = new ZStack(content.HorizontalAlignment(alignment).VerticalAlignment(VerticalAlignment.Center)) { Padding = stage.FillsWidth ? new InsetsF64(20) : new InsetsF64(24, 36), MinHeight = 120, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
         return new Plate(stage.Knobs.Length == 0 ? control : new Beside(
             control,
             Table([.. stage.Knobs.Select(static knob => (knob.Name, knob.Editor))]).Spacing(6).Padding(new InsetsF64(16, 12))) { ColumnWidth = 340, SecondWidth = 420, Spacing = 1, HasLine = true })

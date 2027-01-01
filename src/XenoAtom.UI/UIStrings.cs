@@ -175,6 +175,9 @@ public class UIStrings
     /// <summary>Gets what a screen reader says about an editor in which the Tab key writes. Without it, nobody would find the way out.</summary>
     public virtual string LeaveWithTab => "Press Esc and then Tab to leave the editor";
 
+    /// <summary>Gets what a screen reader says about a <see cref="CellGrid"/> in which Tab goes to the next cell. Without it, nobody would find the way out.</summary>
+    public virtual string LeaveCellsWithTab => "Press Esc and then Tab to leave the cells";
+
     /// <summary>Gets the name of the button that empties a field. A screen reader says it.</summary>
     public virtual string Clear => "Clear";
 
@@ -748,6 +751,21 @@ public class UIStrings
         LogSeverity.Critical => "Critical",
         _ => null,
     };
+
+    /// <summary>Gets what a <see cref="CellGrid"/> says when somebody wants to change a cell in which nobody can write.</summary>
+    /// <param name="cell">The name of the cell, such as B7.</param>
+    public virtual string CellIsLocked(string cell) => $"{cell} cannot be changed.";
+
+    /// <summary>Gets what a <see cref="CellGrid"/> says when something would go over a part of merged cells.</summary>
+    public virtual string MergedCellsInTheWay => "Merged cells are in the way.";
+
+    /// <summary>Gets what a <see cref="CellGrid"/> says when what somebody pastes or moves goes beyond the last row or column.</summary>
+    /// <param name="rows">How many rows it has.</param>
+    /// <param name="columns">How many columns it has.</param>
+    public virtual string NoRoomForCells(int rows, int columns) => $"There is no room for {rows} {(rows == 1 ? "row" : "rows")} and {columns} {(columns == 1 ? "column" : "columns")} here.";
+
+    /// <summary>Gets what a <see cref="CellGrid"/> says when somebody wants to change more cells at once than it does.</summary>
+    public virtual string TooManyCells => "These are too many cells at once.";
 
     /// <summary>Gets the words for a visual: those that are the nearest to it. A run that asks runs again when they change.</summary>
     /// <param name="visual">The visual. One that is in no window yet has the English words, and one that goes to a part with other words has to ask again.</param>

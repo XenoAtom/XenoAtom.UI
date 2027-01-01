@@ -18,7 +18,7 @@ internal static class ListChecks
 
     public static (string Name, Action<CheckOptions> Run)[] All { get; } =
     [
-        ("list-groups", ScrollsThroughGroups), ("list-pages", LoadsPages), ("list-search", Searches), ("list-fast", ScrollsFast), ("grid", UsesAGrid), ("cell-grid", UsesACellGrid), ("log", FollowsALog),
+        ("list-groups", ScrollsThroughGroups), ("list-pages", LoadsPages), ("list-search", Searches), ("list-fast", ScrollsFast), ("grid", UsesAGrid), ("cell-grid", UsesACellGrid), ("cell-edit", WritesInCells), ("log", FollowsALog),
     ];
 
     private static void ScrollsThroughGroups(CheckOptions options)
@@ -324,6 +324,79 @@ internal static class ListChecks
             await run.Until(() => grid.Selection.Active == new CellPosition(999_999, 999));
             await run.ShowsItsScene(window);
             CheckRun.AreEqual(grid.ScrollPart.MaxOffset, grid.ScrollPart.Offset);
+
+            PointF64 GetPlace(int row, int column)
+            {
+                var (place, origin) = (grid.GetBounds(new CellRange(row, column, 1, 1))!.Value, grid.GetPositionInWindow());
+                return new PointF64(origin.X + ((place.Left + place.Right) / 2), origin.Y + ((place.Top + place.Bottom) / 2));
+            }
+        });
+    }
+
+    private static void WritesInCells(CheckOptions options)
+    {
+        var texts = new Dictionary<CellPosition, string> { [new(0, 0)] = "1", [new(1, 0)] = "2" };
+        var source = CellSource.Create(1_000, 100, cell => texts.GetValueOrDefault(cell, ""), (cell, text) =>
+        {
+            texts[cell] = text;
+            return null;
+        });
+        var bar = new TextArea { Name = "Cell", MinRows = 1, MaxRows = 2 };
+        var grid = new CellGrid(source) { Name = "Sheet", EditBar = bar, History = new CellHistory() };
+        CheckRun.Start(options, () => new Window("Cells") { Width = 460, Height = 320, Content = new VStack(bar, grid) }, async (run, window) =>
+        {
+            await run.ShowsItsScene(window);
+            if (!run.User.CanActivate)
+            {
+                grid.Focus();
+                grid.BeginEdit();
+                await run.ShowsItsScene(window);
+                CheckRun.AreEqual(true, grid.EndEdit(keeps: true));
+                return;
+            }
+
+            window.Activate();
+            await run.Until(() => window.IsActive);
+
+            // The first letter opens the cell, and is not lost.
+            run.User.Click(window, GetPlace(3, 1));
+            await run.Until(() => grid.Selection.Active == new CellPosition(3, 1));
+            run.User.Type(Key.D7);
+            await run.Until(() => grid.Editor?.Value is "7");
+            run.User.Type(Key.D5);
+            await run.Until(() => grid.Editor?.Value is "75");
+            CheckRun.AreEqual("75", bar.Document.ToString());
+            await run.ShowsItsScene(window);
+            run.User.Type(Key.Enter);
+            await run.Until(() => grid.Selection.Active == new CellPosition(4, 1));
+            CheckRun.AreEqual("75", texts[new(3, 1)]);
+
+            // The handle counts on, and Ctrl+Z takes it back.
+            grid.Selection.Set(new CellRange(0, 0, 2, 1));
+            await run.Settle();
+            var bounds = grid.GetBounds(new CellRange(0, 0, 2, 1))!.Value;
+            var origin = grid.GetPositionInWindow();
+            run.User.Move(window, new PointF64(origin.X + bounds.Right, origin.Y + bounds.Bottom));
+            run.User.Press(PointerButton.Left);
+            run.User.Move(window, GetPlace(3, 0));
+            run.User.Move(window, GetPlace(5, 0));
+            await run.Until(() => grid.HandTarget is { RowCount: 6 });
+            await run.ShowsItsScene(window);
+            run.User.Release(PointerButton.Left);
+            await run.Until(() => texts.GetValueOrDefault(new(5, 0)) == "6");
+            run.User.Type(Key.Z, KeyModifiers.Control);
+            await run.Until(() => texts.GetValueOrDefault(new(5, 0)) == "");
+
+            // A cut and a paste through the clipboard of the system.
+            run.User.Click(window, GetPlace(0, 0));
+            await run.Until(() => grid.Selection.Last.IsOneCell);
+            run.User.Type(Key.X, KeyModifiers.Control);
+            await run.Until(() => grid.CutMark is not null && run.User.Clipboard == "1");
+            run.User.Click(window, GetPlace(0, 2));
+            await run.Until(() => grid.Selection.Active == new CellPosition(0, 2));
+            run.User.Type(Key.V, KeyModifiers.Control);
+            await run.Until(() => texts.GetValueOrDefault(new(0, 2)) == "1" && texts[new(0, 0)].Length == 0);
+            await run.ShowsItsScene(window);
 
             PointF64 GetPlace(int row, int column)
             {

@@ -110,6 +110,18 @@ public sealed class ImageTests
     }
 
     [TestMethod]
+    public void TwoSizesOfAFile_GetTheSamePixels_InAPictureOfATest()
+    {
+        var path = Save("photo.png", 1600, 800);
+        for (var i = 0; i < 8; i++)
+        {
+            var (large, small) = (new Image(path) { Name = "Large", Width = 800, Height = 400 }, new Image(path) { Name = "Small", Width = 40, Height = 20 });
+            using var app = new TestApplication(() => new Window("Photo") { Content = new VStack(large, small) }, new TestOptions { WaitsForImages = true });
+            Assert.AreSame(large.Shown, small.Shown, "The small one comes later, and takes what is there.");
+        }
+    }
+
+    [TestMethod]
     public void Transparent_StaysTransparent()
     {
         // Red beside nothing. The mean is half as much red, and not a dark one.

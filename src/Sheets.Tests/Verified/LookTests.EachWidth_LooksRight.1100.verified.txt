@@ -1,0 +1,55 @@
+﻿Window "Household 2026"
+  TitleBar
+    Text "Household 2026"
+    Group "Sheets"
+      TabList
+        Tab "Budget", 1 of 3
+        Tab "Loan", 2 of 3 (Selected)
+        Tab "Weather", 3 of 3
+      Button "New sheet"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  ToolBar "Tools"
+    Button "Undo" (Disabled)
+    Button "Redo" (Disabled)
+    Separator
+    ComboBox "How numbers are written" = "Money" (Collapsed)
+    Button "Fewer decimals"
+    Button "More decimals"
+    Separator
+    ToggleButton "Bold" = on
+    Button "Text color"
+    Button "Cell color"
+    Button "Lines"
+    Separator
+    ToggleButton "Align at the start" = off
+    ToggleButton "Center" = off
+    ToggleButton "Align at the end" = off
+    ToggleButton "Wrap long texts" = off
+    ToggleButton "Merge cells" = off (Disabled)
+    Separator
+    Button "Sum"
+    ToggleButton "Keep titles in view" = on
+    Separator
+    ToggleButton "Show sums and chart" = on
+    Button "Run a command"
+  TextBox "Name of the cells" = "B7"
+  TextBox "Formula" = "=ROUND(B4*(B5/12)/(1-(1+B5/12)^(-B6*12)),2)"
+    ScrollArea
+  Grid "Cells", 1000000 items (Focused) help "Press Esc and then Tab to leave the cells"
+    ScrollArea
+      Row, 7 of 1000000
+        Cell "B7" = "€1,292.86", 2 of 1000
+      ScrollBar = 0 in 0..23999540
+      ScrollBar = 0 in 0..91435
+  ScrollArea "Selection"
+    Text "B7"
+    Text "Formula"
+    Text "€1,292.86"
+    Text "READS"
+    Button "Go to B4"
+    Button "Go to B5"
+    Button "Go to B6"
+  Group
+    Status "Ready"

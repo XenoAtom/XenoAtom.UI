@@ -17,6 +17,7 @@ namespace Shots;
 /// <param name="Name">The name on the page.</param>
 /// <param name="Slug">The name in addresses and files.</param>
 /// <param name="Group">The heading in the overview.</param>
+/// <param name="Icon">The icon of its page in the gallery.</param>
 /// <param name="Summary">What it is for.</param>
 /// <param name="Classes">The classes that somebody writes.</param>
 /// <param name="Code">The code of the sample.</param>
@@ -26,7 +27,10 @@ namespace Shots;
 /// <param name="HasMoreProperties">Whether the reference has more.</param>
 /// <param name="Keys">The keys, and what they do.</param>
 /// <param name="Tree">What a screen reader gets of the sample.</param>
-internal sealed record ControlEntry(string Name, string Slug, string Group, string Summary, ControlClass[] Classes, string Code, ControlExample[] States, ControlExample[] Examples, ControlProperty[] Properties, bool HasMoreProperties, ControlKeys[] Keys, string Tree);
+internal sealed record ControlEntry(string Name, string Slug, string Group, ControlIcon Icon, string Summary, ControlClass[] Classes, string Code, ControlExample[] States, ControlExample[] Examples, ControlProperty[] Properties, bool HasMoreProperties, ControlKeys[] Keys, string Tree);
+
+/// <summary>The path of an icon and its grid. A line has a width, and a shape that is filled has none.</summary>
+internal sealed record ControlIcon(string Path, double Grid, double? Line);
 
 /// <summary>A class and the last part of its address in the API reference.</summary>
 internal sealed record ControlClass(string Name, string Address);
@@ -87,7 +91,7 @@ internal static partial class ControlData
         var code = page.Gallery.Sample is { } sample ? SampleText.Read(sample.File) : "";
         var (properties, hasMore) = GetProperties(page, code);
         return new ControlEntry(
-            page.Name, page.Slug, page.Group, page.Gallery.Summary,
+            page.Name, page.Slug, page.Group, new ControlIcon(page.Gallery.Icon.Path, page.Gallery.Icon.Grid, page.Gallery.Icon.IsFilled ? null : page.Gallery.Icon.LineWidth), page.Gallery.Summary,
             [.. page.Types.Select(static type => new ControlClass(GetName(type), type.FullName!.Replace('`', '-')))],
             CodeWrap.Wrap(GetBody(code)),
             [.. ControlShots.GetStates(page).Select(static state => new ControlExample(state.State, null, state.Shot))],

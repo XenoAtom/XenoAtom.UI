@@ -32,6 +32,14 @@
     "id": "dials-and-meters"
   },
   {
+    "shot": "sheets",
+    "name": "Spreadsheets",
+    "text": "Write formulas in a million rows, and see what the selected cells are together.",
+    "alt": "The app Sheets: the budget of a household. Two selected rows have their sum and their chart beside them",
+    "link": "samples/Sheets",
+    "id": "spreadsheets"
+  },
+  {
     "shot": "screen-charts",
     "name": "Charts",
     "text": "Show a few points or millions of them, also while new ones arrive.",
