@@ -26,4 +26,7 @@ public enum NativeWindowKind
 
     /// <summary>Wayland. The handle is a pointer to the <c>wl_surface</c>.</summary>
     Wayland,
+
+    /// <summary>macOS. The handle is a pointer to an <c>NSView</c>, such as the parent of an embedded window.</summary>
+    MacOSView,
 }

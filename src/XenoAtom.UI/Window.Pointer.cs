@@ -99,7 +99,170 @@ public partial class Window
         old?.OnPointerCanceled();
     }
 
-    private void DispatchPointer(in InputEvent input)
+    /// <summary>Finds the topmost visual that takes the pointer at a place in this window, or <see langword="null"/>.</summary>
+    /// <param name="position">The place in the window, in units.</param>
+    /// <returns>
+    /// The visual at <paramref name="position"/> (including interactive popups of this window), or <see langword="null"/> when nothing takes the pointer there or the window is blocked by a modal window.
+    /// </returns>
+    /// <remarks>
+    /// In single-thread mode (<see cref="ApplicationRunner"/>), hit testing uses the last shown scene (including active motion, scrolling, and native popup windows).
+    /// In two-thread mode, or before the first frame is shown, it uses the last arranged layout on the UI thread.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">The calling thread is not the UI thread.</exception>
+    public Visual? HitTest(PointF64 position)
+    {
+        VerifyAccess();
+        if (Application is null || !double.IsFinite(position.X) || !double.IsFinite(position.Y))
+        {
+            return null;
+        }
+
+        if (_place is not null)
+        {
+            if (SystemWindow is not { } system)
+            {
+                return null;
+            }
+
+            var origin = GetPositionInWindow();
+            var innerHit = system.HitTest(new PointF64(origin.X + position.X, origin.Y + position.Y));
+            return innerHit is not null && IsSelfOrAround(innerHit) ? innerHit : null;
+        }
+
+        if (IsBlocked || GetModalWindow() is not null)
+        {
+            return null;
+        }
+
+        if (Application.WindowLoop.SingleThreadLoop is not null && View is { } view && view.Scenes.Shown.Number != 0)
+        {
+            var target = Application.WindowLoop.HitTestPopups(view, position, isFinger: false);
+            if (target == 0)
+            {
+                target = view.Scenes.Shown.HitTest(position);
+            }
+
+            var found = _targets.GetValueOrDefault(target);
+            return CanHavePointer(found) && CanUse(found!) ? found : null;
+        }
+
+        return HitTestVisualTree(position);
+    }
+
+    private Visual? HitTestVisualTree(PointF64 position)
+    {
+        for (var i = _layers.Count - 1; i >= 0; i--)
+        {
+            var layer = _layers[i];
+            if (!layer.Bind.IsVisible.Peek() || layer.Input?.Bind.IsHitTestVisible.Peek() == false)
+            {
+                continue;
+            }
+
+            if (layer.View is not null)
+            {
+                if (layer.IsPassive || layer.WindowPlace is not { } place || !place.Contains(position))
+                {
+                    continue;
+                }
+
+                var frameOrigin = layer.Frame.GetPositionInWindow();
+                if (HitTestSubtree(layer.Frame, new PointF64(position.X - frameOrigin.X, position.Y - frameOrigin.Y)) is { } popupHit && CanHavePointer(popupHit) && CanUse(popupHit))
+                {
+                    return popupHit;
+                }
+
+                continue;
+            }
+
+            var origin = layer.GetPositionInWindow();
+            if (HitTestSubtree(layer, new PointF64(position.X - origin.X, position.Y - origin.Y)) is { } hit && CanHavePointer(hit) && CanUse(hit))
+            {
+                return hit;
+            }
+
+            if (layer.IsModal && layer.InnerOwner is null)
+            {
+                return new RectF64(default, Bind.Size.Peek()).Contains(position) && CanHavePointer(layer) && CanUse(layer) ? layer : null;
+            }
+        }
+
+        var root = HitTestSubtree(this, position);
+        return CanHavePointer(root) && CanUse(root!) ? root : null;
+    }
+
+    private static Visual? HitTestSubtree(Visual visual, PointF64 local)
+    {
+        if (!visual.Bind.IsVisible.Peek() || visual.Input?.Bind.IsHitTestVisible.Peek() == false)
+        {
+            return null;
+        }
+
+        var size = visual.Bind.Size.Peek();
+        var bounds = RectF64.FromSize(0, 0, size.Width, size.Height);
+        var inBounds = bounds.Contains(local);
+        if (visual.ClipToBounds && !inBounds)
+        {
+            return null;
+        }
+
+        var children = visual.UntrackedChildren;
+        for (var i = children.Length - 1; i >= 0; i--)
+        {
+            var child = children[i];
+            var childLocal = local;
+            if (child.ScrolledBy is { } scroller)
+            {
+                if (!scroller.Viewport.Contains(childLocal))
+                {
+                    continue;
+                }
+
+                var shift = scroller.PeekShift();
+                childLocal = new PointF64(childLocal.X - shift.Width, childLocal.Y - shift.Height);
+            }
+
+            var position = child.Bind.Position.Peek();
+            if (HitTestSubtree(child, new PointF64(childLocal.X - position.X, childLocal.Y - position.Y)) is { } hit)
+            {
+                return hit;
+            }
+        }
+
+        if (visual.IsMadeByRenderer)
+        {
+            return null;
+        }
+
+        var isTarget = visual.IsPointerTarget || (visual.Input is { } input && (input.Cursor is not null || input.IsListening));
+        if (!isTarget)
+        {
+            return null;
+        }
+
+        using var places = visual.GetPointerPlaces(out var count);
+        if (count == 0)
+        {
+            if (!inBounds)
+            {
+                return null;
+            }
+
+            return visual.PointerRadius > 0 && !new RoundedRectF64(bounds, visual.PointerRadius).Contains(local) ? null : visual;
+        }
+
+        foreach (var place in places.Span[..count])
+        {
+            if (place.Contains(local))
+            {
+                return visual;
+            }
+        }
+
+        return null;
+    }
+
+    private bool DispatchPointer(in InputEvent input)
     {
         _lastInput = input;
 
@@ -113,11 +276,9 @@ public partial class Window
         {
             case InputEventKind.PointerPressed:
                 _firstKey = null;
-                Press(found, target, input);
-                break;
+                return Press(found, target, input);
             case InputEventKind.PointerReleased when _press.IsOf(input) && _press.Button == input.Button:
-                Release(target, input);
-                break;
+                return Release(target, input);
             case InputEventKind.PointerReleased when !_press.IsOf(input) || (_press.Buttons & PointerPress.GetFlag(input.Button)) == 0:
                 // Its press was canceled, or has closed a menu. So letting go does nothing either.
                 if (input.PointerKind == PointerKind.Touch)
@@ -125,7 +286,7 @@ public partial class Window
                     SetHovered(null);
                 }
 
-                break;
+                return false;
             default:
                 if (_press.IsOf(input))
                 {
@@ -136,7 +297,7 @@ public partial class Window
                         _holding?.Stop();
                         if (!wasDragging && _press is { Kind: not PointerKind.Touch, Button: PointerButton.Left, Source: { } pressed } && Application?.Drags?.TryStart(this, pressed, input) == true)
                         {
-                            break;
+                            return true;
                         }
                     }
 
@@ -148,14 +309,14 @@ public partial class Window
 
                 var e = new PointerEvent(GetSource(target), input, IsInside(target), _press.IsOf(input) ? _press : default);
                 Send(input.Kind, ref e);
-                break;
+                return e.IsHandled;
         }
     }
 
     /// <param name="found">What is under the pointer, also when a dialog keeps it.</param>
     /// <param name="target">The same when it can be used, or <see langword="null"/>.</param>
     /// <param name="input">The event.</param>
-    private void Press(Visual? found, Visual? target, in InputEvent input)
+    private bool Press(Visual? found, Visual? target, in InputEvent input)
     {
         SetFocusVisible(false);
         if (_press.IsDown && !(_captured is not null && _press.IsOf(input) && _press.Button != input.Button))
@@ -170,7 +331,7 @@ public partial class Window
         {
             if (DismissLayers(ref target, input.Position))
             {
-                return;
+                return true;
             }
 
             ClosePassed(target);
@@ -198,7 +359,7 @@ public partial class Window
             if (Application is null)
             {
                 // Who has lost the keyboard has closed the window.
-                return;
+                return true;
             }
 
             // The focus can have changed what is there.
@@ -236,6 +397,8 @@ public partial class Window
                 // Who has used it did not have the pointer yet, so nobody has told it.
                 user?.OnPointerCanceled();
             }
+
+            return e.IsHandled || user is not null;
         }
         catch
         {
@@ -325,7 +488,7 @@ public partial class Window
         }
     }
 
-    private void Release(Visual? target, in InputEvent input)
+    private bool Release(Visual? target, in InputEvent input)
     {
         _holding?.Stop();
         _press.MoveTo(input.Position);
@@ -343,10 +506,13 @@ public partial class Window
                 captured?.OnPointerCanceled();
             }
 
-            if (!e.IsHandled && FindClicked(press, target) is { } clicked)
+            var isHandled = e.IsHandled;
+            if (!isHandled && FindClicked(press, target) is { } clicked)
             {
-                Click(clicked, input, press);
+                isHandled = Click(clicked, input, press);
             }
+
+            return isHandled;
         }
         finally
         {
@@ -356,18 +522,21 @@ public partial class Window
         }
     }
 
-    private void Click(Visual clicked, in InputEvent input, in PointerPress press)
+    private bool Click(Visual clicked, in InputEvent input, in PointerPress press)
     {
         if (input.Button == PointerButton.Right)
         {
-            clicked.RequestContext(input.Position);
+            return clicked.RequestContext(input.Position);
         }
-        else if (input.Button == PointerButton.Left)
+
+        if (input.Button == PointerButton.Left)
         {
             var e = new PointerEvent(clicked, input, isInside: true, press);
             using var route = new EventRoute(clicked);
-            Bubble(route, Visual.PointerClickedEvent, ref e);
+            return Bubble(route, Visual.PointerClickedEvent, ref e) is not null;
         }
+
+        return false;
     }
 
     /// <summary>Finds what was clicked: what was pressed, or what is around it when the pointer has moved a little out of it.</summary>

@@ -30,11 +30,10 @@
     Button "Back"
     Button "Forward" (Disabled)
     Button "Up"
+    Text "9 items   1.2 GB   newest: Today 09:12"
     Navigation "Way"
       Link "Ada"
       Link "Downloads" (Selected)
-    Text "Downloads"
-    Text "9 items   1.2 GB   newest: Today 09:12"
     Button "New folder" help "New folder"
     Button "Sort: Newest first"
     SearchBox "Search" = "" help "Search Downloads"

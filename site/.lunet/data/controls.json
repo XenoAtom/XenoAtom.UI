@@ -3636,40 +3636,45 @@
     "name": "Tree",
     "slug": "tree",
     "group": "Data",
-    "summary": "Items with other items inside. Open one to see them. The app can wait until then to load them.",
+    "summary": "Items with others in them, such as projects, files or layers. Each row can have a second line, signs, a time, and buttons that appear when you point at it.",
     "classes": [
       {
         "name": "TreeView<T, TKey>",
         "address": "XenoAtom.UI.Controls.TreeView-2"
       }
     ],
-    "code": "internal static class TreeWorkSample\n{\n    public static Visual Create()\n    {\n        var work = WorkData.Create();\n        var open = new State<Work>(work[0].Items[0]);\n        var tree = new TreeView<Work, Work>(work, static w => w, static w => w.Items)\n        {\n            Name = \"Projects\",\n            ItemText = static w => w.Name,\n            ItemIcon = static w => w.Icon,\n            ItemIconColor = static w => w.Hue,\n            ItemDetail = static w => w.Detail,\n            ItemEnd = static w => w.Time,\n            BadgeContent = static (w, _) => new HStack(\n                new Icon(Icons.Star).Color(ThemeColor.CautionInk)\n                    .IsVisible(() => w.Value.IsStarred),\n                Count(Icons.Branch, ThemeColor.OkInk, () => w.Value.Changes),\n                Count(Icons.Checklist, ThemeColor.AccentInk, () => w.Value.OpenSteps),\n                new Spinner().IsVisible(() => w.Value.IsRunning)) { Spacing = 8 },\n            ItemActions =\n            [\n                new(\"Star\", Icons.Star, static w =>\n                    w.IsStarred ^= true) { CheckedWhen = static w => w.IsStarred,\n                    ShownWhen = static w => !w.IsMore },\n                new(\"Mark as done\", Icons.Check,\n                    static w => WorkData.Finish([w])) { ShownWhen = static w =>\n                    !w.IsProject && !w.IsMore && w.Time != \"done\" },\n                new(\"New task\", Icons.Plus,\n                    w => open.Value = w.Add(\"New task\")) { ShownWhen = static w =>\n                    w.IsProject },\n            ],\n            ItemMenu = new(items => items.Count == 1\n                ? new Menu(new MenuItem(\"Delete\",\n                    () => WorkData.Delete(work, items)) { IsDanger = true })\n                : new Menu(\n                    new MenuItem($\"Mark {items.Count} as done\",\n                        () => WorkData.Finish(items)),\n                    new MenuItem($\"Delete {items.Count}\",\n                        () => WorkData.Delete(work,\n                        items)) { IsDanger = true })) { ShownWhen = static w => !w.IsMore },\n            Rename = new TreeRename<Work>(static w => w.IsMore ? null : w.Name,\n                static (w, name) => w.Name = name),\n            SelectionMode = SelectionMode.Several,\n            ActivatesOnClick = true,\n            ShowsLines = true,\n            Height = 460,\n            Margin = new InsetsF64(6),\n        };\n        tree.Expanded.Add([work[0], work[0].Items[0], work[1]]);\n        tree.Selection.Set(open.Value);\n        tree.Activated += (_, e) =>\n        {\n            if (e.Value.IsMore)\n            {\n                e.Value.ShowMore();\n            }\n            else if (!e.Value.IsProject)\n            {\n                open.Value = e.Value;\n            }\n        };\n        return new Beside(tree, WorkData.CreateView(open)) { ColumnWidth = 320, Spacing = 1,\n            HasLine = true };\n    }\n\n    private static HStack Count(IconData icon, ThemeColor color, Func<int> count)\n        => new HStack(new Icon(icon).Color(color), new TextBlock(() => $\"{count()}\")\n            .Color(color)) { Spacing = 3 }.IsVisible(() => count() > 0);\n}",
+    "code": "internal static class TreeWorkSample\n{\n    public static Visual Create()\n    {\n        var work = WorkData.Create();\n        var open = new State<Work>(work[0].Items[0]);\n        var (selection, expanded) = (new ItemSelection<Work>(), new ItemSelection<Work>());\n        selection.Set(open.Value);\n        expanded.Add([work[0], work[0].Items[0], work[1]]);\n        var tree = new TreeView<Work, Work>(work, static w => w, static w => w.Items)\n        {\n            Name = \"Projects\",\n            ItemText = static w => w.Name,\n            ItemIcon = static w => w.Icon,\n            ItemIconColor = static w => w.Hue,\n            ItemDetail = static w => w.Detail,\n            ItemEnd = static w => w.Time,\n            ItemContent = static (item, _) =>\n                new TextBlock(() => item.Value.Name) { MaxLines = 1,\n                Trimming = TextTrimming.End }\n                .Kind(() => item.Value.IsProject ? TextKind.LabelStrong\n                    : TextKind.Inherited)\n                .Color(() => item.Value.IsMore ? ThemeColor.InkFaint\n                    : ThemeColor.Inherited),\n            BadgeContent = static (item, _) => new HStack(\n                new Icon(Icons.Star).Color(ThemeColor.CautionInk)\n                    .IsVisible(() => item.Value.IsStarred),\n                Count(Icons.Branch, ThemeColor.OkInk, () => item.Value.Changes),\n                Count(Icons.Checklist, ThemeColor.AccentInk, () => item.Value.OpenSteps),\n                new Spinner { Color = ThemeColor.OkInk }.Tooltip(\"In progress\")\n                    .IsVisible(() => item.Value.IsRunning)) { Spacing = 8 },\n            ItemActions =\n            [\n                new(\"Star\", Icons.Star, static w => w.IsStarred ^= true)\n                {\n                    CheckedWhen = static w => w.IsStarred,\n                    ShownWhen = static w => !w.IsMore,\n                },\n                new(\"Mark as done\", Icons.Check,\n                    static w => WorkData.Finish([w])) { ShownWhen = static w => w.IsOpen },\n                new(\"New task\", Icons.Plus,\n                    AddTask) { ShownWhen = static w => w.IsProject },\n            ],\n            ItemMenu = new(items => items.Count == 1\n                ? new Menu(new MenuItem(\"Delete\",\n                    () => WorkData.Delete(work, items, open)) { IsDanger = true })\n                : new Menu(\n                    new MenuItem($\"Mark {items.Count} as done\",\n                        () => WorkData.Finish(items)),\n                    new MenuItem($\"Delete {items.Count}\",\n                        () => WorkData.Delete(work, items, open)) { IsDanger = true }))\n            {\n                ShownWhen = static w => !w.IsMore,\n            },\n            Rename = new TreeRename<Work>(static w => w.IsMore ? null : w.Name,\n                static (w, name) => w.Name = name),\n            Selection = selection,\n            Expanded = expanded,\n            SelectionMode = SelectionMode.Several,\n            ActivatesOnClick = true,\n            ShowsLines = true,\n            Height = 460,\n            Margin = new InsetsF64(6),\n        };\n        tree.Activated += (_, e) =>\n        {\n            if (e.Value.IsMore)\n            {\n                e.Value.ShowMore();\n            }\n            else\n            {\n                open.Value = e.Value;\n            }\n        };\n        return new Beside(tree, WorkData.CreateView(open)) { ColumnWidth = 320, Spacing = 1,\n            HasLine = true };\n\n        void AddTask(Work project)\n        {\n            open.Value = project.Add(\"New task\");\n            expanded.Add(project);\n            selection.Set(open.Value);\n        }\n    }\n\n    private static HStack Count(IconData icon, ThemeColor color, Func<int> count)\n        => new HStack(new Icon(icon).Color(color), new TextBlock(() => $\"{count()}\")\n            .Color(color)) { Spacing = 3 }\n            .IsVisible(() => count() > 0);\n}",
     "states": [],
     "examples": [
       {
-        "title": "The files of a project",
-        "text": "The color and the letter say what has changed since the last commit. Point at a file to add it or to undo it. Ctrl or Shift selects several, and the menu is for all of them.",
+        "title": "The layers of a picture",
+        "text": "Drag the boat between the two waves. A line shows where it will be, and a group takes it too. Point at a layer to hide it or to lock it.",
         "shot": "control-tree-1"
       },
       {
-        "title": "What to install",
-        "text": "A box counts for all that is in it. Space checks the current row, and Ctrl+Space selects it.",
+        "title": "The files of a project",
+        "text": "The color and the letter say what has changed since the last commit. Point at a file to add it to the next one, or to undo the change. Select several with Ctrl, ⌘ or Shift, and the menu is for all of them.",
         "shot": "control-tree-2"
       },
       {
-        "title": "Folders on a server",
-        "text": "Each folder is read when somebody opens it. One fails the first time: its row says why, and has a button to try again.",
+        "title": "What to install",
+        "text": "The box of a group stands for all in it. Space checks the current row, and Ctrl+Space selects it.",
         "shot": "control-tree-3"
       },
       {
-        "title": "Very deep",
-        "text": "The levels are nearer to each other, so that there is room for the names.",
+        "title": "Folders on a server",
+        "text": "Each folder is read when you open it. One fails the first time: a row says why, and has a button to try again.",
         "shot": "control-tree-4"
       },
       {
-        "title": "Millions of rows from a server",
-        "text": "Ten weather stations with a measurement for each hour of 40 years. The tree asks for a page when somebody looks at it, and forgets it later.",
+        "title": "Very deep",
+        "text": "With many levels they move closer together, so that there is always room for the names.",
         "shot": "control-tree-5"
+      },
+      {
+        "title": "Millions of rows from a server",
+        "text": "Ten weather stations with a measurement for each hour of 40 years. The tree loads the page that you look at, and forgets it later.",
+        "shot": "control-tree-6"
       }
     ],
     "properties": [
@@ -3694,6 +3699,10 @@
         "text": "What gets a short text at the end of the row, such as a time or a size, or <code>null</code>."
       },
       {
+        "name": "ItemContent",
+        "text": "What makes the visual of an item behind its icon, or <code>null</code> for the <code>ItemsView.ItemText</code>."
+      },
+      {
         "name": "BadgeContent",
         "text": "What makes a small visual behind the name of an item, such as a number, a letter or a sign that something runs, or <code>null</code>."
       },
@@ -3716,10 +3725,6 @@
       {
         "name": "ItemActions",
         "text": "What a user can do with an item: buttons at the end of its row, which are there while the pointer is over the row or the keys have gone to it."
-      },
-      {
-        "name": "ItemMenu",
-        "text": "What makes the menu of an item, or <code>null</code>."
       }
     ],
     "hasMoreProperties": true,
@@ -3730,7 +3735,7 @@
       },
       {
         "keys": "Left",
-        "text": "Closes the item, or goes to the one around it"
+        "text": "Closes the item, or goes to its parent"
       },
       {
         "keys": "Alt with Right or Left",
@@ -3738,14 +3743,22 @@
       },
       {
         "keys": "F2",
-        "text": "Writes another name, when it can have one"
+        "text": "Renames the item, when it can have another name"
+      },
+      {
+        "keys": "Space",
+        "text": "Checks the item, when it has a check box"
+      },
+      {
+        "keys": "Tab",
+        "text": "Goes to the buttons of the current row"
       },
       {
         "keys": "Enter",
         "text": "Opens what the item stands for"
       }
     ],
-    "tree": "Tree \"Projects\", 16 items\n  ScrollArea\n    TreeItem \"Tide Tables\", 1 of 5, level 1 (Expanded)\n    TreeItem \"Draw the curve of a whole month\", 1 of 5, level 2 (Selected, Expanded) help \"Mara Lind › tide-month, now\"\n      ProgressBar (Busy)\n    TreeItem \"Review of the plan\", 1 of 3, level 3 help \"38 min\"\n    TreeItem \"Which library reads harmonic constants, and which one is still maintained?\", 2 of 3, level 3 help \"56 min\"\n    TreeItem \"Labels that do not overlap\", 3 of 3, level 3 help \"1 h\"\n    TreeItem \"Harbor map\", 2 of 5, level 2 help \"Jon Aske › harbor-map, 2 h\"\n      ToolBar\n        ToggleButton \"Star\" = off\n        Button \"Mark as done\"\n        Button \"More\"\n    TreeItem \"Warn before a storm surge\", 3 of 5, level 2 help \"yesterday\"\n    TreeItem \"The numbers of Cuxhaven are 12 minutes late\", 4 of 5, level 2 help \"yesterday\"\n    TreeItem \"Show more… (3)\", 5 of 5, level 2\n    TreeItem \"Chart Room\", 2 of 5, level 1 (Expanded)\n    TreeItem \"Depth in feet and in meters\", 1 of 3, level 2 help \"17 h\"\n    TreeItem \"Buoys blink with their real rhythm\", 2 of 3, level 2 help \"Ines Duarte › light-signs, yesterday\"\n    TreeItem \"Print a chart on A3\", 3 of 3, level 2 help \"4 days\"\n    TreeItem \"Crew List\", 3 of 5, level 1 (Collapsed)\n    TreeItem \"Signal Flags\", 4 of 5, level 1 (Collapsed)\n    TreeItem \"Weather Station\", 5 of 5, level 1 (Collapsed)\n    ScrollBar = 0 in 0..38"
+    "tree": "Tree \"Projects\", 16 items\n  ScrollArea\n    TreeItem \"Tide Tables\", 1 of 5, level 1 (Expanded)\n    TreeItem \"Draw the curve of a whole month\", 1 of 5, level 2 (Selected, Expanded) help \"Mara Lind › tide-month, now\"\n      ProgressBar (Busy) help \"In progress\"\n    TreeItem \"Review of the plan\", 1 of 3, level 3 help \"38 min\"\n    TreeItem \"Which library reads harmonic constants, and which one is still maintained?\", 2 of 3, level 3 help \"56 min\"\n    TreeItem \"Labels that do not overlap\", 3 of 3, level 3 help \"1 h\"\n    TreeItem \"Harbor map\", 2 of 5, level 2 help \"Jon Aske › harbor-map, 2 h\"\n      ToolBar\n        ToggleButton \"Star\" = off\n        Button \"Mark as done\"\n        Button \"More\"\n    TreeItem \"Warn before a storm surge\", 3 of 5, level 2 help \"yesterday\"\n    TreeItem \"Cuxhaven is 12 minutes late\", 4 of 5, level 2 help \"yesterday\"\n    TreeItem \"Show more… (3)\", 5 of 5, level 2\n    TreeItem \"Chart Room\", 2 of 5, level 1 (Expanded)\n    TreeItem \"Depth in feet and in meters\", 1 of 3, level 2 help \"17 h\"\n    TreeItem \"Buoys blink in their rhythm\", 2 of 3, level 2 help \"Ines Duarte › light-signs, yesterday\"\n    TreeItem \"Print a chart on A3\", 3 of 3, level 2 help \"4 days\"\n    TreeItem \"Crew List\", 3 of 5, level 1 (Collapsed)\n    TreeItem \"Signal Flags\", 4 of 5, level 1 (Collapsed)\n    TreeItem \"Weather Station\", 5 of 5, level 1 (Collapsed)\n    ScrollBar = 0 in 0..38"
   },
   {
     "name": "Selection list",
@@ -4745,6 +4758,10 @@
         "text": "The window to which this one belongs."
       },
       {
+        "name": "NativeParent",
+        "text": "The native window or view in which this window is embedded, or <code>null</code> for a window of its own."
+      },
+      {
         "name": "IsModal",
         "text": "Whether the user must close this window before the <code>Owner</code> can be used again."
       },
@@ -4759,10 +4776,6 @@
       {
         "name": "SizeToContent",
         "text": "Whether the window is as large as its content needs, also when this changes, such as for a dialog."
-      },
-      {
-        "name": "Icon",
-        "text": "The icon, or <code>null</code> for the one of the program."
       },
       {
         "name": "IsMovedByContent",

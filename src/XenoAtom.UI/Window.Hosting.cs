@@ -140,6 +140,30 @@ public partial class Window
         }
     }
 
+    /// <summary>
+    /// Gets or sets the native window or view in which this window is embedded, or <see langword="null"/> for a window of its own. Set it before the window opens.
+    /// </summary>
+    /// <remarks>
+    /// An embedded window has no frame or title bar of its own, and lives inside a parent that another system owns, such as a plug-in host.
+    /// It cannot also have an <see cref="Owner"/> or be shown inside a <see cref="Controls.WindowArea"/>, and a window system that does not support embedding rejects it when it opens.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">The window is open.</exception>
+    /// <exception cref="ArgumentException">The handle is zero.</exception>
+    public NativeWindow? NativeParent
+    {
+        get;
+        set
+        {
+            VerifyIsClosed();
+            if (value is { Handle: 0 })
+            {
+                throw new ArgumentException("A native parent needs a handle.", nameof(value));
+            }
+
+            field = value;
+        }
+    }
+
     /// <summary>Gets or sets whether the user must close this window before the <see cref="Owner"/> can be used again. Set it before the window opens.</summary>
     /// <exception cref="InvalidOperationException">The window is open.</exception>
     public bool IsModal
@@ -493,6 +517,7 @@ public partial class Window
     {
         return _request = new WindowRequest(Title, Seen is { } last && !SizeToContent ? last.Place.Size : new SizeF64(Choose(Width, 960), Choose(Height, 640)))
         {
+            Parent = NativeParent,
             Key = PlacementKey,
 
             // The system would keep the whole window around the owner from its user. The owner waits, and its neighbours go on.
@@ -501,7 +526,7 @@ public partial class Window
             MaxSize = LargestSize,
             Icon = Icon,
             State = _wantedState,
-            Frame = FrameKind,
+            Frame = NativeParent is not null ? WindowFrameKind.None : FrameKind,
             SizeToContent = SizeToContent,
             TakesDrops = TakesDrops,
             IsTool = IsTool,
@@ -629,7 +654,7 @@ public partial class Window
 
     /// <summary>Gets what the system should know now. The size stays, because the user or the content chooses it.</summary>
     private WindowRequest GetNewRequest()
-        => _request with { Title = Title, MinSize = LeastSize, MaxSize = LargestSize, Icon = Icon, SizeToContent = SizeToContent, Frame = FrameKind, TakesDrops = TakesDrops, HasFixedSize = !CanResize, IsAlwaysOnTop = IsAlwaysOnTop, Grip = Grip };
+        => _request with { Title = Title, MinSize = LeastSize, MaxSize = LargestSize, Icon = Icon, SizeToContent = SizeToContent, Frame = NativeParent is not null ? WindowFrameKind.None : FrameKind, TakesDrops = TakesDrops, HasFixedSize = !CanResize, IsAlwaysOnTop = IsAlwaysOnTop, Grip = Grip };
 
     /// <summary>Tells the application that the window has closed. An error of a handler comes out.</summary>
     internal void TellClosed()

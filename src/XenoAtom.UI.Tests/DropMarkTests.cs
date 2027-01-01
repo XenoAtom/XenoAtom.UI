@@ -53,6 +53,23 @@ public sealed class DropMarkTests
         Assert.IsNull(overlay.Find(target, null));
     }
 
+    /// <summary>A line between two rows has no height. What cuts it off takes only its ends.</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ALineBetweenTwoRows_IsSeen_InAPageThatCutsOrScrolls(bool scrolls)
+    {
+        var target = new Plate(new TextBlock("Target")) { Width = 200, Height = 60 }.Drop(static (DropEvent _, string _) => { });
+        Visual page = scrolls ? new ScrollViewer(target) { Width = 100, Height = 40, HorizontalAlignment = HorizontalAlignment.Start } : new ZStack(target) { Width = 100, Height = 40, ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Start };
+        using var app = Show(Source(), page);
+        Start(app, app.Find(Role.Text, "new").Node.Bounds.Center);
+        var (overlay, origin) = (Overlay(app), target.GetPositionInWindow());
+        var width = (page as ScrollViewer)?.Viewport.Width ?? 100;
+        Assert.AreEqual(new RectF64(origin.X + 20, origin.Y + 30, page.GetPositionInWindow().X + width, origin.Y + 30), overlay.Find(target, new RectF64(20, 30, 200, 30))?.Area);
+        Assert.AreEqual(new RectF64(origin.X + 30, origin.Y, origin.X + 30, page.GetPositionInWindow().Y + 40), overlay.Find(target, new RectF64(30, 0, 30, 60))?.Area);
+        Assert.IsNull(overlay.Find(target, new RectF64(20, 50, 200, 50)));
+    }
+
     /// <summary>An object of the app has no words of its own. The person still sees that something is in the hand.</summary>
     [TestMethod]
     [DataRow(null)]

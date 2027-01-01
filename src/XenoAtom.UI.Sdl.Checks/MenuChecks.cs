@@ -15,7 +15,7 @@ namespace XenoAtom.UI.Sdl.Checks;
 /// <summary>A menu with a menu in it, each in a window of its own.</summary>
 internal static class MenuChecks
 {
-    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("menu", OpensAMenuInAMenu), ("system menu", ShowsMenusInTheMenuBar), ("system menu changes", RunsOnlyTheItemThatWasChosen), ("system menu open", RunsWhileAMenuIsOpen), ("menu bar", GoesThroughTheMenusOfABar)];
+    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("menu", OpensAMenuInAMenu), ("system menu", ShowsMenusInTheMenuBar), ("system menu changes", RunsOnlyTheItemThatWasChosen), ("system menu open", RunsWhileAMenuIsOpen), ("menu bar", GoesThroughTheMenusOfABar), ("row menu", OpensTheMenuOfARow)];
 
     private static void OpensAMenuInAMenu(CheckOptions options)
     {
@@ -333,13 +333,81 @@ internal static class MenuChecks
         CheckRun.IsTrue(watch.Elapsed < TimeSpan.FromSeconds(15), "The app ends while a menu is open.");
     }
 
+    /// <summary>The buttons of a row are there when the pointer is over it, and stay while its menu is open in a window of its own.</summary>
+    private static void OpensTheMenuOfARow(CheckOptions options)
+    {
+        var log = new List<string>();
+        var delete = new List<MenuItem>();
+        var tree = new TreeView<string, string>(new BindableList<string>("One Two Three".Split(' ')), static item => item, static _ => TreeItems<string>.None)
+        {
+            ItemText = static item => item,
+            ItemEnd = static _ => "now",
+            RowHeight = 28,
+            Width = 240,
+            Height = 120,
+            ItemActions = [new("Star", Icons.Star, item => log.Add($"star {item}"))],
+            ItemMenu = new(items =>
+            {
+                delete.Add(new MenuItem("Delete", () => log.Add($"delete {items[0]}")));
+                return new Menu(delete[^1]);
+            }),
+        };
+        CheckRun.Start(options, () => new Window("Row menu") { Width = 280, Height = 160, Content = new VStack(tree).Padding(8) }, async (run, window) =>
+        {
+            PopupChecks.RequirePopups(window);
+            if (!run.User.CanActivate)
+            {
+                throw new CheckSkippedException("Nobody plays the user here.");
+            }
+
+            window.Activate();
+            await run.Until(() => window.IsActive);
+            var row = tree.Rows.Find(1)!;
+            run.User.Move(window, RealUser.GetCenter(row));
+            await run.Until(() => row.ShowsActions);
+            await run.ShowsItsScene(window);
+            var buttons = Find(row).ToArray();
+            run.User.Click(buttons[0]);
+            await run.Until(() => log.Count == 1);
+            run.User.Click(buttons[^1]);
+            await IsShown(run, window, 1);
+            run.User.Move(window, RealUser.GetCenter(delete[0]));
+            await run.Until(() => delete[0].IsHovered);
+            CheckRun.IsTrue(row.ShowsActions, "The row with the open menu keeps its buttons.");
+            run.User.Click(delete[0]);
+            await IsClosed(run, window);
+
+            // The other button opens the same menu, for the row below the pointer.
+            run.User.Move(window, RealUser.GetCenter(tree.Rows.Find(2)!));
+            run.User.Click(PointerButton.Right);
+
+            // It fits into the window, so not every system gives it one of its own.
+            await run.Until(() => window.Layers.Count == 1, "The other button opens the menu");
+            await run.Settle();
+            run.User.Click(delete[1]);
+            await IsClosed(run, window);
+            CheckRun.AreEqual("star Two, delete Two, delete Three", string.Join(", ", log));
+        });
+
+        static IEnumerable<Button> Find(Visual visual)
+        {
+            foreach (var child in visual.UntrackedChildren.ToArray())
+            {
+                foreach (var button in child is Button found ? [found] : Find(child))
+                {
+                    yield return button;
+                }
+            }
+        }
+    }
+
     /// <summary>
     /// Waits for a number of menus, and finds the last one on the screen as the application has drawn it. Its shadow lies over the others, and is not in their
     /// pictures.
     /// </summary>
     internal static async Task IsShown(CheckRun run, Window window, int count)
     {
-        await run.Until(() => window.Layers.Count == count && window.Layers.All(layer => run.Platform.Get(layer) is { Frames: > 0 }), $"{count} menus are shown, and not {window.Layers.Count}");
+        await run.Until(() => window.Layers.Count == count && window.Layers.All(layer => run.Platform.Get(layer) is { Frames: > 0 }), $"{count} menus are shown, each in a window of its own");
         await run.Settle();
         var layer = window.Layers[^1];
         if (await PopupChecks.TakePopup(run, window, layer) is { } actual)

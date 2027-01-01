@@ -30,7 +30,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     public const int MaxRounds = 16;
 
     private readonly WindowLoop _windows;
-    private readonly Func<Window> _create;
+    private readonly Func<Window>? _create;
     private readonly AutoResetEvent _signal = new(false);
     private readonly Lock _lock = new();
     private UnsafeList<UIMessage> _messages = new();
@@ -41,9 +41,12 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     private bool _hasRun;
     private WakeReasons _messageReasons;
     private bool _isDone;
+    private volatile bool _hasPosted;
     private volatile bool _isInTurn;
     private volatile bool _isShutdownRequested;
     private volatile ExceptionDispatchInfo? _failure;
+    private UIMessage _syncMessage;
+    private bool _syncHandled;
 
     // The one of the thread before the application began.
     private CultureInfo? _outerCulture;
@@ -74,7 +77,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     private bool _isWatched;
     private bool _isReportedLate;
 
-    public UILoop(WindowLoop windows, Func<Window> create)
+    public UILoop(WindowLoop windows, Func<Window>? create)
     {
         _windows = windows;
         _create = create;
@@ -84,8 +87,11 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     /// <summary>Gets the application, from its start on.</summary>
     public Application? Application { get; private set; }
 
-    /// <summary>Gets what creates the first window.</summary>
-    public Func<Window> Create => _create;
+    /// <summary>Gets what creates the first window, or <see langword="null"/> when the host opens windows itself.</summary>
+    public Func<Window>? Create => _create;
+
+    /// <summary>Gets whether the UI thread is currently executing a turn.</summary>
+    public bool IsInTurn => _isInTurn;
 
     /// <summary>Gets or sets the first window. It can be closed, and then this alone does not keep it in memory.</summary>
     public Window? FirstWindow
@@ -123,7 +129,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
             if (_messages.Count > 0)
             {
                 ref var last = ref _messages.UnsafeGetRefAt(_messages.Count - 1);
-                if (message.Kind == last.Kind && ReferenceEquals(message.View, last.View) && (message.Kind == UIMessageKind.Resized || (message.Kind is UIMessageKind.Input or UIMessageKind.Drag && message.Input.Replaces(last.Input))))
+                if (message.Kind == last.Kind && ReferenceEquals(message.View, last.View) && (message.Kind == UIMessageKind.Resized || (message.Kind is UIMessageKind.Input or UIMessageKind.Drag && !message.IsSyncInput && !last.IsSyncInput && message.Input.Replaces(last.Input))))
                 {
                     last = message.Kind is UIMessageKind.Input or UIMessageKind.Drag ? message with { Input = message.Input.Replace(last.Input) } : message;
                     return;
@@ -160,7 +166,14 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     }
 
     /// <summary>Makes the turn that runs end with a frame, or the next one.</summary>
-    public void RequestFrame() => _isFrameRequested = true;
+    public void RequestFrame()
+    {
+        _isFrameRequested = true;
+        if (!_isInTurn)
+        {
+            WakeLoop();
+        }
+    }
 
     /// <summary>Makes the turn that runs end with <see cref="Application.EndTurn"/>, or the next one, also when nothing else runs in it.</summary>
     public void RequestTurn()
@@ -173,7 +186,14 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     public void FinishTurn() => _hasRun = true;
 
     /// <summary>Ends the application after this turn.</summary>
-    public void End() => _isDone = true;
+    public void End()
+    {
+        _isDone = true;
+        if (!_isInTurn)
+        {
+            WakeLoop();
+        }
+    }
 
     /// <summary>Ends the application. Any thread can call it.</summary>
     public void RequestShutdown()
@@ -210,18 +230,27 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         }
     }
 
-    /// <summary>Starts the application on the calling thread, and shows its first window.</summary>
+    /// <summary>Starts the application on the calling thread, and shows its first window when one was given.</summary>
     public void Open()
     {
         Start();
 
         // An await goes on with it too: it belongs to what flows from the one method to the next.
         _outerCulture = CultureInfo.CurrentCulture;
-        CultureInfo.CurrentCulture = _windows.Application.Culture;
+        var culture = _windows.Application.Culture;
+        if (!ReferenceEquals(_outerCulture, culture))
+        {
+            CultureInfo.CurrentCulture = culture;
+        }
+
         Application = new Application(this, _windows);
-        var window = _create() ?? throw new InvalidOperationException("The application has created no window.");
-        FirstWindow = window;
-        Application.OpenFirst(window);
+        if (_create is not null)
+        {
+            var window = _create() ?? throw new InvalidOperationException("The application has created no window.");
+            FirstWindow = window;
+            Application.OpenFirst(window);
+        }
+
         if (MetadataUpdater.IsSupported)
         {
             // Only during development. Otherwise the compiler leaves it out.
@@ -235,6 +264,11 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     /// <summary>Does what is there to do, without waiting.</summary>
     public void Turn()
     {
+        if (_isInTurn)
+        {
+            return;
+        }
+
         // Before the messages are taken, so that one of the two always tells of them.
         _isInTurn = true;
         try
@@ -255,6 +289,82 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         }
     }
 
+    /// <summary>Handles an input event synchronously on the calling thread in single-thread mode and returns whether the window used it.</summary>
+    public bool HandleInputNow(in UIMessage message)
+    {
+        if (_isDone)
+        {
+            return false;
+        }
+
+        if (_isInTurn || _windows.IsInSingleThreadTurn)
+        {
+            // Conservatively claim the event while queuing it, so the host never double-handles an event that will still run here.
+            Post(message);
+            return true;
+        }
+
+        _isInTurn = true;
+        var isHandled = false;
+        try
+        {
+            if (_isShutdownRequested)
+            {
+                _isShutdownRequested = false;
+                Application!.Shutdown();
+            }
+
+            _hasPosted = false;
+            Try(static loop => loop.RunPosted());
+            RunMessages();
+            if (!_isDone)
+            {
+                _syncMessage = message;
+                // Conservatively assume handled if a handler throws and Application.Failed swallows it, so the host does not double-handle it.
+                _syncHandled = true;
+                try
+                {
+                    Try(static loop => loop._syncHandled = loop.Handle(in loop._syncMessage));
+                    isHandled = _syncHandled;
+                }
+                finally
+                {
+                    _syncMessage = default;
+                }
+
+                if (message.InputNumber > 0)
+                {
+                    message.View.OnHandled(message.InputNumber);
+                    if (_answered.Count == 0 || !ReferenceEquals(_answered[_answered.Count - 1], message.View))
+                    {
+                        _answered.Add(message.View);
+                    }
+                }
+
+                _hasRun = true;
+            }
+
+            RunLast();
+        }
+        finally
+        {
+            _isInTurn = false;
+            for (var i = 0; i < _answered.Count; i++)
+            {
+                _answered[i].OnAnswered();
+            }
+
+            _answered.Clear();
+        }
+
+        if (!_isDone && HasWork())
+        {
+            WakeLoop();
+        }
+
+        return isHandled;
+    }
+
     private void RunTurn()
     {
         if (_isDone)
@@ -265,9 +375,11 @@ internal sealed class UILoop : DispatcherHost, IDisposable
 
         if (_isShutdownRequested)
         {
+            _isShutdownRequested = false;
             Application!.Shutdown();
         }
 
+        _hasPosted = false;
         Try(static loop => loop.RunPosted());
         var reasons = _hasRun ? WakeReasons.Code : WakeReasons.None;
         RunMessages();
@@ -382,7 +494,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         }
         finally
         {
-            if (_outerCulture is not null)
+            if (_outerCulture is not null && !ReferenceEquals(CultureInfo.CurrentCulture, _outerCulture))
             {
                 CultureInfo.CurrentCulture = _outerCulture;
             }
@@ -449,6 +561,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     /// <summary>Something was posted to the dispatcher.</summary>
     protected override void Wake()
     {
+        _hasPosted = true;
         if (Dispatcher is { } dispatcher && !dispatcher.CheckAccess())
         {
             Interlocked.Increment(ref _otherPosts);
@@ -465,7 +578,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         }
         else
         {
-            _windows.Platform.Wake();
+            _windows.WakePlatform();
         }
     }
 
@@ -475,6 +588,16 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     /// <summary>Gets whether the next turn has something to do without any event.</summary>
     public bool HasWork()
     {
+        if (_isDone)
+        {
+            return false;
+        }
+
+        if (_hasPosted || _isShutdownRequested || _hasRun || (_live.Count > 0 && IsLiveReady()))
+        {
+            return true;
+        }
+
         lock (_lock)
         {
             return _messages.Count > 0 || _isFrameRequested;
@@ -592,11 +715,15 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         }
     }
 
+    /// <summary>Gets whether the live values are ready to run now, without arming a timer.</summary>
+    private bool IsLiveReady()
+        => _hasTicked || !_hasLive || TakesLiveAtOnce || _windows.TimeProvider.GetElapsedTime(_liveTime) >= (_isLiveAsked ? LivePatience : LiveInterval);
+
     /// <summary>Gets whether the live values can change now. Otherwise it makes the loop turn again with the next frame.</summary>
     private bool IsTimeForLive()
     {
         // While the loop waits for a frame, the display gives the pace, also a slow one.
-        if (_hasTicked || !_hasLive || TakesLiveAtOnce || _windows.TimeProvider.GetElapsedTime(_liveTime) >= (_isLiveAsked ? LivePatience : LiveInterval))
+        if (IsLiveReady())
         {
             return true;
         }
@@ -641,13 +768,41 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         for (_next = 0; _next < _handled.Count && !_isDone; _next++)
         {
             TakeMessage();
-            Try(static loop => loop.Handle(loop._handled[loop._next]));
-            if (_handled[_next] is { InputNumber: > 0 and var number } message)
+            var current = _handled[_next];
+            var syncNumber = current.InputNumber;
+            var isSync = current.IsSyncInput && syncNumber > 0;
+            if (isSync && !current.View.TryBeginSyncInput(syncNumber))
             {
-                message.View.OnHandled(number);
-                if (_answered.Count == 0 || !ReferenceEquals(_answered[_answered.Count - 1], message.View))
+                // The synchronous caller already timed out and gave the event back to the host; skip dispatch to prevent double-handling.
+                current.View.OnHandled(syncNumber);
+                if (_answered.Count == 0 || !ReferenceEquals(_answered[_answered.Count - 1], current.View))
                 {
-                    _answered.Add(message.View);
+                    _answered.Add(current.View);
+                }
+
+                continue;
+            }
+
+            // Conservatively report handled if a handler throws and Application.Failed swallows it.
+            _syncHandled = true;
+            try
+            {
+                Try(static loop => loop._syncHandled = loop.Handle(loop._handled[loop._next]));
+            }
+            finally
+            {
+                if (isSync)
+                {
+                    current.View.CompleteSyncInput(syncNumber, _syncHandled);
+                }
+            }
+
+            if (syncNumber > 0)
+            {
+                current.View.OnHandled(syncNumber);
+                if (_answered.Count == 0 || !ReferenceEquals(_answered[_answered.Count - 1], current.View))
+                {
+                    _answered.Add(current.View);
                 }
             }
         }
@@ -660,7 +815,7 @@ internal sealed class UILoop : DispatcherHost, IDisposable
         _handled.Clear();
     }
 
-    private void Handle(in UIMessage message)
+    private bool Handle(in UIMessage message)
     {
         var window = message.View.Window;
         if (message is { Kind: UIMessageKind.Input, Input.Kind: not InputEventKind.PointerMoved } or { Kind: UIMessageKind.TextInput })
@@ -679,24 +834,23 @@ internal sealed class UILoop : DispatcherHost, IDisposable
             if (ReferenceEquals(popup.View, message.View))
             {
                 _messageReasons |= reason;
-                window.HandlePopup(popup, message);
+                return window.HandlePopup(popup, message);
             }
 
-            return;
+            return false;
         }
 
         if (!ReferenceEquals(window.View, message.View))
         {
             // The window was closed meanwhile.
-            return;
+            return false;
         }
 
         _messageReasons |= reason;
         switch (message.Kind)
         {
             case UIMessageKind.Input:
-                window.HandleInput(message.View, message.Input);
-                break;
+                return window.HandleInput(message.View, message.Input);
             case UIMessageKind.Drag:
                 window.HandleDrag(message.Input, message.Dropped);
                 break;
@@ -731,6 +885,8 @@ internal sealed class UILoop : DispatcherHost, IDisposable
                 window.RequestCloseBySystem(message.CloseReason);
                 break;
         }
+
+        return false;
     }
 
     /// <summary>Runs code of the application. When it fails, the application decides whether it goes on.</summary>

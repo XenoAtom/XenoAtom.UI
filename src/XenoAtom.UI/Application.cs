@@ -64,6 +64,7 @@ public sealed class Application
 
     // How many windows close now. Each of them can still open another one before it has gone.
     private int _closing;
+    private bool _isShuttingDown;
     private WindowView? _waiting;
 
     private readonly WindowLoop _windowLoop;
@@ -877,6 +878,11 @@ public sealed class Application
     {
         window.VerifyCanGo();
 
+        if (window.NativeParent is not null && window.Owner is not null)
+        {
+            throw new InvalidOperationException($"{window} cannot have both an Owner and a NativeParent.");
+        }
+
         if (window.Owner is { IsOpen: false } owner)
         {
             throw new InvalidOperationException($"{owner}, the owner of {window}, is not open.");
@@ -945,7 +951,7 @@ public sealed class Application
     /// <summary>Ends the application after its last window. The function that creates the first one can open and close others before.</summary>
     private void EndWhenEmpty()
     {
-        if (_windows.Count == 0 && _closing == 0 && Loop.HasFirstWindow)
+        if (_windows.Count == 0 && _closing == 0 && (Loop.HasFirstWindow || _isShuttingDown))
         {
             Loop.End();
         }
@@ -993,6 +999,7 @@ public sealed class Application
     public void Shutdown()
     {
         Dispatcher.VerifyAccess();
+        _isShuttingDown = true;
         ExceptionDispatchInfo? error = null;
         var opensLeft = _opensLeft;
         _opensLeft ??= MaxOpensAtEnd;
@@ -1091,7 +1098,7 @@ public sealed class Application
     /// <remarks>When the new window fails, nothing has changed.</remarks>
     internal void Replace(Window old, Window window)
     {
-        if (window.IsOpen || old.IsOpening || old.IsClosing)
+        if (window.IsOpen || old.IsOpening || old.IsClosing || window.NativeParent != old.NativeParent)
         {
             throw new InvalidOperationException($"{window} cannot take the place of {old} now.");
         }

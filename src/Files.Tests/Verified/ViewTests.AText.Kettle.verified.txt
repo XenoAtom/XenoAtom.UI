@@ -30,13 +30,12 @@
     Button "Back"
     Button "Forward" (Disabled)
     Button "Up"
+    Text "7 items   3.3 MB   newest: Today 13:20"
+    ToggleButton "Pin this folder" = off
     Navigation "Way"
       Link "Ada"
       Link "Documents"
       Link "Kettle" (Selected)
-    Text "Kettle"
-    ToggleButton "Pin this folder" = off
-    Text "7 items   3.3 MB   newest: Today 13:20"
     Button "New folder" help "New folder"
     Button "Sort: By name"
     SearchBox "Search" = ""
@@ -76,5 +75,5 @@
     Text "Kettle"
     Button "Open"
     Button "Copy" help "Copy"
-    Button "Copy path" help "Copy path"
-    Button "Move to trash" help "Move to trash"
+    Button "Copy path"
+    Button "Move to trash"

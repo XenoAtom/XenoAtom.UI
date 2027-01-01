@@ -31,7 +31,8 @@ public partial class Window
     /// <param name="input">The text.</param>
     /// <param name="session">The <see cref="WindowView.TextSession"/> in which it was written.</param>
     /// <param name="writer">The only visual that may get it, or <see langword="null"/> for the one with the keyboard.</param>
-    internal void HandleText(in TextInputEvent input, int session, Visual? writer = null)
+    /// <returns><see langword="true"/> when a control accepted the text.</returns>
+    internal bool HandleText(in TextInputEvent input, int session, Visual? writer = null)
     {
         var application = Application!;
 
@@ -39,18 +40,19 @@ public partial class Window
         // ask whether the text is a secret.
         if (!SettleFocus() || (writer is not null && !ReferenceEquals(writer, _focused)) || (input.Target != 0 && input.Target != _focused?.Number))
         {
-            return;
+            return false;
         }
 
         application.Changes?.BeginText(this);
         Frames?.BeginInput(kind: null, input.Time, input.Time);
         var actedAt = PersonActedAt;
         PersonActedAt = input.IsFromProgram ? null : input.Time;
+        var isHandled = false;
         try
         {
             if (session == View!.TextSession || !IsOfOldComposition(input, session))
             {
-                Dispatch(input);
+                isHandled = Dispatch(input);
             }
 
             _isResultNext = input is { Kind: TextInputEventKind.Composition, Text.Length: 0 };
@@ -61,24 +63,27 @@ public partial class Window
             Frames?.EndInput();
             application.Changes?.EndInput();
         }
+
+        return isHandled;
     }
 
     /// <summary>Handles a text that is written now.</summary>
     internal void HandleText(in TextInputEvent input) => HandleText(input, View!.TextSession);
 
     /// <summary>Gives a text to the visual with the keyboard.</summary>
-    private void Dispatch(in TextInputEvent input)
+    private bool Dispatch(in TextInputEvent input)
     {
         if (_isKeyUsed && !_isComposing && input.Kind == TextInputEventKind.Commit)
         {
             // The key with this character has done something else.
-            return;
+            return false;
         }
 
         // Also when nobody takes it now: its result can come after the next one has got the keyboard.
         _hasComposed |= input is { Kind: TextInputEventKind.Composition, Text.Length: > 0 };
         if (_focused is { IsEffectivelyEnabled: true } focused && CanUse(focused))
         {
+            var canAcceptText = focused.CanAcceptText || focused.GetTextInput() is not null;
             _isComposing = input.Kind switch
             {
                 TextInputEventKind.Composition => input.Text.Length > 0,
@@ -87,12 +92,15 @@ public partial class Window
             };
             HideTooltip();
             focused.OnTextInput(input);
+            return canAcceptText;
         }
+
+        return false;
     }
 
     /// <summary>Gets the visual that takes a letter now, or <see langword="null"/>. A field that has just come has no place yet, and so no request.</summary>
     private Visual? FindWriter()
-        => !_isComposing && _focused is { IsEffectivelyEnabled: true } focused && CanUse(focused) && (focused.IsTextTarget || focused.GetTextInput() is not null) ? focused : null;
+        => !_isComposing && _focused is { IsEffectivelyEnabled: true } focused && CanUse(focused) && (focused.CanAcceptText || focused.GetTextInput() is not null) ? focused : null;
 
     /// <summary>
     /// Gives the keyboard to a visual that goes on with the text of the one that has it, such as the field that a cell gets with the first letter. The input method does not hear of it, so a text in work

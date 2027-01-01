@@ -15,6 +15,11 @@ public readonly record struct WindowRequest(string Title, SizeF64 Size)
     /// <summary>Gets the window to which this one belongs. It stays above it, and is closed before it.</summary>
     public IPlatformWindow? Owner { get; init; }
 
+    /// <summary>
+    /// Gets the native window or view in which this window is embedded, or <see langword="null"/> for a window of its own.
+    /// </summary>
+    public NativeWindow? Parent { get; init; }
+
     /// <summary>Gets a name by which the platform remembers the size and the place of the window between two runs, or <see langword="null"/>.</summary>
     public string? Key { get; init; }
 

@@ -59,11 +59,12 @@ A side bar needs more than a name: a time, a number, a few buttons. Each of them
 static class Work { public static void Delete(IReadOnlyList<Job> jobs) { } }
 BindableList<Job> jobs =
 [
-    new("Low Tide", Icons.Folder) { IsProject = true, Changes = 3, Jobs = { new("Draw the curve", Icons.Edit) { Place = "Mara, tide-month", Time = "now" }, new("Harbors near me", Icons.Search) { Time = "2 h" }, new("Warn before a storm", Icons.Warning) { Place = "Jon, storm", Time = "3 days" } } },
+    new("Low Tide", Icons.Folder) { IsProject = true, Jobs = { new("Draw the curve", Icons.Edit) { Place = "Mara, tide-month", Time = "now" }, new("Harbors near me", Icons.Search) { Time = "2 h" }, new("Warn before a storm", Icons.Warning) { Place = "Jon, storm", Time = "3 days" } } },
     new("Chart Room", Icons.Folder) { IsProject = true },
 ];
 TreeView<Job, string> sideBar = new(new BindableList<Job>(), static j => j.Name, static j => j.Jobs);
 void Create(Job parent) { }
+TreeView<Folder, string> picture = new(new BindableList<Folder>(), static f => f.Name, static f => f.Children);
 -->
 
 ```csharp
@@ -73,7 +74,6 @@ sealed partial class Job(string name, IconData icon)
     public IconData Icon => icon;
     public string? Place { get; init; }
     public string? Time { get; init; }
-    public int Changes { get; init; }
     public bool IsProject { get; init; }
     public BindableList<Job> Jobs { get; } = [];
 
@@ -99,7 +99,8 @@ var sideBar = new TreeView<Job, string>(jobs, static j => j.Name, static j => j.
         new("New job", Icons.Plus, Create) { ShownWhen = static j => j.IsProject },
     ],
     ItemMenu = new(items => new Menu(
-        new MenuItem($"Delete {items.Count}", () => Work.Delete(items)))),
+        new MenuItem(items.Count == 1 ? "Delete" : $"Delete {items.Count} jobs",
+            () => Work.Delete(items)))),
 };
 ```
 
@@ -117,7 +118,9 @@ var sideBar = new TreeView<Job, string>(jobs, static j => j.Name, static j => j.
 
 `ItemMenu` adds a button with three dots. The same menu opens with the right mouse button, with the menu key, and with a finger that stays on the row. The actions are at its top, so you write them only once. They also open as a menu when you have no `ItemMenu`, and when a narrow row has no room for all buttons.
 
-The function of `ItemMenu` gets all selected items when the row is one of them, and otherwise the item of the row. So one menu can offer "Rename" for one file, and "Delete 3 files" for several. An action is for one item, and is not in a menu for several.
+The function of `ItemMenu` gets all selected items when the row is one of them, and otherwise the item of the row. So one menu can offer "Rename" for one file, and "Delete 3 files" for several. An action is for one item, and is not in a menu for several. An action whose function returns a `Task` is off for its item until the task has ended.
+
+The menu closes when one of its items goes.
 
 Lists, tiles and selection lists have `ItemActions` and `ItemMenu` too.
 
@@ -135,13 +138,12 @@ When a text is not enough, create the visual for one part of the row. The other 
 Each function gets the item and its row. The row knows `IsHovered`, `IsSelected`, `IsCurrent`, `IsExpanded` and `Level`, and a function that reads them runs again when they change:
 
 ```csharp
-sideBar.BadgeContent = static (job, row) => new HStack(
-    new Icon(Icons.Branch),
-    new TextBlock(() => $"{job.Value.Changes}")) { Spacing = 3 }
-        .IsVisible(() => job.Value.Changes > 0 && !row.IsSelected);
+sideBar.BadgeContent = static (job, row) => new Icon(Icons.Star)
+    .Color(() => row.IsSelected ? ThemeColor.Inherited : ThemeColor.CautionInk)
+    .IsVisible(() => job.Value.IsStarred);
 ```
 
-Read the item in functions, as here, because the row shows another item after the user has scrolled. A screen reader says the `ItemDetail` and the `ItemEnd` with the name. For a visual of your own, set its `Name`.
+Read `job.Value` only inside of such functions. When the user scrolls, the tree uses the same visual for another item, and the functions run again. A screen reader says the `ItemDetail` and the `ItemEnd` with the name. For a visual of your own, set its `Name`.
 
 To change how all rows look, and not what is in them, [write a renderer](own-renderer.md) for `TreeRow`.
 
@@ -190,7 +192,37 @@ var setup = new TreeView<Feature, string>(features, static f => f.Name, static f
 
 ![Editor has a line in its box, because only Spelling in it is checked. Snippets and Terminal are not](../img/shots/trees-checks-light.webp)
 
-A press on the box checks the item and does not select it. <kbd>Space</kbd> checks the current item, or all selected ones, and <kbd>Ctrl+Space</kbd> selects. A box with a line becomes checked. To leave out the box of some items, set `ShownWhen` of the `TreeChecks`.
+A press on the box checks the item and does not select it. <kbd>Space</kbd> checks the current item, or all selected ones, and <kbd>Ctrl+Space</kbd> selects. A press on a box with a line checks all. To leave out the box of some items, set `ShownWhen` of the `TreeChecks`.
+
+## Let the user move items
+
+```csharp
+var layers = new BindableList<Folder>
+{
+    new("Boat", new Folder("Sail"), new Folder("Hull")),
+    new("Water", new Folder("Front wave"), new Folder("Back wave")),
+    new("Sky"),
+};
+var picture = new TreeView<Folder, string>(
+    layers, static f => f.Name, static f => f.Children)
+{
+    Name = "Layers",
+    ItemText = static f => f.Name,
+    ShowsLines = true,
+}.CanMoveItems();
+```
+
+![Somebody drags the boat. A line shows that it goes between the front wave and the back wave](../img/shots/trees-move-light.webp)
+
+An item goes between two others or into one of them, with everything inside. A line shows the place and the level. If the user rests on a closed item, it opens. The same works with Cut and Paste, and <kbd>Alt</kbd> with an arrow key moves an item among the ones beside it.
+
+The tree changes your `BindableList`, so the items have to be in one, and not in the order of an `ItemOrder`. To forbid some places, pass a function:
+
+```csharp
+picture.CanMoveItems(static (layer, place) => layer.Name != "Sky");
+```
+
+`DropInTree` takes other things at a place in the tree, such as files. You get the same `TreePlace`: the `Parent`, and the `Index` in its list.
 
 ## Load children when they are needed
 
@@ -232,7 +264,9 @@ var archive = new TreeView<Box, int>(boxes, static b => b.Id, static b => b.Cont
 };
 ```
 
-![Rows of a tree from Box 95 to Box 99, and gray bars for the boxes that are still on their way](../img/shots/tree-pages-light.webp)
+![Archive is open. Its boxes up to Box 3 are there, and gray bars stand for those that are still on their way](../img/shots/tree-pages-light.webp)
+
+Set a `RowHeight`. The tree then knows how long it is without the rows that are not loaded.
 
 Each item can use another kind: a list for some folders, pages for a large one. The items of the first level can come in pages too.
 
@@ -266,7 +300,11 @@ tree.Expanded.Add("Projects");
 `RevealAsync` opens one item after the other until the one you want is visible. It also waits for items that have to be loaded. For children that come in pages, the tree cannot know on which page an item is. Pass its place to `RevealAtAsync`:
 
 ```csharp
-await archive.RevealAtAsync([new(1), new(812_345, 812_345)]);
+await archive.RevealAtAsync(
+[
+    new TreeStep<int>(Key: 1, Place: null),
+    new TreeStep<int>(Key: 812_345, Place: 812_344),
+]);
 ```
 
 ## Rename

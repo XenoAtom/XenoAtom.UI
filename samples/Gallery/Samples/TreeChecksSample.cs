@@ -33,7 +33,7 @@ internal static partial class TreeChecksSample
                     new("Effects", Icons.Wave) { Parts = { new("Echo and room", Icons.Repeat, 85) { IsOn = true }, new("Old tape", Icons.Record, 40) { IsOn = true } } },
                 },
             },
-            new("Plug-ins for other programs", Icons.Plug, ThemeColor.Chart2, "The same effects, in the program that you have")
+            new("Audio plug-ins", Icons.Plug, ThemeColor.Chart2, "The same effects in another program")
             {
                 Parts = { new("VST3", Icons.Plug, 96), new("CLAP", Icons.Plug, 94) },
             },
@@ -44,10 +44,11 @@ internal static partial class TreeChecksSample
             Name = "Features",
             ItemText = static f => f.Name,
             ItemDetail = static f => f.Detail,
-            ItemEnd = static f => $"{f.Size:N0} MB",
+            ItemEnd = static f => $"{(f.Parts.Count > 0 ? f.ChosenSize : f.Size):N0} MB",
             ItemIcon = static f => f.Icon,
             ItemIconColor = static f => f.Hue,
             Checks = new TreeChecks<Feature>(static f => f.IsChosen, static (f, isOn) => f.Choose(isOn)),
+            ShowsLines = true,
             Height = 400,
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
@@ -57,8 +58,8 @@ internal static partial class TreeChecksSample
         int GetSum() => features.Sum(static f => f.ChosenSize);
         return new VStack(
             tree,
-            new Meter { Name = "Room on the disk", Maximum = Free, HorizontalAlignment = HorizontalAlignment.Stretch }.Value(() => GetSum()),
-            new TextBlock(() => $"{GetSum():N0} MB of {Free:N0} MB that are free").Color(ThemeColor.InkSoft)) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
+            new Meter { Name = "Room on the disk", Color = ThemeColor.Accent, Maximum = Free, FaultFrom = Free, HorizontalAlignment = HorizontalAlignment.Stretch }.Value(() => GetSum()),
+            new TextBlock(() => $"{GetSum():N0} MB of {Free:N0} MB free").Color(() => GetSum() > Free ? ThemeColor.FaultInk : ThemeColor.InkSoft)) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
     }
 
     private sealed partial class Feature(string name, IconData icon, ThemeColor hue = default, string? detail = null)
@@ -80,11 +81,15 @@ internal static partial class TreeChecksSample
         [Bindable]
         public partial bool IsOn { get; set; }
 
-        public int Size => _size + Parts.Sum(static part => part.Size);
+        public int Size => _size;
 
         public int ChosenSize => Parts.Count == 0 ? IsOn ? _size : 0 : Parts.Sum(static part => part.ChosenSize);
 
-        public bool? IsChosen => Parts.Count == 0 ? IsOn : Parts.All(static part => part.IsChosen == true) ? true : Parts.All(static part => part.IsChosen == false) ? false : null;
+        /// <summary>Gets whether all parts are on, or none, or <see langword="null"/> for some.</summary>
+        public bool? IsChosen => Parts.Count == 0 ? IsOn
+            : Parts.All(static part => part.IsChosen == true) ? true
+            : Parts.All(static part => part.IsChosen == false) ? false
+            : null;
 
         public void Choose(bool isOn)
         {

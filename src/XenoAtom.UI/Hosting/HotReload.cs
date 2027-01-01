@@ -80,7 +80,7 @@ internal static class HotReload
     public static bool Reload(Application application)
     {
         var loop = application.Loop;
-        if (loop.FirstWindow is not { Application: not null } old)
+        if (loop.FirstWindow is not { Application: not null } old || loop.Create is not { } create)
         {
             // The user has closed it, and another window keeps the application.
             return false;
@@ -100,7 +100,7 @@ internal static class HotReload
         var start = Window.LastOpening;
         try
         {
-            var window = loop.Create() ?? throw new InvalidOperationException("The application has created no window.");
+            var window = create() ?? throw new InvalidOperationException("The application has created no window.");
             if (ReferenceEquals(window, old))
             {
                 Restore(application, before, listeners);

@@ -5,6 +5,7 @@
 using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
+using XenoAtom.UI.Input;
 using XenoAtom.UI.Testing;
 
 namespace XenoAtom.UI.Tests;
@@ -178,6 +179,27 @@ public sealed class SceneViewTests
         app.WaitUntil(() => view.Status == SceneStatus.Shown);
         Assert.IsNull(view.Error);
         Assert.IsNull(view.Notice);
+    }
+
+    [TestMethod]
+    [DataRow(200d, 40d, DisplayName = "low")]
+    [DataRow(90d, 60d, DisplayName = "narrow")]
+    [DataRow(400d, 300d, DisplayName = "large")]
+    public void TryAgain_IsInSight_WhenItGetsTheKeyboard(double width, double height)
+    {
+        var engine = new Painter { ThrowsFor = s_green };
+        var view = new SceneView<Color>(engine) { State = s_green, Name = "Scene", Width = width, Height = height };
+        using var app = TestApplication.Show(new VStack(view), new TestOptions { ShowsFailedParts = true });
+        app.Application.Failed += static _ => { };
+        app.WaitUntil(() => view.Status == SceneStatus.Failed && engine.ReleaseCount == 1);
+        app.PressKey(Key.Tab);
+        app.Advance(TimeSpan.FromSeconds(1));
+        var button = app.Find(Role.Button, "Try again");
+        Assert.IsTrue(button.IsFocused);
+        var (place, room) = (button.Bounds, app.Find(Role.Group, "Scene").Bounds);
+        Assert.IsTrue(place.Top >= room.Top - .5 && place.Bottom <= room.Bottom + .5, $"The button is at {place}, the scene at {room}.");
+        app.PressKey(Key.Enter);
+        app.WaitUntil(() => engine.ReleaseCount == 2);
     }
 
     [TestMethod]
