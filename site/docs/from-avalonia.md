@@ -45,7 +45,7 @@ new VStack(
 | `UIThread.Post` of the dispatcher | [`Dispatcher.Post`](threads.md) |
 | `StorageProvider` | [`FileDialog`, `FileGrant`](files.md) |
 | Headless platform | [`TestApplication`](testing.md) |
-| Dev tools with <kbd>F12</kbd> | [The inspector](inspector.md), and [a panel](diagnostics.md) for which you choose the key |
+| Dev tools with <kbd>F12</kbd> | [Inspector](inspector.md), and [a panel](diagnostics.md) for which you choose the key |
 
 ## What works differently
 
@@ -65,4 +65,4 @@ new VStack(
 
 ## Next step
 
-Read [Values that flow](values.md), then [Controls and renderers](control-parts.md).
+Read [State and data binding](values.md), then [Controls and renderers](control-parts.md).

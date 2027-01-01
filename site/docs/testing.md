@@ -1,8 +1,8 @@
 ---
-title: Tests without a window
+title: UI tests
 ---
 
-# Tests without a window
+# UI tests
 
 A test runs your app in memory, clicks like a person, and reads what is there. It needs no display and no GPU.
 

@@ -1,8 +1,8 @@
 ---
-title: Contrast, text size and less motion
+title: Contrast, text size and reduced motion
 ---
 
-# Contrast, text size and less motion
+# Contrast, text size and reduced motion
 
 The app follows what the user has set in the system. Try these settings early, because a layout that breaks at 200 % is easier to fix at the start.
 

@@ -1,8 +1,8 @@
 ---
-title: Progress and cancel
+title: Progress and cancellation
 ---
 
-# Progress and cancel
+# Progress and cancellation
 
 `BackgroundTask` runs your work on another thread, shows how far it is, and lets the user stop it.
 

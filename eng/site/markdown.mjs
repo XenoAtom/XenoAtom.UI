@@ -40,7 +40,7 @@ const lines = [
   `The [API reference](${address}/api/) has every type and member of XenoAtom.UI and XenoAtom.Reactive with its namespace, as HTML. The types of XenoAtom.Drawing, such as \`Color\`, are in [its own reference](https://xenoatom.github.io/drawing/api/). Most examples leave out the \`using\` lines: [Your first app](${address}/docs/first-app.md) lists them.`,
 ];
 const listed = new Set();
-let part = "Start";
+let part = "Getting started";
 for (const line of read(docs, "menu.yml").split("\n")) {
   const title = line.match(/title: "([^"]+)"/)?.[1];
   const path = line.match(/path: ([a-z-]+\.md)/)?.[1];

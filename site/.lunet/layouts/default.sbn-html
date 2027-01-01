@@ -8,8 +8,8 @@ layout: base
   is_api = page.section == "api"
   entries = menu == null || is_api ? [] : menu.children
 
-  # The part of the guide is the last title in the menu above the page. Each has its color in ui.scss, by this name
-  part = page.section == "docs" ? "Start" : ""
+  # The part of the guide is the last title in the menu above the page.
+  part = page.section == "docs" ? "Getting started" : ""
   part_here = ""
   for entry in entries
     if entry.separator
@@ -45,7 +45,7 @@ layout: base
       {{ menu.render { kind: "menu", collapsible: true, depth: 6 } }}
       {{~ else ~}}
       {{~ # Each part opens and closes. The one with this page is open
-      title = page.section == "docs" ? "Start" : ""
+      title = page.section == "docs" ? "Getting started" : ""
       is_open = false
       for entry in entries
         if entry.separator

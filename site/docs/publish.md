@@ -1,8 +1,8 @@
 ---
-title: One native program
+title: Publishing a native app
 ---
 
-# One native program
+# Publishing a native app
 
 `dotnet publish` turns your app into a native program. Your users do not need to install .NET.
 

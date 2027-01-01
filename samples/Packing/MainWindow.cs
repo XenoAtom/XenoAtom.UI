@@ -9,7 +9,7 @@ using XenoAtom.UI.Input;
 
 namespace Packing;
 
-/// <summary>The app that the page "A small app, step by step" of the guide builds.</summary>
+/// <summary>The app that the tutorial of the guide builds.</summary>
 public static class MainWindow
 {
     public static Window Create(PackingList list)

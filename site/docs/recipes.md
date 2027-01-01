@@ -212,7 +212,7 @@ people[0] = people[0] with { City = "Paris" };
 
 ### A list with a search field
 
-See [Filter, sort and group](filter-and-group.md).
+See [Filtering, sorting and grouping](filter-and-group.md).
 
 ## Messages
 
@@ -228,7 +228,7 @@ See [a dialog with a form](dialogs.md).
 
 ### Keep data between two starts
 
-See [Data of your app](app-data.md).
+See [App data and settings](app-data.md).
 
 ### Copy a text
 
@@ -272,7 +272,7 @@ var page = new AsyncState<string>(
     static cancel => File.ReadAllTextAsync("readme.md", cancel));
 ```
 
-It starts when something shows it. If the window can close earlier, call `page.Dispose()` in `Closed` to stop it. [Work on other threads](threads.md) has the rest.
+It starts when something shows it. If the window can close earlier, call `page.Dispose()` in `Closed` to stop it. [Async and background threads](threads.md) has the rest.
 
 ### Change a value from another thread
 

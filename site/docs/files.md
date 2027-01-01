@@ -58,7 +58,7 @@ var save = new Button("Save as").Click(async () =>
 
 `OpenWriteAsync` empties the file at once. Use it only when nobody needs the old content.
 
-Reading and writing can fail, for example because the disk is full. [When something fails](errors.md) shows how to catch this and tell the user.
+Reading and writing can fail, for example because the disk is full. [Error handling](errors.md) shows how to catch this and tell the user.
 
 `file.Path` is `null` on systems that give your app a file without its path. So work with the `FileGrant`, and use `Path` only when you must.
 
@@ -116,4 +116,4 @@ await app.Trash!.MoveAsync(files);              // to the trash, not deleted
 
 ## Next step
 
-These files belong to the user. [Data of your app](app-data.md) shows where to keep your own.
+These files belong to the user. [App data and settings](app-data.md) shows where to keep your own.

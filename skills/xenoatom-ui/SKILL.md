@@ -13,7 +13,7 @@ A new app begins with `dotnet new xenoui -n <Name>`, or with `--empty` for a win
 
 ## Look at the app
 
-The tools `app_…` and `ui_…` come from the MCP server `XenoAtom.UI.Mcp.Tool`. [Agents](../../site/docs/agents.md) has its configuration, and [the longer page](../../doc/agents.md) has each tool. The app has to call `McpEndpoint.Start(Application.Current)` in a Debug build.
+The tools `app_…` and `ui_…` come from the MCP server `XenoAtom.UI.Mcp.Tool`. [AI agents](../../site/docs/agents.md) has its configuration, and [the longer page](../../doc/agents.md) has each tool. The app has to call `McpEndpoint.Start(Application.Current)` in a Debug build.
 
 1. `app_list` tells what runs and what can be started. Give it your `name` with your task, such as `Claude: tests of the dialog`: the user sees your pointer in the app with the part before the colon. `app_start` with the path of the `.csproj` builds and starts it. With `offline: true` it needs no display and opens no window in front of the user, and gestures take no time.
 2. `ui_screenshot` first, then `ui_tree`. The picture shows what looks wrong, and the tree has the numbers of the nodes.
@@ -68,7 +68,7 @@ Application.Run(Desktop.Default, static () =>
 - **An exception that leaves a handler** ends the app, unless somebody listens to [`Application.Failed`](../../site/docs/errors.md). So catch what can fail, such as saving, and [keep the window open](../../site/docs/recipes.md#ask-before-closing) when the text was not saved.
 - An `Id` on what a test or an agent needs: `.Id("save")`.
 
-[Layout](../../site/docs/layout.md) says who gets the room, [Buttons and choices](../../site/docs/buttons.md) and [Text fields](../../site/docs/text-fields.md) which control to use, [Forms](../../site/docs/forms.md) how to check what the user types, [Docking](../../site/docs/docking.md) how to put tools around documents, [A control of your own](../../site/docs/own-control.md) how to draw one, and [Recipes](../../site/docs/recipes.md) has short answers to copy.
+[Layout](../../site/docs/layout.md) says who gets the room, [Buttons, check boxes and sliders](../../site/docs/buttons.md) and [Text fields](../../site/docs/text-fields.md) which control to use, [Forms](../../site/docs/forms.md) how to check what the user types, [Docking](../../site/docs/docking.md) how to put tools around documents, [Custom controls](../../site/docs/own-control.md) how to draw one, and [Recipes](../../site/docs/recipes.md) has short answers to copy.
 
 ## Write a test
 

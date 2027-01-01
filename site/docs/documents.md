@@ -1,8 +1,8 @@
 ---
-title: Long pages and large texts
+title: Documents and large texts
 ---
 
-# Long pages and large texts
+# Documents and large texts
 
 A `DocumentFlow` shows a page to read: headings, text, code and pictures, as long as you like. For a large file that the user edits, use a `TextDocument`.
 

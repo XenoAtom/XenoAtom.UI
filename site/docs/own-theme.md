@@ -1,8 +1,8 @@
 ---
-title: Your own theme
+title: Custom themes
 ---
 
-# Your own theme
+# Custom themes
 
 Give the framework the color of your brand, and it creates a dark and a light theme from it.
 

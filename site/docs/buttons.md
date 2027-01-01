@@ -1,8 +1,8 @@
 ---
-title: Buttons and choices
+title: Buttons, check boxes and sliders
 ---
 
-# Buttons and choices
+# Buttons, check boxes and sliders
 
 These controls take a click, a yes or no, one choice out of several, or a number. Bind each one to a `State`, and your code and the control always have the same value.
 

@@ -1,8 +1,8 @@
 ---
-title: A control of your own
+title: Custom controls
 ---
 
-# A control of your own
+# Custom controls
 
 Most of the time, you combine existing controls. If that is not enough, draw your own.
 
@@ -184,4 +184,4 @@ Rating does not do what each control must:
 
 ## Next step
 
-`OnRender` can run in every frame. [Speed and memory](performance.md) says what that means for your code.
+`OnRender` can run in every frame. [Performance](performance.md) says what that means for your code.

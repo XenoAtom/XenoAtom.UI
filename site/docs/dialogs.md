@@ -104,4 +104,4 @@ It closes when the user clicks elsewhere or presses <kbd>Esc</kbd>. If it does n
 
 ## Next step
 
-The controls now handle everything a user does. To react to a pointer or a key yourself, read [Pointer, focus and keys](input.md).
+The controls now handle everything a user does. To react to a pointer or a key yourself, read [Pointer, keyboard and focus](input.md).

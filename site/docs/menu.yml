@@ -2,98 +2,98 @@ doc:
   - {path: readme.md, title: "What is XenoAtom.UI?"}
   - {path: first-app.md, title: "Your first app"}
   - {path: templates.md, title: "Templates and samples"}
-  - {path: small-app.md, title: "A small app, step by step"}
+  - {path: small-app.md, title: "Step-by-step tutorial"}
 
-  - {separator: true, title: "Concepts"}
-  - {path: tree.md, title: "The tree is built once"}
-  - {path: values.md, title: "Values that flow"}
-  - {path: two-threads.md, title: "Two threads"}
+  - {separator: true, title: "Core concepts"}
+  - {path: tree.md, title: "The visual tree"}
+  - {path: values.md, title: "State and data binding"}
+  - {path: two-threads.md, title: "The threading model"}
   - {path: control-parts.md, title: "Controls and renderers"}
   - {path: themes.md, title: "Themes and skins"}
 
-  - {separator: true, title: "Build a window"}
+  - {separator: true, title: "Layout and windows"}
   - {path: layout.md, title: "Layout"}
   - {path: panels.md, title: "Panels"}
   - {path: text.md, title: "Text"}
   - {path: images.md, title: "Images and SVG"}
   - {path: icons.md, title: "Icons"}
   - {path: scrolling.md, title: "Scrolling"}
-  - {path: changing-content.md, title: "Content that comes and goes"}
-  - {path: navigation.md, title: "Bars, tabs and pages"}
+  - {path: changing-content.md, title: "Dynamic content"}
+  - {path: navigation.md, title: "Navigation, tabs and bars"}
   - {path: docking.md, title: "Docking"}
-  - {path: docking-layouts.md, title: "Saved layouts and floating panes"}
+  - {path: docking-layouts.md, title: "Docking layouts and floating panes"}
   - {path: windows.md, title: "Windows"}
-  - {path: more-windows.md, title: "Tool windows and windows inside a window"}
-  - {path: title-bar.md, title: "The title bar"}
+  - {path: more-windows.md, title: "Tool windows and child windows"}
+  - {path: title-bar.md, title: "Title bar"}
 
-  - {separator: true, title: "Work with the user"}
-  - {path: buttons.md, title: "Buttons and choices"}
+  - {separator: true, title: "Controls and input"}
+  - {path: buttons.md, title: "Buttons, check boxes and sliders"}
   - {path: text-fields.md, title: "Text fields"}
-  - {path: forms.md, title: "Forms and errors"}
-  - {path: pickers.md, title: "Dates, times and colors"}
+  - {path: forms.md, title: "Forms and validation"}
+  - {path: pickers.md, title: "Date, time and color pickers"}
   - {path: commands.md, title: "Commands and shortcuts"}
   - {path: menus.md, title: "Menus and the command palette"}
   - {path: dialogs.md, title: "Dialogs, tooltips and toasts"}
-  - {path: input.md, title: "Pointer, focus and keys"}
+  - {path: input.md, title: "Pointer, keyboard and focus"}
   - {path: drag-and-drop.md, title: "Drag and drop"}
   - {path: files.md, title: "Files and clipboard"}
-  - {path: app-data.md, title: "Data of your app"}
+  - {path: app-data.md, title: "App data and settings"}
 
-  - {separator: true, title: "Show data"}
+  - {separator: true, title: "Lists, data and charts"}
   - {path: lists.md, title: "Lists and tiles"}
-  - {path: filter-and-group.md, title: "Filter, sort and group"}
+  - {path: filter-and-group.md, title: "Filtering, sorting and grouping"}
   - {path: trees.md, title: "Trees"}
   - {path: grids.md, title: "Data grids"}
-  - {path: many-items.md, title: "Very many items"}
-  - {path: logs.md, title: "Logs"}
-  - {path: live-values.md, title: "Live values"}
-  - {path: gauges.md, title: "Progress, meters and gauges"}
+  - {path: many-items.md, title: "Large lists and paging"}
+  - {path: logs.md, title: "Log view"}
+  - {path: live-values.md, title: "Live data"}
+  - {path: gauges.md, title: "Progress bars, meters and gauges"}
   - {path: charts.md, title: "Charts"}
   - {path: canvas.md, title: "Canvas"}
-  - {path: documents.md, title: "Long pages and large texts"}
+  - {path: documents.md, title: "Documents and large texts"}
   - {path: code-editor.md, title: "Code editor"}
 
-  - {separator: true, title: "The look"}
+  - {separator: true, title: "Themes and styling"}
   - {path: colors.md, title: "Colors, density and text size"}
-  - {path: own-theme.md, title: "Your own theme"}
-  - {path: own-renderer.md, title: "Your own renderer"}
-  - {path: motion.md, title: "Motion"}
+  - {path: own-theme.md, title: "Custom themes"}
+  - {path: own-renderer.md, title: "Custom renderers"}
+  - {path: motion.md, title: "Animations"}
 
-  - {separator: true, title: "Good for everybody"}
+  - {separator: true, title: "Accessibility and localization"}
   - {path: screen-readers.md, title: "Screen readers"}
-  - {path: keyboard.md, title: "Without a pointer"}
-  - {path: readable.md, title: "Contrast, text size and less motion"}
-  - {path: languages.md, title: "Languages and direction"}
+  - {path: keyboard.md, title: "Keyboard navigation"}
+  - {path: readable.md, title: "Contrast, text size and reduced motion"}
+  - {path: languages.md, title: "Localization and right-to-left"}
 
-  - {separator: true, title: "Work that takes long"}
-  - {path: threads.md, title: "Work on other threads"}
-  - {path: long-work.md, title: "Progress and cancel"}
-  - {path: errors.md, title: "When something fails"}
+  - {separator: true, title: "Background work and errors"}
+  - {path: threads.md, title: "Async and background threads"}
+  - {path: long-work.md, title: "Progress and cancellation"}
+  - {path: errors.md, title: "Error handling"}
 
-  - {separator: true, title: "Make it right"}
-  - {path: testing.md, title: "Tests without a window"}
-  - {path: test-pictures.md, title: "Pictures and trees in tests"}
-  - {path: inspector.md, title: "The inspector"}
-  - {path: diagnostics.md, title: "Why is it slow, why did it change"}
-  - {path: warnings.md, title: "Warnings of the compiler"}
-  - {path: agents.md, title: "Agents"}
+  - {separator: true, title: "Testing and debugging"}
+  - {path: testing.md, title: "UI tests"}
+  - {path: test-pictures.md, title: "Snapshot tests"}
+  - {path: inspector.md, title: "Inspector"}
+  - {path: diagnostics.md, title: "Diagnostics"}
+  - {path: warnings.md, title: "Compiler warnings"}
+  - {path: agents.md, title: "AI agents"}
 
-  - {separator: true, title: "Ship it"}
-  - {path: publish.md, title: "One native program"}
-  - {path: windows-os.md, title: "For Windows"}
-  - {path: macos.md, title: "For macOS"}
-  - {path: linux.md, title: "For Linux"}
-  - {path: safety.md, title: "Safety"}
+  - {separator: true, title: "Publishing"}
+  - {path: publish.md, title: "Publishing a native app"}
+  - {path: windows-os.md, title: "Publishing for Windows"}
+  - {path: macos.md, title: "Publishing for macOS"}
+  - {path: linux.md, title: "Publishing for Linux"}
+  - {path: safety.md, title: "Security"}
 
-  - {separator: true, title: "Go further"}
-  - {path: own-control.md, title: "A control of your own"}
-  - {path: performance.md, title: "Speed and memory"}
-  - {path: window-system.md, title: "A window system of your own"}
+  - {separator: true, title: "Advanced topics"}
+  - {path: own-control.md, title: "Custom controls"}
+  - {path: performance.md, title: "Performance"}
+  - {path: window-system.md, title: "Custom window systems"}
 
   - {separator: true, title: "Recipes"}
   - {path: recipes.md, title: "Recipes"}
 
-  - {separator: true, title: "Coming from"}
+  - {separator: true, title: "Coming from other frameworks"}
   - {path: from-wpf.md, title: "WPF"}
   - {path: from-avalonia.md, title: "Avalonia"}
   - {path: from-swiftui.md, title: "SwiftUI"}

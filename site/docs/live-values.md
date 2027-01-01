@@ -1,8 +1,8 @@
 ---
-title: Live values
+title: Live data
 ---
 
-# Live values
+# Live data
 
 Show a value that changes all the time as a level or as a moving curve. Any thread can write it.
 
@@ -89,4 +89,4 @@ A curve that nobody can see draws nothing, for example in a hidden page or a min
 
 ## Next step
 
-The page [Progress, meters and gauges](gauges.md) shows all controls for a level, and how to change their look.
+The page [Progress bars, meters and gauges](gauges.md) shows all controls for a level, and how to change their look.

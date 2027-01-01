@@ -60,13 +60,13 @@ internal static class GuideShots
             app.LeavePointer();
         }),
 
-        // Concepts
+        // Core concepts
         Part("values", new Example("values", 0), 420),
         Part("control-parts", new Example("control-parts", 1, ("Command save = null!;", "Command save = new(\"Save\", static () => { });"))),
         View("themes", static () => Row(
             Look("Nocturne", Theme.Nocturne), Look("Aubade", Theme.Aubade), Look("Marcato", Theme.Marcato), Look("Draft", Theme.Aubade, new DraftSkin())), 920, hasPlates: true),
 
-        // Build a window
+        // Layout and windows
         Part("layout", new Example("layout", 0)),
         Part("layout-alignment", new Example("layout", 2)),
         Part("panels-grid", new Example("panels", 0), steps: static app =>
@@ -89,7 +89,7 @@ internal static class GuideShots
         App("title-bar-tabs", new Example("title-bar", 1, ("new TextArea { Name = name }", "new TextArea { Name = name, Text = \"var app = new App();\\napp.Run();\" }")), 640, 240),
         Part("docking", new Example("docking", 0, ("$\"// {name}\"", "$\"// {name}\\nvar app = new App();\\napp.Run();\"")), 720, 280, hasPlates: true),
 
-        // Work with the user
+        // Controls and input
         Part("buttons", new Example("buttons", 0)),
         Part("buttons-kinds", new Example("buttons", 1)),
         Part("buttons-choices", new Example("buttons", 2)),
@@ -142,7 +142,7 @@ internal static class GuideShots
         }),
         Part("drag-and-drop-zone", new Example("drag-and-drop", 2), 420),
 
-        // Show data
+        // Lists, data and charts
         Part("lists", new Example("lists", 0), 420, steps: static app => app.Find(Role.ListItem, static row => row.Name!.StartsWith("audio.mixer", StringComparison.Ordinal)).Click()),
         Part("lists-tiles", new Example("lists", 4, s_photos), 520, 300),
         Part("lists-check-boxes", new Example("lists", 5), 420, steps: static app =>
@@ -191,7 +191,7 @@ internal static class GuideShots
         Part("code-editor", new Example("code-editor", 0), height: 170, hasPlates: true),
         Part("code-editor-notes", new Example("code-editor", 2, ("editor.SetNotes(\"compiler\",", "var shown = new Plate(editor) { Padding = default, Height = 84 };\neditor.SetNotes(\"compiler\",")), 360, hasPlates: true),
 
-        // The look
+        // Themes and styling
         Part("colors", new Example("colors", 0)),
         Part("colors-setting", new Example("colors", 2)),
         After("own-theme", static () => new Window("Profile") { Content = Profile() }, new Example("own-theme", 0), 420, 210),
@@ -208,14 +208,14 @@ internal static class GuideShots
             app.Advance(TimeSpan.FromMilliseconds(110));
         }, isMoving: true),
 
-        // Good for everybody
+        // Accessibility and localization
         View("readable", static () => Row(Look("Normal", null), Look("High contrast", Theme.Marcato), Look("Text at 200 %", null, textScale: 2)), 920, hasPlates: true),
         Part("readable-status", new Example("readable", 1)),
         Part("screen-readers", new Example("screen-readers", 0) { Code = "new Battery { Percent = 66 }.Name(\"Battery\").Width(120).Height(48)" }),
         Part("languages", new Example("languages", 0), culture: "de-DE"),
         After("languages-rtl", static () => new Window("Dateien") { Content = new Example("languages", 0).Create().Margin(new InsetsF64(16)) }, new Example("languages", 5, s_window), 320, 190, culture: "de-DE"),
 
-        // Work that takes long
+        // Background work and errors
         Part("threads", new Example("threads", 2, ("new Report(path, 1));", "new Report(path, 1204));"))),
         After("long-work", static () => new Window("Photos") { Content = new Example("lists", 4, s_photos).Create().Margin(new InsetsF64(16)).Stretch() }, new Example("long-work", 0,
             ("Visual view = new TextBlock(\"Photos\");", $"Visual view = {MainWindow}.Content!;"),
@@ -227,7 +227,7 @@ internal static class GuideShots
             ("var copy = BackgroundTask.Start", "BackgroundTask.Start(view, \"Read the catalog\", static task => Task.CompletedTask);\nvar copy = BackgroundTask.Start"),
             s_slowCopy, s_waitFirst), 440, 240, CopyPhotos),
 
-        // Make it right
+        // Testing and debugging
         App("errors", new Example("errors", 0, ("Task WriteAsync() => Task.CompletedTask;", "Task WriteAsync() => Task.FromException(new IOException(\"The disk is full.\"));"),
             (".IsVisible(() => problem.Value != \"\");", ".IsVisible(() => problem.Value != \"\");\nvar editor = new Window(\"Letter\") { Content = new VStack(save, message) { Padding = new InsetsF64(16), Spacing = 12 } };")), 420, 180, static app => app.Find(Role.Button, "Save").Click()),
         App("errors-component", new Example("errors", 0) { Code = "new Window(\"Files\") { Background = ThemeColor.Chassis, Content = new VStack(new TextBlock(\"notes.txt\") { Kind = TextKind.Title }, new Preview(new State<string>(\"/home/ada/notes.txt\"))) { Spacing = 12, Padding = new InsetsF64(16) } }" }, 480, 260, showsFailedParts: true),

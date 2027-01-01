@@ -90,5 +90,6 @@ The comments for the test of the code (`<!-- given: … -->`, `<!-- file: … --
 - **Length:** 300 to 1,000 words. Above 1,300, split the page or cut it.
 - **No praise and no promise.** A number comes from a test, a benchmark or `../doc/comparison.md`, with a link. What nobody has tried is not called tested.
 - **Front matter** has a `title`. The first heading repeats it.
+- **Titles** of pages and parts are the usual terms of a user guide, such as *State and data binding* or *Accessibility and localization*. A reader knows from the menu alone what is there.
 - **Headings** start with a letter and have only letters, digits, spaces, commas and hyphens. Their links are then the same on GitHub and on the website.
 - **Links between pages** are relative, with `.md`.

@@ -1,8 +1,8 @@
 ---
-title: The title bar
+title: Title bar
 ---
 
-# The title bar
+# Title bar
 
 A window has a title bar in the look of your app, on every system. You can put your own controls into it.
 

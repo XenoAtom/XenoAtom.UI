@@ -1,8 +1,8 @@
 ---
-title: Saved layouts and floating panes
+title: Docking layouts and floating panes
 ---
 
-# Saved layouts and floating panes
+# Docking layouts and floating panes
 
 Save what the user has arranged, offer several layouts, and let panes live in windows of their own.
 

@@ -132,4 +132,4 @@ new SelectionList<Service, string>(services, static service => service.Name)
 
 ## Next step
 
-Put a search field above the list: [Filter, sort and group](filter-and-group.md).
+Put a search field above the list: [Filtering, sorting and grouping](filter-and-group.md).

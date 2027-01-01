@@ -1,8 +1,8 @@
 ---
-title: Filter, sort and group
+title: Filtering, sorting and grouping
 ---
 
-# Filter, sort and group
+# Filtering, sorting and grouping
 
 A list can show some of its items, in another order, or in groups. Your `BindableList` stays as it is.
 

@@ -1,8 +1,8 @@
 ---
-title: Languages and direction
+title: Localization and right-to-left
 ---
 
-# Languages and direction
+# Localization and right-to-left
 
 Your own texts are normal strings, so translate them as in every .NET app. The few words that controls bring along come from `UIStrings`.
 
