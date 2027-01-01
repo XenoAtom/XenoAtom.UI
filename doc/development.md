@@ -332,6 +332,8 @@ Most of the work is done for each frame and not for each value, so the number of
 
 These are medians of 2026-12-30. The computer was busy with other work, so compare the columns and do not take one number alone.
 
+Metal needs less: on 2027-01-01, with each second refresh and nothing else running, the app used 9.9 % of a core with Metal and 15.4 % with MoltenVK. The GPU had 0.13 and 0.56 ms of work for a frame. Do not compare these percentages with the table, which is from a busy computer.
+
 **The command palette** with 5,000 commands opens in 1 ms, and a letter takes 0.4 ms.
 
 ## Real windows
@@ -435,9 +437,21 @@ This was in the program with `Desktop.Vulkan` when it had 7,659,032 bytes:
 
 **What the base library adds** at the first use: `Console` 55 KB, `TimeZoneInfo` 53 KB, `Trace` 11 KB.
 
-## The driver of macOS
+## Metal and the drivers of macOS
 
-macOS has no Vulkan, so the packages bring MoltenVK. The Vulkan SDK also has another driver, KosmicKrisp of Mesa. All 2,930 GPU tests of XenoAtom.Drawing 0.6.0 pass with MoltenVK 1.4.2, and it starts much faster:
+On a Mac with Apple silicon and macOS 26, `Desktop.Default` draws with Metal. These are the same native programs with `Desktop.Metal` and with `Desktop.Vulkan`, which uses MoltenVK 1.4.2:
+
+| | Metal | MoltenVK |
+| :--- | ---: | ---: |
+| `Counter`, from the start of the process to its first picture | 98 ms (best 95) | 105 ms (best 101) |
+| `Gallery`, a slider that moves: time of the GPU for a frame | 0.11 ms | 1.24 ms |
+| The same: CPU of the process | 23 % of a core | 33 % |
+| `Gallery`, a progress bar without a value: time of the GPU | 0.20 ms | 1.34 ms |
+| The same: CPU of the process | 22 % | 32 % |
+
+These are the middle of 20 starts, and of three runs of four seconds. The windows of `Gallery` had 3,400 × 1,946 pixels. It was an Apple M4 Pro with macOS 27.3 on 2027-01-01, with nothing else running and a display that was asleep. [Window systems](window-systems.md#metal) says how a frame comes to the screen with Metal.
+
+Other Macs need a driver for Vulkan, which macOS does not have, so the packages bring MoltenVK. The Vulkan SDK also has another driver, KosmicKrisp of Mesa. All 2,930 GPU tests of XenoAtom.Drawing 0.6.0 pass with MoltenVK 1.4.2, and it starts much faster:
 
 | `Counter`, from the start of the process to its first picture | MoltenVK 1.4.2 | KosmicKrisp of SDK 1.4.370 |
 | :--- | ---: | ---: |

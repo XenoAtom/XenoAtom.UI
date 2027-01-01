@@ -11,7 +11,7 @@ namespace XenoAtom.UI.Sdl;
 /// <summary>The window systems for Windows, macOS and Linux. An application names the one that it wants, and only what this one needs is in the program.</summary>
 /// <remarks>
 /// <code>
-/// Application.Run(Desktop.Vulkan, () => new Window("Hello") { Content = "Hello" });
+/// Application.Run(Desktop.Default, () => new Window("Hello") { Content = "Hello" });
 /// </code>
 /// </remarks>
 public static class Desktop

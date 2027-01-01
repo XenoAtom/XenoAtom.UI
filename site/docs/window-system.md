@@ -19,7 +19,8 @@ Application.Run(Desktop.Default, static () => new Window("Letters"));
 | | |
 | :--- | :--- |
 | `Desktop.Default` | Draws with the graphics card, or with the CPU if there is none |
-| `Desktop.Vulkan` | Always draws with the graphics card |
+| `Desktop.Vulkan` | Always draws with the graphics card, with Vulkan |
+| `Desktop.Metal` | Always draws with the graphics card, with Metal. It needs a Mac with Apple silicon and macOS 26, where `Desktop.Default` uses Metal too |
 | `Desktop.Software` | Always draws with the CPU |
 
 You do not need your own for a server: [tests](testing.md) and [agents](agents.md) already run without a display.
@@ -42,7 +43,7 @@ You do not have to support everything. `IWindowPlatform` says what is missing, a
 1. **Read an existing one.** The [source for SDL](https://github.com/XenoAtom/XenoAtom.UI/tree/main/src/XenoAtom.UI.Sdl) is complete.
 2. **Begin with one window** that draws with the CPU. You get the pixels of each frame, and only have to show them.
 3. **Add the pointer, then the keyboard**, then text input.
-4. **Add the graphics card last.** The package `XenoAtom.UI.Vulkan` shows frames with Vulkan, also on a device that you already have.
+4. **Add the graphics card last.** The package `XenoAtom.UI.Vulkan` shows frames with Vulkan, also on a device that you already have. On a Mac, `XenoAtom.UI.Metal` shows them in a `CAMetalLayer`.
 
 The [reference for authors](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/window-systems.md) has each method, and the rules about threads.
 

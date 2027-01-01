@@ -19,7 +19,7 @@ The same endpoint also serves a person, who looks at the app with the [inspector
 ```
 
 ```csharp
-Application.Run(Desktop.Vulkan, static () =>
+Application.Run(Desktop.Default, static () =>
 {
 #if DEBUG
     McpEndpoint.Start(Application.Current);

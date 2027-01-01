@@ -13,7 +13,7 @@ You want to build an app? Read the [guide](https://xenoatom.github.io/ui/docs/),
 | [Diagnostics](diagnostics.md) | Why something changed, what each frame costs, and F12 |
 | [Inspector](inspector.md) | A window with the tree, the properties and the reasons of a running app |
 | [Agents](agents.md) | An agent sees and drives a running app through MCP |
-| [Window systems](window-systems.md) | The two threads of an app, SDL, Vulkan, and a window system of your own |
+| [Window systems](window-systems.md) | The two threads of an app, SDL, Vulkan, Metal, and a window system of your own |
 | [Comparison](comparison.md) | The same app with XenoAtom.UI, Avalonia and Uno: start, memory, size, and how fast each one answers |
 | [Development](development.md) | How to build the project, and its rules for the code |
 

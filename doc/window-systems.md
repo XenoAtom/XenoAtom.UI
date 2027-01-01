@@ -179,7 +179,7 @@ SDL knows no anchor, so its platform finds the place: on the other side of the a
 ## About the app
 
 ```csharp
-Application.Run(Desktop.Vulkan, new ApplicationInfo { AppId = "com.example.letters", Name = "Letters" }, CreateWindow);
+Application.Run(Desktop.Default, new ApplicationInfo { AppId = "com.example.letters", Name = "Letters" }, CreateWindow);
 ```
 
 `AppId` names the folders of the app and groups its windows. `Application.Identity` has the folders for settings and for caches, and is `null` without an id. A test gives a clock with `TimeProvider`, and the whole app uses it.
@@ -190,13 +190,14 @@ The package `XenoAtom.UI.Sdl` has the windows for Windows, macOS and Linux.
 
 | | |
 | :--- | :--- |
-| `Desktop.Default` | The GPU draws the frames when there is one with a driver for Vulkan, and the CPU otherwise |
-| `Desktop.Vulkan` | The GPU draws the frames |
+| `Desktop.Default` | The GPU draws the frames: with Metal on a Mac with Apple silicon and macOS 26, and with Vulkan on other computers. Without a GPU the CPU draws them |
+| `Desktop.Metal` | The GPU draws the frames with Metal, only on such a Mac |
+| `Desktop.Vulkan` | The GPU draws the frames with Vulkan |
 | `Desktop.Software` | The CPU draws the frames, for a computer without a GPU |
 
 An app names one of them, and a program with NativeAOT contains only what this one needs. All of them draw only the pixels that have changed.
 
-`Desktop.Default` is for an app that runs on computers of other people. It takes the CPU when no driver is there, when the only driver draws with the CPU itself, and when the driver fails while the app runs. Then all windows get their last frame again. It does not go back to the GPU until the next start. `Application.Graphics` tells what draws, and `FallbackReason` why it is not the GPU.
+`Desktop.Default` is for an app that runs on computers of other people. It takes the CPU when the computer has no GPU or no driver, when the only driver draws with the CPU itself, and when the GPU fails while the app runs. Then all windows get their last frame again. It does not go back to the GPU until the next start. `Application.Graphics` tells what draws, and `FallbackReason` why it is not the GPU.
 
 On Wayland, the pixels of the CPU go to the compositor in memory that both share, so no OpenGL is needed. It takes `libwayland-client` 1.20 or later, which is from 2021.
 
@@ -213,7 +214,7 @@ On Wayland, the pixels of the CPU go to the compositor in memory that both share
 
 `Desktop.Vulkan` needs a driver for Vulkan 1.3. Windows and Linux have it with the driver of the GPU.
 
-macOS has no Vulkan, so the packages bring MoltenVK, which draws with Metal. You and your users have nothing to install. For another driver or the validation layers, install the [Vulkan SDK](https://vulkan.lunarg.com/) and load its environment in the shell that starts the app. Use the version you installed.
+macOS has no Vulkan, so the packages bring MoltenVK, which translates it to Metal. `Desktop.Default` needs it only on a Mac with Intel or before macOS 26. You and your users have nothing to install. For another driver or the validation layers, install the [Vulkan SDK](https://vulkan.lunarg.com/) and load its environment in the shell that starts the app. Use the version you installed.
 
 ```sh
 source ~/VulkanSDK/1.4.370.0/setup-env.sh
@@ -232,7 +233,15 @@ When the driver loses the GPU, all windows get their last frame again on a new d
 
 ## Metal
 
-`XenoAtom.UI.Metal` has what a window system needs to show frames with Metal, on a Mac with Apple silicon and macOS 26: `MetalGraphics` for all windows, and `MetalPresenter` for the `CAMetalLayer` of one window. It says with `ImageReady` when an image is free after the answer `Later`, and with `Rest` it gives back what only the next frame needs. The native [Counter](../samples/Counter) has 7.1 MB with `Desktop.Metal`, and 9.9 MB with `Desktop.Default`, which also has Vulkan and the CPU. A native or trimmed app for Windows or Linux has nothing of Metal, and one for a Mac keeps only what it uses. An app that is neither native nor trimmed has the assemblies of this package and of Pomme on each system, which is about 14 MB, and only a Mac loads them.
+`Desktop.Metal` needs a Mac with Apple silicon and macOS 26, and no driver. Elsewhere it throws a `PlatformNotSupportedException`. macOS keeps the compiled shaders itself. When the GPU is lost, or cannot draw several frames in a row, all windows get their last frame again on a new device, as with Vulkan.
+
+`MTL_DEBUG_LAYER=1` in the environment turns on the validation of Metal. Do not use it with `Desktop.Vulkan`: MoltenVK 1.4.2 then ends the process now and then.
+
+**How a frame comes to the screen:** Metal does not say which frame an image still holds. So what has changed is drawn into a picture of the window, which is then copied into the image. A frame that changes more than half of the pixels is drawn right into the image. A thread of its own waits for the next image, so the window never does. Two seconds after the last frame, the window gives its picture back.
+
+`XenoAtom.UI.Metal` has what a window system needs for this: `MetalGraphics` for all windows, and `MetalPresenter` for the `CAMetalLayer` of one window. It says with `ImageReady` when an image is free after the answer `Later`, and with `Rest` it gives back what only the next frame needs.
+
+**The size:** the native [Counter](../samples/Counter) has 7.1 MB with `Desktop.Metal`, and 9.9 MB with `Desktop.Default`, which also has Vulkan and the CPU. A native or trimmed app for Windows or Linux has nothing of Metal, and one for a Mac keeps only what it uses. An app that is neither native nor trimmed has the assemblies of this package and of Pomme on each system, which is about 14 MB, and only a Mac loads them.
 
 ## Your own
 
