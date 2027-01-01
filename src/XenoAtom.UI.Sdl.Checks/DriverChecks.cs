@@ -21,14 +21,11 @@ internal static class DriverChecks
 
     public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("no-driver", static _ => RunsWithoutADriver()), ("no-opengl", static _ => RunsWithoutOpenGL()), ("driver-lost-app", RunsAfterItsDriver), ("driver-lost", GoesOnAfterTheDriver), ("gpu-replaced", GoesOnWithTheNextGpu)];
 
-    // The default of this Mac is then another one than what the checks are about.
-    private static bool HasVulkanBesidesMetal => MetalGraphics.IsSupported && !Renderers.IsMetal;
-
     public static void RunApp(bool loses)
     {
         var gpu = loses ? new FailingSurfaces(Renderers.CreateGpu()) : null;
         var text = new State<string>("one");
-        Application.Run(gpu is null && !HasVulkanBesidesMetal ? Desktop.Default : new SdlPlatform(new DefaultSurfaces(gpu ?? (WindowSurfaces)new VulkanSurfaces(acceptsCpu: false))), () =>
+        Application.Run(gpu is null ? Desktop.Default : new SdlPlatform(new DefaultSurfaces(gpu)), () =>
         {
             Application.Current.Dispatcher.Post(() => _ = Tell());
             return new Window("Driver") { Width = 200, Height = 100, Content = new TextBlock(() => text.Value) };
@@ -65,9 +62,9 @@ internal static class DriverChecks
 
     private static void RunsWithoutADriver()
     {
-        if (Renderers.IsMetal)
+        if (OperatingSystem.IsMacOS())
         {
-            throw new CheckSkippedException("Metal is a part of macOS. \"vulkan\" runs it.");
+            throw new CheckSkippedException("Metal is a part of macOS, and MoltenVK is beside the app.");
         }
 
         EndsWithTheCpu(CreateStartWithoutADriver());
