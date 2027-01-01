@@ -23,9 +23,10 @@ public sealed partial class CodeTests
     public async Task Page_Compiles(string page)
         => Check((await s_problems.Value).Where(problem => problem.StartsWith($"{page}:", StringComparison.Ordinal)));
 
+    /// <summary>Tells what is wrong in the file of the skills too, such as a name that no skill uses.</summary>
     [TestMethod]
     public async Task Problems_HaveAPage()
-        => Check((await s_problems.Value).Where(static problem => !DocPage.All.Any(page => problem.StartsWith($"{page.Path}:", StringComparison.Ordinal))));
+        => Check((await s_problems.Value).Where(static problem => !Pages.Any(page => problem.StartsWith($"{page}:", StringComparison.Ordinal))));
 
     [TestMethod]
     [DynamicData(nameof(Pages))]

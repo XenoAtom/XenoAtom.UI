@@ -12,6 +12,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Its skill for agents -->
+    <None Include="..\..\skills\xenoatom-ui-testing\**\*.md" Pack="true" PackagePath="skills/xenoatom-ui-testing" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Shots" />
     <InternalsVisibleTo Include="XenoAtom.UI.AccessKit.Tests" />
     <InternalsVisibleTo Include="XenoAtom.UI.LongRuns" />

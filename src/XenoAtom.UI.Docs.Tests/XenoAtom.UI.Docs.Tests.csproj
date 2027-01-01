@@ -6,9 +6,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- The examples in the XML docs use it. ExamplePage compiles it with them. -->
-    <Compile Remove="Examples.cs" />
-    <None Include="Examples.cs" />
+    <!-- The examples in the XML docs and the skills use them, and PageCompiler compiles them together. -->
+    <Compile Remove="Examples.cs;SkillExamples.cs" />
+    <None Include="Examples.cs;SkillExamples.cs" />
     <!-- The app that the guide builds step by step -->
     <Compile Include="..\..\samples\Packing\*.cs" Exclude="..\..\samples\Packing\Program.cs" Link="Packing\%(Filename)%(Extension)" />
   </ItemGroup>

@@ -35,6 +35,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The skills for agents, but for the two that come with the package that they are about. Each one is in one package only. -->
+    <None Include="..\..\skills\**\*.md" Exclude="..\..\skills\xenoatom-ui-testing\**;..\..\skills\xenoatom-ui-inspect\**" Pack="true" PackagePath="skills" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="XenoAtom.UI.AccessKit" />
     <InternalsVisibleTo Include="XenoAtom.UI.AccessKit.Tests" />
     <InternalsVisibleTo Include="XenoAtom.UI.Inspector" />
