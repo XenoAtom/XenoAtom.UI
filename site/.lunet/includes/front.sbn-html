@@ -1,9 +1,24 @@
-<section class="section front-screens" aria-labelledby="screens">
-<div class="intro"><h2 id="screens">What you can build</h2><p>Each picture is a sample app or a page of the Gallery, the app that shows every control.</p></div>
+<section class="section front-screens" aria-roledescription="carousel" aria-labelledby="screens">
+<div class="intro"><h2 id="screens">What you can build</h2><p>Sample apps, and pages of the Gallery.</p></div>
 {{ include "screens.sbn-html" }}
 </section>
+<section class="section front-speed" aria-labelledby="speed">
+<div class="intro"><h2 id="speed">Built for speed</h2><p>The next picture is ready a few milliseconds after a key or a step of the wheel.</p></div>
+<dl><div><dt>2.1<small>ms</small></dt><dd><strong>for a step of the wheel</strong> A list of 100,000 rows stays under the hand.</dd></div>
+<div><dt>2.4<small>ms</small></dt><dd><strong>for a letter that you type</strong> Writing does not lag in a text of 5,000 lines.</dd></div>
+<div><dt>82<small>ms</small></dt><dd><strong>from launch to the first frame</strong> The app is there when you look for it.</dd></div>
+<div><dt>0<small>bytes</small></dt><dd><strong>allocated while something moves</strong> Pointer, scrolling and animations never wait for the garbage collector.</dd></div>
+<div><dt>46<small>MiB</small></dt><dd><strong>of memory after use</strong> There is room for the other apps.</dd></div>
+<div><dt>16.6<small>MB</small></dt><dd><strong>for all files of a native app</strong> It is quick to download, and needs no .NET.</dd></div></dl>
+<h3 class="why">Why it is fast</h3>
+<div class="points"><div><h4>Only what has read a value runs again</h4><p>The tree of controls is built once. A change updates the text or the color that depends on it, and the rest of the window stays as it is.</p></div>
+<div><h4>Lists make only the rows in sight</h4><p>The others follow when they come into view. So a list of a million rows has no more controls than one of a hundred.</p></div>
+<div><h4>The window has its own thread</h4><p>It draws with the GPU, through Metal or Vulkan. A slow handler of yours never blocks a window that someone is moving.</p></div>
+<div><h4>At rest, it does nothing</h4><p>While nothing changes, there is no frame and no timer. An app that waits leaves the processor and the battery alone.</p></div></div>
+<p class="source">The times, the memory and the size come from a small app, compiled with NativeAOT. It ran on Linux in December 2026, drawn by the processor and without a real screen. Tests check the 0 bytes. <a href="https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/comparison.md">How it was measured, and where XenoAtom.UI is slower than others</a>. <a href="{{ site.basepath }}/docs/performance/">How to keep your own app fast</a>.</p>
+</section>
 <section class="section front-looks" aria-labelledby="looks">
-<div class="intro"><h2 id="looks">One app, many looks</h2><p>Pick one. The code of the app stays the same. Only one line at its start changes, and <code>app</code> is the application.</p></div>
+<div class="intro"><h2 id="looks">One app, many looks</h2><p>Pick one. The code of the app stays the same. Only one line at its start changes.</p></div>
 <fieldset class="look-keys"><legend class="visually-hidden">Look of the app</legend><label data-look="system"><input type="radio" name="look" value="system" checked>Match system</label><label data-look="nocturne"><input type="radio" name="look" value="nocturne">Dark</label><label data-look="aubade"><input type="radio" name="look" value="aubade">Light</label><label data-look="green"><input type="radio" name="look" value="green">Green accent</label><label data-look="rose"><input type="radio" name="look" value="rose">Rose accent</label><label data-look="marcato"><input type="radio" name="look" value="marcato">High contrast</label><label data-look="large"><input type="radio" name="look" value="large">Large text</label><label data-look="draft"><input type="radio" name="look" value="draft">Another skin</label></fieldset>
 <pre class="look-line" data-for="system"><code class="language-csharp">// Nothing to write: the app follows the system</code></pre>
 {{ include "looks.sbn-html" }}
@@ -36,16 +51,10 @@
 </section>
 <section class="section front-different" aria-labelledby="different">
 <div class="intro"><h2 id="different">What makes it different</h2></div>
-<div class="six"><div><h3>Only what uses a value runs again</h3><p>The tree of controls is built once. When a value changes, only the functions that read it run again. The rest of the window stays as it is.</p></div>
-<div><h3>Change how a control is drawn</h3><p>XenoAtom.UI draws every control itself, with the GPU or without one. A renderer is one class with one method, and one line sets it for a button, a window or the whole app.</p></div>
-<div><h3>The window stays responsive</h3><p>Your code runs on one thread, and the window on another. A slow handler never blocks a window that someone is moving.</p></div>
-<div><h3>Test without a window</h3><p>A test finds a button the way a screen reader does, clicks it and checks the pixels. It needs no display and no GPU.</p></div>
+<div class="points"><div><h3>Change how a control is drawn</h3><p>XenoAtom.UI draws every control itself. A renderer is one class with one method, and one line sets it for a button, a window or the whole app.</p></div>
+<div><h3>Test without a window</h3><p>A test clicks, types and checks the pixels. It needs no display and no GPU.</p></div>
 <div><h3>One tree for everyone</h3><p>Each control states its role, its name and its state. Screen readers, tests and agents all read the same tree.</p></div>
-<div><h3>One native program</h3><p>NativeAOT keeps only the controls your app uses, and their renderers. Your users do not have to install .NET.</p></div></div>
-</section>
-<section class="section front-facts" aria-labelledby="facts">
-<h2 id="facts">Measured</h2>
-<dl><div><dt>82<small>ms</small></dt><dd>from launch to the first frame</dd></div><div><dt>46<small>MiB</small></dt><dd>of memory after use</dd></div><div><dt>16.6<small>MB</small></dt><dd>for all files of a native app</dd></div><div><dt>2.1<small>ms</small></dt><dd>per wheel step in 100,000 rows</dd></div><div><dt>0<small>bytes</small></dt><dd>allocated while the pointer moves</dd></div></dl><p>The first four come from a small app with a list of 100,000 rows, compiled with NativeAOT. It ran on Linux in December 2026, drawn by the processor and without a real screen. Tests check the last one. <a href="https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/comparison.md">How it was measured, and where XenoAtom.UI is slower than others</a></p>
+<div><h3>One native program</h3><p>NativeAOT keeps only the controls that your app uses, and their renderers.</p></div></div>
 </section>
 <section class="section front-end">
 {{ include "bands-end.html" }}

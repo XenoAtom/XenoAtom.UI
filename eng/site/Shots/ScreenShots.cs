@@ -21,7 +21,11 @@ namespace Shots;
 /// <param name="Text">One short sentence: what somebody can do with it.</param>
 /// <param name="Alt">What the picture shows, for those who do not see it.</param>
 /// <param name="Link">Where to read more: a page of the guide such as <c>docs/charts/</c>, of a control such as <c>controls/tree/</c>, or a sample such as <c>samples/Editor</c>.</param>
-internal sealed record Screen(string Shot, string Name, string Text, string Alt, string Link);
+internal sealed record Screen(string Shot, string Name, string Text, string Alt, string Link)
+{
+    /// <summary>Gets the end of its address on the page, such as <c>live-data</c>.</summary>
+    public string Id => Website.GetSlug(Name);
+}
 
 /// <summary>The screens of the front page. For a new one, add an entry to <see cref="Screens"/> and, when no other shot has its picture, a shot to <see cref="All"/>.</summary>
 internal static class ScreenShots
@@ -40,30 +44,30 @@ internal static class ScreenShots
         new("3d-scene", "3D scenes", "Show what your engine draws, with controls around it and above it.", "A 3D editor: objects on a floor, a tool bar over them, and sliders beside them", "docs/3d-scenes/"),
         new("editor", "Docking", "Drag panes side by side, or into windows of their own.", "The app Editor: a build has failed, and a file shows its changes", "samples/Editor"),
         new("screen-tree", "Trees", "Each row has its badges, its buttons and its menu.", "A side bar with projects and their tasks. The pointer is over one row, which shows its buttons", "controls/tree/"),
-        new("screen-charts", "Charts", "Show a few points or millions of them, also while new ones arrive.", "Charts of a shop: requests, answer times and room on the disk, and two gauges", "docs/charts/"),
-        new("screen-windows", "Windows", "Open tools, notes and dialogs, on the screen or inside a window.", "A desk with a photo, a tool window, letters and a yellow note", "docs/more-windows/"),
-        new("system-overview", "Live data", "Follow processes and services that change every second.", "The app System: gauges and curves of the processor and the memory", "samples/System"),
         new("synthesizer", "Dials and meters", "Turn a dial, and the curves, the needles and the meters follow.", "A synthesizer with dials, curves, needles and a keyboard", "samples/Gallery/Pages/SynthPage.cs"),
+        new("screen-charts", "Charts", "Show a few points or millions of them, also while new ones arrive.", "Requests, answer times and room on the disk, and two gauges", "docs/charts/"),
+        new("screen-windows", "Floating windows", "Open tools, notes and dialogs, on the screen or inside a window.", "A desk with a photo, a tool window, letters and a yellow note", "docs/more-windows/"),
         new("screen-table", "Tables", "Sort, filter and edit, with rows that open.", "The budget of a festival: a table whose rows open, with sums and states", "controls/tree-grid/"),
-        new("screen-svg", "SVG", "Show drawings that stay sharp at any size.", "Small drawings, and a large one of a lighthouse at night", "controls/svg/"),
-        new("screen-document", "Documents", "Scroll through long texts with tables, code and pictures.", "An article about the sound of a string, with a drawing of its waves", "controls/document-flow/"),
+        new("system-overview", "Live data", "Follow processes and services that change every second.", "The app System: gauges and curves of the processor and the memory", "samples/System"),
+        new("screen-document", "Documents", "Scroll through long texts with code, charts and tables.", "An article about the sound of a string, with its code and a chart", "controls/document-flow/"),
     ];
 
     /// <summary>Gets the pictures that only the front page shows.</summary>
     public static IEnumerable<Shot> All =>
     [
-        Create("screen-tree", "Projects", 860, TreeWorkSample.Create, static app => app.Find(Role.TreeItem, "Harbor map").Hover()),
-        Create("screen-charts", "Shop", 880, static () => new Beside(Frame(LineChartSample.Create()), new VStack(Frame(BarChartSample.Create()), Frame(ControlCards.Gauges())) { Spacing = 12, HorizontalAlignment = HorizontalAlignment.Stretch }) { ColumnWidth = 360, SecondWidth = 370, Spacing = 12 }),
+        Create("screen-tree", "Projects", 860, TreeWorkSample.Create, static (app, _) => app.Find(Role.TreeItem, "Harbor map").Hover()),
+        Create("screen-charts", "Overview", 880, static () => new Beside(Frame(LineChartSample.Create()), new VStack(Frame(BarChartSample.Create()), Frame(ControlCards.Gauges())) { Spacing = 12, HorizontalAlignment = HorizontalAlignment.Stretch }) { ColumnWidth = 360, SecondWidth = 370, Spacing = 12 }),
         Create("screen-windows", "Desk", 950, WindowsPage.Create),
-        Create("screen-table", "Festival", 820, CreateTable, static app =>
+        Create("screen-table", "Festival", 720, CreateTable, static (app, _) =>
         {
-            foreach (var name in (string[])["Light", "Artists"])
-            {
-                app.FindAll(Role.Row).First(row => row.Name?.StartsWith(name, StringComparison.Ordinal) == true).Expand();
-            }
+            app.Find(Role.TextBox, "Filter State").Fill("ov");
+            app.Find(Role.ColumnHeader, "Spent").Click();
         }),
-        Create("screen-svg", "Drawings", 1000, static () => SvgPage.CreateStage().Control),
-        Create("screen-document", "Strings", 860, static () => StringArticle.Create()),
+        Create("screen-document", "Strings", 860, StringArticle.Create, static (app, article) =>
+        {
+            app.Run(() => article.ScrollTo(article.Parts.ToList().FindIndex(static part => part is CodePart) + 4, Motion.None)); // The chart below the code
+            app.FinishMotion();
+        }),
     ];
 
     /// <summary>Gets the file with the texts of the row, below the folder of the website.</summary>
@@ -75,12 +79,17 @@ internal static class ScreenShots
     private static Plate CreateTable()
     {
         var table = (Plate)TreeGridSample.Create();
-        table.Content!.Height = 436;
+        table.Content!.Height = 376;
         return table;
     }
 
-    private static Shot<bool> Create(string name, string title, double width, Func<Visual> content, Action<TestApplication>? steps = null)
-        => new(name, () => (new Window(title) { Content = new ZStack(content()) { Padding = new InsetsF64(16), HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch } }, true), (app, _) => steps?.Invoke(app))
+    private static Shot<T> Create<T>(string name, string title, double width, Func<T> create, Action<TestApplication, T>? steps = null)
+        where T : Visual
+        => new(name, () =>
+        {
+            var content = create();
+            return (new Window(title) { Content = new ZStack(content) { Padding = new InsetsF64(16), HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch } }, content);
+        }, (app, content) => steps?.Invoke(app, content))
         {
             Size = new SizeF64(width, Math.Round(width / Shape)), Widths = Widths, Quality = 80,
         };
