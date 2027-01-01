@@ -129,3 +129,82 @@ Task CopyAsync(string photo, CancellationToken cancel) => Task.CompletedTask;
 void ShowPhotos() { }
 sealed record Report(string Title);
 static class Reports { public static Task<Report> LoadAsync(string path, CancellationToken cancel) => null!; }
+
+// only for: skills/xenoatom-ui-data/SKILL.md
+BindableList<Service> services = [];
+sealed record Service(string Name, int Memory);
+
+// only for: skills/xenoatom-ui-data/references/lists.md
+BindableList<Photo> photos = [];
+BindableList<Person> people = [];
+ListView<Person, int> list = null!;
+ItemSelection<int> invited = new();
+Task SendAsync(Person person) => Task.CompletedTask;
+void Delete(IReadOnlyList<Person> people) { }
+sealed record Photo(string Path, string Name);
+sealed partial class Person(int id) { public int Id => id; public string Name = "", Mail = ""; [Bindable] public partial bool IsStarred { get; set; } }
+
+// only for: skills/xenoatom-ui-data/references/filter-sort-group.md
+BindableList<Service> services = [];
+State<SortBy> order = new(SortBy.Name);
+ListView<Service, string> list = null!;
+enum SortBy { None, Name, Memory }
+sealed record Service(string Name, int Memory, string Machine);
+
+// only for: skills/xenoatom-ui-data/references/trees.md
+BindableList<Folder> folders = [];
+BindableList<Feature> features = [];
+TreeView<Folder, string> tree = null!;
+void Open(Folder folder) { }
+void Rename(Folder folder, string name) { }
+sealed class Feature(string name) { public string Name => name; public BindableList<Feature> Parts { get; } = []; public bool? IsOn => null; public void Choose(bool isOn) { } }
+
+// only for: skills/xenoatom-ui-data/references/data-grid.md
+BindableList<Service> services = [];
+BindableList<Setting> settings = [];
+BindableList<Cost> budget = [];
+void Open(Service service) { }
+sealed class Service { public string Name = "", StateText = ""; public double Memory; public LampState Lamp; public bool Restarts; }
+sealed record Setting(string Name, int Value);
+sealed record Cost(int Id, string Name, decimal Price, BindableList<Cost> Parts);
+
+// only for: skills/xenoatom-ui-data/references/cell-grid.md
+CellGrid grid = null!;
+CellSource source = null!;
+void Use(int row, int first, int end) { }
+
+// only for: skills/xenoatom-ui-data/references/cell-editing.md
+double[,] values = new double[1, 1];
+
+// only for: skills/xenoatom-ui-data/references/paging.md
+Server server = null!;
+sealed record Customer(int Id, string Name);
+sealed class Server { public Task<(Customer[] Items, int Total)> FindAsync(string term, int start, int count, CancellationToken cancel) => null!; }
+
+// only for: skills/xenoatom-ui-data/references/live-data.md
+BindableList<Service> services = [];
+LiveState<double> memory = new(0);
+Task ReadSensorAsync(LiveState<double> target, CancellationToken cancel) => Task.CompletedTask;
+sealed record Service(string Name, LiveHistory Load);
+
+// only for: skills/xenoatom-ui-data/references/meters-and-progress.md
+State<double> progress = new(0), disk = new(0), memory = new(0), level = new(0);
+State<string?> error = new(null);
+
+// only for: skills/xenoatom-ui-data/references/charts.md
+ChartData slowest = null!;
+LineChart first = null!, second = null!;
+BindableList<Service> services = [];
+sealed record Service(string Name, double Code, double Data);
+
+// only for: skills/xenoatom-ui-data/references/logs.md
+LogDocument log = null!;
+State<string> term = new("");
+State<LogSeverity> level = new(default);
+
+// only for: skills/xenoatom-ui-data/references/documents.md
+IAsyncEnumerable<string> words = null!;
+
+// only for: skills/xenoatom-ui-data/references/editor.md
+FileGrant file = null!;
+DocumentEditor editor = null!;
