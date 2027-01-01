@@ -599,7 +599,6 @@ internal sealed class EditorLines
         }
 
         var line = _freeLines.TryPop(out var free) ? free : new EditorLine();
-        line.Colors.Clear();
         line.Width = 0;
         Fill(line, index);
         _lines.Insert(place, line);
@@ -953,6 +952,7 @@ internal sealed class EditorLines
     {
         Forget(line);
         line.SetPartCount(0, 0);
+        line.Colors.Clear();
         _freeLines.Push(line);
     }
 

@@ -228,17 +228,24 @@ internal sealed class EditorColors(EditorLines lines, Func<bool> keepText, Actio
         }
     }
 
-    /// <summary>Gets the parts of any line that have a color, as far as this is known without another thread. They are gone with the next call.</summary>
-    public ReadOnlySpan<TextColorSpan> GetSpans(int index)
+    /// <summary>Gets the parts of a line until the next call. A pending result is not the same as a line without comments or strings.</summary>
+    public bool TryGetSpans(int index, out ReadOnlySpan<TextColorSpan> spans)
     {
-        if (_colorizer is not null && lines.Find(index) is { Colors.IsRight: true } line)
+        spans = default;
+        if (_colorizer is null)
         {
-            return CollectionsMarshal.AsSpan(line.Colors.Spans);
+            return true;
         }
 
-        if (_colorizer is null || !IsQuick)
+        if (lines.Find(index) is { Colors.IsRight: true } line)
         {
-            return default;
+            spans = CollectionsMarshal.AsSpan(line.Colors.Spans);
+            return true;
+        }
+
+        if (!IsQuick)
+        {
+            return false;
         }
 
         _made.Clear();
@@ -249,10 +256,11 @@ internal sealed class EditorColors(EditorLines lines, Func<bool> keepText, Actio
         catch (Exception exception)
         {
             Fail(exception);
-            return default;
+            return false;
         }
 
-        return CollectionsMarshal.AsSpan(_made);
+        spans = CollectionsMarshal.AsSpan(_made);
+        return true;
     }
 
     private void Reset()

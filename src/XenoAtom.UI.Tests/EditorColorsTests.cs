@@ -218,6 +218,24 @@ public sealed class EditorColorsTests
     }
 
     [TestMethod]
+    public void Brackets_DoNotUseUnclassifiedTextWhileAWorkerRuns()
+    {
+        var colorizer = new CommentColorizer(isQuick: false);
+        var editor = new CodeEditor(new TextDocument("{}")) { Colorizer = colorizer };
+        using var app = DocumentEditorTests.Start(editor);
+        app.WaitUntil(() => editor.Colors.IsDone);
+        Assert.AreEqual((0, 1), editor.FindPair(1));
+        using (colorizer.Hold())
+        {
+            app.Type("#");
+            Assert.IsNull(editor.FindPair(2));
+        }
+
+        app.WaitUntil(() => editor.Colors.IsDone);
+        Assert.IsNull(editor.FindPair(2));
+    }
+
+    [TestMethod]
     public void OldColors_MoveWithTheText_UntilTheNewOnesCome()
     {
         var colorizer = new CommentColorizer(isQuick: false);
