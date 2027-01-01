@@ -204,7 +204,7 @@ internal sealed class EditorColors(EditorLines lines, Func<bool> keepText, Actio
         foreach (ref readonly var span in CollectionsMarshal.AsSpan(colors.Spans))
         {
             var (first, last) = (Math.Max(span.Start, part.Start), Math.Min(span.End, end));
-            if (first < last && _renderer?.GetTextColor(span.Kind) is { IsInherited: false } color)
+            if (first < last && (span.Color.IsInherited ? _renderer?.GetTextColor(span.Kind) : span.Color) is { IsInherited: false } color)
             {
                 spans.Add(new TextSpan(first - part.Start, last - first) { Color = color });
             }

@@ -103,11 +103,21 @@ public readonly struct TextColorSpans
     /// <param name="length">Its length. A part that is empty is left out.</param>
     /// <param name="kind">What it is.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is negative, or the part begins before the end of the last one.</exception>
-    public void Add(int start, int length, TextColorKind kind)
+    public void Add(int start, int length, TextColorKind kind) => Add(new TextColorSpan(start, length, kind));
+
+    /// <summary>Adds a part with a color of its own, such as a reference in a formula whose cells have a frame in this color. Use it only where the color says something that no kind does.</summary>
+    /// <param name="start">Where it begins in the line.</param>
+    /// <param name="length">Its length. A part that is empty is left out.</param>
+    /// <param name="color">The color. One of the theme is right in the light and in the dark.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is negative, or the part begins before the end of the last one.</exception>
+    public void Add(int start, int length, ThemeColor color) => Add(new TextColorSpan(start, length, TextColorKind.Plain) { Color = color });
+
+    private void Add(TextColorSpan span)
     {
+        var (start, length) = (span.Start, span.Length);
         ArgumentOutOfRangeException.ThrowIfNegative(start);
         ArgumentOutOfRangeException.ThrowIfNegative(length);
-        if (_spans is not { } spans || length == 0 || kind == TextColorKind.Plain)
+        if (_spans is not { } spans || length == 0 || (span.Kind == TextColorKind.Plain && span.Color.IsInherited))
         {
             return;
         }
@@ -115,14 +125,14 @@ public readonly struct TextColorSpans
         if (spans is [.., var last])
         {
             ArgumentOutOfRangeException.ThrowIfLessThan(start, last.End);
-            if (last.Kind == kind && last.End == start)
+            if (last.Kind == span.Kind && last.Color == span.Color && last.End == start)
             {
                 spans[^1] = last with { Length = last.Length + length };
                 return;
             }
         }
 
-        spans.Add(new TextColorSpan(start, length, kind));
+        spans.Add(span);
     }
 }
 
@@ -136,4 +146,7 @@ public readonly record struct TextColorSpan(int Start, int Length, TextColorKind
 {
     /// <summary>Gets where it ends.</summary>
     public int End => Start + Length;
+
+    /// <summary>Gets a color of its own, or <see cref="ThemeColor.Inherited"/> for the one of its <see cref="Kind"/>.</summary>
+    public ThemeColor Color { get; init; }
 }

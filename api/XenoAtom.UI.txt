@@ -6167,11 +6167,13 @@ readonly record struct TextChange(int Start, int OldLength, int NewLength, int F
 enum TextColorKind { Plain, Keyword, String, Number, Comment, CommentTag, Type, Name, Sign, Directive, Error }
 
 readonly record struct TextColorSpan(int Start, int Length, TextColorKind Kind)
+  ThemeColor Color { get; init; }
   int End { get; }
 
 readonly struct TextColorSpans
   TextColorSpans(List<TextColorSpan>? spans)
   void Add(int start, int length, TextColorKind kind)
+  void Add(int start, int length, ThemeColor color)
 
 sealed class TextContent
   TextContent(TextSnapshot snapshot, TextFormat format)

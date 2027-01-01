@@ -67,7 +67,9 @@ sealed class IniColorizer : ITextColorizer
 }
 ```
 
-The theme decides which color a comment has. The number you return is the `state` for the next line, for example 1 inside of a long comment.
+The theme decides which color a comment has. Where the color itself says something, give a color in the place of a kind: a spreadsheet writes each reference of a formula in the color of the frame around its cells.
+
+The number you return is the `state` for the next line, for example 1 inside of a long comment.
 
 The [Gallery](https://github.com/XenoAtom/XenoAtom.UI/tree/main/samples/Gallery/Code) has colorizers for C#, JSON and XML that you can copy.
 

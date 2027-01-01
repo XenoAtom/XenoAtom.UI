@@ -78,7 +78,7 @@ public sealed partial class CodePart : FlowPart
             state = colorizer.ColorLine(code.AsSpan(start, end - start), state, new TextColorSpans(spans));
             foreach (var span in spans)
             {
-                if (CodeInks.Get(span.Kind) is { IsInherited: false } ink)
+                if ((span.Color.IsInherited ? CodeInks.Get(span.Kind) : span.Color) is { IsInherited: false } ink)
                 {
                     Add(start + span.Start, default);
                     Add(start + span.End, ink);
