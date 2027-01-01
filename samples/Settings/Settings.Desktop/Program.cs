@@ -10,6 +10,7 @@ using XenoAtom.UI;
 using XenoAtom.UI.AccessKit;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Sdl;
+using XenoAtom.UI.Tools;
 #if DEBUG
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
@@ -18,21 +19,23 @@ using XenoAtom.UI.Mcp;
 
 Desktop.UseParentConsole();
 string? page = null, folder = null;
-var isSoftware = false;
+var renderer = RendererKind.Default;
 
-var commandApp = new CommandApp("settings", "Settings sample application.")
+var commandApp = new CommandApp("settings", "Sample app with settings in forms")
 {
     new CommandUsage(),
     "",
     "Options:",
-    { "page=", "Opens the specified {PAGE}, such as practice.network.", v => page = v },
-    { "folder=", "Uses {FOLDER} for the settings files.", v => folder = v },
-    { "software", "Draws with the CPU.", _ => isSoftware = true },
+    { "settings-folder=", "Keep the files of the settings in {FOLDER}", v => folder = v },
+    { "r|renderer=", $"Draw with {{RENDERER}}: {EnumWrapper<RendererKind>.Names}", (EnumWrapper<RendererKind> v) => renderer = v },
     new HelpOption(),
+    "",
+    "Arguments:",
+    { "<page>?", "Page to open, such as practice.network", v => page = v, Validate.OneOf(SettingsWindow.Pages) },
     (_, _) =>
     {
         var info = new ApplicationInfo { AppId = "io.xenoatom.ui.samples.settings", Name = "Settings" };
-        Application.Run((isSoftware ? Desktop.Software : Desktop.Default).WithScreenReaders(), info, () =>
+        Application.Run(renderer.CreatePlatform().WithScreenReaders(), info, () =>
         {
             var application = Application.Current;
 #if DEBUG

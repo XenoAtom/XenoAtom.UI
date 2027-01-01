@@ -10,6 +10,7 @@ using XenoAtom.UI;
 using XenoAtom.UI.AccessKit;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Sdl;
+using XenoAtom.UI.Tools;
 #if DEBUG
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Inspection;
@@ -17,20 +18,20 @@ using XenoAtom.UI.Mcp;
 #endif
 
 Desktop.UseParentConsole();
-var (isPractice, isSoftware) = (false, false);
+var (isPractice, renderer) = (false, RendererKind.Default);
 
-var commandApp = new CommandApp("system-app", "System monitor sample application.")
+var commandApp = new CommandApp("system-app", "Sample monitor for processes and services")
 {
     new CommandUsage(),
     "",
     "Options:",
-    { "practice", "Plays a machine with sample services in memory.", _ => isPractice = true },
-    { "software", "Draws with the CPU.", _ => isSoftware = true },
+    { "practice", "Play a machine with services in memory", (bool v) => isPractice = v },
+    { "r|renderer=", $"Draw with {{RENDERER}}: {EnumWrapper<RendererKind>.Names}", (EnumWrapper<RendererKind> v) => renderer = v },
     new HelpOption(),
     (_, _) =>
     {
         var info = new ApplicationInfo { AppId = "io.xenoatom.ui.samples.system", Name = "System" };
-        Application.Run((isSoftware ? Desktop.Software : Desktop.Default).WithScreenReaders(), info, () =>
+        Application.Run(renderer.CreatePlatform().WithScreenReaders(), info, () =>
         {
             var application = Application.Current;
 #if DEBUG

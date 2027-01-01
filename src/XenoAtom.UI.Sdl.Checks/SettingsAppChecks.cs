@@ -70,7 +70,7 @@ internal static class SettingsAppChecks
     {
         var program = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../samples/Settings/Settings.Desktop/bin/Debug/net11.0/settings.dll"));
         return File.Exists(program)
-            ? RemoteApplication.Start(program, ["--folder", folder, "--page", page, .. options.IsSoftware ? ["--software"] : Array.Empty<string>()])
+            ? RemoteApplication.Start(program, [page, "--settings-folder", folder, .. options.RendererArguments])
             : throw new CheckSkippedException("Build samples/Settings/Settings.Desktop with -c Debug first.");
     }
 

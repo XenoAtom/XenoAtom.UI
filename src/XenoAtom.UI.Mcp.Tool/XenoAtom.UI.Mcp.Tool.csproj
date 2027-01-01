@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <PackageReference Include="ModelContextProtocol.Core" />
+    <Compile Include="..\Renderers\RendererKind.cs" Link="%(Filename)%(Extension)" />
     <PackageReference Include="XenoAtom.CommandLine" />
   </ItemGroup>
 

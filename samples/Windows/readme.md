@@ -3,8 +3,8 @@
 The sample opens each kind of window that an app can have, and shows what the system says about its main window. It is for a person who tests a system. The page *Windows* of the [Gallery](../Gallery) shows what an app does with them.
 
 ```sh
-dotnet run              # with the GPU
-dotnet run -- --software  # with the CPU
+dotnet run                          # with the GPU
+dotnet run -- --renderer software   # with the CPU
 ```
 
 A program checks most of this on Linux and macOS: [XenoAtom.UI.Sdl.Checks](../../src/XenoAtom.UI.Sdl.Checks). The list has what only a person sees. Go through it once on Windows 11, macOS, GNOME and KDE with Wayland, and X11, and write what differs into [Window systems](../../doc/window-systems.md).

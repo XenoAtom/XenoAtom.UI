@@ -7,7 +7,7 @@ dotnet run --project samples/Editor/Editor.Desktop -- .
 dotnet run --project samples/Editor/Editor.Desktop -- --practice
 ```
 
-The first one opens the folder that is given, here this repository. Without one it opens the folders of the last time. `--practice` plays a small project in memory, so nothing that you do there reaches your files. Its `data/stations.json` lacks a comma, which the editor finds. `--software` draws with the CPU.
+The first one opens the folder that is given, here this repository. Without one it opens the folders of the last time. `--practice` plays a small project in memory, so nothing that you do there reaches your files. Its `data/stations.json` lacks a comma, which the editor finds. `--renderer software` draws with the CPU.
 
 | Project | What it has |
 | :--- | :--- |

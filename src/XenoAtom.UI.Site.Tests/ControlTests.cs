@@ -11,7 +11,7 @@ namespace XenoAtom.UI.Site.Tests;
 [TestClass]
 public class ControlTests
 {
-    private const string HowToWrite = "Run: dotnet run --project eng/site/Shots -c Release -- --data";
+    private const string HowToWrite = "Run: dotnet run --project eng/site/Shots -c Release -- data";
 
     private static readonly string s_site = ShotFolder.Find();
 

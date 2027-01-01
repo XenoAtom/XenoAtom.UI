@@ -3,9 +3,10 @@
 This program takes every picture of an app or a control on the website. It runs the app without a window, does what a person would do, and draws it once more for each size, so nobody edits a picture by hand.
 
 ```sh
-dotnet run --project eng/site/Shots -c Release                     # all pictures. It also removes files that no shot makes any more
-dotnet run --project eng/site/Shots -c Release -- files editor     # only these
-dotnet run --project eng/site/Shots -c Release -- --raw /tmp/raw files   # with PNG files, to look at
+dotnet run --project eng/site/Shots -c Release -- take                # all pictures. It also removes files that no shot makes any more
+dotnet run --project eng/site/Shots -c Release -- take files editor   # only these
+dotnet run --project eng/site/Shots -c Release -- take files --raw /tmp/raw   # with PNG files, to look at
+dotnet run --project eng/site/Shots -c Release -- data                # no pictures, only the data and the menu of the controls, and the code on the front page
 ```
 
 It needs `cwebp` and `img2webp` (`brew install webp`, `apt install webp`).
