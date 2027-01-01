@@ -15,6 +15,7 @@
 
 - The row knows `IsHovered`, `IsSelected`, `IsCurrent`: `.IsVisible(() => row.IsHovered)`.
 - A screen reader and a test name a row by the texts in its `ItemContent`, not by `ItemText`. Without a text in it, give an icon or image a `Name`.
+- New items above do not move what the user reads: the first visible row keeps its place. At the top of the list they can be seen at once.
 - Different parts for some items: an `If` in the row.
 
 ```csharp

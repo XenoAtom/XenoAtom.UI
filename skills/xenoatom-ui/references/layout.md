@@ -34,9 +34,10 @@ new VStack(
 | Property | |
 | :--- | :--- |
 | `Grow` | Share of the free space: 2 gets twice as much as 1 |
-| `HorizontalAlignment`, `VerticalAlignment` | `Start`, `Center`, `End`, `Stretch`. `.Stretch()` sets both |
+| `HorizontalAlignment` | `Start`, `Center`, `End`, `Stretch` |
+| `VerticalAlignment` | `Top`, `Center`, `Bottom`, `Stretch`. `.Stretch()` sets both |
 | `MinWidth`, `MaxWidth`, `MinHeight`, `MaxHeight` | Limits. Prefer them to `Width` and `Height` |
-| `Margin`, `Padding` | `.Margin(8)`, or `new InsetsF64(left, top, right, bottom)`, `new InsetsF64(sides, topAndBottom)`. In an initializer always an `InsetsF64` |
+| `Margin`, `Padding` | `.Margin(8)`, or `new InsetsF64(left, top, right, bottom)`, `new InsetsF64(sides, topAndBottom)`. In an initializer always an `InsetsF64`, from `XenoAtom.Drawing`. Panels and a `Plate` have a `Padding`, a `TextBlock` only a `Margin` |
 | `IsVisible` | `false` takes no space |
 
 Units are pixels at a scale of 100 %. In an `HStack` the first lines of all texts line up by themselves, also those in buttons and fields.

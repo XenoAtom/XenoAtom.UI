@@ -23,7 +23,7 @@ new VStack(form, new Button("Save").Primary().Click(() =>
 })).Spacing(16);
 ```
 
-- A `Form` aligns the labels. In a narrow one they go above the fields. The label is the name of the control: no `Name` needed.
+- A `Form` aligns the labels. They go above the fields when less than about 160 units stay for the control. The label is the name of the control: no `Name` needed.
 - **`Validate`** returns the error, or `null`. It is on `TextBox`, `TextArea`, `NumberBox`, `TextBox<T>` and the pickers. A value that it rejects is in the state all the same. So call `Check()` before you save.
 - **`form.Check()`** shows all errors, goes to the first, and returns whether there is none. Keep Save enabled and call it. In a dialog give it to the button: skill `xenoatom-ui-windows`.
 - **`form.IsComplete`** is for a button that is off until then: `CanExecute = () => form.IsComplete`.

@@ -14,8 +14,8 @@ new VStack(
 
 - **Choose a `TextKind`, not a font size:** `Display`, `Headline`, `Title`, `Heading`, `Subheading` for titles, `BodyLarge`, `Body` (default), `BodySmall` to read, `Label`, `LabelStrong`, `Caption`, `Overline` around controls, `Code`, `Numeric`, `Readout` for code and numbers that change.
 - A string becomes a `TextBlock` where a visual is expected: `new Button("Save")`, `.Cell(0, 0, "Name")`.
-- A text wraps. `MaxLines` limits it, with `…` at the end or where `Trimming` says: `End`, `Middle`, `None`.
-- A text with a function allocates nothing for each change. Format in the function: `() => $"{value.Value:0.0} ms"`. Do not build the string before.
+- A text wraps. `Wrapping` is `Wrap`, `WrapWholeWords` or `NoWrap` (`XenoAtom.Drawing.Text`). `MaxLines` limits it, with `…` at the end or where `Trimming` says: `End`, `Middle`, `None`.
+- A text with a function allocates nothing for each change. Format in the function: `() => $"{value.Value:0.0} ms"`. Do not build the string before. A `Func<string>` in a variable needs a lambda too: `new TextBlock(() => getTitle())`.
 - `TextAlign` moves the lines in the block, `HorizontalAlignment` the block.
 - **Part of a text:** `Spans = [new TextSpan(4, 11) { Color = ThemeColor.AccentInk }]` marks a match: start, length. The text stays as it is.
 - **Links:** `new Link("Read more", uri)`, or a run of a `Paragraph`. Only `http`, `https` and `mailto` open. Without an address it raises `Clicked`.

@@ -28,6 +28,8 @@ public sealed partial class Knob : Control
 
     protected override bool IsPointerTarget => true;
 
+    protected override bool IsScrollTarget => IsFocused;          // otherwise the wheel scrolls the page around it
+
     protected override DragDirections TouchDrag => DragDirections.Vertical;     // a finger turns it, and does not scroll
 
     protected override ControlRenderer GetRenderer(Skin skin) => s_renderer;
@@ -58,7 +60,7 @@ public sealed partial class Knob : Control
 
     protected override void OnPointerCanceled() => IsPressed = false;
 
-    protected override void OnPointerScrolled(ref PointerEvent e) => e.IsHandled = Change(Value - e.Scroll.Y * .05);
+    protected override void OnPointerScrolled(ref PointerEvent e) => e.IsHandled = IsFocused && Change(Value - e.Scroll.Y * .05);
 
     protected override void OnKeyDown(ref KeyEvent e)
     {
@@ -140,7 +142,8 @@ public class KnobRenderer : ControlRenderer<Knob>
 new Knob { Name = "Gain" }.Value(gain);                       // gain is a State<double>: two-way
 ```
 
-- **Motion:** `IsPressed ? Motion.None : Motion.Eighth`. A value that code sets glides, and one under the hand does not.
+- **Motion:** `IsPressed ? Motion.None : Motion.Eighth`. A value that code sets glides, and one under the hand does not. `Eighth` takes 0.125 s, `Quarter` 0.25 s.
+- **Only the user** comes through `Change`, never code that sets `Value`. So an event for a change by the user belongs there.
 - **Another look:** a second `ControlRenderer<Knob>`, and `knob.Use(new LampKnob())`. What both need, such as `IsPressed`, is public in the control.
 - **A screen reader** sends the value as text in the invariant culture, and as `request.Number` when it has a number.
 - `TouchDrag` is needed: without it a finger scrolls the page around the knob.

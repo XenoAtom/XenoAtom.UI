@@ -21,7 +21,8 @@ A node looks again each time you use it, so keep it and ask it after a click. Pr
 | `DataGrid`, its rows, its titles | `Grid`, `Row`, `ColumnHeader` |
 | `TreeView` and its rows | `Tree`, `TreeItem` |
 | A toast, a `Lamp`, a `StatusItem` | `Status`. A `StatusItem` with a command is a `Button` |
-| `Select`, `ComboBox` | `ComboBox` |
+| `Select`, `ComboBox` | `ComboBox`. Its choices are a `ListItem` each, while it is open |
+| A choice of a `SegmentedControl` | `RadioButton` |
 | `ToggleButton`, a `Button` with `IsChecked` | `ToggleButton` |
 | Charts, `Sparkline`, `Scope` | `Chart` |
 | `Button`, `TextBox`, `SearchBox`, `NumberBox`, `PasswordBox`, `CheckBox`, `Switch`, `RadioButton`, `Slider`, `DatePicker`, `TimePicker`, `ColorPicker`, `ProgressBar`, `Tab`, `MenuItem`, `Dialog`, `Link`, `Meter` | The same name |
@@ -38,6 +39,8 @@ A node looks again each time you use it, so keep it and ask it after a click. Pr
 - **A text inside a button or a row has no node:** it is the name of that one. Ask `app.Exists(Role.Button, "Add")`, or give the text an `Id`. A count at the end of a tree item is its `Help`.
 - `FindAll<TextBlock>()` gives visuals, also hidden ones: ask `IsVisible`. `Text` of a `TextBlock` with a function is empty, its node has the `Name`.
 - `FindAll(Role.Row)` also has rows outside of the view, and some have no name yet: ask `IsVisible`.
+- The function in `Find` and `FindAll` gets a `UINode`, which has no `IsSelected`. Ask the result: `app.FindAll(Role.Row).Where(static r => r.IsSelected)`.
+- The place in `Hover(place)` and `DragTo(place)` counts from the left top of the node. `Wheel(0, 1)` is one step down.
 - Read: `Name`, `Value`, `Error`, `Help`, `IsEnabled`, `IsChecked`, `IsSelected`, `IsFocused`, `Bounds` (`Left`, `Top`, `Width`, `Height`, `Center`). The type is `TestNode`.
 
 ## Menus, lists, grids

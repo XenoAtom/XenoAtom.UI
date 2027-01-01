@@ -37,6 +37,7 @@ Usings: `XenoAtom.Drawing`, `XenoAtom.UI`, `XenoAtom.UI.Controls`, `XenoAtom.UI.
 | `OnRender(DrawContext)` | [Drawing](drawing.md) |
 | `IsFocusable => true` | Tab reaches it, and it gets keys |
 | `IsPointerTarget => true` | It gets the pointer, also where nothing is drawn |
+| `IsScrollTarget => IsFocused` | It gets the wheel also in a `ScrollViewer`, here only with the focus |
 | `OnPointerPressed(ref PointerEvent e)`, `…Moved`, `…Released`, `…Scrolled`, `OnPointerCanceled()` | After a handled press it gets all moves until the release |
 | `OnKeyDown(ref KeyEvent e)`, `OnTextInput(in TextInputEvent e)` | Keys by name, and typed text |
 | `Describe(ref Semantics)`, `OnAction(in SemanticRequest)` | Role, name, value and actions for screen readers and tests |

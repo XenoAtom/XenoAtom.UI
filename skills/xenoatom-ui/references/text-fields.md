@@ -67,7 +67,7 @@ new Button("Sign in").Click(() =>
 });
 ```
 
-It has no `Text`, so that no string with it stays in memory.
+It has no `Text`, so that no string with it stays in memory. `Length` and `IsRequired` of its `Field` work, and `Validate` gets a span: `.Validate(static text => text.Length >= 8 ? null : "Use 8 characters or more.")`.
 
 ## Masks
 
