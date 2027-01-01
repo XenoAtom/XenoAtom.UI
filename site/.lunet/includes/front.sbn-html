@@ -1,3 +1,7 @@
+<section class="section front-screens" aria-labelledby="screens">
+<div class="intro"><h2 id="screens">What you can build</h2><p>Each picture is a sample app or a page of the Gallery, the app that shows every control.</p></div>
+{{ include "screens.sbn-html" }}
+</section>
 <section class="section front-looks" aria-labelledby="looks">
 <div class="intro"><h2 id="looks">One app, many looks</h2><p>Pick one. The code of the app stays the same. Only one line at its start changes, and <code>app</code> is the application.</p></div>
 <fieldset class="look-keys"><legend class="visually-hidden">Look of the app</legend><label data-look="system"><input type="radio" name="look" value="system" checked>Match system</label><label data-look="nocturne"><input type="radio" name="look" value="nocturne">Dark</label><label data-look="aubade"><input type="radio" name="look" value="aubade">Light</label><label data-look="green"><input type="radio" name="look" value="green">Green accent</label><label data-look="rose"><input type="radio" name="look" value="rose">Rose accent</label><label data-look="marcato"><input type="radio" name="look" value="marcato">High contrast</label><label data-look="large"><input type="radio" name="look" value="large">Large text</label><label data-look="draft"><input type="radio" name="look" value="draft">Another skin</label></fieldset>
@@ -12,23 +16,14 @@
 <div class="look-picture" data-for="large">{{ include "shot.sbn-html" "look-large" "The app Files: Large text" "(max-width: 1300px) 96vw, 1200px" true }}</div>
 <div class="look-picture" data-for="draft">{{ include "shot.sbn-html" "look-draft" "The app Files: Another skin" "(max-width: 1300px) 96vw, 1200px" true }}</div></div>
 </section>
-<section class="section front-apps" aria-labelledby="apps">
-<div class="intro"><h2 id="apps">Complete apps, with source code</h2></div>
-<article><div class="window">{{ include "shot.sbn-html" "editor" "The app Editor" "(max-width: 1100px) 96vw, 1000px" }}</div><div><h3>Editor</h3><p>A small IDE. Drag its panes where you want them, build with dotnet, and see your git changes.</p><p><a href="https://github.com/XenoAtom/XenoAtom.UI/tree/main/samples/Editor">The code of Editor</a></p></div></article>
-<article><div class="window">{{ include "shot.sbn-html" "system-overview" "The app System" "(max-width: 1100px) 96vw, 1000px" }}</div><div><h3>System</h3><p>The processes on this computer, updated every second, or the services of a simulated machine.</p><p><a href="https://github.com/XenoAtom/XenoAtom.UI/tree/main/samples/System">The code of System</a></p></div></article>
-<article><div class="window">{{ include "shot.sbn-html" "synthesizer" "A synthesizer with dials, curves, needles and a keyboard" "(max-width: 1100px) 96vw, 1000px" }}</div><div><h3>Synthesizer</h3><p>A page of the Gallery, the sample with every control. Turn a dial, and the curves, the needles and the meters follow. It makes no sound.</p><p><a href="https://github.com/XenoAtom/XenoAtom.UI/blob/main/samples/Gallery/Pages/SynthPage.cs">The code of Synthesizer</a></p></div></article>
-</section>
 <section class="section front-controls" aria-labelledby="controls">
 <div class="intro"><h2 id="controls">Controls for desktop work</h2><p>From a button to a code editor and a list with a million rows. Each control has a page with pictures and code.</p></div>
-<div class="cards"><a class="card-link" href="{{ site.basepath }}/controls/dial/">{{ include "shot.sbn-html" "control-dial-card" "" "380px" }}<span>Dial</span></a>
-<a class="card-link" href="{{ site.basepath }}/controls/line-chart/">{{ include "shot.sbn-html" "control-line-chart-card" "" "380px" }}<span>Line chart</span></a>
+<div class="cards"><a class="card-link" href="{{ site.basepath }}/controls/button/">{{ include "shot.sbn-html" "control-button-card" "" "380px" }}<span>Button</span></a>
 <a class="card-link" href="{{ site.basepath }}/controls/date-picker/">{{ include "shot.sbn-html" "control-date-picker-card" "" "380px" }}<span>Date picker</span></a>
-<a class="card-link" href="{{ site.basepath }}/controls/code-editor/">{{ include "shot.sbn-html" "control-code-editor-card" "" "380px" }}<span>Code editor</span></a>
+<a class="card-link" href="{{ site.basepath }}/controls/color-picker/">{{ include "shot.sbn-html" "control-color-picker-card" "" "380px" }}<span>Color picker</span></a>
+<a class="card-link" href="{{ site.basepath }}/controls/progress-bar/">{{ include "shot.sbn-html" "control-progress-bar-card" "" "380px" }}<span>Progress bar</span></a>
 <a class="card-link" href="{{ site.basepath }}/controls/switch/">{{ include "shot.sbn-html" "control-switch-card" "" "380px" }}<span>Switch</span></a>
-<a class="card-link" href="{{ site.basepath }}/controls/data-grid/">{{ include "shot.sbn-html" "control-data-grid-card" "" "380px" }}<span>Data grid</span></a>
-<a class="card-link" href="{{ site.basepath }}/controls/gauge/">{{ include "shot.sbn-html" "control-gauge-card" "" "380px" }}<span>Gauge</span></a>
-<a class="card-link" href="{{ site.basepath }}/controls/tiles/">{{ include "shot.sbn-html" "control-tiles-card" "" "380px" }}<span>Tiles</span></a>
-<a class="card-link" href="{{ site.basepath }}/controls/progress-bar/">{{ include "shot.sbn-html" "control-progress-bar-card" "" "380px" }}<span>Progress bar</span></a></div>
+<a class="card-link" href="{{ site.basepath }}/controls/spinner/">{{ include "shot.sbn-html" "control-spinner-card" "" "380px" }}<span>Spinner</span></a></div>
 <p class="actions"><a class="button" href="{{ site.basepath }}/controls/">See all controls</a></p>
 </section>
 <section class="section front-code" aria-labelledby="code">

@@ -33,7 +33,7 @@ internal static class ScenePage
     {
         var model = new StudioModel();
         return new VStack(
-            CreateStudio(model, MetalGraphics.IsSupported ? [new MetalStudio(model.Report), new VulkanStudio(model.Report)] : [new VulkanStudio(model.Report)]),
+            CreateStudio(model, Height, MetalGraphics.IsSupported ? [new MetalStudio(model.Report), new VulkanStudio(model.Report)] : [new VulkanStudio(model.Report)]),
             PageView.Section("Your engine", "A view takes one or more of these, and uses the first that fits the window. All have the same state, so the app does not change.", PageView.Table(
                 ("VulkanSceneEngine", new TextBlock("For Windows, Linux and older Macs. It draws with XenoAtom.Graphics into the frame of the window.") { Color = ThemeColor.InkSoft }),
                 ("MetalSceneEngine", new TextBlock("For a Mac with Apple silicon. It calls Metal directly, through Pomme.") { Color = ThemeColor.InkSoft }),
@@ -46,9 +46,10 @@ internal static class ScenePage
 
     /// <summary>Creates the editor: the scene, and the controls over, beside and below it.</summary>
     /// <param name="model">What it changes.</param>
+    /// <param name="height">The height of the scene.</param>
     /// <param name="engines">What can draw the scene.</param>
-    public static Visual CreateStudio(StudioModel model, params ReadOnlySpan<SceneEngine<StudioState>> engines)
-        => new Beside(new VStack(CreateStage(model, CreateView(model, engines)), CreateNumbers(model)) { Spacing = 12, HorizontalAlignment = HorizontalAlignment.Stretch }, CreateInspector(model))
+    public static Visual CreateStudio(StudioModel model, double height, params ReadOnlySpan<SceneEngine<StudioState>> engines)
+        => new Beside(new VStack(CreateStage(model, CreateView(model, engines), height), CreateNumbers(model)) { Spacing = 12, HorizontalAlignment = HorizontalAlignment.Stretch }, CreateInspector(model))
         {
             ColumnWidth = 280,
             SecondWidth = 300,
@@ -130,7 +131,7 @@ internal static class ScenePage
     }
 
     /// <summary>Puts controls over the scene. They are drawn by the same window, so they can be clear as glass, and move with what the engine draws.</summary>
-    private static ZStack CreateStage(StudioModel model, SceneView<StudioState> view)
+    private static ZStack CreateStage(StudioModel model, SceneView<StudioState> view, double height)
     {
         var run = new Command("", () => model.IsRunning.Value = !model.IsRunning.Value);
         run.Bind.Text.BindTo(new Computed<string>(() => model.IsRunning.Value ? "Stop the objects" : "Turn the objects"));
@@ -164,7 +165,7 @@ internal static class ScenePage
                 VerticalAlignment = VerticalAlignment.Stretch,
             }.IsVisible(() => view.Status == SceneStatus.Shown))
         {
-            Height = Height,
+            Height = height,
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
     }

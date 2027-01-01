@@ -99,7 +99,7 @@ public partial class ShotTests
     {
         // A page names a shot for both modes, or one look of it
         var shots = ShotList.All.SelectMany(static shot => shot.Looks.Select(look => (Name: $"{shot.Name}-{look.Ending}", Shot: shot.Name)).Append((shot.Name, Shot: shot.Name))).ToDictionary(static pair => pair.Name, static pair => pair.Shot, StringComparer.Ordinal);
-        var used = GetUsed().ToArray();
+        var used = GetUsed().Concat(ScreenShots.Screens.Select(static screen => (Name: screen.Shot, Page: "ScreenShots.cs"))).ToArray();
 
         var missing = used.Where(use => !shots.ContainsKey(use.Name)).Select(static use => $"{use.Name} in {use.Page}").ToArray();
         Assert.IsEmpty(missing, $"No shot has these names: {string.Join(", ", missing)}");
