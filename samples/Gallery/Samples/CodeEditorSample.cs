@@ -15,7 +15,7 @@ namespace Gallery.Samples;
 /// <summary>A script that somebody changes, with what a compiler would say about it. Write a letter for the list of names, and press at the side for a bookmark.</summary>
 internal static class CodeEditorSample
 {
-    private const string Code = """
+    private static string Code { get; } = """
         // Copies the samples of last night, and says how many there were.
         var folder = new DirectoryInfo("samples/2026-12-30");
         var count = 0;
@@ -31,7 +31,7 @@ internal static class CodeEditorSample
         }
 
         Console.WriteLine($"{count} samples");
-        """;
+        """.ReplaceLineEndings("\n");
 
     // The Gallery lets you change the colorizer without replacing the editor or losing your edits.
     public static (string Name, ITextColorizer? Colorizer)[] Colorizers { get; } =
