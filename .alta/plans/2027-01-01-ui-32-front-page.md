@@ -33,7 +33,7 @@ The user wants the good screens of the Gallery on the front page, as a carousel 
 | :--- | :--- |
 | 2.1 ms, 2.4 ms, 82 ms, 46 MiB, 16.6 MB | `doc/comparison.md` |
 | 0 bytes while something moves | `AllocationTests`, `SteadyTests`, `ScrollTests`, `DataGridFrameTests`, `FadePictureTests` |
-| Only what has read a value runs again | `LayoutTests.NothingChanges_NothingRuns`, and the tests of `XenoAtom.Reactive` |
+| Only what changed is updated | `LayoutTests.NothingChanges_NothingRuns`, and the tests of `XenoAtom.Reactive` |
 | Lists make only the rows in sight | `ClockTests.OnlyTheRowsOfAListThatAreSeen_Run`, `ListReviewTests` |
 | No frame while nothing changes | `FrameLogTests.QuietWindow_HasNoFrames`, `LostNewsTests` |
 
