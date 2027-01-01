@@ -9,6 +9,11 @@ A `DataGrid` is a [list](lists.md) with columns. The user can sort, resize and m
 <!-- given:
 sealed record Cost(int Id, string Name, decimal Price, BindableList<Cost>? Parts);
 BindableList<Cost> budget = [new(1, "Stage", 60_350, [new(2, "Sound", 27_700, null), new(3, "Light", 10_650, null), new(4, "Roof", 22_000, null)]), new(5, "Artists", 83_700, [new(6, "Travel", 11_500, null)]), new(7, "Insurance", 5_900, null)];
+BindableList<Cost> costs =
+[
+    new(1, "Hall", 4_200, null), new(2, "Band", 6_500, null),
+    new(3, "Light and sound", 3_150, null), new(4, "Posters", 480, null), new(5, "Food", 1_240, null),
+];
 sealed record Month(string Name, decimal Rent, decimal Food, decimal Sum);
 BindableList<Month> months = [new("January", 1_180, 486.35m, 1_666.35m), new("February", 1_180, 852.1m, 2_032.1m), new("March", 1_180, 511.75m, 1_691.75m)];
 sealed class Option(string name, object value) { public string Name => name; public object Value { get; set; } = value; }
@@ -39,7 +44,7 @@ var grid = new DataGrid<Service, string>(services, static s => s.Name)
 
 ![A grid with the columns Name, State and Memory, sorted by memory](../img/shots/grids-light.webp)
 
-A click on a title sorts by this column, and another click turns the order around. With <kbd>Shift</kbd>, the user adds a second column. <kbd>Ctrl</kbd>+<kbd>C</kbd>, or <kbd>⌘C</kbd> on a Mac, copies the selected rows, so that a spreadsheet can read them.
+A click on a title sorts by this column, and another click turns the order around. With <kbd>Shift</kbd>, the user adds a second column. <kbd>Ctrl</kbd>+<kbd>C</kbd>, or <kbd>⌘C</kbd> on a Mac, copies the selected rows, so that a spreadsheet can read them. To copy and paste single cells, see [below](#select-cells-copy-and-paste).
 
 ## Columns
 
@@ -181,9 +186,46 @@ The third argument is the same as in a [tree](trees.md). It can also return `Laz
 - **Sorting** keeps children below their parent. Each level has its own order.
 - **The filter of a column** keeps the parents of what it finds, and opens them. Without the filter, the same rows are open as before. It looks only at items that are loaded.
 - **<kbd>→</kbd> and <kbd>←</kbd>** open and close an item in the column with the arrows. In the other columns they go to the next cell.
+- **`CanMoveItems()`** lets the user drag the rows to another place, also into another item, as in a [tree](trees.md#let-the-user-move-items).
 - **Groups** are not possible.
 
 Use an ID as the key, and not a path. With a path, a new name for a folder would change the key of everything inside.
+
+## Select cells, copy and paste
+
+Some tables are filled by hand, or with numbers from a spreadsheet. Let the user select cells there, and not rows:
+
+```csharp
+var budget = new DataGrid<Cost, int>(costs, static c => c.Id)
+{
+    Name = "Budget",
+    SelectionUnit = DataGridSelectionUnit.Cells,
+    Columns =
+    {
+        new TextColumn<Cost>("Part", static c => c.Name) { Width = Track.Share(1) },
+        new NumberColumn<Cost, decimal>("Price", static c => c.Price)
+        {
+            Write = (cost, price) =>
+                costs[costs.IndexOf(cost)] = cost with { Price = price },
+            Validate = static price => price < 0 ? "Use 0 or more." : null,
+        },
+    },
+};
+```
+
+![A budget in which the prices of three rows are selected](../img/shots/grids-cells-light.webp)
+
+A drag selects several cells, and so do the arrows with <kbd>Shift</kbd>. <kbd>Ctrl</kbd>+<kbd>C</kbd> copies them, and <kbd>Ctrl</kbd>+<kbd>V</kbd> pastes. On a Mac it is <kbd>⌘</kbd>.
+
+A paste starts at the first selected cell. One copied value fills all selected cells.
+
+**A paste is done completely or not at all.** The grid first reads all texts and asks `Validate`. If one cell cannot take its value, nothing changes, and the grid says why next to this cell. Otherwise it calls `Write` for each cell, with the item as it is at that moment.
+
+- **`SelectedCells`** has the two corners: the keys of their items, and their columns. `SelectCells` selects others.
+- **`CopyAsync` and `PasteAsync`** do the same as the keys, for your own buttons and menus.
+- **A column of your own** can be pasted into when it overrides `ReadText`.
+
+If a cell has only a row number and a column number, and there is no item for a row, use a [cell grid](cell-grids.md).
 
 ## Save what the user has changed
 

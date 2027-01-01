@@ -163,6 +163,15 @@ internal static class GuideShots
         Part("cell-grids-groups", new Example("cell-grids", 4), 420, 260, static app => app.LeavePointer()),
         Part("grids-totals", new Example("grids", 4), 420, steps: static app => app.LeavePointer()),
         Part("grids-tree", new Example("grids", 6), 420, steps: static app => { app.Find(Role.Row, "Stage, 60,350").Expand(); app.LeavePointer(); }),
+        Part("grids-cells", new Example("grids", 7), 420, steps: static app =>
+        {
+            app.Find(Role.Grid, "Budget").Focus();
+            app.PressKey(Key.Down);
+            app.PressKey(Key.Down);
+            app.PressKey(Key.Right);
+            app.PressKey(Key.Down, KeyModifiers.Shift);
+            app.PressKey(Key.Down, KeyModifiers.Shift);
+        }),
         Part("grids-edit", new Example("grids", 1,
             ("new NumberColumn<Service, int>(\"Priority\"", "new DataGrid<Service, string>(services, static s => s.Name) { Name = \"Services\", Columns = { new TextColumn<Service>(\"Name\", static s => s.Name) { Width = Track.Share(1) }, new NumberColumn<Service, int>(\"Priority\""),
             (" : \"Use 0 to 9.\",\n}", " : \"Use 0 to 9.\",\n} } }")), 420, steps: static app =>
