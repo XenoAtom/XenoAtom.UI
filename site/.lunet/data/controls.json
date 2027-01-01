@@ -1480,7 +1480,7 @@
       "grid": 16,
       "line": 1.4
     },
-    "summary": "A field to search in. It waits a moment after the last key, and shows how many results there are.",
+    "summary": "A field to search in. The results are in a list of the app. The field waits a moment after the last key, and shows how many there are.",
     "classes": [
       {
         "name": "SearchBox",
@@ -1515,7 +1515,13 @@
         "shot": "control-search-box-off"
       }
     ],
-    "examples": [],
+    "examples": [
+      {
+        "title": "With a drop-down",
+        "text": "To take one of the results as the value, use a combo box. It opens its list under the field.",
+        "shot": "control-search-box-1"
+      }
+    ],
     "properties": [
       {
         "name": "Delay",

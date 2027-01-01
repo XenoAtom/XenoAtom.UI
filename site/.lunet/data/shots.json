@@ -515,6 +515,8 @@
   "control-scroll-area-draft": {"width":258,"height":156,"files":[516],"moves":false},
   "control-scroll-area-light": {"width":256,"height":156,"files":[512],"moves":false},
   "control-scroll-area-marcato": {"width":256,"height":156,"files":[512],"moves":false},
+  "control-search-box-1-dark": {"width":308,"height":77,"files":[616],"moves":false},
+  "control-search-box-1-light": {"width":308,"height":77,"files":[616],"moves":false},
   "control-search-box-card-dark": {"width":308,"height":222,"files":[780],"moves":false},
   "control-search-box-card-light": {"width":308,"height":222,"files":[780],"moves":false},
   "control-search-box-dark": {"width":308,"height":191,"files":[616],"moves":false},

@@ -5,6 +5,7 @@
 using Gallery.Samples;
 using Gallery.Shell;
 using XenoAtom.Drawing;
+using XenoAtom.Reactive;
 using XenoAtom.UI;
 using XenoAtom.UI.Controls;
 
@@ -14,6 +15,8 @@ namespace Gallery.Pages;
 internal static class EditPages
 {
     private const string Group = "Edit";
+
+    private static readonly string[] s_cities = ["Aachen", "Bergen", "Bern", "Cork", "Genève", "Kyoto", "Lisboa", "New Delhi", "New York", "Oslo", "Porto", "Riga", "Seoul", "Turin", "Wien", "York", "Zürich"];
 
     public static GalleryPage[] All { get; } =
     [
@@ -70,18 +73,37 @@ internal static class EditPages
             Keys = [("Enter", "Begins a new line"), ("Tab", "Goes to the next control"), ("Ctrl+Enter", "Takes the text"), ("Shift + arrows", "Selects"), ("Triple click", "Selects a line"), ("Right button, Menu key", "Undo, copy, paste and the rest")],
             Guide = Guide.TextFields,
         },
-        new("Search box", Group, Icons.Search, "A field to search in. It waits a moment after the last key, and shows how many results there are.")
+        new("Search box", Group, Icons.Search, "A field to search in. The results are in a list of the app. The field waits a moment after the last key, and shows how many there are.")
         {
             Stage = static () =>
             {
-                var box = new SearchBox { Name = "Search", ResultCount = 2, TotalCount = 48, Width = 260 };
+                var box = new SearchBox { Name = "Search", Placeholder = "Find a city", Width = 260 };
+                var cities = new BindableList<string>(s_cities);
+                var list = new ListView<string, string>(cities, static city => city)
+                {
+                    ItemContent = static (city, _) => new TextBlock(() => city.Value),
+                    Name = "Cities",
+                    Height = 150,
+                    EmptyContent = static () => new TextBlock("No city has this in its name").Color(ThemeColor.InkSoft),
+                }.Filter(() =>
+                {
+                    var term = box.Term;
+                    return city => city.Contains(term, StringComparison.CurrentCultureIgnoreCase);
+                });
+
+                box.ResultCount(() => list.ItemCount).TotalCount(() => cities.Count).Results = list;
                 return new Stage(
                     box,
                     Knob.Value("Term", () => box.Term),
                     Knob.Text("Text", box.Bind.Text),
+                    Knob.Value("ResultCount", () => $"{box.ResultCount}"),
                     Knob.Switch("IsEnabled", box.Bind.IsEnabled),
-                    Knob.Number("Width", box.Bind.Width, 40, 600));
+                    Knob.Number("Width", box.Bind.Width, 40, 600)) { Below = list };
             },
+            Examples =
+            [
+                new("With a drop-down", "To take one of the results as the value, use a combo box. It opens its list under the field.", static () => new ComboBox<string>("", s_cities) { Name = "City", Placeholder = "Choose a city", Width = 260 }),
+            ],
             Sample = ("SearchBoxSample.cs", SearchBoxSample.Create),
             Keys = [("Esc", "Empties the field, and then goes to the results"), ("Down", "Goes to the results"), ("Enter", "Searches at once")],
             Guide = Guide.FilterAndGroup,
