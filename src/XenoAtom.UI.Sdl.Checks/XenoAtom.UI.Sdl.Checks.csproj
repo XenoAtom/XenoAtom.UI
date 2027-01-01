@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <PackageReference Include="XenoAtom.CommandLine" />
+    <ProjectReference Include="..\..\samples\Studio\Studio.csproj" />
     <ProjectReference Include="..\XenoAtom.UI.AccessKit\XenoAtom.UI.AccessKit.csproj" />
     <!-- The check gallery-tool starts its program. -->
     <ProjectReference Include="..\XenoAtom.UI.Gallery\XenoAtom.UI.Gallery.csproj" ReferenceOutputAssembly="false" />

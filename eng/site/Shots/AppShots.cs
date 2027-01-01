@@ -36,6 +36,12 @@ internal static class AppShots
             app.Type("res");
         }) { Size = new SizeF64(700, 560), Scale = 2, Quality = 84, Part = static _ => RectF64.FromSize(70, 85, 560, 327) },
 
+        new Shot<bool>("3d-scene", static () =>
+        {
+            var model = new StudioModel();
+            return (new Window("3D scene") { Width = 1000, Height = 660, Content = new ZStack(ScenePage.CreateStudio(model, new TakenScene())) { Padding = new InsetsF64(20) } }, true);
+        }, static (_, _) => { }) { Size = new SizeF64(1000, 660), Widths = [800, 1500] },
+
         // The same app again and again: beside each picture, the front page has the one line of code that makes it.
         new Shot<FilesWindow>("look", CreateFiles, ShowPictures)
         {

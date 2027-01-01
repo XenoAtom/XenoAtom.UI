@@ -24,6 +24,9 @@ internal sealed record PlayedOptions
     /// <summary>Gets what runs for each frame on the window thread, or <see langword="null"/>.</summary>
     public Action? Presenting { get; init; }
 
+    /// <summary>Gets what makes the presenter of a window, which draws its frames with a GPU, or <see langword="null"/>. Each window has one of its own.</summary>
+    public Func<IPlayedPresenter>? CreatePresenter { get; init; }
+
     /// <summary>Gets whether the windows have a thread of their own.</summary>
     public bool HasOwnThread { get; init; }
 }

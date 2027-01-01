@@ -33,6 +33,7 @@
   <ItemGroup>
     <PackageReference Include="XenoAtom.CommandLine" />
     <PackageReference Include="XenoAtom.Drawing.Svg" />
+    <ProjectReference Include="..\..\samples\Studio\Studio.csproj" />
     <ProjectReference Include="..\XenoAtom.UI\XenoAtom.UI.csproj" />
     <ProjectReference Include="..\XenoAtom.UI.AccessKit\XenoAtom.UI.AccessKit.csproj" />
     <ProjectReference Include="..\XenoAtom.UI.Mcp\XenoAtom.UI.Mcp.csproj" />

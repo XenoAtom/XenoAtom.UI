@@ -159,7 +159,7 @@ public sealed class PictureTests
         var text = new State<string>("before");
         using var app = new TestApplication(() => new Window("Test") { Width = 200, Height = 100, Content = new VStack(new TextBlock(() => $"{text.Value}"), new Button("Go")) });
         var before = app.Inspector.Render(default).Bitmap!;
-        var copy = PictureDrawing.Create(app.Window, default);
+        var copy = PictureDrawing.Create(app.Window, default, scenes: null);
         for (var i = 0; i < 20; i++)
         {
             text.Value = $"after {i}";

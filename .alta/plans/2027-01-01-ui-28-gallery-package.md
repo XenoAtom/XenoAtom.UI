@@ -73,6 +73,7 @@ Why the method is as it is:
 | :--- | ---: |
 | First build | 57.1 MB |
 | Without native libraries for processors on which SDL does not run, and without XML docs | 44.3 MB |
+| With the engines of the page "3D scene" | 44.4 MB |
 | of it native libraries | 30.1 MB |
 | of it assemblies | 9.4 MB |
 | of it pictures | 4.6 MB |
