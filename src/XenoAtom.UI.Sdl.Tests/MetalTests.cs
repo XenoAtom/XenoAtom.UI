@@ -317,15 +317,26 @@ public sealed partial class MetalTests
         using var graphics = CreateGraphics();
         graphics.Prepare();
         using var window = new LayerWindow(graphics);
-        Run(200);
         var frames = window.Presenter.FrameCount;
-        Assert.AreEqual(0, Run(100));
-        Assert.AreEqual(100, window.Presenter.FrameCount - frames, "Each frame is another one.");
+        Run(200);
+        Assert.AreEqual(200, window.Presenter.FrameCount - frames, "Each frame is another one.");
+        AssertNothing();
 
         // With all pixels, right into the image.
         window.IsBackgroundMoving = true;
-        Run(50);
-        Assert.AreEqual(0, Run(100));
+        AssertNothing();
+
+        // On a busy computer more frames than before can be on their way to the GPU, and a list grows once for them.
+        void AssertNothing()
+        {
+            var bytes = new List<long>();
+            while (bytes.Count < 6 && !bytes.Contains(0))
+            {
+                bytes.Add(Run(100));
+            }
+
+            Assert.Contains(0, bytes, $"100 frames have allocated {string.Join(", ", bytes)} bytes.");
+        }
 
         long Run(int count)
         {
