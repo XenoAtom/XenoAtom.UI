@@ -74,6 +74,8 @@ internal static class ScenePage
         };
         view.PointerMoved += (_, ref e) =>
         {
+            // A press that the system takes away has no release.
+            isPressed &= e.HeldButtons != PointerButtons.None;
             if (!isPressed || (!isMoved && !e.IsDragging))
             {
                 return;
@@ -348,8 +350,25 @@ internal sealed class StudioModel
     /// <summary>Moves the camera after a press on a button, so it takes its time.</summary>
     public void Glide(StudioCamera camera)
     {
-        _glide.Value = (GetCamera(), Clock.Seconds);
-        Camera.Value = camera;
+        if (Application.Current.HasReducedMotion)
+        {
+            Hold(camera);
+            return;
+        }
+
+        var glide = (GetCamera(), Clock.Seconds);
+        (_glide.Value, Camera.Value) = (glide, camera);
+        _ = EndAsync(Application.Current.TimeProvider);
+
+        // Who reads the clock runs in each frame, so it has to end.
+        async Task EndAsync(TimeProvider time)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(GlideTime), time);
+            if (_glide.Peek() == glide)
+            {
+                _glide.Value = null;
+            }
+        }
     }
 
     private StudioCamera GetCamera()

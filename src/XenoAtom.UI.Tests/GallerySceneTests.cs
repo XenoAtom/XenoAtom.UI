@@ -68,6 +68,44 @@ public sealed class GallerySceneTests
     }
 
     [TestMethod]
+    public void AfterAGlide_NothingRuns()
+    {
+        var (model, count) = (new StudioModel(), 0);
+        using var app = TestApplication.Show(new TextBlock(() =>
+        {
+            count++;
+            return $"{model.State.Camera.Yaw:0.000}";
+        }));
+        app.Run(() => model.Glide(StudioState.Start with { Yaw = 1 }));
+        for (var i = 0; i < 60; i++)
+        {
+            app.Advance(TimeSpan.FromSeconds(1) / 60);
+        }
+
+        Assert.AreEqual($"{1:0.000}", app.Find<TextBlock>().Name!);
+        var last = count;
+        for (var i = 0; i < 60; i++)
+        {
+            app.Advance(TimeSpan.FromSeconds(1) / 60);
+        }
+
+        Assert.AreEqual(last, count);
+    }
+
+    [TestMethod]
+    public void WithLessMotion_TheCameraIsThereAtOnce()
+    {
+        var model = new StudioModel();
+        using var app = TestApplication.Show(new TextBlock(() => $"{model.State.Camera.Yaw:0.000}"));
+        app.Run(() =>
+        {
+            app.Application.ReducesMotion = true;
+            model.Glide(StudioState.Start with { Yaw = 1 });
+        });
+        Assert.AreEqual($"{1:0.000}", app.Find<TextBlock>().Name!);
+    }
+
+    [TestMethod]
     public void TheCamera_GlidesAfterAButton_AndStopsForTheHand()
     {
         var model = new StudioModel();
