@@ -2,7 +2,7 @@
   {
     "name": "Button",
     "slug": "button",
-    "group": "Act",
+    "group": "Buttons and commands",
     "summary": "Does something right away. Each view has one main button, for what most people do next.",
     "classes": [
       {
@@ -89,7 +89,7 @@
   {
     "name": "Split button",
     "slug": "split-button",
-    "group": "Act",
+    "group": "Buttons and commands",
     "summary": "A button with an arrow beside it that offers more actions of the same kind.",
     "classes": [
       {
@@ -171,7 +171,7 @@
   {
     "name": "Command",
     "slug": "command",
-    "group": "Act",
+    "group": "Buttons and commands",
     "summary": "An action with its name, icon and shortcut. Buttons and menus show it, and when it is off, it is off everywhere.",
     "classes": [
       {
@@ -239,7 +239,7 @@
   {
     "name": "Drag and drop",
     "slug": "drag-and-drop",
-    "group": "Act",
+    "group": "Buttons and commands",
     "summary": "Drag something with the pointer and drop it somewhere else: rows to another place, or files from another app onto a window.",
     "classes": [],
     "code": "internal static class DragDropSample\n{\n    private sealed record Song(\n        string Name, string Artist, string From, string To);\n\n    /// <summary>What is dragged: some rows, and the list from which they come.</summary>\n    private sealed record Songs(\n        IReadOnlyList<Song> Items, BindableList<Song> From);\n\n    public static Visual Create()\n    {\n        BindableList<Song> tonight = [\n            new(\"Harbor Lights\", \"The Night Ferry\", \"#FF8A5C\", \"#7A2E8E\"),\n            new(\"Paper Kites\", \"Lena Moor\", \"#FFD166\", \"#EF476F\"),\n            new(\"Slow Tide\", \"Arden & Wells\", \"#4CC9F0\", \"#3A0CA3\"),\n            new(\"Copper Wire\", \"Static Garden\", \"#F4A259\", \"#5B2A1E\"),\n            new(\"Northbound\", \"The Night Ferry\", \"#80ED99\", \"#22577A\"),\n        ];\n        BindableList<Song> later = [\n            new(\"Glass Rooms\", \"Ida Brandt\", \"#C77DFF\", \"#3C096C\"),\n            new(\"Summer Static\", \"Static Garden\", \"#F72585\", \"#4361EE\"),\n            new(\"Moss\", \"Lena Moor\", \"#B5E48C\", \"#1A759F\"),\n        ];\n        return new HStack(\n            CreateList(\"Tonight\", tonight),\n            CreateList(\"Another day\", later))\n        {\n            Spacing = 16,\n            HorizontalAlignment = HorizontalAlignment.Stretch,\n        };\n    }\n\n    private static Visual CreateList(string name, BindableList<Song> songs)\n    {\n        var list = new ListView<Song, string>(\n            songs, static song => song.Name)\n        {\n            ItemContent = (item, _) => CreateRow(item),\n            Name = name,\n            ItemText = static song => song.Name,\n            SelectionMode = SelectionMode.Several,\n            EmptyContent = static () => new TextBlock(\"Drop songs here\")\n                .Color(ThemeColor.InkSoft),\n            Height = 330,\n        }\n            .CanMoveItems()\n\n            // The names go along, for a field or another app.\n            .DragItems(items => new DragData(\n                new Songs(items, songs),\n                string.Join('\\n', items.Select(static song => song.Name)))\n            {\n                Allowed = DropEffect.Move,\n                Ended = effect =>\n                {\n                    if (effect == DropEffect.Move)\n                    {\n                        foreach (var song in items)\n                        {\n                            songs.Remove(song);\n                        }\n                    }\n                },\n            })\n            .DropBetweenItems<Songs>((e, index, moved) =>\n            {\n                if (ReferenceEquals(moved.From, songs))\n                {\n                    // CanMoveItems moves them in their own list.\n                    e.Effect = DropEffect.None;\n                    return;\n                }\n\n                for (var i = 0; i < moved.Items.Count; i++)\n                {\n                    songs.Insert(index + i, moved.Items[i]);\n                }\n            });\n        return new VStack(\n            new TextBlock(name) { Kind = TextKind.Subheading },\n            new Plate(list) { Padding = new InsetsF64(4) })\n            { Spacing = 6 }.Grow(1);\n    }\n\n    private static Visual CreateRow(State<Song> song) => new HStack(\n        new Cover(song) { Width = 36, Height = 36 },\n        new VStack(\n            new TextBlock(() => song.Value.Name) { MaxLines = 1 }\n                .Trimming(TextTrimming.End),\n            new TextBlock(() => song.Value.Artist)\n            {\n                Kind = TextKind.BodySmall,\n                Color = ThemeColor.InkSoft,\n                MaxLines = 1,\n            }.Trimming(TextTrimming.End)).Grow(1))\n    {\n        Spacing = 12,\n        Padding = new InsetsF64(0, 5),\n    };\n\n    /// <summary>The cover of a song, in its two colors.</summary>\n    private sealed class Cover(State<Song> song) : Visual\n    {\n        protected override void OnRender(DrawContext context)\n        {\n            var bounds = context.Bounds;\n            var colors = new LinearGradient(\n                default,\n                new(bounds.Right, bounds.Bottom),\n                Color.Parse(song.Value.From),\n                Color.Parse(song.Value.To));\n            context.Recorder.FillRoundedRect(\n                new RoundedRectF64(bounds, 6), colors, context.Transform);\n            context.Icon(Icons.Sound, bounds.Deflate(10), ThemeColor.OnAccent);\n        }\n    }\n}",
@@ -287,7 +287,7 @@
   {
     "name": "Drop zone",
     "slug": "drop-zone",
-    "group": "Act",
+    "group": "Buttons and commands",
     "summary": "A place to drop files or other things. It says what it accepts, what is happening, and why it refuses something.",
     "classes": [
       {
@@ -340,7 +340,7 @@
   {
     "name": "Link",
     "slug": "link",
-    "group": "Act",
+    "group": "Buttons and commands",
     "summary": "Leads somewhere: to a web page, an email, or another place in the app.",
     "classes": [
       {
@@ -405,7 +405,7 @@
   {
     "name": "Menu",
     "slug": "menu",
-    "group": "Act",
+    "group": "Buttons and commands",
     "summary": "A list of actions. It opens from a button or with a right-click.",
     "classes": [
       {
@@ -453,7 +453,7 @@
   {
     "name": "Check box",
     "slug": "check-box",
-    "group": "Choose",
+    "group": "Selection and sliders",
     "summary": "An option in a form that is on or off. It takes effect when the form is applied.",
     "classes": [
       {
@@ -522,7 +522,7 @@
   {
     "name": "Switch",
     "slug": "switch",
-    "group": "Choose",
+    "group": "Selection and sliders",
     "summary": "A setting that is on or off. It takes effect at once, without another button to press.",
     "classes": [
       {
@@ -587,7 +587,7 @@
   {
     "name": "Toggle button",
     "slug": "toggle-button",
-    "group": "Choose",
+    "group": "Selection and sliders",
     "summary": "A button that stays pressed. It shows a state of the view, often in a tool bar.",
     "classes": [
       {
@@ -652,7 +652,7 @@
   {
     "name": "Radio group",
     "slug": "radio-group",
-    "group": "Choose",
+    "group": "Selection and sliders",
     "summary": "One choice out of two to five. All of them stay visible, each with room for a line of explanation.",
     "classes": [
       {
@@ -701,7 +701,7 @@
   {
     "name": "Segmented control",
     "slug": "segmented-control",
-    "group": "Choose",
+    "group": "Selection and sliders",
     "summary": "One choice out of two to five words or icons, such as how a list is shown. It takes effect at once.",
     "classes": [
       {
@@ -740,7 +740,7 @@
   {
     "name": "Select",
     "slug": "select",
-    "group": "Choose",
+    "group": "Selection and sliders",
     "summary": "One choice out of many. The list opens over the control, so the current choice stays where it is.",
     "classes": [
       {
@@ -808,7 +808,7 @@
   {
     "name": "Combo box",
     "slug": "combo-box",
-    "group": "Choose",
+    "group": "Selection and sliders",
     "summary": "One choice out of very many, found by typing part of it. It can also take any text and offer common ones.",
     "classes": [
       {
@@ -900,7 +900,7 @@
   {
     "name": "Slider",
     "slug": "slider",
-    "group": "Choose",
+    "group": "Selection and sliders",
     "summary": "A number set by position, for when people judge it by eye or ear and not by its digits.",
     "classes": [
       {
@@ -1026,7 +1026,7 @@
   {
     "name": "Dial",
     "slug": "dial",
-    "group": "Choose",
+    "group": "Selection and sliders",
     "summary": "A number set by turning a knob, up or to the right for more. It takes less room than a slider, so a panel can hold many.",
     "classes": [
       {
@@ -1171,7 +1171,7 @@
   {
     "name": "Text box",
     "slug": "text-box",
-    "group": "Edit",
+    "group": "Text and input",
     "summary": "One line of text to type. With a check, it says right away what is wrong and what would work.",
     "classes": [
       {
@@ -1285,7 +1285,7 @@
   {
     "name": "Text area",
     "slug": "text-area",
-    "group": "Edit",
+    "group": "Text and input",
     "summary": "Several lines of text, such as a description or a message. It grows with the text up to a limit, then scrolls.",
     "classes": [
       {
@@ -1384,7 +1384,7 @@
   {
     "name": "Search box",
     "slug": "search-box",
-    "group": "Edit",
+    "group": "Text and input",
     "summary": "A field to search in. It waits a moment after the last key, and shows how many results there are.",
     "classes": [
       {
@@ -1491,7 +1491,7 @@
   {
     "name": "Number box",
     "slug": "number-box",
-    "group": "Edit",
+    "group": "Text and input",
     "summary": "A number to type, drag or change in steps. It calculates 1024/3, and invalid text never becomes a value.",
     "classes": [
       {
@@ -1612,7 +1612,7 @@
   {
     "name": "Date picker",
     "slug": "date-picker",
-    "group": "Edit",
+    "group": "Text and input",
     "summary": "A date to type, change in steps, or pick from a month. The order, the names and the calendar follow the culture of the user.",
     "classes": [
       {
@@ -1737,7 +1737,7 @@
   {
     "name": "Time picker",
     "slug": "time-picker",
-    "group": "Edit",
+    "group": "Text and input",
     "summary": "A time to type, change in steps, or pick from a list. Short forms such as 9 and 905 work too.",
     "classes": [
       {
@@ -1832,7 +1832,7 @@
   {
     "name": "Color picker",
     "slug": "color-picker",
-    "group": "Edit",
+    "group": "Text and input",
     "summary": "A color from an area, sliders, numbers or text, in RGB, HSL, HSV and OKLCH. Paste a web color such as #4BB6FF with Ctrl+V, even while the panel is closed.",
     "classes": [
       {
@@ -1928,7 +1928,7 @@
   {
     "name": "Field",
     "slug": "field",
-    "group": "Edit",
+    "group": "Text and input",
     "summary": "A label, a control, and a line below for help or an error. In a form, all labels have the same width.",
     "classes": [
       {
@@ -1982,7 +1982,7 @@
   {
     "name": "Property grid",
     "slug": "property-grid",
-    "group": "Edit",
+    "group": "Text and input",
     "summary": "Names and values, each with an editor that fits its type. Click the dot to go back to the default.",
     "classes": [
       {
@@ -2033,7 +2033,7 @@
   {
     "name": "Masked input",
     "slug": "masked-input",
-    "group": "Edit",
+    "group": "Text and input",
     "summary": "Text in a fixed format, such as a serial number. The separators are filled in, and pasting keeps what fits.",
     "classes": [
       {
@@ -2089,7 +2089,7 @@
   {
     "name": "Password box",
     "slug": "password-box",
-    "group": "Edit",
+    "group": "Text and input",
     "summary": "Text that nobody sees, and that is never a string in memory. Screen readers and tools only learn that it is a password.",
     "classes": [
       {
@@ -2133,7 +2133,7 @@
   {
     "name": "Code editor",
     "slug": "code-editor",
-    "group": "Edit",
+    "group": "Text and input",
     "summary": "Edits code of any size. A file of 100 MB opens at once, and each letter is there in the next frame.",
     "classes": [
       {
@@ -2270,7 +2270,7 @@
   {
     "name": "Text",
     "slug": "text",
-    "group": "Show",
+    "group": "Display and charts",
     "summary": "Shows text, in a font for reading or in one for numbers, code and technical names.",
     "classes": [
       {
@@ -2330,7 +2330,7 @@
   {
     "name": "Icons",
     "slug": "icons",
-    "group": "Show",
+    "group": "Display and charts",
     "summary": "Shows an icon in the color of the text beside it. An app contains only the icons it uses.",
     "classes": [
       {
@@ -2358,7 +2358,7 @@
   {
     "name": "Image",
     "slug": "image",
-    "group": "Show",
+    "group": "Display and charts",
     "summary": "A photo or another image, from a file or from memory. It loads at the size it is shown, and the app never waits for it.",
     "classes": [
       {
@@ -2390,7 +2390,7 @@
   {
     "name": "SVG",
     "slug": "svg",
-    "group": "Show",
+    "group": "Display and charts",
     "summary": "A drawing from an SVG file. It is made of shapes and not of pixels, so it stays sharp at any size.",
     "classes": [],
     "code": "internal static class SvgSample\n{\n    public static Visual Create()\n    {\n        var flowers = Load(\"flowers.svg\", ink: Colors.Black);\n        return new HStack(\n            new Image(CreateImage(flowers)) { Name = \"A vase with flowers\", Height = 96 },\n            new Button(new HStack(\n                new Image().Use(new SvgIcon(\"bell.svg\")),\n                new TextBlock(\"Remind me\")).Spacing(6))\n                    .VerticalAlignment(VerticalAlignment.Center)) { Spacing = 24 };\n    }\n\n    /// <summary>Creates an image that is sharp at each size, with the colors that a\n    // browser gives the file.</summary>\n    public static PictureImage CreateImage(SvgPicture file)\n    {\n        var size = new Size32((int)Math.Ceiling(file.Size.Width),\n            (int)Math.Ceiling(file.Size.Height));\n        return new PictureImage(file.Picture, new RectF64(PointF64.Zero, file.Size),\n            size) { BlendSpace = BlendSpace.EncodedSrgb };\n    }\n\n    // With a font of the app, the texts of a file look the same on each computer.\n    private static readonly FontCollection s_fonts = FontCollection.FromFaces(\n        FontFace.Load(Open(\"Recursive.ttf\")));\n\n    /// <summary>Reads a file that is in the program. For one on the disk, write\n    // SvgPicture.Load(\"flowers.svg\").</summary>\n    public static SvgPicture Load(string name, Color ink)\n    {\n        using var file = Open(name);\n        return SvgPicture.Load(file,\n            new SvgOptions { Fonts = s_fonts, CurrentColor = ink, PatternScale = 4 });\n    }\n\n    private static Stream Open(string name) => typeof(SvgSample)\n        .Assembly.GetManifestResourceStream(name)!;\n\n    /// <summary>Draws a file as an icon. What it calls currentColor is the color of the\n    // text around it, or another one.</summary>\n    internal sealed class SvgIcon(string name, ThemeColor color = default)\n        : ControlRenderer<Image>\n    {\n        public override SizeHints Measure(Image control, MeasureContext context)\n        {\n            var side = context.TextKind == TextKind.Label ? context.Sizes.SmallIcon\n                : context.Sizes.Icon;\n            return new SizeHints(new SizeF64(side, side));\n        }\n\n        public override void Render(Image control, DrawContext context)\n        {\n            var (kept, ink) = (Keep(control, static () => new Kept()),\n                context.GetColor(color));\n            if (kept.File is null || kept.Ink != ink)\n            {\n                (kept.File, kept.Ink) = (Load(name, ink), ink);\n            }\n\n            var place = Matrix3x2F64.CreateFromRects(new RectF64(PointF64.Zero,\n                kept.File.Size), context.Bounds);\n            context.Recorder.Draw(kept.File.Picture, place * context.Transform);\n        }\n\n        private sealed class Kept\n        {\n            public SvgPicture? File { get; set; }\n\n            public Color Ink { get; set; }\n        }\n    }\n}",
@@ -2415,7 +2415,7 @@
   {
     "name": "Lamp",
     "slug": "lamp",
-    "group": "Show",
+    "group": "Display and charts",
     "summary": "A small light with a word for the state, so it never relies on color alone.",
     "classes": [
       {
@@ -2449,7 +2449,7 @@
   {
     "name": "Paragraph",
     "slug": "paragraph",
-    "group": "Show",
+    "group": "Display and charts",
     "summary": "Text to read, with parts that look different: bold, struck through, code, a color, a link. It wraps as one text.",
     "classes": [
       {
@@ -2514,7 +2514,7 @@
   {
     "name": "Text selection area",
     "slug": "text-selection-area",
-    "group": "Show",
+    "group": "Display and charts",
     "summary": "Lets people select across all the text inside it, as in a browser, and copy it.",
     "classes": [
       {
@@ -2566,7 +2566,7 @@
   {
     "name": "Key cap",
     "slug": "key-cap",
-    "group": "Show",
+    "group": "Display and charts",
     "summary": "Shows keys the way they look on the keyboard: symbols on a Mac, words elsewhere.",
     "classes": [
       {
@@ -2591,7 +2591,7 @@
   {
     "name": "Meter",
     "slug": "meter",
-    "group": "Show",
+    "group": "Display and charts",
     "summary": "Shows a level against a limit as a bar, such as the memory in use. The warning colors always start at the same level, so you can also read it without them. Choose one of the looks, or make your own.",
     "classes": [
       {
@@ -2680,7 +2680,7 @@
   {
     "name": "Gauge",
     "slug": "gauge",
-    "group": "Show",
+    "group": "Display and charts",
     "summary": "Shows a level against a limit as an arc, with the number in the middle. Use it on a dashboard, or as a small arc in the row of a list.",
     "classes": [
       {
@@ -2774,7 +2774,7 @@
   {
     "name": "Progress bar",
     "slug": "progress-bar",
-    "group": "Show",
+    "group": "Display and charts",
     "summary": "Shows how far along something is, or that it is working when nobody knows how far. Choose one of the looks, or make your own.",
     "classes": [
       {
@@ -2826,7 +2826,7 @@
   {
     "name": "Task list",
     "slug": "task-list",
-    "group": "Show",
+    "group": "Display and charts",
     "summary": "Shows the long-running work of an app, with its progress and a button to cancel it. In a window without this list, each task shows a message in the corner.",
     "classes": [
       {
@@ -2845,7 +2845,7 @@
   {
     "name": "Scope",
     "slug": "scope",
-    "group": "Show",
+    "group": "Display and charts",
     "summary": "A curve that moves smoothly with the display while the values arrive from another thread.",
     "classes": [
       {
@@ -2895,7 +2895,7 @@
   {
     "name": "Sparkline",
     "slug": "sparkline",
-    "group": "Show",
+    "group": "Display and charts",
     "summary": "A small curve in a line of text or in a row. Is it quiet, busy or rising?",
     "classes": [
       {
@@ -2945,7 +2945,7 @@
   {
     "name": "Spinner",
     "slug": "spinner",
-    "group": "Show",
+    "group": "Display and charts",
     "summary": "Something is going on, and it will not take long. It appears only when an answer takes longer than a quarter of a second, so quick work does not flash. Choose one of the looks, or make your own.",
     "classes": [
       {
@@ -2977,7 +2977,7 @@
   {
     "name": "Line chart",
     "slug": "line-chart",
-    "group": "Show",
+    "group": "Display and charts",
     "summary": "Shows how values change, and how they compare. It takes a few points or millions of them, and can move with time.",
     "classes": [
       {
@@ -3061,7 +3061,7 @@
   {
     "name": "Bar chart",
     "slug": "bar-chart",
-    "group": "Show",
+    "group": "Display and charts",
     "summary": "Shows which one is the largest, and by how much. Upright for a few short names, sideways for long ones, grouped or stacked for several values.",
     "classes": [
       {
@@ -3141,7 +3141,7 @@
   {
     "name": "Canvas",
     "slug": "canvas",
-    "group": "Show",
+    "group": "Display and charts",
     "summary": "A surface to draw on, such as a plan, a map or a page. Whatever people can press or move on it is a node that draws itself.",
     "classes": [
       {
@@ -3241,7 +3241,7 @@
   {
     "name": "3D scene",
     "slug": "3d-scene",
-    "group": "Show",
+    "group": "Display and charts",
     "summary": "The scene of a 3D engine, in the frame of the window. Turn it with the mouse, click an object, and change it with the controls beside it.",
     "classes": [
       {
@@ -3310,7 +3310,7 @@
   {
     "name": "Document flow",
     "slug": "document-flow",
-    "group": "Show",
+    "group": "Display and charts",
     "summary": "A long page of text, code, pictures and controls. Only the visible part has visuals, and people can select across all of it.",
     "classes": [
       {
@@ -3414,7 +3414,7 @@
   {
     "name": "List",
     "slug": "list",
-    "group": "Data",
+    "group": "Lists, tables and trees",
     "summary": "Items from top to bottom, each in a row with any content. A million of them cost no more than a few.",
     "classes": [
       {
@@ -3528,7 +3528,7 @@
   {
     "name": "Tiles",
     "slug": "tiles",
-    "group": "Data",
+    "group": "Lists, tables and trees",
     "summary": "Items side by side, such as the pictures in a folder. The tiles grow to fill the line, or keep the shape of their pictures.",
     "classes": [
       {
@@ -3635,7 +3635,7 @@
   {
     "name": "Tree",
     "slug": "tree",
-    "group": "Data",
+    "group": "Lists, tables and trees",
     "summary": "Items with others in them, such as projects, files or layers. Each row can have a second line, signs, a time, and buttons that appear when you point at it.",
     "classes": [
       {
@@ -3763,7 +3763,7 @@
   {
     "name": "Selection list",
     "slug": "selection-list",
-    "group": "Data",
+    "group": "Lists, tables and trees",
     "summary": "A list with a check box for each item, and one for all of them.",
     "classes": [
       {
@@ -3848,7 +3848,7 @@
   {
     "name": "Data grid",
     "slug": "data-grid",
-    "group": "Data",
+    "group": "Lists, tables and trees",
     "summary": "Items in rows, with a column for each value. People can sort and filter them, change the columns, and edit the cells.",
     "classes": [
       {
@@ -3964,7 +3964,7 @@
   {
     "name": "Tree grid",
     "slug": "tree-grid",
-    "group": "Data",
+    "group": "Lists, tables and trees",
     "summary": "A data grid whose rows open and close: for items with several values and others inside, such as folders with their sizes, or a budget.",
     "classes": [
       {
@@ -4064,7 +4064,7 @@
   {
     "name": "Cell grid",
     "slug": "cell-grid",
-    "group": "Data",
+    "group": "Lists, tables and trees",
     "summary": "Cells with the number of a row and a column, as in a spreadsheet. For rows that are items, such as files or people, use a data grid.",
     "classes": [
       {
@@ -4208,7 +4208,7 @@
   {
     "name": "Log",
     "slug": "log",
-    "group": "Data",
+    "group": "Lists, tables and trees",
     "summary": "The output of a running program. It follows the newest line until someone scrolls away, and takes 100,000 lines a second from any thread.",
     "classes": [
       {
@@ -4308,7 +4308,7 @@
   {
     "name": "Plate",
     "slug": "plate",
-    "group": "Place",
+    "group": "Layout and navigation",
     "summary": "A pane of the window. Plates sit side by side with a thin seam between them, and never on top of each other.",
     "classes": [
       {
@@ -4340,7 +4340,7 @@
   {
     "name": "Group",
     "slug": "group",
-    "group": "Place",
+    "group": "Layout and navigation",
     "summary": "Controls that belong together, under a title.",
     "classes": [
       {
@@ -4368,7 +4368,7 @@
   {
     "name": "Collapsible",
     "slug": "collapsible",
-    "group": "Place",
+    "group": "Layout and navigation",
     "summary": "A title that shows or hides what is below it. In an accordion one part is open, and the others sum up their content in a few words.",
     "classes": [
       {
@@ -4431,7 +4431,7 @@
   {
     "name": "Rule",
     "slug": "rule",
-    "group": "Place",
+    "group": "Layout and navigation",
     "summary": "A thin line between two groups.",
     "classes": [
       {
@@ -4461,7 +4461,7 @@
   {
     "name": "Stacks",
     "slug": "stacks",
-    "group": "Place",
+    "group": "Layout and navigation",
     "summary": "Arrange things in a row, in a column, in wrapping lines, on top of each other, or along the edges.",
     "classes": [
       {
@@ -4521,7 +4521,7 @@
   {
     "name": "Grid",
     "slug": "grid",
-    "group": "Place",
+    "group": "Layout and navigation",
     "summary": "Rows and columns that line up, such as in a form.",
     "classes": [
       {
@@ -4559,7 +4559,7 @@
   {
     "name": "Splitter",
     "slug": "splitter",
-    "group": "Place",
+    "group": "Layout and navigation",
     "summary": "Two parts with a seam between them. Move it with the pointer, a finger or the arrow keys.",
     "classes": [
       {
@@ -4608,7 +4608,7 @@
   {
     "name": "Dock view",
     "slug": "dock-view",
-    "group": "Place",
+    "group": "Layout and navigation",
     "summary": "Documents in the middle and tools around them. Drag each one by its tab, and see where it will land before you let go.",
     "classes": [
       {
@@ -4689,7 +4689,7 @@
   {
     "name": "Title bar",
     "slug": "title-bar",
-    "group": "Place",
+    "group": "Layout and navigation",
     "summary": "A window title that belongs to the app. The system still moves the window with it, and the app has room for its own controls.",
     "classes": [
       {
@@ -4725,7 +4725,7 @@
   {
     "name": "Windows",
     "slug": "windows",
-    "group": "Place",
+    "group": "Layout and navigation",
     "summary": "A note, a tool or a question: each is a Window. The app shows it on the screen or in an area of another window, and it can move between them while it is open.",
     "classes": [
       {
@@ -4810,7 +4810,7 @@
   {
     "name": "Window area",
     "slug": "window-area",
-    "group": "Place",
+    "group": "Layout and navigation",
     "summary": "A place with windows inside. People can move, resize, minimize and restore them, and they always stay inside.",
     "classes": [
       {
@@ -4847,7 +4847,7 @@
   {
     "name": "Menu bar",
     "slug": "menu-bar",
-    "group": "Place",
+    "group": "Layout and navigation",
     "summary": "The menus of an app, side by side. On macOS they are in the menu bar of the system.",
     "classes": [
       {
@@ -4892,7 +4892,7 @@
   {
     "name": "Tool bar",
     "slug": "tool-bar",
-    "group": "Place",
+    "group": "Layout and navigation",
     "summary": "The commands of a view, side by side. What does not fit goes into a menu at the end, the least important first.",
     "classes": [
       {
@@ -4924,7 +4924,7 @@
   {
     "name": "Navigation list",
     "slug": "navigation-list",
-    "group": "Place",
+    "group": "Layout and navigation",
     "summary": "The places in an app, one of them open. Where there is little room, it can show only the icons.",
     "classes": [
       {
@@ -5005,7 +5005,7 @@
   {
     "name": "Breadcrumb",
     "slug": "breadcrumb",
-    "group": "Place",
+    "group": "Layout and navigation",
     "summary": "Shows the way to where you are. Click a part to go there. In a narrow window the middle moves into a menu.",
     "classes": [
       {
@@ -5062,7 +5062,7 @@
   {
     "name": "Tab view",
     "slug": "tab-view",
-    "group": "Place",
+    "group": "Layout and navigation",
     "summary": "Documents side by side, one of them open. Tabs that do not fit are in the list at the end.",
     "classes": [
       {
@@ -5131,7 +5131,7 @@
   {
     "name": "Status bar",
     "slug": "status-bar",
-    "group": "Place",
+    "group": "Layout and navigation",
     "summary": "The bottom line of a window: what is going on, what was measured, and what the keys do right now.",
     "classes": [
       {
@@ -5172,7 +5172,7 @@
   {
     "name": "Scroll area",
     "slug": "scroll-area",
-    "group": "Place",
+    "group": "Layout and navigation",
     "summary": "Shows part of something larger. It follows the wheel, a finger and the keys, and the bar shows where you are.",
     "classes": [
       {
@@ -5231,7 +5231,7 @@
   {
     "name": "Tooltip",
     "slug": "tooltip",
-    "group": "Above",
+    "group": "Dialogs and popups",
     "summary": "Explains something when the pointer rests on it or the keyboard reaches it. The app should make sense without it.",
     "classes": [],
     "code": "internal static class TooltipSample\n{\n    public static Visual Create() => new HStack(\n        new Button(\"Sync\").Tooltip(\"Gets what others have changed\"),\n        Button.IconOnly(new Command(\"Settings\", static () => { })\n        {\n            Icon = Icons.Settings,\n        })).Spacing(8);\n}",
@@ -5245,7 +5245,7 @@
   {
     "name": "Popup",
     "slug": "popup",
-    "group": "Above",
+    "group": "Dialogs and popups",
     "summary": "Shows anything at a place in the window. Click outside it or press Esc to close it.",
     "classes": [
       {
@@ -5286,7 +5286,7 @@
   {
     "name": "Command palette",
     "slug": "command-palette",
-    "group": "Above",
+    "group": "Dialogs and popups",
     "summary": "Finds any command of the app by part of its name. Recently used ones come first.",
     "classes": [
       {
@@ -5327,7 +5327,7 @@
   {
     "name": "Dialog",
     "slug": "dialog",
-    "group": "Above",
+    "group": "Dialogs and popups",
     "summary": "A question that needs an answer before the work goes on. Its buttons are verbs, never Yes and No.",
     "classes": [
       {
@@ -5355,7 +5355,7 @@
   {
     "name": "Toast",
     "slug": "toast",
-    "group": "Above",
+    "group": "Dialogs and popups",
     "summary": "Says that something has happened, then goes away by itself. What people must know belongs in the window.",
     "classes": [
       {

@@ -14,20 +14,22 @@ document.getElementById("search-input")?.addEventListener("keydown", e => {
     first.focus();
 });
 
-// The overview of the controls: a field that leaves only the cards with what is written in it
+// The overview of the controls: a field that leaves only the names and the cards with what is written in it
 (function () {
     const field = document.getElementById("find-control");
     if (!field) return;
-    const cards = [...document.querySelectorAll("[data-find]")].map(card => ({ card, text: card.dataset.find.toLowerCase() }));
+    const cards = [...document.querySelectorAll("[data-find]")].map(card => ({ card, name: document.querySelector(`.index li a[href="${card.getAttribute("href")}"]`)?.parentElement, text: card.dataset.find.toLowerCase() }));
     const found = document.querySelector(".found");
     const find = () => {
         const words = field.value.toLowerCase().split(/\s+/).filter(word => word);
         let count = 0;
-        for (const { card, text } of cards) {
+        for (const { card, name, text } of cards) {
             card.hidden = !words.every(word => text.includes(word));
+            if (name) name.hidden = card.hidden;
             count += card.hidden ? 0 : 1;
         }
         for (const group of document.querySelectorAll(".overview .group")) group.hidden = !group.querySelector("[data-find]:not([hidden])");
+        for (const group of document.querySelectorAll(".index-group")) group.hidden = !group.querySelector("li:not([hidden])");
         found.textContent = words.length === 0 ? "" : count === 0 ? "None. Try another word" : `${count} of ${cards.length}`;
     };
     field.parentElement.hidden = false;

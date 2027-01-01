@@ -79,6 +79,7 @@ Keep to ten or so, and begin with a light one: the first two or three load with 
 | Pictures of the states | `One` in the list |
 | Picture at the top | The sample, or `Main` in the list when the sample opens in a moment that shows little |
 | Picture in the overview | The same, or `Card` in the list when it is too large |
+| Group | The group of its page in `samples/Gallery`. `Group` in the list gives it a usual name for the website, and `controls.sbn-html` has the order and a line about each |
 | Short code, when the sample has more than 20 lines | The first block of `controls/<name>.md`, by hand: at most 15 lines, and the sample is folded below it |
 | What a screen reader gets | The tree of the picture at the top |
 | Which control fits better | `controls/<name>.md`, by hand |

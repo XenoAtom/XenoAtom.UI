@@ -2,7 +2,7 @@
 controls:
   - {path: readme.md, title: "All controls"}
 
-  - {separator: true, title: "Act"}
+  - {separator: true, title: "Buttons and commands"}
   - {path: button.md, title: "Button"}
   - {path: split-button.md, title: "Split button"}
   - {path: command.md, title: "Command"}
@@ -11,7 +11,7 @@ controls:
   - {path: link.md, title: "Link"}
   - {path: menu.md, title: "Menu"}
 
-  - {separator: true, title: "Choose"}
+  - {separator: true, title: "Selection and sliders"}
   - {path: check-box.md, title: "Check box"}
   - {path: switch.md, title: "Switch"}
   - {path: toggle-button.md, title: "Toggle button"}
@@ -22,7 +22,7 @@ controls:
   - {path: slider.md, title: "Slider"}
   - {path: dial.md, title: "Dial"}
 
-  - {separator: true, title: "Edit"}
+  - {separator: true, title: "Text and input"}
   - {path: text-box.md, title: "Text box"}
   - {path: text-area.md, title: "Text area"}
   - {path: search-box.md, title: "Search box"}
@@ -36,7 +36,7 @@ controls:
   - {path: password-box.md, title: "Password box"}
   - {path: code-editor.md, title: "Code editor"}
 
-  - {separator: true, title: "Show"}
+  - {separator: true, title: "Display and charts"}
   - {path: text.md, title: "Text"}
   - {path: icons.md, title: "Icons"}
   - {path: image.md, title: "Image"}
@@ -58,7 +58,7 @@ controls:
   - {path: 3d-scene.md, title: "3D scene"}
   - {path: document-flow.md, title: "Document flow"}
 
-  - {separator: true, title: "Data"}
+  - {separator: true, title: "Lists, tables and trees"}
   - {path: list.md, title: "List"}
   - {path: tiles.md, title: "Tiles"}
   - {path: tree.md, title: "Tree"}
@@ -68,7 +68,7 @@ controls:
   - {path: cell-grid.md, title: "Cell grid"}
   - {path: log.md, title: "Log"}
 
-  - {separator: true, title: "Place"}
+  - {separator: true, title: "Layout and navigation"}
   - {path: plate.md, title: "Plate"}
   - {path: group.md, title: "Group"}
   - {path: collapsible.md, title: "Collapsible"}
@@ -88,7 +88,7 @@ controls:
   - {path: status-bar.md, title: "Status bar"}
   - {path: scroll-area.md, title: "Scroll area"}
 
-  - {separator: true, title: "Above"}
+  - {separator: true, title: "Dialogs and popups"}
   - {path: tooltip.md, title: "Tooltip"}
   - {path: popup.md, title: "Popup"}
   - {path: command-palette.md, title: "Command palette"}

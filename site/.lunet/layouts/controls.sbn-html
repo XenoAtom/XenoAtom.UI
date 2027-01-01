@@ -2,24 +2,38 @@
 layout: home
 ---
 {{~
-  # The overview of all controls, in the groups of the gallery. The data comes from eng/site/Shots
+  # The overview of all controls: first their names, then a picture of each. The data and the names of the groups come from eng/site/Shots
   groups = [
-    ["Act", "Make something happen"],
-    ["Choose", "Pick one, on or off, more or less"],
-    ["Edit", "Text, numbers, dates and colors"],
-    ["Show", "Text, pictures, levels and curves"],
-    ["Data", "Lists, tables and trees"],
-    ["Place", "Arrange things in a window"],
-    ["Above", "What appears above the window"]
+    ["Buttons and commands", "Make something happen"],
+    ["Selection and sliders", "Pick one, on or off, more or less"],
+    ["Text and input", "Text, numbers, dates and colors"],
+    ["Display and charts", "Text, pictures, meters and 3D"],
+    ["Lists, tables and trees", "Many items, also with columns and levels"],
+    ["Layout and navigation", "Arrange a window and find the way in it"],
+    ["Dialogs and popups", "What appears above the window"]
   ]
 ~}}
 <div class="overview">
 <h1>Controls</h1>
 <p>{{ site.data.controls.size }} controls and parts, each with pictures, its code and what a screen reader says.</p>
 <p class="find" hidden><i class="bi bi-search" aria-hidden="true"></i><input id="find-control" type="search" class="form-control" placeholder="Find a control" aria-label="Find a control" autocomplete="off"><span class="found" role="status"></span></p>
+<nav class="index" id="index" aria-label="All controls">
 {{~ for group in groups ~}}
-<section class="group" aria-labelledby="{{ group[0] | string.downcase }}">
-<h2 id="{{ group[0] | string.downcase }}">{{ group[0] }} <small>{{ group[1] }}</small></h2>
+<div class="index-group">
+<a class="index-name" href="#{{ group[0] | string.handleize }}">{{ group[0] }}</a>
+<ul>
+{{~ for control in site.data.controls ~}}
+{{~ if control.group == group[0] ~}}
+<li><a href="{{ site.basepath }}/controls/{{ control.slug }}/">{{ control.name }}</a></li>
+{{~ end ~}}
+{{~ end ~}}
+</ul>
+</div>
+{{~ end ~}}
+</nav>
+{{~ for group in groups ~}}
+<section class="group" aria-labelledby="{{ group[0] | string.handleize }}">
+<h2 id="{{ group[0] | string.handleize }}">{{ group[0] }} <small>{{ group[1] }}</small><a class="to-index" href="#index">All controls</a></h2>
 <div class="cards">
 {{~ for control in site.data.controls ~}}
 {{~ if control.group == group[0] ~}}
