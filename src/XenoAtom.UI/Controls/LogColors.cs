@@ -9,7 +9,6 @@ namespace XenoAtom.UI.Controls;
 /// <summary>Finds the colors in which a line of a program is shown. All of them can be read on the ground of the theme, whatever the program wants.</summary>
 internal static class LogColors
 {
-    private const double Contrast = 4.55;
     private const int BoldWeight = 700;
 
     /// <summary>Gets whether a theme shows the colors of programs. In high contrast only those of the theme are there.</summary>
@@ -48,7 +47,7 @@ internal static class LogColors
         if (GetGround(style, theme) is { } ground)
         {
             var wanted = (style.Marks & LogMarks.Inverse) != 0 ? style.Ground : style.Ink;
-            return GetReadable(wanted == 0 ? theme[ThemeColor.Plate] : LogStyle.GetColor(wanted), theme[ground]);
+            return ThemeColors.GetReadable(wanted == 0 ? theme[ThemeColor.Plate] : LogStyle.GetColor(wanted), theme[ground]);
         }
 
         var isFaint = (style.Marks & LogMarks.Faint) != 0;
@@ -63,27 +62,7 @@ internal static class LogColors
                 4 or 12 => ThemeColor.AccentInk,
                 7 or 15 => isFaint ? ThemeColor.InkFaint : ThemeColor.Ink,
                 0 or 8 => ThemeColor.InkFaint,
-                _ => GetReadable(LogStyle.GetColor(style.Ink), theme[ThemeColor.Plate]),
+                _ => ThemeColors.GetReadable(LogStyle.GetColor(style.Ink), theme[ThemeColor.Plate]),
             };
-    }
-
-    /// <summary>Gets the nearest color between the wanted one and white or black that can be read.</summary>
-    private static Color GetReadable(Color color, Color ground)
-    {
-        if (ThemeColors.GetContrast(color, ground) >= Contrast)
-        {
-            return color;
-        }
-
-        var (white, black) = (Color.FromSrgb(255, 255, 255), Color.FromSrgb(0, 0, 0));
-        var end = ThemeColors.GetContrast(white, ground) > ThemeColors.GetContrast(black, ground) ? white : black;
-        var (least, most) = (0.0, 1.0);
-        for (var i = 0; i < 6; i++)
-        {
-            var middle = (least + most) / 2;
-            (least, most) = ThemeColors.GetContrast(Color.Lerp(color, end, middle), ground) >= Contrast ? (least, middle) : (middle, most);
-        }
-
-        return Color.Lerp(color, end, most);
     }
 }

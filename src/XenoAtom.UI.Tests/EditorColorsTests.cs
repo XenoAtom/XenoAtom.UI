@@ -18,6 +18,24 @@ namespace XenoAtom.UI.Tests;
 public sealed class EditorColorsTests
 {
     [TestMethod]
+    public void Spans_KeepTheStyleAndTheLexicalKind()
+    {
+        var spans = new List<TextColorSpan>();
+        var colors = new TextColorSpans(spans);
+        Assert.IsTrue(colors.IsRequested);
+        Assert.IsFalse(default(TextColorSpans).IsRequested);
+        var literal = new TextColorSpan(1, 2, TextColorKind.String) { Color = ThemeColor.CodeName, Weight = 700 };
+        colors.Add(literal);
+        colors.Add(literal with { Start = 3 });
+        colors.Add(literal with { Start = 5, Weight = 0 });
+        colors.Add(literal with { Start = 7, Kind = TextColorKind.Plain });
+        Assert.HasCount(3, spans);
+        Assert.AreEqual(literal with { Length = 4 }, spans[0]);
+        Assert.AreEqual(0, spans[1].Weight);
+        Assert.AreEqual(TextColorKind.Plain, spans[2].Kind);
+    }
+
+    [TestMethod]
     public void ALetter_HasItsColorInTheSameFrame()
     {
         var editor = new CodeEditor(new TextDocument("one\ntwo\nthree")) { Colorizer = new CommentColorizer(isQuick: true) };
@@ -446,8 +464,9 @@ public sealed class EditorColorsTests
             return new Released(_gate);
         }
 
-        public int ColorLine(ReadOnlySpan<char> line, int state, TextColorSpans colors)
+        public TextColorState ColorLine(ReadOnlySpan<char> line, TextColorState previous, TextColorSpans colors)
         {
+            var state = previous.Value;
             Interlocked.Increment(ref _calls);
             MostAtOnce = Math.Max(MostAtOnce, Interlocked.Increment(ref _running));
             _gate.Wait();
@@ -467,7 +486,7 @@ public sealed class EditorColorsTests
             }
 
             Interlocked.Decrement(ref _running);
-            return state;
+            return new TextColorState(state);
         }
 
         private sealed class Released(ManualResetEventSlim gate) : IDisposable
@@ -480,6 +499,6 @@ public sealed class EditorColorsTests
     {
         public bool IsQuick => isQuick;
 
-        public int ColorLine(ReadOnlySpan<char> line, int state, TextColorSpans colors) => line.Contains('!') ? throw new InvalidOperationException("It knows no such sign.") : state;
+        public TextColorState ColorLine(ReadOnlySpan<char> line, TextColorState state, TextColorSpans colors) => line.Contains('!') ? throw new InvalidOperationException("It knows no such sign.") : state;
     }
 }

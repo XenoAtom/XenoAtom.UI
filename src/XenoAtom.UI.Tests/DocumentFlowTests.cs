@@ -623,7 +623,7 @@ public sealed class DocumentFlowTests
 
     private sealed class WrongColorizer : ITextColorizer
     {
-        public int ColorLine(ReadOnlySpan<char> line, int state, TextColorSpans colors)
+        public TextColorState ColorLine(ReadOnlySpan<char> line, TextColorState state, TextColorSpans colors)
         {
             colors.Add(0, line.Length + 10, TextColorKind.Keyword);
             return state;
@@ -632,7 +632,7 @@ public sealed class DocumentFlowTests
 
     private sealed class HashColorizer : ITextColorizer
     {
-        public int ColorLine(ReadOnlySpan<char> line, int state, TextColorSpans colors)
+        public TextColorState ColorLine(ReadOnlySpan<char> line, TextColorState state, TextColorSpans colors)
         {
             if (line.IndexOf('#') is >= 0 and var start)
             {

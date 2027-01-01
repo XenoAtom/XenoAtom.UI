@@ -269,6 +269,26 @@ internal sealed class ThemeColors : IEquatable<ThemeColors>
 
     private static double GetDistance(double hue, double other) => Math.Abs(Math.IEEERemainder(hue - other, 360));
 
+    /// <summary>Gets the nearest color between the wanted one and white or black that can be read.</summary>
+    internal static Color GetReadable(Color color, Color ground)
+    {
+        if (GetContrast(color, ground) >= Text)
+        {
+            return color;
+        }
+
+        var (white, black) = (Color.FromSrgb(255, 255, 255), Color.FromSrgb(0, 0, 0));
+        var end = GetContrast(white, ground) > GetContrast(black, ground) ? white : black;
+        var (least, most) = (0.0, 1.0);
+        for (var i = 0; i < 6; i++)
+        {
+            var middle = (least + most) / 2;
+            (least, most) = GetContrast(Color.Lerp(color, end, middle), ground) >= Text ? (least, middle) : (middle, most);
+        }
+
+        return Color.Lerp(color, end, most);
+    }
+
     /// <summary>Gets the contrast of two opaque colors, as WCAG defines it.</summary>
     internal static double GetContrast(Color first, Color second)
     {

@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using XenoAtom.Drawing.Text;
 using XenoAtom.UI.Text;
 
 namespace XenoAtom.UI.Controls;
@@ -69,7 +70,7 @@ public sealed partial class CodePart : FlowPart
     {
         var runs = new List<ParagraphRun>();
         var spans = new List<TextColorSpan>();
-        var (state, done, start) = (0, 0, 0);
+        var (state, done, start) = (default(TextColorState), 0, 0);
         while (true)
         {
             var length = code.AsSpan(start).IndexOf('\n');
@@ -78,10 +79,11 @@ public sealed partial class CodePart : FlowPart
             state = colorizer.ColorLine(code.AsSpan(start, end - start), state, new TextColorSpans(spans));
             foreach (var span in spans)
             {
-                if (CodeInks.Get(span.Kind) is { IsInherited: false } ink)
+                var ink = span.Color.IsInherited ? CodeInks.Get(span.Kind) : span.Color;
+                if (!ink.IsInherited || span.Weight != 0 || span.Decorations != 0)
                 {
                     Add(start + span.Start, default);
-                    Add(start + span.End, ink);
+                    Add(start + span.End, ink, span);
                 }
             }
 
@@ -95,12 +97,18 @@ public sealed partial class CodePart : FlowPart
         }
 
         // All up to a place that has no run yet. A colorizer of the app can be wrong about the end of the text.
-        void Add(int end, ThemeColor color)
+        void Add(int end, ThemeColor color, TextColorSpan span = default)
         {
             end = Math.Min(end, code.Length);
             if (end > done)
             {
-                runs.Add(new ParagraphRun(code[done..end]) { Color = color });
+                runs.Add(new ParagraphRun(code[done..end])
+                {
+                    Color = color,
+                    IsStrong = span.Weight >= 650,
+                    IsEmphasized = span.Weight is > 0 and < 650,
+                    IsStruck = (span.Decorations & TextDecorations.Strikethrough) != 0,
+                });
                 done = end;
             }
         }

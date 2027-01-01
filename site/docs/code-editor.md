@@ -51,7 +51,7 @@ sealed class IniColorizer : ITextColorizer
 {
     public bool IsQuick => true;
 
-    public int ColorLine(ReadOnlySpan<char> line, int state, TextColorSpans colors)
+    public TextColorState ColorLine(ReadOnlySpan<char> line, TextColorState state, TextColorSpans colors)
     {
         if (line.StartsWith(';'))
         {
@@ -62,12 +62,12 @@ sealed class IniColorizer : ITextColorizer
             colors.Add(0, end, TextColorKind.Name);
         }
 
-        return 0;
+        return default;
     }
 }
 ```
 
-The theme decides which color a comment has. The number you return is the `state` for the next line, for example 1 inside of a long comment.
+The theme decides which color a comment has. Return the `TextColorState` for the next line, for example `new TextColorState(1)` inside a comment. A scanner can also store an immutable object in `Context`. After an edit, the editor compares states to tell when it can stop. Even if `colors.IsRequested` is false, return the same state as when painting.
 
 The [Gallery](https://github.com/XenoAtom/XenoAtom.UI/tree/main/samples/Gallery/Code) has colorizers for C#, JSON and XML that you can copy.
 
