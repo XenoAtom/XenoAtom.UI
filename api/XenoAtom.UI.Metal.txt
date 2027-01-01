@@ -39,7 +39,7 @@ sealed class MetalPresenter : IDisposable
   bool TryReadShown(out long frame, out long frameId, out long timestamp)
 
 // Types of other packages in this API
-//   Pomme.AppKit: QuartzCore
 //   Pomme.Metal: Metal
+//   Pomme.QuartzCore: QuartzCore
 //   XenoAtom.Drawing: PixelArea
 //   XenoAtom.UI: IFrameMeter, PresentResult, WindowFrame, WindowMetrics
