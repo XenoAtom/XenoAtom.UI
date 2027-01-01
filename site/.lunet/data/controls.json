@@ -4386,9 +4386,14 @@
         "shot": "control-cell-grid-2"
       },
       {
+        "title": "From a server",
+        "text": "The electricity of 1,000 shops. The grid asks for the cells near the view, and shows bars until they are there.",
+        "shot": "control-cell-grid-3"
+      },
+      {
         "title": "From a function",
         "text": "One line is enough for cells that only show a text.",
-        "shot": "control-cell-grid-3"
+        "shot": "control-cell-grid-4"
       }
     ],
     "properties": [

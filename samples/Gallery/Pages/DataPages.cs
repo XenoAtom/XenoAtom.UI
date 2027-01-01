@@ -314,6 +314,12 @@ internal static class DataPages
                     (grid.Height, grid.HorizontalAlignment) = (404, HorizontalAlignment.Stretch);
                     return grid;
                 }),
+                new("From a server", "The electricity of 1,000 shops. The grid asks for the cells near the view, and shows bars until they are there.", static () =>
+                {
+                    var grid = CellSheets.CreateMeters(CultureInfo.InvariantCulture);
+                    (grid.Height, grid.HorizontalAlignment) = (260, HorizontalAlignment.Stretch);
+                    return grid;
+                }),
                 new("From a function", "One line is enough for cells that only show a text.", static () =>
                     new CellGrid(CellSource.Create(10_000, 10_000, static cell => ((cell.Row + 1) * (cell.Column + 1)).ToString("N0", CultureInfo.InvariantCulture)))
                     {
