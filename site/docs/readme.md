@@ -41,7 +41,9 @@ This is a complete program. Move the slider, and the text follows. There is no e
 
 ## Is it for me?
 
-It is a good fit for a desktop app with a look of its own that has to respond instantly: a tool, an editor, a monitor, an audio or image app.
+It is a good fit for a desktop app with a look of its own that has to respond instantly: a tool, an editor, a monitor, an audio or image app. This one is the sample Editor, a small IDE:
+
+![The sample Editor: files at the left, a file with its changes in the middle, and the output of a build below](../img/shots/editor-light.webp)
 
 Use something else if you need one of these:
 

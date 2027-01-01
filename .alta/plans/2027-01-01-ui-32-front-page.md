@@ -54,6 +54,6 @@ Measured in Edge at 1440 x 900, with an empty cache.
 - [x] Three sketches as real pages, wide and 390 px
 - [x] The row, its shots and its data
 - [x] The rest of the page: shorter, without doubles
-- [ ] The start of the guide, the overview of the controls and `readme.md`, where a picture helps
+- [x] The sample Editor at the start of the guide, and four screens in `readme.md`. The overview of the controls has a picture for each, and needs no other
 - [ ] A visual review by neon, and a review of script, accessibility and shots by astra
 - [ ] By a person: a finger on a real phone, a trackpad, and a screen reader
