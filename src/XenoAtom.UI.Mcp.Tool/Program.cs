@@ -74,7 +74,7 @@ internal static class ToolServer
     internal const string Instructions = """
         See and drive desktop apps of XenoAtom.UI while they run. Begin with app_list or app_start, then ui_tree. After a change of the code: app_stop, app_start, and look again.
 
-        Before you write or change code that uses XenoAtom.UI, read its skills. They have the rules, the controls and examples that compile. Start with xenoatom-ui, then take the one for the task:
+        Before you write or change code that uses XenoAtom.UI, read its skills, and not only the XML docs: they have the rules and examples that compile. Start with xenoatom-ui, then take the one for the task:
         - xenoatom-ui-data: lists, trees, grids, charts, logs, code editors
         - xenoatom-ui-windows: windows, dialogs, title bar, docking
         - xenoatom-ui-design: themes, own controls, drawing, animations, 3D scenes
@@ -82,13 +82,14 @@ internal static class ToolServer
         - xenoatom-ui-publish: native apps, languages, screen readers
         - xenoatom-ui-inspect: how to find a fault with these tools
 
-        Are they not in your list of skills? Look for xenoatom-ui/SKILL.md in .agents/skills and .claude/skills of the repository. If it is not there, the NuGet packages have them. Run this in the folder of the project:
+        Is xenoatom-ui not in your list of skills? Then install them first. Run this in the folder of the project:
         dotnet restore
         dnx --yes --prerelease dotnet-package-skills install
-        It copies the skills to .agents/skills. For Claude Code, add: --destination .claude/skills
-        Then read the file xenoatom-ui/SKILL.md there yourself, because new skills can be missing in your list until you start again. Each one names its other files.
+        It copies the skills of the packages that the project uses to .agents/skills. For Claude Code, add: --destination .claude/skills
+        Then read the file xenoatom-ui/SKILL.md there yourself, because your list can be older. It names its other files.
 
-        Without the skills, read the guide as Markdown: https://xenoatom.github.io/ui/llms.txt has all pages.
+        You cannot run it, or may not add files? Read them in the package: skills/xenoatom-ui/SKILL.md in the folder xenoatom.ui/<version of the project> of "dotnet nuget locals global-packages --list". The ones for testing and inspect are in xenoatom.ui.testing and xenoatom.ui.mcp.
+        Otherwise read the guide as Markdown: https://xenoatom.github.io/ui/llms.txt has all pages.
         """;
 
     /// <summary>Gets all tools, in the order in which an agent needs them.</summary>
