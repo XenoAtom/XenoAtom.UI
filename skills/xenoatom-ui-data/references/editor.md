@@ -36,6 +36,8 @@ new EdgeLayout()
 - For work on another thread take `document.CurrentSnapshot`: it never changes. `new TextSearch("two", TextSearchOptions.WholeWords).FindNext(snapshot, 0)` searches in it.
 - Several edits as one step of undo: `editor.Edit([new TextEdit(0, 0, "// "), new TextEdit(12, 1, "2")])`.
 - Go to a place: `editor.GoTo(line, column)`, `editor.SelectRange(anchor, caret)`.
+- Folding: `FoldFinder = IndentFoldFinder.Default` folds by indentation. Then `Fold(line)`, `Unfold(line)`, `FoldAll()` and `UnfoldAll()` work. For other rules implement `ITextFoldFinder`: it runs on another thread, and adds `new TextFold(firstLineIndex, lastLineIndex)`, with lines from 0.
+- `HintSource = async (position, cancel) => …` gives the visual that the pointer shows over a character, or `null`.
 - In a dialog set `AcceptsTab = false`, or Tab writes a tab.
 
 ## Notes and completions
