@@ -40,6 +40,10 @@ internal sealed partial class CellTile(CellPane pane, CellBlock rows, CellBlock 
     // What the merged cells were that are in it, and where.
     private int _mergedCells;
 
+    // The cells that are not here yet, as places in the blocks, and the first ones of merged cells.
+    private (int FirstRow, int LastRow, int FirstColumn, int LastColumn) _waiting = (0, -1, 0, -1);
+    private List<CellPosition>? _waitingMerged;
+
     public CellBlock Rows => rows;
 
     public CellBlock Columns => columns;
@@ -58,6 +62,41 @@ internal sealed partial class CellTile(CellPane pane, CellBlock rows, CellBlock 
     internal override RectF64 CellPlace => _place;
 
     private CellSource Source => pane.Source!;
+
+    /// <summary>Gets whether some of its cells were not here when it was drawn.</summary>
+    public bool IsWaiting => _waiting.LastRow >= 0 || _waitingMerged is { Count: > 0 };
+
+    /// <summary>Gets the cells that were not here when it was drawn.</summary>
+    public void GetWaiting(List<CellRange> ranges)
+    {
+        var (firstRow, lastRow, firstColumn, lastColumn) = _waiting;
+        for (var y = firstRow; y <= lastRow && y < rows.Count; y++)
+        {
+            // Hidden rows and columns can be between two lines. Nobody asks for them.
+            var row = rows.GetLine(y);
+            for (; y < lastRow && y + 1 < rows.Count && rows.GetLine(y + 1) == rows.GetLine(y) + 1; y++)
+            {
+            }
+
+            for (var x = firstColumn; x <= lastColumn && x < columns.Count; x++)
+            {
+                var column = columns.GetLine(x);
+                for (; x < lastColumn && x + 1 < columns.Count && columns.GetLine(x + 1) == columns.GetLine(x) + 1; x++)
+                {
+                }
+
+                ranges.Add(CellRange.FromEnds(row, column, rows.GetLine(y) + 1, columns.GetLine(x) + 1));
+            }
+        }
+
+        if (_waitingMerged is { } merged)
+        {
+            foreach (var cell in merged)
+            {
+                ranges.Add(new CellRange(cell));
+            }
+        }
+    }
 
     /// <summary>Draws the cells again when some of them are in a range.</summary>
     public void Invalidate(CellRange range)
@@ -101,6 +140,18 @@ internal sealed partial class CellTile(CellPane pane, CellBlock rows, CellBlock 
     internal override void DrawCells(DrawContext context, CellRenderer renderer)
     {
         (_, _, _, _) = (ContentVersion, rows.Version.Value, columns.Version.Value, pane.LookVersion);
+        var hasWaited = IsWaiting;
+        _waiting = (int.MaxValue, -1, int.MaxValue, -1);
+        _waitingMerged?.Clear();
+        DrawAll(context, renderer);
+        if (hasWaited || IsWaiting)
+        {
+            pane.OnWaiting();
+        }
+    }
+
+    private void DrawAll(DrawContext context, CellRenderer renderer)
+    {
         if (rows.Count == 0 || columns.Count == 0 || pane.Source is not { } source)
         {
             _readColumns = (0, -1);
@@ -149,7 +200,7 @@ internal sealed partial class CellTile(CellPane pane, CellBlock rows, CellBlock 
                 if (isMerged.IsEmpty || !isMerged[(y * CellBlock.Size) + x])
                 {
                     _isTooLong = false;
-                    _column = x;
+                    (_column, _row) = (x, y);
                     Show(context, renderer, source, new CellPosition(rows.GetLine(y), columns.GetLine(x)), new RectF64(columns.GetEdge(x), top, columns.GetEdge(x + 1), bottom), CellPass.Draw);
                     hasLong |= _isTooLong;
                 }
@@ -312,7 +363,7 @@ internal sealed partial class CellTile(CellPane pane, CellBlock rows, CellBlock 
 
     /// <summary>Gets whether nothing is in a cell, so that a long text can go over it.</summary>
     private bool IsFree(CellSource source, int row, int at)
-        => columns.GetBeside(pane.ColumnPart, at) is { Line: >= 0 and var column } && source.IsEmpty(new CellPosition(row, column)) && source.Merges?.Find(new CellPosition(row, column)) is null;
+        => columns.GetBeside(pane.ColumnPart, at) is { Line: >= 0 and var column } && source.IsKnownEmpty(new CellPosition(row, column)) && source.Merges?.Find(new CellPosition(row, column)) is null;
 
     private void Show(DrawContext context, CellRenderer renderer, CellSource source, CellPosition cell, RectF64 place, CellPass pass)
     {
@@ -320,10 +371,33 @@ internal sealed partial class CellTile(CellPane pane, CellBlock rows, CellBlock 
         // The numbers of the levels are in narrow cells without lines.
         var side = Area is CellArea.RowOutlines or CellArea.ColumnOutlines ? 0 : Side;
         (_room, _isTooLong) = ((place.Left + side, place.Right - side - 1), false);
+        if (!source.IsLoaded(cell))
+        {
+            if (pass == CellPass.Draw)
+            {
+                AddWaiting(cell);
+                renderer.DrawWaiting(this, context, _place, pane.HasFailed(cell));
+            }
+
+            return;
+        }
+
         if (place.Width > 0 && place.Height > 0)
         {
             source.Show(cell, pass is CellPass.DrawLong or CellPass.DrawCut ? new CellWriter(this, renderer, context, isTextOnly: true) : new CellWriter(this, renderer, context));
         }
+    }
+
+    private void AddWaiting(CellPosition cell)
+    {
+        if (_column < 0)
+        {
+            (_waitingMerged ??= []).Add(cell);
+            return;
+        }
+
+        var (firstRow, lastRow, firstColumn, lastColumn) = _waiting;
+        _waiting = (Math.Min(firstRow, _row), Math.Max(lastRow, _row), Math.Min(firstColumn, _column), Math.Max(lastColumn, _column));
     }
 
     /// <inheritdoc/>

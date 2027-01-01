@@ -129,6 +129,7 @@ public sealed partial class ComboBox<T> : ValueField<T>, IComboField
         _taken = index;
         ReplaceText(GetChoiceText(index));
         Commit(isEnter: true);
+        Raise(CellEditing.FinishedEvent);
     }
 
     void IComboField.GoBack() => BringBack();

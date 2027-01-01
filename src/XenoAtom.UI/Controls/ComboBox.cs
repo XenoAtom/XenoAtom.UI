@@ -115,6 +115,7 @@ public sealed partial class ComboBox : TextBox, IComboField
         }
 
         Commit(isEnter: true);
+        Raise(CellEditing.FinishedEvent);
     }
 
     void IComboField.GoBack()

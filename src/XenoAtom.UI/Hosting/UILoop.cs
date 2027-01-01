@@ -112,6 +112,10 @@ internal sealed class UILoop : DispatcherHost, IDisposable
     /// <summary>Gets or sets whether live values change without a wait for the next frame. A test waits for other threads while its clock stands still, so no frame would come.</summary>
     public bool TakesLiveAtOnce { get; set; }
 
+    /// <summary>Gets or sets how much work of the library other threads do now for what is shown, such as a sort of very many items. Each comes back to the UI thread, which alone counts.</summary>
+    /// <remarks>Random actions wait for it, because they have to go the same way each time.</remarks>
+    public int OtherWork { get; set; }
+
     /// <summary>Gets whether the application has ended.</summary>
     public bool IsDone => _isDone;
 

@@ -27,7 +27,7 @@ internal static class Grids
     /// <summary>Measures a new order, a filter and changes of sorted items.</summary>
     public static void RunArranging()
     {
-        Console.WriteLine("| Change | Until the result is there, median | Longest turn |");
+        Console.WriteLine("| Change | Until the result is there, median | Longest turn, median |");
         Console.WriteLine("| :--- | ---: | ---: |");
         RunArranging(100_000);
         RunArranging(Rows);
@@ -60,6 +60,7 @@ internal static class Grids
         });
         Change(17);
         Change(100);
+        Change(1000);
 
         void Change(int changes) => Measure($"{name}, sorted by a number: {changes} changes", () =>
         {
@@ -76,26 +77,93 @@ internal static class Grids
             });
         });
 
-        static void Measure(string name, Func<(Visual Content, Action<BenchmarkApplication> Change)> create)
+        // The first total of a column, and the one after a change.
+        Measure($"{name}: the first total", () =>
+        {
+            var (grid, i) = (CreatePeople(items), 0);
+            grid.ShowsFooter = true;
+            return (grid, _ =>
+            {
+                grid.Columns.RemoveAt(1);
+                grid.Columns.Add(CreateAmount(++i % 2 == 0 ? NumberSummary.Sum : NumberSummary.Average));
+            });
+        });
+        Measure($"{name} with a total: one change", () =>
+        {
+            var (grid, i) = (CreatePeople(items), 0);
+            grid.ShowsFooter = true;
+            grid.Columns.RemoveAt(1);
+            grid.Columns.Add(CreateAmount(NumberSummary.Sum));
+            return (grid, _ =>
+            {
+                var index = ++i * 7919 % count;
+                items[index] = items[index] with { Amount = items[index].Amount + 1 };
+            });
+        });
+
+        // A thousand items in each open folder, and the folders have no order of their own.
+        Measure($"{name} in an open sorted tree: 17 changes", () =>
+        {
+            var folders = Enumerable.Range(0, count / 1000).Select(i => new Folder(-1 - i, new BindableList<Person>(items.Skip(i * 1000).Take(1000)))).ToArray();
+            var roots = new BindableList<Person>(folders.Select(static folder => new Person(folder.Key, $"Folder {-folder.Key}", 0)));
+            var grid = new DataGrid<Person, int>(roots, static person => person.Key, person => person.Key < 0 ? folders[-1 - person.Key].Items : null)
+            {
+                RowHeight = RowHeight,
+                Columns = { CreateName(), CreateAmount(NumberSummary.None) },
+            };
+            grid.Expanded.SetAll();
+            grid.Sorts.Add(new DataGridSort(grid.Columns[1], IsDescending: false));
+            var random = new Random(7);
+            return (grid, _ =>
+            {
+                for (var i = 0; i < 17; i++)
+                {
+                    var folder = folders[random.Next(folders.Length)].Items;
+                    var index = random.Next(folder.Count);
+                    folder[index] = folder[index] with { Amount = random.Next(count) };
+                }
+            });
+        });
+
+        static void Measure(string name, Func<(ItemsView Grid, Action<BenchmarkApplication> Change)> create)
         {
             const int Warmup = 2;
-            const int Times = 5;
-            var (content, change) = create();
-            using var app = new BenchmarkApplication(new Window("Benchmark") { Width = s_size.Width, Height = s_size.Height, Content = content });
-            var times = new List<double>();
+            const int Times = 9;
+            var (grid, change) = create();
+            using var app = new BenchmarkApplication(new Window("Benchmark") { Width = s_size.Width, Height = s_size.Height, Content = grid });
+            Finish();
+            var (times, turns) = (new List<double>(), new List<double>());
             for (var i = 0; i < Warmup + Times; i++)
             {
+                // The memory of the last time is not what this one costs.
+                GC.Collect();
                 var start = Stopwatch.GetTimestamp();
                 change(app);
-                app.Turn();
+                var longest = Finish();
                 if (i >= Warmup)
                 {
                     times.Add(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+                    turns.Add(longest);
                 }
             }
 
             times.Sort();
-            Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"| {name} | {times[Times / 2]:N1} ms | {times[^1]:N1} ms |"));
+            turns.Sort();
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"| {name} | {times[Times / 2]:N2} ms | {turns[Times / 2]:N2} ms |"));
+
+            double Finish()
+            {
+                var longest = 0d;
+                do
+                {
+                    var start = Stopwatch.GetTimestamp();
+                    app.TurnOnce();
+                    longest = Math.Max(longest, Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+                }
+                while (grid.IsArranging || app.HasWork);
+
+                return longest;
+            }
         }
 
         static Person Create(int i) => new(i, string.Create(CultureInfo.InvariantCulture, $"{s_names[i * 31 % s_names.Length]} {(i * 7919L % 1_000_003):000000}"), (int)(i * 7919L % 1_000_003));
@@ -106,10 +174,14 @@ internal static class Grids
         RowHeight = RowHeight,
         Columns =
         {
-            new TextColumn<Person>("Name", static person => person.Name) { Width = Track.Fixed(300) },
-            new NumberColumn<Person, int>("Amount", static person => person.Amount) { Width = Track.Fixed(120) },
+            CreateName(),
+            CreateAmount(NumberSummary.None),
         },
     };
+
+    private static TextColumn<Person> CreateName() => new("Name", static person => person.Name) { Width = Track.Fixed(300) };
+
+    private static NumberColumn<Person, int> CreateAmount(NumberSummary summary) => new("Amount", static person => person.Amount) { Width = Track.Fixed(120), Summary = summary };
 
     private static void RunDataGrid()
     {
@@ -225,6 +297,8 @@ internal static class Grids
     private static readonly string[] s_names = ["Clara", "Émile", "Oliver", "Marta", "Zoé", "Ana", "Bjørn", "Lina"];
 
     private readonly record struct Item(int Key);
+
+    private sealed record Folder(int Key, BindableList<Person> Items);
 
     private sealed record Person(int Key, string Name, int Amount);
 }

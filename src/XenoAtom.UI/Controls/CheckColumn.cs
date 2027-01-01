@@ -51,6 +51,17 @@ public sealed class CheckColumn<T> : ValueColumn<T, bool>
     }
 
     /// <inheritdoc/>
+    internal override bool TryAddKeys(CultureInfo language, bool isDescending, List<SortKeys<T>> keys)
+    {
+        if (Order is null)
+        {
+            keys.Add(new ValueKeys<T, bool>(Get, isMissing: null, !isDescending));
+        }
+
+        return Order is null;
+    }
+
+    /// <inheritdoc/>
     protected internal override void Toggle(T item)
     {
         var value = !Get(item);
@@ -61,4 +72,15 @@ public sealed class CheckColumn<T> : ValueColumn<T, bool>
     }
 
     private protected override Visual CreateEditor(State<bool> value) => throw new NotSupportedException();
+
+    private protected override bool TryRead(string text, UIStrings words, out bool value, out string? error)
+    {
+        var word = text.Trim();
+        value = word == "1" || Is(word, "TRUE") || Is(word, words.Yes);
+        var isKnown = value || word == "0" || Is(word, "FALSE") || Is(word, words.No);
+        error = isKnown ? null : words.InvalidCheck;
+        return isKnown;
+
+        static bool Is(string word, string other) => string.Equals(word, other, StringComparison.CurrentCultureIgnoreCase);
+    }
 }

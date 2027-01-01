@@ -56,7 +56,7 @@ public abstract partial class ItemRow : Control
     /// selected row says it already.
     /// </summary>
     /// <remarks>Each row reads first whether the list has the keyboard, so the readers of this value stay the same while the keys go from row to row, and nothing is allocated for them.</remarks>
-    public bool ShowsCurrent => Owner.HasKeyboard && IsCurrent && SystemWindow is { IsFocusVisible: true } && (!IsSelected || Owner.SelectionMode == SelectionMode.Several);
+    public bool ShowsCurrent => Owner.HasKeyboard && IsCurrent && SystemWindow is { IsFocusVisible: true } && (!IsSelected || Owner.RowSelection == SelectionMode.Several) && !Owner.SelectsCells;
 
     /// <summary>
     /// Gets whether the row shows its <see cref="ItemsView{T, TKey}.ItemActions"/>: the pointer is over it, the keys have gone to it, or its menu is open. A visual in the row that stands where
@@ -164,7 +164,7 @@ public abstract partial class ItemRow : Control
         semantics.Role = Role.ListItem;
         semantics.Position = new SemanticPosition(ItemNumber, Owner.ItemCount);
         semantics.Actions |= SemanticActions.Press | SemanticActions.ScrollIntoView;
-        if (Owner.SelectionMode != SelectionMode.None)
+        if (Owner.RowSelection != SelectionMode.None)
         {
             semantics.Actions |= SemanticActions.Select;
         }

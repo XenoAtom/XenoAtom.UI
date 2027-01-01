@@ -41,6 +41,98 @@ internal static class CellSheets
         };
     }
 
+    /// <summary>Makes a table whose cells come from a slow server when somebody looks at them.</summary>
+    public static CellGrid CreateMeters(CultureInfo culture)
+    {
+        var meters = new Meters(culture);
+        return new CellGrid(meters)
+        {
+            Name = "Electricity of the shops",
+            ColumnTitles = new ShopTitles(meters.Columns),
+            RowTitles = new QuarterHourTitles(meters.Rows, culture),
+        };
+    }
+
+    /// <summary>What a thousand shops have used in each quarter of an hour, in kilowatt-hours. Only the pages near the view are here.</summary>
+    private sealed class Meters : CellSource
+    {
+        private readonly CultureInfo _culture;
+        private readonly CellPages<double> _pages;
+
+        public Meters(CultureInfo culture) : base(new CellAxis(1_000_000, 24), new CellAxis(1000, 72))
+        {
+            _culture = culture;
+            _pages = new CellPages<double>(Rows, Columns, AskServerAsync);
+        }
+
+        public override bool IsLoaded(CellPosition cell) => _pages.IsLoaded(cell);
+
+        public override ValueTask LoadAsync(CellRange range, CancellationToken cancellationToken) => _pages.LoadAsync(range, cancellationToken);
+
+        public override void Show(CellPosition cell, in CellWriter writer)
+        {
+            if (_pages.TryGet(cell, out var value))
+            {
+                // A shop that uses much at this time stands out.
+                if (value >= 12)
+                {
+                    writer.Fill(ThemeColor.CautionSoft);
+                }
+
+                Span<char> text = stackalloc char[16];
+                value.TryFormat(text, out var length, "0.0", _culture);
+                writer.Text(text[..length], new CellTextStyle { Kind = TextKind.Numeric, Align = TextAlign.End });
+            }
+        }
+
+        public override string GetText(CellPosition cell) => _pages.TryGet(cell, out var value) ? value.ToString("0.0", _culture) : "";
+
+        public override bool IsEmpty(CellPosition cell) => false;
+
+        /// <summary>Plays a server that needs half a second for each page after the first rows.</summary>
+        private static async Task<IReadOnlyList<double>> AskServerAsync(CellRange range, CancellationToken cancellationToken)
+        {
+            if (range.Row > 0)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(.5), Application.Current.TimeProvider, cancellationToken);
+            }
+
+            var values = new double[range.RowCount * range.ColumnCount];
+            for (var i = 0; i < values.Length; i++)
+            {
+                values[i] = Measure(range.Row + (i / range.ColumnCount), range.Column + (i % range.ColumnCount));
+            }
+
+            return values;
+        }
+
+        /// <summary>A shop has a size, and uses little at night. What it needs between seven and twenty goes up and down with its customers.</summary>
+        private static double Measure(int quarter, int shop)
+        {
+            var size = 3 + (shop * 7919 % 97 / 12d);
+            var hour = quarter % 96 / 4d;
+            var open = hour is >= 7 and < 20 ? .7 + (.5 * Math.Sin(Math.PI * (hour - 7) / 13)) : .18;
+            var noise = Math.Sin((quarter * .61) + (shop * 2.3)) + Math.Sin((quarter * .17) - (shop * 1.1));
+            return Math.Round(size * open * (1 + (.06 * noise)), 1);
+        }
+    }
+
+    private sealed class ShopTitles(CellAxis columns) : CellSource(new CellAxis(1, 26), columns)
+    {
+        public override void Show(CellPosition cell, in CellWriter writer) => writer.Text(GetText(cell), s_title);
+
+        public override string GetText(CellPosition cell) => string.Create(CultureInfo.InvariantCulture, $"Shop {cell.Column + 1}");
+    }
+
+    private sealed class QuarterHourTitles(CellAxis rows, CultureInfo culture) : CellSource(rows, new CellAxis(1, 158))
+    {
+        private static readonly DateTime s_first = new(1998, 6, 24);
+
+        public override void Show(CellPosition cell, in CellWriter writer) => writer.Text(GetText(cell), new CellTextStyle { Kind = TextKind.Numeric, Color = ThemeColor.InkSoft, Align = TextAlign.End });
+
+        public override string GetText(CellPosition cell) => s_first.AddMinutes(15L * cell.Row).ToString("g", culture);
+    }
+
     /// <summary>The temperature of the water at a thousand buoys, in each hour of 114 years. It follows the place, the season and the time of the day.</summary>
     private sealed class Sea(CultureInfo culture) : CellSource(new CellAxis(1_000_000, 22), new CellAxis(1000, 58))
     {

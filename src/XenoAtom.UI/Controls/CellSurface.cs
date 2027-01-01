@@ -45,6 +45,7 @@ internal sealed partial class CellSurface : Visual
     public CellLines Rows { get; } = new();
 
     public CellLines Columns { get; } = new();
+    private CellLoader? _loader;
 
     /// <summary>Gets a list for the tile that is drawn now.</summary>
     public List<CellRange> Merges { get; } = [];
@@ -59,6 +60,12 @@ internal sealed partial class CellSurface : Visual
 
     /// <inheritdoc/>
     protected internal override bool IsPointerTarget => true;
+
+    /// <summary>Gets what asks for cells that come late. Most grids have no such cells, and then there is none.</summary>
+    public CellLoader Loader => _loader ??= new CellLoader(this);
+
+    /// <summary>Gets the parts, some of which can be missing.</summary>
+    public ReadOnlySpan<CellPane?> Panes => _panes;
 
     /// <summary>Finds the cells again before the next frame.</summary>
     public void Invalidate() => _run?.Invalidate();
@@ -220,6 +227,7 @@ internal sealed partial class CellSurface : Visual
     {
         _run?.Dispose();
         _run = null;
+        _loader?.Stop();
     }
 
     /// <inheritdoc/>
@@ -267,6 +275,20 @@ internal sealed partial class CellSurface : Visual
     {
         var origin = GetPositionInWindow();
         return Grid.FindCursor(new PointF64(position.X - origin.X, position.Y - origin.Y));
+    }
+
+    /// <summary>Draws some cells again whose content is still the same.</summary>
+    public void Redraw(CellSource source, CellRange range)
+    {
+        using var untracked = Run.Untracked();
+        range = source.Merges is { Count: > 0 } merges && range != CellRange.All ? merges.Close(range) : range;
+        foreach (var pane in _panes)
+        {
+            foreach (var tile in pane is null || !ReferenceEquals(pane.Source, source) ? [] : pane.Tiles)
+            {
+                tile.Invalidate(range);
+            }
+        }
     }
 
     /// <summary>Gives each part what it shows.</summary>
@@ -395,7 +417,7 @@ internal sealed partial class CellSurface : Visual
                 foreach (var range in changes)
                 {
                     // What is in the first of merged cells is drawn in all tiles that they reach.
-                    tile.Invalidate(hasMerges && range != CellRange.All ? source.Merges!.Close(range) : range);
+                    tile.Invalidate(hasMerges && range != CellRange.All && source.Merges is { } merges ? merges.Close(range) : range);
                 }
             }
         }

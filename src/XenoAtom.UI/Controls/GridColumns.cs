@@ -434,6 +434,7 @@ internal sealed class GridColumns<T>(ItemsView grid) : GridColumns(grid)
 {
     private Computed<Func<T, bool>?>? _filter;
     private Computed<Comparison<T>?>? _order;
+    private Func<SortKeys<T>[]?>? _createKeys;
 
     /// <summary>Gets all columns, in their order.</summary>
     public BindableList<DataGridColumn<T>> Items { get; } = [];
@@ -453,6 +454,9 @@ internal sealed class GridColumns<T>(ItemsView grid) : GridColumns(grid)
     /// <inheritdoc/>
     public override FooterText? GetFooter(DataGridColumn column)
         => column.Footer is { } get ? new FooterText(get(), null, IsNumber: false) : ((DataGridColumn<T>)column).HasTotal ? Totals.GetText((DataGridColumn<T>)column) : null;
+
+    /// <summary>Gets what makes the values by which <see cref="Order"/> compares. It is the same one each time.</summary>
+    public Func<SortKeys<T>[]?> KeyMaker => _createKeys ??= CreateKeys;
 
     private CultureInfo Language => UIStrings.Of(Grid).Language;
 
@@ -474,6 +478,21 @@ internal sealed class GridColumns<T>(ItemsView grid) : GridColumns(grid)
         }
 
         return all;
+    }
+
+    private SortKeys<T>[]? CreateKeys()
+    {
+        var keys = new List<SortKeys<T>>();
+        foreach (var sort in Sorts)
+        {
+            var column = (DataGridColumn<T>)sort.Column;
+            if (column.GetOrder(Language) is not null && !column.TryAddKeys(Language, sort.IsDescending, keys))
+            {
+                return null;
+            }
+        }
+
+        return [.. keys];
     }
 
     private Comparison<T>? CreateOrder()

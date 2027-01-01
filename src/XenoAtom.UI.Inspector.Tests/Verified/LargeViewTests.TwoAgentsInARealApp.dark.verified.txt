@@ -121,7 +121,7 @@
       Text "Connected"
       Text "Claude: the services"
       Text "click"
-      Link "182" help "Shows it in the tree"
+      Link "181" help "Shows it in the tree"
       Text "fill"
       Link "128" help "Shows it in the tree"
       Text "Codex: the charts"

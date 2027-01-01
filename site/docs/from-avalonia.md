@@ -38,6 +38,8 @@ new VStack(
 | `ItemsControl`, `ListBox` | [`ForEach`](changing-content.md), [`ListView`](lists.md) |
 | `DataGrid`, `TreeView` | [`DataGrid`](grids.md), [`TreeView`](trees.md) |
 | `TreeDataGrid` | [`DataGrid`](grids.md#rows-that-open-and-close) with a third argument, which says what is inside an item |
+| `DataGridTemplateColumn`, `TemplateColumn<T>` | `VisualColumn`, or a [column that draws](own-cells.md) |
+| A grid of a spreadsheet, from another library | [`CellGrid`](cell-grids.md) |
 | `DockPanel`, `GridSplitter` | [`EdgeLayout`, `Splitter`](panels.md) |
 | Style classes such as `Button.primary` | [`Use`](control-parts.md) on the buttons you mean |
 | Pseudoclasses such as `:pointerover` | A property such as `IsHovered`, which a [renderer](own-renderer.md) reads |

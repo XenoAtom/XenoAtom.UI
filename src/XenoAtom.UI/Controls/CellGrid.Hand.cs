@@ -150,6 +150,12 @@ public partial class CellGrid
     /// <summary>Lets the source do something with a press.</summary>
     private bool PressCell(CellPosition cell, in PointerEvent e)
     {
+        if (!Source.IsLoaded(cell))
+        {
+            _surface.Loader.Retry(Source, cell);
+            return false;
+        }
+
         var range = Source.Merges?.Find(cell) ?? new CellRange(cell);
         if (GetBounds(range) is not { } bounds)
         {
@@ -300,7 +306,7 @@ public partial class CellGrid
         foreach (var column in (ReadOnlySpan<int>)[seed.Column - 1, seed.ColumnEnd])
         {
             var beside = new CellPosition(seed.RowEnd, column);
-            if (column < 0 || column >= source.Columns.Count || beside.Row >= source.Rows.Count || source.IsEmpty(beside))
+            if (column < 0 || column >= source.Columns.Count || beside.Row >= source.Rows.Count || !source.IsLoaded(beside) || source.IsEmpty(beside))
             {
                 continue;
             }

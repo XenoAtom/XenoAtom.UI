@@ -31,7 +31,7 @@ public sealed class DataGridRow : ItemRow, ITreeItemRow
     public DataGridCells ScrolledPart { get; }
 
     /// <summary>Gets whether the cell of the current column shows where the keys go. Then the row does not.</summary>
-    public bool ShowsCurrentCell => Owner.HasKeyboard && IsCurrent && SystemWindow is { IsFocusVisible: true } && Grid.Columns.Places?.IndexOf(Grid.Columns.Current) >= 0;
+    public bool ShowsCurrentCell => Owner.HasKeyboard && IsCurrent && SystemWindow is { IsFocusVisible: true } && Grid.Columns.Places?.IndexOf(Grid.Columns.Current) >= 0 && !Owner.SelectsCells;
 
     /// <summary>Gets the ground that <see cref="DataGrid{T, TKey}.RowFill"/> gives the row, or <see langword="null"/>.</summary>
     public ThemeColor? Fill => Grid.GetRowFill(this);
@@ -104,6 +104,21 @@ public sealed class DataGridRow : ItemRow, ITreeItemRow
         FrozenPart?.UpdateVisuals();
         ScrolledPart.UpdateVisuals();
         FrozenAtEndPart?.UpdateVisuals();
+    }
+
+    /// <summary>Shows which cells are selected.</summary>
+    internal void ShowSelected(in DataGridCells.RowCells selected)
+    {
+        ScrolledPart.Selected = selected;
+        if (FrozenPart is { } part)
+        {
+            part.Selected = selected;
+        }
+
+        if (FrozenAtEndPart is { } last)
+        {
+            last.Selected = selected;
+        }
     }
 
     /// <summary>For a renderer: measures the cells.</summary>

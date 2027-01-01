@@ -100,6 +100,12 @@ internal sealed partial class CellPane : Visual
     /// <summary>Gets whether the columns on the other side of the line at the columns that stay are the next ones, and not some that were scrolled there.</summary>
     public bool GoesOnBeyondEdge => ColumnPart.Kind == CellPartKind.Start ? _surface.Joins.AtStart : _surface.Joins.AtEnd;
 
+    /// <summary>Another cell waits for its content, or one no longer does.</summary>
+    public void OnWaiting() => _surface.Loader.Post();
+
+    /// <summary>Gets whether a cell that is not here could not be loaded.</summary>
+    public bool HasFailed(CellPosition cell) => _surface.Loader.HasFailed(Source!, cell);
+
     /// <summary>Takes what it shows.</summary>
     /// <returns>Whether it is another source.</returns>
     public bool SetSource(CellSource source)
@@ -123,6 +129,10 @@ internal sealed partial class CellPane : Visual
             {
                 _tiles.RemoveAt(i);
                 RemoveChild(tile);
+                if (tile.IsWaiting)
+                {
+                    OnWaiting();
+                }
             }
         }
 

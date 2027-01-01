@@ -54,4 +54,17 @@ public sealed class LampColumn<T> : DataGridColumn<T>
         var (state, text, compare) = (_getState, _getText, language.CompareInfo);
         return Order ?? ((a, b) => state(a).CompareTo(state(b)) is not 0 and var order ? order : compare.Compare(text(a), text(b), CompareOptions.IgnoreCase));
     }
+
+    /// <inheritdoc/>
+    internal override bool TryAddKeys(CultureInfo language, bool isDescending, List<SortKeys<T>> keys)
+    {
+        if (Order is null)
+        {
+            var state = _getState;
+            keys.Add(new ValueKeys<T, long>(item => (long)state(item), isMissing: null, isDescending));
+            keys.Add(new TextKeys<T>(_getText, language, isDescending));
+        }
+
+        return Order is null;
+    }
 }

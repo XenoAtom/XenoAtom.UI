@@ -28,6 +28,9 @@ internal abstract class ColumnTotal<T>
     /// <summary>Reads the items of a block.</summary>
     public abstract void Fill(int part, ReadOnlySpan<T> items);
 
+    /// <summary>Gets what to show until all parts are there: what was there before.</summary>
+    public FooterText WaitingText => _text.Text is null ? new FooterText("\u2026", null, IsNumber: true) : _text;
+
     /// <summary>Puts the parts together. The footer can be drawn often without another total, so the text stays until there is one.</summary>
     /// <param name="blocks">The blocks with the parts.</param>
     /// <param name="version">Another number when a part can be another one.</param>
@@ -186,6 +189,10 @@ internal sealed class ColumnTotals<T>
     private const int UsualInBlock = 1024;
     private const int MostInBlock = UsualInBlock * 2;
 
+    // More items than these are read in parts, one in each frame.
+    private const int MostAtOnce = 10_000;
+    private static readonly TimeSpan s_part = TimeSpan.FromMilliseconds(4);
+
     private readonly List<(DataGridColumn<T> Column, ColumnTotal<T> Total)> _totals = [];
     private readonly List<TotalBlock> _blocks = [];
 
@@ -203,16 +210,24 @@ internal sealed class ColumnTotals<T>
     private long _position;
     private bool _isOld = true;
 
+    // Changes when the next part can be read.
+    private readonly State<int> _parts = new(0);
+    private bool _isComplete;
+    private bool _isWaiting;
+
+    private readonly Visual? _grid;
     private readonly BindableList<DataGridColumn<T>> _columns;
     private readonly Func<Func<T, bool>?>? _getFilter;
     private readonly Func<BindableList<T>>? _getList;
     private readonly Action<Action<T>>? _walk;
 
     /// <summary>For the items of a list.</summary>
+    /// <param name="grid">The grid. In the frames of its application very many items are read in parts.</param>
     /// <param name="columns">All columns.</param>
     /// <param name="getFilter">Gets what says whether an item matches, or <see langword="null"/>.</param>
     /// <param name="getList">Gets the list.</param>
-    public ColumnTotals(BindableList<DataGridColumn<T>> columns, Func<Func<T, bool>?> getFilter, Func<BindableList<T>> getList) => (_columns, _getFilter, _getList) = (columns, getFilter, getList);
+    public ColumnTotals(Visual grid, BindableList<DataGridColumn<T>> columns, Func<Func<T, bool>?> getFilter, Func<BindableList<T>> getList)
+        => (_grid, _columns, _getFilter, _getList) = (grid, columns, getFilter, getList);
 
     /// <summary>For the items of a tree.</summary>
     /// <param name="columns">All columns.</param>
@@ -227,7 +242,7 @@ internal sealed class ColumnTotals<T>
         {
             if (ReferenceEquals(other, column))
             {
-                return total.GetText(CollectionsMarshal.AsSpan(_blocks), version);
+                return _isComplete ? total.GetText(CollectionsMarshal.AsSpan(_blocks), version) : total.WaitingText;
             }
         }
 
@@ -241,7 +256,8 @@ internal sealed class ColumnTotals<T>
     {
         // After an error all is read again.
         var isOld = _isOld | FindTotals();
-        _isOld = true;
+        (_isOld, _isComplete) = (true, true);
+        _ = _parts.Value;
         var filter = _getFilter?.Invoke();
         isOld |= filter != _filter || _writes.Value != _seenWrites;
         (_filter, _seenWrites) = (filter, _writes.Peek());
@@ -264,12 +280,25 @@ internal sealed class ColumnTotals<T>
                     AddBlocks(0, list.Count);
                 }
 
-                Read(list);
+                var application = list.Count > MostAtOnce ? _grid?.SystemWindow?.Application : null;
+                _isComplete = TryRead(list, application is null ? WorkLimit.None : WorkLimit.After(s_part));
+                if (!_isComplete && !_isWaiting)
+                {
+                    // Input and the rest of this frame come first.
+                    _isWaiting = true;
+                    application!.Dispatcher.Post(static totals => totals.GoOn(), this);
+                }
             }
         }
 
         _isOld = false;
         return ++_version;
+    }
+
+    private void GoOn()
+    {
+        _isWaiting = false;
+        _parts.Value = _parts.Peek() + 1;
     }
 
     /// <summary>Finds the columns that want a total.</summary>
@@ -418,7 +447,9 @@ internal sealed class ColumnTotals<T>
         }
     }
 
-    private void Read(BindableList<T> list)
+    /// <summary>Reads the blocks that are old.</summary>
+    /// <returns>Whether there was time for all of them.</returns>
+    private bool TryRead(BindableList<T> list, in WorkLimit limit)
     {
         ReserveParts();
         var items = ArrayPool<T>.Shared.Rent(MostInBlock);
@@ -430,6 +461,11 @@ internal sealed class ColumnTotals<T>
                 var block = _blocks[i];
                 if (block.IsOld)
                 {
+                    if (limit.IsReached)
+                    {
+                        return false;
+                    }
+
                     var count = 0;
                     for (var index = start; index < start + block.Count; index++)
                     {
@@ -445,6 +481,8 @@ internal sealed class ColumnTotals<T>
 
                 start += block.Count;
             }
+
+            return true;
         }
         finally
         {

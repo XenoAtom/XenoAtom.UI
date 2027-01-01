@@ -237,7 +237,7 @@ internal sealed partial class RowDrag<T, TKey>
 
         private (double First, double Step, RectF64 Bounds) GetLevels(int index)
         {
-            var (bounds, sizes) = (List.Rows.GetBounds(index), List.Scope!.Sizes);
+            var (bounds, sizes) = (((ITreeControl<T, TKey>)List).GetTreePlace(List.Rows.GetBounds(index)), List.Scope!.Sizes);
             var first = TreeShape.GetStart(0, tree.DeepestLevel, bounds.Width, sizes);
             return (first, TreeShape.GetStart(1, tree.DeepestLevel, bounds.Width, sizes) - first, bounds);
         }

@@ -48,7 +48,7 @@ public class ReaderGridTests
                 var numbers = app.Find<DataGrid<int, int>>().Visual;
                 numbers.Sorts.Add(new DataGridSort(numbers.Columns[0], IsDescending: true));
             });
-            app.Turn();
+            app.WaitUntil(() => !app.Find<DataGrid<int, int>>().Visual.IsArranging);
             AssertActive(bridge, 0, "99999");
             app.Run(items.Clear);
             app.Turn();

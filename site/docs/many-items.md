@@ -40,7 +40,7 @@ Your function gets the start and the number of items. It returns a `Page`: the i
 - **At most three requests** run at the same time. One that nobody needs any more is canceled.
 - **If a request fails**, an empty list shows the error with a button to try again. `Error` has it too.
 
-`PagedItems` works in a `ListView`, a `TileView` and a `DataGrid`. In a [tree](trees.md#load-millions-of-children-page-by-page), each item can have its own.
+`PagedItems` works in a `ListView`, a `TileView` and a `DataGrid`. In a [tree](trees.md#load-millions-of-children-page-by-page), each item can have its own. For a sheet of cells, there is [`CellPages`](cell-grids.md#load-cells-when-they-are-needed).
 
 ## The server sorts and filters
 
@@ -60,6 +60,10 @@ var customers = new BindableList<Customer>();
 customers.AddRange(
     Enumerable.Range(1, 100_000).Select(static i => new Customer(i, $"Customer {i}")));
 ```
+
+You can sort, filter and group a million of them too. With more than 10,000 items, the list does this in small parts, and the window stays responsive. The user sees the former rows until the new order is there, and then all rows change at once. `IsArranging` is `true` in the meantime, for example to show a [spinner](gauges.md).
+
+Sorting by a column of a `DataGrid` is the fastest way, because another thread does most of the work. A `Comparison<T>` of your own runs on the UI thread, in parts. In a tree, each level is sorted at once.
 
 Load the items on any thread, but add them on the UI thread, as with [every value that a window shows](two-threads.md).
 
