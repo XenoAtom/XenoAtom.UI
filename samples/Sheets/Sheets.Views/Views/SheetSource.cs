@@ -35,7 +35,7 @@ internal sealed class SheetSource : CellSource
         var look = Sheet.GetLook(cell, found);
         if (look.Ground != SheetColor.None)
         {
-            writer.Fill(Application.Current.Theme.GetTint(SheetHues.Get(look.Ground)));
+            writer.Fill(writer.Theme.GetTint(SheetHues.Get(look.Ground)));
         }
 
         if (look.Edges != CellEdges.None)
