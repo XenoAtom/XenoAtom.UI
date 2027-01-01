@@ -49,6 +49,9 @@ internal sealed class EditorColors(EditorLines lines, Func<bool> keepText, Actio
     // The lines that can have other colors than before.
     private ColorRange _old = ColorRange.None;
 
+    // Whether somebody has asked for a line whose colors another thread still looks for.
+    private bool _isAwaited;
+
     /// <summary>Gets whether nothing is left to do.</summary>
     public bool IsDone => _colorizer is null || (_job is null && _states.AreRight);
 
@@ -105,6 +108,9 @@ internal sealed class EditorColors(EditorLines lines, Func<bool> keepText, Actio
 
         lines.FindColors = colorizer is null ? null : FindColors;
         lines.Invalidate(0, int.MaxValue);
+
+        // No glyph of before is drawn again, and a palette looks different in each theme.
+        lines.Colors.Clear();
     }
 
     /// <summary>Brings the lines that have glyphs to the text as it is now, as far as this can be done at once. It comes before the glyphs are made.</summary>
@@ -210,17 +216,7 @@ internal sealed class EditorColors(EditorLines lines, Func<bool> keepText, Actio
                 continue;
             }
 
-            var color = span.Color;
-            if (color.IsInherited || _theme is not { } theme || theme.Mode == ThemeMode.HighContrast)
-            {
-                color = _renderer?.GetTextColor(span.Kind) ?? default;
-            }
-            else if (color.Role == ColorRole.None)
-            {
-                // A fixed palette can be dark on a dark plate or light on a light one.
-                color = ThemeColors.GetReadable(theme[color], theme[ThemeColor.Plate]);
-            }
-
+            var color = CodeInks.Get(span.Color, _renderer?.GetTextColor(span.Kind) ?? default, _theme!, ThemeColor.Plate);
             if (!color.IsInherited || span.Weight != 0 || span.Decorations != 0)
             {
                 spans.Add(new TextSpan(first - part.Start, last - first) { Color = color, Weight = span.Weight, Decorations = span.Decorations });
@@ -237,7 +233,8 @@ internal sealed class EditorColors(EditorLines lines, Func<bool> keepText, Actio
             return true;
         }
 
-        if (lines.Find(index) is { Colors.IsRight: true } line)
+        var line = lines.Find(index);
+        if (line is { Colors.IsRight: true })
         {
             spans = CollectionsMarshal.AsSpan(line.Colors.Spans);
             return true;
@@ -245,6 +242,7 @@ internal sealed class EditorColors(EditorLines lines, Func<bool> keepText, Actio
 
         if (!IsQuick)
         {
+            _isAwaited |= line is not null;
             return false;
         }
 
@@ -266,10 +264,11 @@ internal sealed class EditorColors(EditorLines lines, Func<bool> keepText, Actio
     private void Reset()
     {
         _states.Reset();
+        _quickScan.Begin(default, 0);
         _walk.Clear();
         _job?.Cancel();
         _job = null;
-        (_walkStart, _old) = (-1, ColorRange.None);
+        (_walkStart, _old, _isAwaited) = (-1, ColorRange.None, false);
         foreach (var line in lines.Kept)
         {
             line.Colors.Clear();
@@ -440,6 +439,14 @@ internal sealed class EditorColors(EditorLines lines, Func<bool> keepText, Actio
                     lines.Invalidate(line.Index, 1);
                     hasOther = true;
                 }
+            }
+
+            if (_isAwaited && job.Paint.Results.Count > 0)
+            {
+                // The marks of two brackets depend on what is known, also when no letter gets another color.
+                _isAwaited = false;
+                lines.Invalidate(0, 0);
+                hasOther = true;
             }
 
             if (hasOther)

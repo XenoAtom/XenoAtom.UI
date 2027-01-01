@@ -18,7 +18,9 @@ namespace XenoAtom.UI.Controls;
 /// </example>
 public sealed partial class CodePart : FlowPart
 {
-    private (string? Code, ITextColorizer? Colorizer, IReadOnlyList<ParagraphRun> Runs) _colored = (null, null, []);
+    // The kinds of the runs are only there when the colorizer has a palette of its own. Then the theme decides what can be read.
+    private (string? Code, ITextColorizer? Colorizer, IReadOnlyList<ParagraphRun> Runs, List<TextColorKind>? Kinds) _colored = (null, null, [], null);
+    private (Theme? Theme, IReadOnlyList<ParagraphRun> Runs) _readable = (null, []);
 
     /// <summary>Initializes a new instance of the <see cref="CodePart"/> class.</summary>
     /// <param name="code">The lines, with <c>\n</c> between them.</param>
@@ -55,20 +57,34 @@ public sealed partial class CodePart : FlowPart
     internal override void Fill(FlowRow row) => row.ShowCode(this);
 
     /// <summary>Gets the code with its colors. It is the same list as long as nothing changes.</summary>
-    internal IReadOnlyList<ParagraphRun> GetRuns()
+    /// <param name="theme">The theme of the row that shows it.</param>
+    internal IReadOnlyList<ParagraphRun> GetRuns(Theme theme)
     {
         var (code, colorizer) = (Code ?? "", Colorizer);
         if (_colored.Code != code || !ReferenceEquals(_colored.Colorizer, colorizer))
         {
-            _colored = (code, colorizer, colorizer is null ? [new ParagraphRun(code)] : GetColored(code, colorizer));
+            var (made, found) = colorizer is null ? ([new ParagraphRun(code)], null) : GetColored(code, colorizer);
+            _colored = (code, colorizer, made, found);
+            _readable = (null, []);
         }
 
-        return _colored.Runs;
+        var (runs, kinds) = (_colored.Runs, _colored.Kinds);
+        if (kinds is null)
+        {
+            return runs;
+        }
+
+        if (!ReferenceEquals(_readable.Theme, theme))
+        {
+            _readable = (theme, [.. runs.Select((run, index) => run with { Color = CodeInks.Get(run.Color, CodeInks.Get(kinds[index]), theme, ThemeColor.Well) })]);
+        }
+
+        return _readable.Runs;
     }
 
-    private static List<ParagraphRun> GetColored(string code, ITextColorizer colorizer)
+    private static (List<ParagraphRun> Runs, List<TextColorKind>? Kinds) GetColored(string code, ITextColorizer colorizer)
     {
-        var runs = new List<ParagraphRun>();
+        var (runs, kinds, hasOwn) = (new List<ParagraphRun>(), new List<TextColorKind>(), false);
         var spans = new List<TextColorSpan>();
         var (state, done, start) = (default(TextColorState), 0, 0);
         while (true)
@@ -82,6 +98,7 @@ public sealed partial class CodePart : FlowPart
                 var ink = span.Color.IsInherited ? CodeInks.Get(span.Kind) : span.Color;
                 if (!ink.IsInherited || span.Weight != 0 || span.Decorations != 0)
                 {
+                    hasOwn |= !span.Color.IsInherited;
                     Add(start + span.Start, default);
                     Add(start + span.End, ink, span);
                 }
@@ -90,7 +107,7 @@ public sealed partial class CodePart : FlowPart
             if (length < 0)
             {
                 Add(code.Length, default);
-                return runs;
+                return (runs, hasOwn ? kinds : null);
             }
 
             start = end + 1;
@@ -109,6 +126,7 @@ public sealed partial class CodePart : FlowPart
                     IsEmphasized = span.Weight is > 0 and < 650,
                     IsStruck = (span.Decorations & TextDecorations.Strikethrough) != 0,
                 });
+                kinds.Add(span.Kind);
                 done = end;
             }
         }

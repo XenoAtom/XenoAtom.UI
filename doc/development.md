@@ -16,6 +16,7 @@ dotnet test -c Release
 | `XenoAtom.UI.Metal` | Shows frames with the GPU of a Mac with Apple silicon and macOS 26. See [its size](window-systems.md#metal) |
 | `XenoAtom.UI.Sdl` | Windows with SDL |
 | `XenoAtom.UI.AccessKit` | Connects a window with the [screen readers](screen-readers.md) of the system |
+| `XenoAtom.UI.Tint` | Colors the code of an editor with TextMate grammars and themes: see [the guide](https://xenoatom.github.io/ui/docs/code-editor/#textmate-grammars) |
 | `XenoAtom.UI.Sdl.Checks` | Checks SDL on real windows, without a person: see [below](#real-windows) |
 | `XenoAtom.UI.Testing` | Runs an app in a test |
 | `XenoAtom.UI.Templates` | What `dotnet new xenoui` creates: see [below](#the-template) |
@@ -158,10 +159,6 @@ eng/templates/check.sh              # or with a new folder, which keeps the apps
 dotnet run --project XenoAtom.UI.Benchmarks -c Release
 ```
 
-**Syntax highlighting.** Run `dotnet run --project XenoAtom.UI.Benchmarks -c Release -- highlighting` for the first line and repeated C# scans, with and without spans. The first Tint run includes initialization that later palettes share. The second table measures the UI thread while typing and jumping in up to a million lines. It does not wait for background coloring or include the worker's allocations.
-
-`XenoAtom.UI.Tint` is optional. Its colorizers lend each caller a tokenizer and return its borrowed tokens as line-relative spans. Only immutable stacks survive as `TextColorState.Context` at line boundaries; the editor keeps sparse checkpoints and compares states by value after changes. To update an integer colorizer, change the parameter and result of `ColorLine` to `TextColorState`, read `state.Value` and return `new TextColorState(value)`. The [guide](../site/docs/code-editor.md) has both paths.
-
 *Update* is the UI thread while it measures, arranges and records. *Frame* is the window thread until the frame would go to the GPU. Times are medians on an Apple M4 Pro with .NET 11.0.0, on 2026-12-30, while other programs were busy.
 
 | Change in a window with 10,000 visuals | Update | Frame | All | Allocated |
@@ -174,6 +171,10 @@ dotnet run --project XenoAtom.UI.Benchmarks -c Release
 | One row of 1,000 moves | 0.5 ms | 6 µs | 0.6 ms | 0 |
 
 Most of these visuals are outside of the window, and a frame leaves them out. In another window 200 rows in view change their order and glide there: one update of 116 µs, and then 18 µs for each frame. A new value in a scope is an update of 17 µs, and one in each of 50 sparklines 37 µs for all together.
+
+**Syntax highlighting.** Run `dotnet run --project XenoAtom.UI.Benchmarks -c Release -- highlighting` for the first line and repeated C# scans, with and without spans. The first Tint run includes initialization that later palettes share. The second table measures the UI thread while typing and jumping in up to a million lines. It does not wait for background coloring or include the worker's allocations.
+
+`XenoAtom.UI.Tint` is optional. Its colorizers lend each caller a tokenizer and return its borrowed tokens as line-relative spans. Only immutable stacks survive as `TextColorState.Context` at line boundaries; the editor keeps sparse checkpoints and compares states by value after changes. To update an integer colorizer, change the parameter and result of `ColorLine` to `TextColorState`, read `state.Value` and return `new TextColorState(value)`. The [guide](../site/docs/code-editor.md) has both paths.
 
 **A chart** of 900 x 300 with one line, with `-- charts`. The last column has the same with each frame drawn by the CPU:
 

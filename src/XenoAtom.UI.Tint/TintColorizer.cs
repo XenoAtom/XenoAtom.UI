@@ -17,6 +17,9 @@ namespace XenoAtom.UI.Tint;
 /// </remarks>
 public sealed class TintColorizer : ITextColorizer
 {
+    // A cold line also compiles patterns (hundreds of milliseconds for C++). Tint checks this guard between searches, not inside one.
+    private static readonly TimeSpan s_budget = TimeSpan.FromSeconds(2);
+
     private readonly GrammarRegistry _registry;
     private readonly Lazy<TintPalette>? _palette;
     private readonly Stack<Tokenizer> _free = new();
@@ -68,12 +71,7 @@ public sealed class TintColorizer : ITextColorizer
             var tokens = tokenizer.TokenizeLine(line, before, out var after);
             if (tokenizer.StoppedEarly)
             {
-                // A first encounter with a rule can include compiling it. Retry once with the warm scanner.
-                tokens = tokenizer.TokenizeLine(line, before, out after);
-                if (tokenizer.StoppedEarly)
-                {
-                    return state;
-                }
+                return state;
             }
 
             if (colors.IsRequested)
@@ -118,15 +116,21 @@ public sealed class TintColorizer : ITextColorizer
         }
 
         var tokenizer = _registry.CreateTokenizer(ScopeName, palette?.Theme);
-        // Tint checks the soft budget between regex searches, not inside an individual search.
-        tokenizer.TimeBudget = TimeSpan.FromMilliseconds(50);
+        tokenizer.TimeBudget = s_budget;
         return tokenizer;
     }
 
     private static TextColorKind GetKind(AttributedScopeStack scopes)
     {
         // Lexical meaning is independent of the theme. In particular escapes in a string must not activate brackets.
-        switch (EncodedTokenAttributes.GetTokenType(scopes.TokenAttributes))
+        // Tint takes the type from any word of a scope, also from the one in keyword.type.string.cs. So a word of the language has the type of what it is in.
+        var place = scopes;
+        while (place.Parent is { } parent && IsWord(place.ScopeName))
+        {
+            place = parent;
+        }
+
+        switch (EncodedTokenAttributes.GetTokenType(place.TokenAttributes))
         {
             case StandardTokenType.Comment:
                 return TextColorKind.Comment;
@@ -141,7 +145,7 @@ public sealed class TintColorizer : ITextColorizer
             if (Is(name, "constant.numeric")) return TextColorKind.Number;
             if (Is(name, "entity.name.type") || Is(name, "support.type") || Is(name, "support.class") || Is(name, "entity.name.class")) return TextColorKind.Type;
             if (Is(name, "entity.name.tag")) return TextColorKind.Keyword;
-            if (Is(name, "meta.preprocessor") || Is(name, "keyword.control.directive")) return TextColorKind.Directive;
+            if (Is(name, "meta.preprocessor") || Is(name, "keyword.control.directive") || Is(name, "keyword.preprocessor")) return TextColorKind.Directive;
             if (Is(name, "keyword.operator") || Is(name, "punctuation")) return TextColorKind.Sign;
             if (Is(name, "keyword") || Is(name, "storage") || Is(name, "constant.language")) return TextColorKind.Keyword;
             if (Is(name, "entity") || Is(name, "support") || Is(name, "variable") || Is(name, "constant") || Is(name, "markup.heading")) return TextColorKind.Name;
@@ -149,6 +153,9 @@ public sealed class TintColorizer : ITextColorizer
         }
 
         return TextColorKind.Plain;
+
+        static bool IsWord(ReadOnlySpan<char> name)
+            => Is(name, "keyword") || Is(name, "storage") || Is(name, "support") || Is(name, "entity") || Is(name, "variable");
 
         static bool Is(ReadOnlySpan<char> name, ReadOnlySpan<char> prefix)
             => name.StartsWith(prefix, StringComparison.Ordinal) && (name.Length == prefix.Length || name[prefix.Length] == '.');
@@ -159,25 +166,48 @@ public sealed class TintColorizer : ITextColorizer
 internal sealed class TintPalette
 {
     private readonly ThemeColor[] _colors;
+    private readonly bool _inheritsForeground;
 
     public TintPalette(IThemeSource source)
     {
-        Theme = global::Tint.Theme.FromSource(source);
+        var raw = source.GetTheme();
+        Theme = global::Tint.Theme.FromSource(raw);
         _colors = new ThemeColor[Theme.ColorMap.Count];
         for (var i = 1; i < _colors.Length; i++)
         {
             ThemeColor.TryParse(Theme.ColorMap.GetColor(i), out _colors[i]);
         }
+
+        _inheritsForeground = !raw.Rules.Any(static rule => rule.Foreground is not null && (rule.Scopes is null || rule.Scopes.Any(string.IsNullOrWhiteSpace)));
     }
 
     public global::Tint.Theme Theme { get; }
+
+    private ThemeColor GetColor(in Token token)
+    {
+        if (_inheritsForeground && token.Foreground == Theme.Defaults.ForegroundId)
+        {
+            // Tint uses the same id for its fallback black and an explicit black. Keep even a parent rule's explicit color.
+            for (var scope = token.Scopes; scope is not null; scope = scope.Parent)
+            {
+                if (Theme.Match(scope) is { ForegroundId: > 0 })
+                {
+                    return _colors[token.Foreground];
+                }
+            }
+
+            return default;
+        }
+
+        return _colors[token.Foreground];
+    }
 
     public TextColorSpan Style(in Token token, TextColorKind kind)
     {
         var style = token.FontStyle == FontStyle.NotSet ? FontStyle.None : token.FontStyle;
         return new TextColorSpan(token.Start, token.Length, kind)
         {
-            Color = _colors[token.Foreground],
+            Color = GetColor(token),
             // Timbre uses emphasis in place of italics, like ParagraphRun.
             Weight = (style & FontStyle.Bold) != 0 ? 700 : (style & FontStyle.Italic) != 0 ? 550 : 0,
             Decorations = ((style & FontStyle.Underline) != 0 ? TextDecorations.Underline : 0)

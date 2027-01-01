@@ -236,6 +236,83 @@ public sealed class EditorColorsTests
     }
 
     [TestMethod]
+    public void APaletteOfAColorizer_CanBeRead()
+    {
+        foreach (var theme in new[] { Theme.Aubade, Theme.Nocturne })
+        {
+            foreach (var wanted in new[] { "#000000", "#FFFFFF", "#D4D4D4", "#569CD6", "#AE81FFA0", "#FFFFFF20", "#00000020" })
+            {
+                var ink = theme[CodeInks.Get(ThemeColor.Parse(wanted), ThemeColor.OkInk, theme, ThemeColor.Plate)];
+                Assert.AreEqual(1f, ink.A);
+                Assert.IsGreaterThanOrEqualTo(4.5, ThemeColors.GetContrast(ink, theme[ThemeColor.Plate]), $"{wanted} in {theme.Name}");
+            }
+
+            Assert.AreEqual(ThemeColor.CodeName, CodeInks.Get(ThemeColor.CodeName, ThemeColor.OkInk, theme, ThemeColor.Plate));
+        }
+
+        Assert.AreEqual(ThemeColor.OkInk, CodeInks.Get(ThemeColor.Parse("#FFFFFF"), ThemeColor.OkInk, Theme.Marcato, ThemeColor.Plate));
+    }
+
+    [TestMethod]
+    public void ThemeOfTheWindow_ChangesAPaletteThatIsSeen()
+    {
+        var editor = new CodeEditor(new TextDocument("dark\nlight")) { Colorizer = new PaletteColorizer() };
+        using var app = DocumentEditorTests.Start(editor);
+        foreach (var theme in new[] { Theme.Aubade, Theme.Nocturne })
+        {
+            foreach (var ink in Use(theme))
+            {
+                Assert.IsGreaterThanOrEqualTo(4.5, ThemeColors.GetContrast(theme[ink], theme[ThemeColor.Plate]), theme.Name);
+            }
+        }
+
+        CollectionAssert.AreEqual(new[] { ThemeColor.OkInk, ThemeColor.OkInk }, Use(Theme.Marcato));
+
+        ThemeColor[] Use(Theme theme)
+        {
+            app.Run(() => app.Window.Use(theme));
+            app.Turn();
+            var spans = new List<TextSpan>();
+            foreach (var line in editor.Lines.Shown)
+            {
+                editor.Lines.FindColors!(line, line.Parts[0], spans);
+            }
+
+            Assert.HasCount(2, spans);
+            return [.. spans.Select(static span => span.Color)];
+        }
+    }
+
+    /// <summary>The colors are the ones of before, so no letter needs another picture. The mark of the pair does, because it could not be there while nobody knew this.</summary>
+    [TestMethod]
+    public void MarkedPair_ComesBackWhenTheColorsAreTheSame()
+    {
+        var colorizer = new CommentColorizer(isQuick: false);
+        var editor = new CodeEditor(new TextDocument("{ }")) { Colorizer = colorizer };
+        using var app = DocumentEditorTests.Start(editor);
+        app.WaitUntil(() => editor.Colors.IsDone);
+        app.Run(() => editor.GoTo(1, 2));
+        Assert.AreEqual((0, 2), editor.FindMarkedPair());
+        int pending;
+        using (colorizer.Hold())
+        {
+            app.PressKey(Key.Delete);
+            Assert.IsNull(editor.FindMarkedPair());
+            pending = editor.LinesVersion;
+        }
+
+        app.WaitUntil(() => editor.Colors.IsDone);
+        app.Turn();
+        Assert.AreEqual((0, 1), editor.FindMarkedPair());
+        Assert.AreNotEqual(pending, editor.LinesVersion, "The marks are drawn again.");
+
+        // Nothing goes on after that.
+        var last = editor.LinesVersion;
+        app.Turn();
+        Assert.AreEqual(last, editor.LinesVersion);
+    }
+
+    [TestMethod]
     public void OldColors_MoveWithTheText_UntilTheNewOnesCome()
     {
         var colorizer = new CommentColorizer(isQuick: false);
@@ -510,6 +587,18 @@ public sealed class EditorColorsTests
         private sealed class Released(ManualResetEventSlim gate) : IDisposable
         {
             public void Dispose() => gate.Set();
+        }
+    }
+
+    /// <summary>It has an ink for each of two grounds, and knows neither.</summary>
+    private sealed class PaletteColorizer : ITextColorizer
+    {
+        public bool IsQuick => true;
+
+        public TextColorState ColorLine(ReadOnlySpan<char> line, TextColorState state, TextColorSpans colors)
+        {
+            colors.Add(new TextColorSpan(0, line.Length, TextColorKind.String) { Color = ThemeColor.Parse(line is "dark" ? "#101018" : "#F4F4F0") });
+            return state;
         }
     }
 

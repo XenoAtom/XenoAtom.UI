@@ -59,6 +59,72 @@ public sealed class TintTests
         Assert.ThrowsExactly<ArgumentException>(() => new TintColorizer(TintGrammars.Json).ColorLine("{}", next, default));
     }
 
+    /// <summary>Tint finds the word "string" also in the scope of the type of this name, and a bracket in real text has to stay one.</summary>
+    [TestMethod]
+    public void ATypeNamedString_IsNoText()
+    {
+        Check(TintGrammars.CSharp, "string Name(string a) => \"\\n(\";", TextColorKind.Keyword);
+        Check(TintGrammars.Go, "string(a + \"\\n(\")", TextColorKind.Keyword);
+        Check(TintGrammars.Python, "b\"\\n(\"", TextColorKind.String);
+
+        static void Check(IGrammarSource grammar, string line, TextColorKind first)
+        {
+            var spans = new List<TextColorSpan>();
+            new TintColorizer(grammar).ColorLine(line, default, new TextColorSpans(spans));
+            Assert.AreEqual(first, At(spans, 0), line);
+            Assert.AreEqual(TextColorKind.String, At(spans, line.IndexOf('\\')), line);
+            Assert.AreEqual(TextColorKind.String, At(spans, line.LastIndexOf('(')), line);
+        }
+    }
+
+    [TestMethod]
+    public void Directives_HaveAKindOfTheirOwn()
+    {
+        var spans = new List<TextColorSpan>();
+        new TintColorizer(TintGrammars.CSharp).ColorLine("#if DEBUG", default, new TextColorSpans(spans));
+        Assert.AreEqual(TextColorKind.Directive, At(spans, 1));
+    }
+
+    /// <summary>The patterns of a large grammar need more time than a line may take when nobody has used them before.</summary>
+    [TestMethod]
+    [DoNotParallelize]
+    public void TheFirstLineOfALargeGrammar_HasColors()
+    {
+        foreach (var grammar in new IGrammarSource[] { TintGrammars.Cpp, TintGrammars.TypeScript, TintGrammars.Swift })
+        {
+            var spans = new List<TextColorSpan>();
+            var state = new TintColorizer(grammar).ColorLine("template <typename T> static inline std::vector<T> make(const T& a, int b = 0x12) { return std::vector<T>{a, b}; } /* open", default, new TextColorSpans(spans));
+            Assert.IsNotNull(state.Context, grammar.ScopeName);
+            Assert.AreEqual(TextColorKind.Comment, spans[^1].Kind, grammar.ScopeName);
+        }
+    }
+
+    [TestMethod]
+    public void Theme_LeavesWhatItDoesNotNameToTheEditor()
+    {
+        var comment = new RawThemeRule { Scopes = ["comment"], Foreground = "#42ABDF" };
+        const string Line = "return a; // b";
+        var spans = Find(new RawTheme([comment]));
+        Assert.IsTrue(spans.Where(static span => span.Kind != TextColorKind.Comment).All(static span => span.Color.IsInherited));
+        Assert.AreEqual(ThemeColor.Parse("#42ABDF"), spans[^1].Color);
+
+        // Tint's default foreground is black too. An explicit black must still be honored.
+        spans = Find(new RawTheme([new RawThemeRule { Scopes = ["comment"], Foreground = "#000000" }]));
+        Assert.IsTrue(spans[0].Color.IsInherited);
+        Assert.AreEqual(ThemeColor.Parse("#000000"), spans[^1].Color);
+
+        // A rule without a scope is for all the text.
+        spans = Find(new RawTheme([new RawThemeRule { Foreground = "#102030" }, comment]));
+        Assert.AreEqual(ThemeColor.Parse("#102030"), spans[0].Color);
+
+        static List<TextColorSpan> Find(RawTheme theme)
+        {
+            var spans = new List<TextColorSpan>();
+            new TintColorizer(TintGrammars.CSharp, theme).ColorLine(Line, default, new TextColorSpans(spans));
+            return spans;
+        }
+    }
+
     [TestMethod]
     public void Theme_StylesTextWithoutLosingComments()
     {

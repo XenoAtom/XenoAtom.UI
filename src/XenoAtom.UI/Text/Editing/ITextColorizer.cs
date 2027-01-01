@@ -156,9 +156,10 @@ public readonly struct TextColorSpans
 public readonly record struct TextColorSpan(int Start, int Length, TextColorKind Kind)
 {
     /// <summary>Gets the ink, or <see cref="ThemeColor.Inherited"/> to let the renderer choose it from <see cref="Kind"/>.</summary>
+    /// <remarks>A color without a role becomes lighter or darker where it could not be read, and in high contrast the one of <see cref="Kind"/> is there.</remarks>
     public ThemeColor Color { get; init; }
 
-    /// <summary>Gets the weight of the letters, or 0 for the weight of the surrounding text.</summary>
+    /// <summary>Gets the weight of the letters, from 300 to 800, or 0 for the weight of the surrounding text.</summary>
     public int Weight { get; init; }
 
     /// <summary>Gets the lines below or through the letters.</summary>

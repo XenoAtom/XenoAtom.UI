@@ -473,11 +473,33 @@ public sealed class DocumentFlowTests
         var part = new CodePart("a # one\nb\n#two") { Title = "Script", Colorizer = new HashColorizer() };
         var flow = new DocumentFlow { Parts = { part } };
         using var app = Show(flow);
-        Assert.AreEqual("a # one\nb\n#two", string.Concat(part.GetRuns().Select(static run => run.Text)));
-        CollectionAssert.AreEqual(new[] { "a ", "# one", "\nb\n", "#two" }, part.GetRuns().Select(static run => run.Text).ToArray());
-        Assert.AreEqual(ThemeColor.InkFaint, part.GetRuns()[1].Color);
+        Assert.AreEqual("a # one\nb\n#two", string.Concat(part.GetRuns(Theme.Nocturne).Select(static run => run.Text)));
+        CollectionAssert.AreEqual(new[] { "a ", "# one", "\nb\n", "#two" }, part.GetRuns(Theme.Nocturne).Select(static run => run.Text).ToArray());
+        Assert.AreEqual(ThemeColor.InkFaint, part.GetRuns(Theme.Nocturne)[1].Color);
         app.Find(Role.Button, "Copy").Press();
         Assert.AreEqual("a # one\nb\n#two", app.System.Clipboard.Text);
+    }
+
+    /// <summary>A colorizer with a palette of its own does not know the ground, and is asked only once.</summary>
+    [TestMethod]
+    public void Code_WithItsOwnPalette_CanBeReadInEachTheme()
+    {
+        var colorizer = new PaletteColorizer();
+        var flow = new DocumentFlow { Parts = { new CodePart("dark\nlight") { Colorizer = colorizer } } };
+        using var app = Show(flow);
+        foreach (var theme in new[] { Theme.Aubade, Theme.Nocturne })
+        {
+            app.Run(() => app.Window.Use(theme));
+            app.Turn();
+            var inks = Row(flow, 0).TextPart!.Runs!.Where(static run => run.Text != "\n").Select(run => theme[run.Color]).ToArray();
+            Assert.HasCount(2, inks);
+            Assert.IsTrue(inks.All(ink => ThemeColors.GetContrast(ink, theme[ThemeColor.Well]) >= 4.5), $"{theme.Name}: {string.Join(' ', inks)} on {theme[ThemeColor.Well]}");
+        }
+
+        app.Run(() => app.Window.Use(Theme.Marcato));
+        app.Turn();
+        Assert.IsTrue(Row(flow, 0).TextPart!.Runs!.Where(static run => run.Text != "\n").All(static run => run.Color == ThemeColor.OkInk));
+        Assert.AreEqual(2, colorizer.Calls);
     }
 
     [TestMethod]
@@ -626,6 +648,18 @@ public sealed class DocumentFlowTests
         public TextColorState ColorLine(ReadOnlySpan<char> line, TextColorState state, TextColorSpans colors)
         {
             colors.Add(0, line.Length + 10, TextColorKind.Keyword);
+            return state;
+        }
+    }
+
+    private sealed class PaletteColorizer : ITextColorizer
+    {
+        public int Calls { get; private set; }
+
+        public TextColorState ColorLine(ReadOnlySpan<char> line, TextColorState state, TextColorSpans colors)
+        {
+            Calls++;
+            colors.Add(new TextColorSpan(0, line.Length, TextColorKind.String) { Color = ThemeColor.Parse(line is "dark" ? "#101018" : "#F4F4F0") });
             return state;
         }
     }

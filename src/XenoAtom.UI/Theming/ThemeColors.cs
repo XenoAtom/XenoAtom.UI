@@ -269,9 +269,14 @@ internal sealed class ThemeColors : IEquatable<ThemeColors>
 
     private static double GetDistance(double hue, double other) => Math.Abs(Math.IEEERemainder(hue - other, 360));
 
-    /// <summary>Gets the nearest color between the wanted one and white or black that can be read.</summary>
+    /// <summary>Gets the nearest color between the wanted one and white or black that can be read. It is opaque: what shows through a translucent one is in it.</summary>
     internal static Color GetReadable(Color color, Color ground)
     {
+        if (color.A < 1)
+        {
+            color = Over(color, ground);
+        }
+
         if (GetContrast(color, ground) >= Text)
         {
             return color;

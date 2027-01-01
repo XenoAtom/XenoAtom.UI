@@ -12,6 +12,7 @@ Paths/commands below are relative to this directory.
 - `src/XenoAtom.UI.Generators/`: the generator of the fluent methods and the analyzers (`site/docs/warnings.md`), in the package `XenoAtom.UI`
 - `src/XenoAtom.UI.Vulkan/`: shows frames with the GPU, and `src/XenoAtom.UI.Metal/` on a Mac with Apple silicon and macOS 26; `src/XenoAtom.UI.Gpu/`: what both have in common; `src/XenoAtom.UI.Sdl/`: windows for Windows, macOS and Linux
 - `src/XenoAtom.UI.AccessKit/`: connects windows with the screen readers of the system (`doc/screen-readers.md`)
+- `src/XenoAtom.UI.Tint/`: colors the code of an editor with TextMate grammars and themes (`site/docs/code-editor.md`)
 - `src/XenoAtom.UI.Testing/`: runs an app in a test, without a window
 - `src/XenoAtom.UI.Templates/`: what `dotnet new xenoui` creates. Its code is the first that a new user reads: keep it short, and run `eng/templates/check.sh` after a change of it
 - `src/XenoAtom.UI.Mcp/`: the endpoint in an app for agents; `src/XenoAtom.UI.Mcp.Server/`: the tools `ui_…` for an MCP server; `src/XenoAtom.UI.Mcp.Tool/`: this server, a `dotnet tool`

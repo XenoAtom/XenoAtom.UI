@@ -20,4 +20,12 @@ internal static class CodeInks
         TextColorKind.Error => ThemeColor.FaultInk,
         _ => ThemeColor.Inherited,
     };
+
+    /// <summary>Gets the color for a part whose colorizer can have a palette of its own. A fixed one can be dark on a dark ground or light on a light one.</summary>
+    /// <param name="wanted">The color of the colorizer, or <see cref="ThemeColor.Inherited"/>.</param>
+    /// <param name="usual">The color for its kind. In high contrast only those of the theme are there.</param>
+    /// <param name="theme">The theme.</param>
+    /// <param name="ground">What is behind the text.</param>
+    public static ThemeColor Get(ThemeColor wanted, ThemeColor usual, Theme theme, ThemeColor ground)
+        => wanted.IsInherited || theme.Mode == ThemeMode.HighContrast ? usual : wanted.Role == ColorRole.None ? ThemeColors.GetReadable(theme[wanted], theme[ground]) : wanted;
 }

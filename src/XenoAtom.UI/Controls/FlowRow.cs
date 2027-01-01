@@ -107,6 +107,9 @@ public sealed partial class FlowRow : ItemRow
         base.OnDetached();
     }
 
+    /// <inheritdoc/>
+    internal override void OnScopeChanged() => _fill?.Invalidate();
+
     /// <summary>The selection of the part is another object from now on.</summary>
     internal void ShowSelection(SelectedText? selection)
     {
@@ -135,7 +138,7 @@ public sealed partial class FlowRow : ItemRow
 
     internal void ShowCode(CodePart part)
     {
-        var (runs, title, wraps) = (part.GetRuns(), part.Title, part.WrapsLines);
+        var (runs, title, wraps) = (part.GetRuns(Scope!.Theme), part.Title, part.WrapsLines);
         using var untracked = Run.Untracked();
         if (_codeView is null)
         {
