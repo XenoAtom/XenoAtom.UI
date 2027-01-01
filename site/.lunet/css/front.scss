@@ -51,6 +51,7 @@
     .lead { max-width: 30rem; text-wrap: pretty; margin: 1.3rem 0 0; font-size: 1.2rem; line-height: 1.55; font-weight: 400; color: var(--text); }
     .hero .actions { margin: 1.9rem 0 0; }
     .hero .button, .front-end .button, .front-controls .button { padding: .8rem 1.45rem; border-radius: 10px; font-size: 1.05rem; }
+    .powered { display: flex; align-items: center; gap: .5rem; margin: 1.5rem 0 0; color: var(--text); a { font-weight: 600; text-decoration: underline; text-underline-offset: .2em; } }
     .hero .state { max-width: 32rem; margin: 1.2rem 0 0; font-size: .92rem; color: var(--faint); code { white-space: nowrap; } }
 
     /* The windows end inside, each with its own lower edge. On most screens they go on below the first one */
@@ -134,6 +135,14 @@
     .front-speed dd strong { display: block; font-weight: 650; color: var(--ink); }
     .front-speed .why { margin-top: 4.5rem; }
     .front-speed .why + .points { margin-top: 1.8rem; }
+    .engine { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 2.5rem 4rem; margin-top: 4.5rem; padding: clamp(1.6rem, 4vw, 3.2rem); border-radius: 20px; background: var(--well); }
+    .engine h3 { margin-top: 1.2rem; font-size: clamp(1.6rem, 2.6vw, 2.1rem); line-height: 1.15; text-wrap: balance; a { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .15em; } }
+    .engine-words > p { margin: 1rem 0 0; font-size: 1.1rem; text-wrap: pretty; }
+    .engine-words > .actions { margin-top: 1.8rem; }
+    .engine-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem 2.5rem; align-content: center; }
+    .engine-facts h4 { margin: 0; font-family: var(--title); font-weight: 600; font-size: 1.3rem; letter-spacing: -.01em; line-height: 1.25; text-wrap: balance; }
+    .engine-facts p { margin: .6rem 0 0; }
+    .engine-facts .engine-note { grid-column: 1 / -1; margin: 0; font-size: .95rem; color: var(--faint); }
     .front-speed .source { max-width: 52rem; margin: 2.8rem 0 0; font-size: .97rem; color: var(--faint); }
     .front-speed .source a { text-decoration: underline; text-underline-offset: .2em; }
 
@@ -151,6 +160,7 @@
         .section { padding-inline: 32px; }
         .front-screens .intro { padding-inline: 32px; }
         .points { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .engine { grid-template-columns: minmax(0, 1fr); }
     }
     @media (max-width: 1099.98px) {
         .pair { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
@@ -168,7 +178,7 @@
         .screen-text { display: block; p { margin-top: .4rem; } }
         .screen-names { flex-wrap: nowrap; justify-content: start; overflow-x: auto; a { white-space: nowrap; } }
         .has-keys .screen-names { display: none; }
-        .points { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+        .points, .engine-facts { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
         .front-speed dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.2rem 1.4rem; }
         .look-pictures .shot { width: 185%; max-width: none; }
         .look-keys label { padding: .4rem .8rem; font-size: .95rem; }

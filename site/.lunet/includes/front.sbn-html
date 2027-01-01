@@ -26,6 +26,15 @@
 <div><h4>Lists make only the rows in sight</h4><p>The others follow when they come into view. So a list of a million rows has no more controls than one of a hundred.</p></div>
 <div><h4>The window has its own thread</h4><p>It draws with the GPU, through Metal or Vulkan. A slow handler of yours never blocks a window that someone is moving.</p></div>
 <div><h4>At rest, it does nothing</h4><p>While nothing changes, there is no frame and no timer. An app that waits leaves the processor and the battery alone.</p></div></div>
+<div class="engine" id="powered-by"><div class="engine-words"><img src="{{ site.basepath }}/img/XenoAtom.Drawing.svg" width="72" height="72" alt="">
+<h3>Powered by <a href="https://xenoatom.github.io/drawing/">XenoAtom.Drawing</a></h3>
+<p>Our own 2D engine for .NET draws every control, letter and icon. It is a main reason why XenoAtom.UI is so fast.</p>
+<p class="actions"><a class="button" href="https://xenoatom.github.io/drawing/">Visit its website</a><a class="button" href="https://xenoatom.github.io/drawing/docs/benchmarks/">See benchmarks</a></p></div>
+<div class="engine-facts"><div><h4>Zero allocations*</h4><p>It records and draws a frame without creating an object. The garbage collector has nothing to do.</p></div>
+<div><h4>Only the pixels that changed</h4><p>When a caret blinks, it draws the few pixels around it. Shapes, letters and images stay on the GPU for the next frame.</p></div>
+<div><h4>Faster than Skia in most scenes</h4><p>Compared in 23 scenes on three GPUs, and its edges are more exact.</p></div>
+<div><h4>Metal, Vulkan or the processor</h4><p>It uses the GPU of each system. Without one, the processor draws the same picture.</p></div>
+<p class="engine-note">* In the steady state: after the first frames, when its caches are warm.</p></div></div>
 <p class="source">The times and the memory come from a small app, compiled with NativeAOT. It ran on Linux in December 2026, drawn by the processor and without a real screen. The size is that of the program of the sample Counter, drawn with Metal. Two libraries, for windows and for text, lie beside it. <a href="{{ site.basepath }}/docs/publish/#how-large-is-it">The sizes of all files, also on Linux</a>. Tests check the 0 bytes. <a href="https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/comparison.md">How it was measured, and where XenoAtom.UI is slower than others</a>. <a href="{{ site.basepath }}/docs/performance/">How to keep your own app fast</a>.</p>
 </section>
 <section class="section front-looks" aria-labelledby="looks">

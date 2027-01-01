@@ -2,7 +2,9 @@
 
 <img align="right" width="160px" height="160px" src="https://raw.githubusercontent.com/XenoAtom/XenoAtom.UI/main/img/XenoAtom.UI.png">
 
-XenoAtom.UI is a reactive UI framework for desktop applications in .NET. The window, its controls and their look are written in one language, without markup, and drawn on the GPU with [XenoAtom.Drawing](https://github.com/XenoAtom/XenoAtom.Drawing).
+XenoAtom.UI is a high-performance reactive UI framework for desktop applications in .NET. The window, its controls and their look are written in one language, without markup, and drawn on the GPU.
+
+It is powered by [XenoAtom.Drawing](https://xenoatom.github.io/drawing/), a fast 2D engine for .NET that allocates nothing in the steady state.
 
 It is made for Windows, macOS and Linux, and for [XenoAtom.Melody](https://github.com/XenoAtom/XenoAtom.Melody), an operating system written in C#.
 
