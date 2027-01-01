@@ -25,6 +25,13 @@ public sealed partial class MetalTests
     }
 
     [TestMethod]
+    public void AnImageWithoutATexture_IsRefused()
+    {
+        Assert.Contains("There is no texture", Assert.ThrowsExactly<ArgumentException>(static () => new MetalSceneImage(default)).Message);
+        Assert.ThrowsExactly<ArgumentException>(static () => new MetalSceneImage(default, new Size32(4, 4), MTLPixelFormat.MTLPixelFormatBGRA8Unorm));
+    }
+
+    [TestMethod]
     public void AFeed_FollowsTheSize()
     {
         using var screen = new Screen();
@@ -46,6 +53,22 @@ public sealed partial class MetalTests
         using var screen = new Screen();
         using var feed = new PlayedFeed();
         FeedChecks.AnErrorOfItsThread_CostsTheView(feed, screen.Options, screen.Read);
+    }
+
+    [TestMethod]
+    public void TheLossOfTheDeviceOfAFeed_CostsItsView()
+    {
+        using var screen = new Screen();
+        using var feed = new PlayedFeed();
+        FeedChecks.TheLossOfItsDevice_CostsTheView(feed, screen.Options, () => screen.Graphics.Device.Handle);
+    }
+
+    [TestMethod]
+    public void ALateSecondEndOfAnImage_IsRefused()
+    {
+        using var screen = new Screen();
+        using var feed = new PlayedFeed();
+        FeedChecks.ALateSecondEnd_IsRefused(feed, screen.Options);
     }
 
     [TestMethod]
@@ -75,7 +98,7 @@ public sealed partial class MetalTests
         private int _releasedImages;
         private int _created;
         private int _released;
-        private MetalSceneImage? _begun;
+        private MetalFeedFrame<MetalSceneImage> _begun;
 
         public SceneEngine<(int, int, int)> Engine => this;
 
@@ -98,7 +121,7 @@ public sealed partial class MetalTests
 
         public bool Finish()
         {
-            var image = _begun!;
+            var image = _begun.Image;
             IsBegun = false;
             if (image is Surface surface)
             {
@@ -123,10 +146,30 @@ public sealed partial class MetalTests
                 commands.WaitUntilCompleted();
             }
 
-            return EndRender(image);
+            return EndRender(_begun);
+        }
+
+        public bool EndAgain(Action meanwhile)
+        {
+            var first = _begun;
+            meanwhile();
+            return EndRender(first);
         }
 
         public void Dispose() => _vulkan?.Dispose();
+
+        protected override bool IsOpaque
+        {
+            get
+            {
+                StateOfOpaque = State;
+                return true;
+            }
+        }
+
+        public (int, int, int) StateOfOpaque { get; private set; }
+
+        public Exception CreateLoss() => new Drawing.Metal.MetalDeviceLostException("Theirs");
 
         protected override void Create(MTLDeviceProtocol device)
         {
@@ -162,10 +205,10 @@ public sealed partial class MetalTests
             }
         }
 
-        protected override void BeginRender(MetalSceneImage image)
+        protected override void BeginRender(MetalFeedFrame<MetalSceneImage> frame)
         {
             _asked++;
-            (_begun, Last, IsBegun) = (image, (State, image.Size), true);
+            (_begun, Last, IsBegun) = (frame, (State, frame.Image.Size), true);
             if (IsQuick)
             {
                 Finish();

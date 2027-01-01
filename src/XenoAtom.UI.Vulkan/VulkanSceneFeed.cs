@@ -30,8 +30,8 @@ namespace XenoAtom.UI.Vulkan;
 ///     protected override VulkanSceneImage CreateImage(Size32 size)
 ///         =&gt; new(size, PixelFormat.B8_G8_R8_A8_UNorm, _thread.Share(size));
 ///
-///     protected override void BeginRender(VulkanSceneImage image)
-///         =&gt; _thread.Draw(State, image, finished: () =&gt; EndRender(image));
+///     protected override void BeginRender(VulkanFeedFrame&lt;VulkanSceneImage&gt; frame)
+///         =&gt; _thread.Draw(State, frame.Image, finished: () =&gt; EndRender(frame));
 ///
 ///     protected override void Release() =&gt; _thread.Stop();
 /// }
@@ -68,20 +68,24 @@ public abstract class VulkanSceneFeed<TState, TImage> : SceneEngine<TState>, IGp
     /// Asks the engine for an image, because the last one is not right any more. It is called on the window thread, and returns at once: the engine draws on a thread of its own. The next call comes only
     /// after <see cref="EndRender"/>.
     /// </summary>
-    /// <param name="image">What to draw into, with the time and the scale.</param>
-    protected abstract void BeginRender(TImage image);
+    /// <param name="frame">The image to draw into, with the time and the scale.</param>
+    protected abstract void BeginRender(VulkanFeedFrame<TImage> frame);
 
     /// <summary>
     /// Shows an image. Call it when the GPU has finished drawing it, which a fence or a query of the engine tells, and not before: the window does not wait for it. Any thread can call it.
     /// </summary>
-    /// <param name="image">The image of the last <see cref="BeginRender"/>.</param>
+    /// <param name="frame">What the last <see cref="BeginRender"/> has got.</param>
     /// <returns>Whether somebody shows it. After the engine was released it is <see langword="false"/>.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="image"/> is <see langword="null"/>.</exception>
-    /// <exception cref="InvalidOperationException">The image was not begun, or has ended already.</exception>
-    protected bool EndRender(TImage image)
+    /// <exception cref="ArgumentException"><paramref name="frame"/> is empty.</exception>
+    /// <exception cref="InvalidOperationException">The image has ended already.</exception>
+    protected bool EndRender(VulkanFeedFrame<TImage> frame)
     {
-        ArgumentNullException.ThrowIfNull(image);
-        return _feed is { } feed && feed.End(image.Shared);
+        if (frame.Image is null)
+        {
+            throw new ArgumentException("It is not from BeginRender.", nameof(frame));
+        }
+
+        return _feed is { } feed && feed.End(frame.Image.Shared, frame.Number);
     }
 
     /// <summary>Says that the engine cannot draw any more. The view says it in its place, as after an exception. Any thread can call it.</summary>
@@ -104,9 +108,33 @@ public abstract class VulkanSceneFeed<TState, TImage> : SceneEngine<TState>, IGp
 
     GpuFeedImage IGpuSceneFeed.CreateImage(Size32 size) => (CreateImage(size) ?? throw new InvalidOperationException("The engine has made no image.")).Shared;
 
-    void IGpuSceneFeed.BeginRender(GpuFeedImage image) => BeginRender((TImage)image.Image);
+    void IGpuSceneFeed.BeginRender(GpuFeedImage image) => BeginRender(new((TImage)image.Image, image.Request));
 
     GpuSceneSurface IGpuSceneEngine.CreateSurface(VulkanGraphics graphics, SceneDrawing drawing) => new VulkanFeedSurface(graphics, drawing, this);
+}
+
+/// <summary>One request for an image, for an engine with a device of its own.</summary>
+/// <typeparam name="TImage">The image.</typeparam>
+public readonly struct VulkanFeedFrame<TImage>
+    where TImage : VulkanSceneImage
+{
+    private readonly (long Number, double Scale, TimeSpan Time, TimeSpan Elapsed) _request;
+
+    internal VulkanFeedFrame(TImage image, in (long, double, TimeSpan, TimeSpan) request) => (Image, _request) = (image, request);
+
+    /// <summary>Gets the image to draw into. The same one can come again with a later request.</summary>
+    public TImage Image { get; }
+
+    /// <inheritdoc cref="SceneDrawing.Scale"/>
+    public double Scale => _request.Scale;
+
+    /// <inheritdoc cref="SceneDrawing.Time"/>
+    public TimeSpan Time => _request.Time;
+
+    /// <inheritdoc cref="SceneDrawing.Elapsed"/>
+    public TimeSpan Elapsed => _request.Elapsed;
+
+    internal long Number => _request.Number;
 }
 
 /// <summary>An image of a <see cref="VulkanSceneFeed{TState, TImage}"/>: a texture in memory that the engine shares with the device of the windows.</summary>
@@ -119,16 +147,16 @@ public class VulkanSceneImage
     /// <see cref="PixelFormat.R16_G16_B16_A16_Float"/> with linear colors.
     /// </param>
     /// <param name="memory">The handle of the texture. It has to stay open until <see cref="Release"/>, and is not closed.</param>
-    /// <exception cref="ArgumentException">The format is another one.</exception>
+    /// <exception cref="ArgumentException">The format is another one, or there is no pixel.</exception>
     public VulkanSceneImage(Size32 size, PixelFormat format, TextureImportDescription memory)
-        : this(TextureDescription.Texture2D((uint)size.Width, (uint)size.Height, 1, 1, format, TextureUsage.Sampled | TextureUsage.TransferSource), memory)
+        : this(TextureDescription.Texture2D((uint)Math.Max(0, size.Width), (uint)Math.Max(0, size.Height), 1, 1, format, TextureUsage.Sampled | TextureUsage.TransferSource), memory)
     {
     }
 
     /// <summary>Initializes a new instance of the <see cref="VulkanSceneImage"/> class, for memory that needs the same description on both sides, such as an opaque handle.</summary>
     /// <param name="description">What the engine has made the texture with: one image without mip levels. Its usage contains <see cref="TextureUsage.TransferSource"/>.</param>
     /// <param name="memory">The handle of the texture. It has to stay open until <see cref="Release"/>, and is not closed.</param>
-    /// <exception cref="ArgumentException">The description has another format than those of the other constructor, or does not allow the copy.</exception>
+    /// <exception cref="ArgumentException">The description has another format than those of the other constructor, has no pixel, more than one image, or does not allow the copy.</exception>
     public VulkanSceneImage(in TextureDescription description, TextureImportDescription memory)
     {
         ColorFormat = description.Format switch
@@ -138,6 +166,11 @@ public class VulkanSceneImage
             PixelFormat.R16_G16_B16_A16_Float => PixelFormat.R16_G16_B16_A16_Float,
             _ => throw new ArgumentException($"A scene cannot have the format {description.Format}.", nameof(description)),
         };
+        if (description is not { Kind: TextureKind.Texture2D, Width: > 0, Height: > 0, Depth: 1, MipLevels: 1, ArrayLayers: 1, SampleCount: TextureSampleCount.Count1 })
+        {
+            throw new ArgumentException("An image of a scene has two dimensions with at least one pixel, and no mip levels, layers or samples.", nameof(description));
+        }
+
         if ((description.Usage & TextureUsage.TransferSource) == 0)
         {
             throw new ArgumentException($"The usage needs {nameof(TextureUsage.TransferSource)}.", nameof(description));
@@ -149,15 +182,6 @@ public class VulkanSceneImage
 
     /// <summary>Gets how many pixels it has.</summary>
     public Size32 Size => Shared.Size;
-
-    /// <inheritdoc cref="SceneDrawing.Scale"/>
-    public double Scale => Shared.Request.Scale;
-
-    /// <inheritdoc cref="SceneDrawing.Time"/>
-    public TimeSpan Time => Shared.Request.Time;
-
-    /// <inheritdoc cref="SceneDrawing.Elapsed"/>
-    public TimeSpan Elapsed => Shared.Request.Elapsed;
 
     /// <summary>
     /// Gets how the engine leaves the texture, and expects it back. By default it is in the layout <see cref="TextureLayout.General"/> and belongs to another device, as all textures of Direct3D do. Only an
@@ -187,7 +211,6 @@ public class VulkanSceneImage
 internal sealed class VulkanFeedSurface : VulkanEngineSurface, IGpuFeedSurface
 {
     private readonly GpuFeed _feed;
-    private readonly bool _isOpaque;
     private readonly CommandBuffer[] _submitted = new CommandBuffer[1];
     private readonly ExternalTextureTransfer[] _transfers = new ExternalTextureTransfer[1];
     private Texture? _texture;
@@ -195,25 +218,29 @@ internal sealed class VulkanFeedSurface : VulkanEngineSurface, IGpuFeedSurface
 
     public VulkanFeedSurface(VulkanGraphics graphics, SceneDrawing drawing, SceneEngine engine) : base(graphics, drawing, engine)
     {
-        var feed = (IGpuSceneFeed)engine;
-        (_feed, _isOpaque) = (new GpuFeed(this, this, feed), feed.IsOpaque);
+        _feed = new GpuFeed(this, this, (IGpuSceneFeed)engine);
     }
 
     /// <inheritdoc/>
-    public override bool NeedsImage => _feed.HasWork(Drawing.NeedsFrame);
+    public override bool NeedsImage => IsLost || _feed.HasWork(Drawing.NeedsFrame);
 
     /// <inheritdoc/>
     public override void Draw()
     {
         try
         {
+            CheckLoss();
             _feed.Draw(isLost: false);
         }
-        catch (Exception exception) when (!IsLoss(exception))
+        catch (Exception exception) when (_feed.IsInEngine || !base.IsLoss(exception))
         {
             Drawing.Fail(exception);
         }
     }
+
+    /// <inheritdoc/>
+    /// <remarks>An exception of the engine is about its own device.</remarks>
+    protected override bool IsLoss(Exception exception) => false;
 
     /// <inheritdoc/>
     public void Open(GpuFeedImage image)
@@ -231,8 +258,8 @@ internal sealed class VulkanFeedSurface : VulkanEngineSurface, IGpuFeedSurface
         var last = _texture;
         if (last is null || last.Width != image.Size.Width || last.Height != image.Size.Height || last.Format != shared.ColorFormat)
         {
-            _texture = device.CreateTexture(TextureDescription.Texture2D((uint)image.Size.Width, (uint)image.Size.Height, 1, 1, shared.ColorFormat, TextureUsage.Sampled));
-            _image = CreateImage(_texture, _isOpaque);
+            var next = device.CreateTexture(TextureDescription.Texture2D((uint)image.Size.Width, (uint)image.Size.Height, 1, 1, shared.ColorFormat, TextureUsage.Sampled));
+            (_texture, _image) = (next, CreateImage(next, _feed.IsOpaque));
 
             // XenoAtom.Graphics keeps it until the GPU has finished.
             last?.Dispose();

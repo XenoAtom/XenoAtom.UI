@@ -9,6 +9,12 @@
 
 namespace XenoAtom.UI.Vulkan
 
+readonly struct VulkanFeedFrame<TImage> where TImage : VulkanSceneImage
+  TimeSpan Elapsed { get; }
+  TImage Image { get; }
+  double Scale { get; }
+  TimeSpan Time { get; }
+
 sealed class VulkanGraphics : IDisposable
   VulkanGraphics()
   VulkanGraphics(GraphicsDevice device)
@@ -47,10 +53,10 @@ abstract class VulkanSceneEngine<TState> : SceneEngine<TState>
 abstract class VulkanSceneFeed<TState, TImage> : SceneEngine<TState> where TImage : VulkanSceneImage
   protected VulkanSceneFeed()
   protected virtual bool IsOpaque { get; }
-  protected abstract void BeginRender(TImage image)
+  protected abstract void BeginRender(VulkanFeedFrame<TImage> frame)
   protected virtual void Create(GraphicsDevice device)
   protected abstract TImage CreateImage(Size32 size)
-  protected bool EndRender(TImage image)
+  protected bool EndRender(VulkanFeedFrame<TImage> frame)
   protected void Fail(Exception exception)
 
 readonly ref struct VulkanSceneFrame
@@ -66,11 +72,8 @@ readonly ref struct VulkanSceneFrame
 class VulkanSceneImage
   VulkanSceneImage(Size32 size, PixelFormat format, TextureImportDescription memory)
   VulkanSceneImage(in TextureDescription description, TextureImportDescription memory)
-  TimeSpan Elapsed { get; }
   ExternalTextureState? Outside { get; init; }
-  double Scale { get; }
   Size32 Size { get; }
-  TimeSpan Time { get; }
   protected virtual void Release()
 
 // Types of other packages in this API

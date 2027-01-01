@@ -158,7 +158,11 @@ sealed class Terrain : VulkanSceneEngine<Color>
         }
     }
 
-    protected override void Release() => _mesh?.Dispose();
+    protected override void Release()
+    {
+        _mesh?.Dispose();
+        _mesh = null;       // Create comes again when the device is another one.
+    }
 }
 ```
 
@@ -190,8 +194,8 @@ sealed class Game : VulkanSceneFeed<Color, GameImage>
     protected override GameImage CreateImage(Size32 size)
         => new(_engine, size, _engine.CreateSharedTexture(size));
 
-    protected override void BeginRender(GameImage image)
-        => _engine.Draw(State, image.Handle, finished: () => EndRender(image));
+    protected override void BeginRender(VulkanFeedFrame<GameImage> frame) => _engine.Draw(
+        State, frame.Image.Handle, finished: () => EndRender(frame));
 
     protected override void Release() => _engine.Stop();
 }

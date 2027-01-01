@@ -26,6 +26,9 @@ public abstract class SceneEngine
     private volatile int _life;
     private volatile bool _isAlive;
 
+    // The view or the device goes, and nothing begins any more.
+    private bool _isEnding;
+
     private protected SceneEngine()
     {
     }
@@ -41,7 +44,7 @@ public abstract class SceneEngine
 
     /// <summary>Frees all that the engine has made. The GPU has finished all its frames.</summary>
     /// <remarks>
-    /// After it returns, the device can be gone: threads of the engine that still use the device have to end before. Those of <see cref="Load"/> have ended. It also comes when only a part was made
+    /// After it returns, the device can be gone: threads of the engine that still use the device have to end before. Those of <c>Load</c> have ended. It also comes when only a part was made
     /// before an exception.
     /// </remarks>
     protected virtual void Release()
@@ -87,12 +90,33 @@ public abstract class SceneEngine
     /// </param>
     /// <param name="loaded">Takes it, on the window thread between two frames. Then the engine draws again.</param>
     /// <remarks>
-    /// Call it in a method of the engine. When the engine is released before, the result is disposed of if it is <see cref="IDisposable"/>. An exception of <paramref name="work"/> makes the view
-    /// <see cref="SceneStatus.Failed"/>, except when the device is lost: then the engine is made again, and loads again.
+    /// Call it in a method of the engine. When the engine is released before, the result is disposed of if it is <see cref="IDisposable"/>, so put an object of Metal into a class that is. And a load that begins while the engine ends does nothing. An
+    /// exception of <paramref name="work"/> makes the view <see cref="SceneStatus.Failed"/>, except when the device is lost: then the engine is made again, and loads again.
     /// </remarks>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">The result is a <see cref="Task"/>, whose end nobody would wait for.</exception>
     /// <exception cref="InvalidOperationException">The engine is released.</exception>
     protected void Load<T>(Func<CancellationToken, T> work, Action<T> loaded)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        if (typeof(Task).IsAssignableFrom(typeof(T)))
+        {
+            throw new ArgumentException("An asynchronous function has to give a result.", nameof(work));
+        }
+
+        Load(token => Task.FromResult(work(token)), loaded);
+    }
+
+    /// <summary>Makes something large with an asynchronous function, such as one that reads a file.</summary>
+    /// <typeparam name="T">What is made.</typeparam>
+    /// <param name="work">
+    /// Makes it, on threads of the pool. It can use the device. It has to end soon after the token is canceled, because the device waits for it before it goes.
+    /// </param>
+    /// <param name="loaded">Takes it, on the window thread between two frames. Then the engine draws again.</param>
+    /// <inheritdoc cref="Load{T}(Func{CancellationToken, T}, Action{T})" path="/remarks"/>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The engine is released.</exception>
+    protected void Load<T>(Func<CancellationToken, Task<T>> work, Action<T> loaded)
     {
         ArgumentNullException.ThrowIfNull(work);
         ArgumentNullException.ThrowIfNull(loaded);
@@ -101,16 +125,22 @@ public abstract class SceneEngine
             throw new InvalidOperationException("The engine is released, so there is no device for which something could be loaded.");
         }
 
+        if (_isEnding)
+        {
+            // The last images have finished, and one of them has asked for more.
+            return;
+        }
+
         var token = (_canceled ??= new CancellationTokenSource()).Token;
         _loads.RemoveAll(static load => load.IsCompleted);
-        _loads.Add(Task.Run(Run, CancellationToken.None));
+        _loads.Add(Task.Run(RunAsync, CancellationToken.None));
 
-        void Run()
+        async Task RunAsync()
         {
             Action<bool> result;
             try
             {
-                var value = work(token);
+                var value = await work(token).ConfigureAwait(false);
                 result = isWanted =>
                 {
                     if (isWanted)
@@ -148,9 +178,22 @@ public abstract class SceneEngine
     internal virtual SceneSurface CreateSurface(SceneDrawing drawing) => throw new System.Diagnostics.UnreachableException();
 
     /// <summary>The engine draws from now on.</summary>
-    internal void Begin(SceneDrawing drawing) => (_drawing, _isAlive) = (drawing, true);
+    internal void Begin(SceneDrawing drawing) => (_drawing, _isEnding, _isAlive) = (drawing, false, true);
 
-    internal void CancelLoads() => _canceled?.Cancel();
+    /// <summary>Tells the work on other threads that nobody needs it. Nothing new begins after it.</summary>
+    internal void CancelLoads()
+    {
+        _isEnding = true;
+        try
+        {
+            _canceled?.Cancel();
+        }
+        catch (Exception exception)
+        {
+            // Of a function that the application has registered with the token
+            Report(exception);
+        }
+    }
 
     /// <summary>Waits until the work on other threads has returned.</summary>
     internal void WaitForLoads() => Task.WaitAll(_loads);
@@ -172,16 +215,15 @@ public abstract class SceneEngine
     /// <summary>Ends the engine. Nobody uses what it has made.</summary>
     internal void End()
     {
+        _canceled?.Dispose();
         (_isAlive, _canceled) = (false, null);
         _life++;
         _loads.Clear();
-        Try(() =>
+        while (TakeLoaded() is { } loaded)
         {
-            while (TakeLoaded() is { } loaded)
-            {
-                loaded(false);
-            }
-        });
+            Try(() => loaded(false));
+        }
+
         Try(Release);
 
         void Try(Action action)

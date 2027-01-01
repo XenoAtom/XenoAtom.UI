@@ -68,13 +68,13 @@ internal sealed class Direct3DFeed(Action<(int, int, int)> finished) : VulkanSce
 
     protected override Image CreateImage(Size32 size) => new(size, _direct3D!.CreateTexture(size));
 
-    protected override void BeginRender(Image image)
+    protected override void BeginRender(VulkanFeedFrame<Image> frame)
     {
         var (color, direct3D) = (State, _direct3D!);
         _worker!.Post(() =>
         {
-            direct3D.Fill(image.Theirs.Target, color);
-            EndRender(image);
+            direct3D.Fill(frame.Image.Theirs.Target, color);
+            EndRender(frame);
             finished(color);
         });
     }
@@ -103,13 +103,13 @@ internal sealed class OtherVulkanFeed(OtherVulkan other, Action<(int, int, int)>
 
     protected override Image CreateImage(Size32 size) => new(other, size, other.CreateTexture(size));
 
-    protected override void BeginRender(Image image)
+    protected override void BeginRender(VulkanFeedFrame<Image> frame)
     {
         var color = State;
         _worker!.Post(() =>
         {
-            other.Fill(image.Theirs.Texture, image.Theirs.Framebuffer, color);
-            EndRender(image);
+            other.Fill(frame.Image.Theirs.Texture, frame.Image.Theirs.Framebuffer, color);
+            EndRender(frame);
             finished(color);
         });
     }
@@ -139,13 +139,13 @@ internal sealed class VulkanInMetalFeed(OtherVulkan other, Action<(int, int, int
 
     protected override Image CreateImage(Size32 size) => new(other, size, other.CreateTexture(size));
 
-    protected override void BeginRender(Image image)
+    protected override void BeginRender(MetalFeedFrame<Image> frame)
     {
         var color = State;
         _worker!.Post(() =>
         {
-            other.Fill(image.Theirs.Texture, image.Theirs.Framebuffer, color);
-            EndRender(image);
+            other.Fill(frame.Image.Theirs.Texture, frame.Image.Theirs.Framebuffer, color);
+            EndRender(frame);
             finished(color);
         });
     }

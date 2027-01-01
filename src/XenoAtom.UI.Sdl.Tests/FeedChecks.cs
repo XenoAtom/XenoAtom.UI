@@ -35,6 +35,15 @@ internal interface IPlayedFeed
     bool Finish();
 
     void Break(Exception exception);
+
+    /// <summary>Ends the image that was asked for last once more, after something else.</summary>
+    bool EndAgain(Action meanwhile);
+
+    /// <summary>Gets what the engine knew when it was asked whether its images are opaque.</summary>
+    (int, int, int) StateOfOpaque { get; }
+
+    /// <summary>Makes the exception of a lost device, of the one of the engine.</summary>
+    Exception CreateLoss();
 }
 
 /// <summary>What an engine with its own device sees, the same for each GPU.</summary>
@@ -98,6 +107,7 @@ internal static class FeedChecks
         app.WaitUntil(() => read(40, 40) == Red);
         app.Run(() => (view.Width, view.State) = (300, Green));
         Assert.AreEqual((2, (Green, new Size32(300, 66))), (feed.Asked, feed.Last));
+        Assert.AreEqual(Red, read(300, 40));
         app.Run(() => view.Width = 200);
         Assert.AreEqual(2, feed.Asked);
 
@@ -142,6 +152,45 @@ internal static class FeedChecks
         feed.Finish();
         app.WaitUntil(() => read(40, 40) == Red);
         Assert.Throws<InvalidOperationException>(() => feed.Finish(), "It has ended already.");
+    }
+
+    /// <summary>The other device says nothing about the one of the windows.</summary>
+    public static void TheLossOfItsDevice_CostsTheView(IPlayedFeed feed, TestOptions options, Func<object> getDevice)
+    {
+        var view = new SceneView<(int, int, int)>(feed.Engine) { State = Red };
+        using var app = TestApplication.Show(view, options);
+        Assert.AreEqual(Red, feed.StateOfOpaque, "It has its state from the beginning.");
+        var device = getDevice();
+        for (var i = 1; i < 4; i++)
+        {
+            feed.Break(feed.CreateLoss());
+            app.WaitUntil(() => view.Status == SceneStatus.Failed && feed.Lives.Released == i);
+            app.Run(view.Retry);
+            app.WaitUntil(() => feed.Lives.Created == i + 1);
+        }
+
+        Assert.AreEqual(device, getDevice());
+    }
+
+    /// <summary>A call that comes twice, and late, is not one for the next time that the image is used.</summary>
+    public static void ALateSecondEnd_IsRefused(IPlayedFeed feed, TestOptions options)
+    {
+        var view = new SceneView<(int, int, int)>(feed.Engine) { State = Red, IsRunning = true };
+        using var app = TestApplication.Show(view, options);
+        Assert.ThrowsExactly<InvalidOperationException>(() => feed.EndAgain(() =>
+        {
+            // Until each of the three was used again
+            for (var i = 0; i < 20; i++)
+            {
+                feed.Finish();
+                app.WaitUntil(() =>
+                {
+                    app.Advance(TimeSpan.FromSeconds(1) / 60);
+                    return feed.IsBegun;
+                });
+            }
+        }));
+        Assert.IsTrue(feed.Finish(), "The right one still counts.");
     }
 
     public static void AToolGetsTheImage(IPlayedFeed feed, TestOptions options)

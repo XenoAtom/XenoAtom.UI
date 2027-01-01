@@ -31,8 +31,8 @@ internal sealed class ScenePainter : FigurePainter
             (place, matrix) = (RectF64.FromSize(left, top, size.Width / pixels, size.Height / pixels), Matrix3x2F64.Identity);
         }
 
-        // A tool has another thread than the window, and no engine draws for it.
-        var image = collector is null ? request.Drawing.Snapshot : collector.GetImage(request, size, pixels, time);
+        // A tool that cannot wait takes the last image, because no engine draws on its thread.
+        var image = collector is null ? request.Drawing.GetSnapshot(version: 0) : collector.GetImage(request, size, pixels, time);
         if (image is null)
         {
             return;

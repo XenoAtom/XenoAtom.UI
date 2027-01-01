@@ -44,6 +44,22 @@ public sealed partial class VulkanTests
     }
 
     [TestMethod]
+    public void TheLossOfTheDeviceOfAFeed_CostsItsView()
+    {
+        using var screen = new Screen();
+        using var feed = new PlayedFeed(CreateOther());
+        FeedChecks.TheLossOfItsDevice_CostsTheView(feed, screen.Options, () => screen.Graphics.Device);
+    }
+
+    [TestMethod]
+    public void ALateSecondEndOfAnImage_IsRefused()
+    {
+        using var screen = new Screen();
+        using var feed = new PlayedFeed(CreateOther());
+        FeedChecks.ALateSecondEnd_IsRefused(feed, screen.Options);
+    }
+
+    [TestMethod]
     public void AToolGetsTheImageOfAFeed()
     {
         using var screen = new Screen();
@@ -95,7 +111,7 @@ public sealed partial class VulkanTests
         private int _releasedImages;
         private int _created;
         private int _released;
-        private Image? _begun;
+        private VulkanFeedFrame<VulkanSceneImage> _begun;
 
         public SceneEngine<(int, int, int)> Engine => this;
 
@@ -111,23 +127,43 @@ public sealed partial class VulkanTests
 
         public bool IsQuick { get; set; }
 
+        public (int, int, int) StateOfOpaque { get; private set; }
+
+        public Exception CreateLoss() => new GraphicsDeviceLostException();
+
         public void Break(Exception exception) => Fail(exception);
 
         public OtherVulkan Other => other;
 
         public bool Finish()
         {
-            var image = _begun!;
+            var image = (Image)_begun.Image;
             IsBegun = false;
             if (Lives.Created > Lives.Released)
             {
                 other.Fill(image.Theirs.Texture, image.Theirs.Framebuffer, Last.Color);
             }
 
-            return EndRender(image);
+            return EndRender(_begun);
+        }
+
+        public bool EndAgain(Action meanwhile)
+        {
+            var first = _begun;
+            meanwhile();
+            return EndRender(first);
         }
 
         public void Dispose() => other.Dispose();
+
+        protected override bool IsOpaque
+        {
+            get
+            {
+                StateOfOpaque = State;
+                return true;
+            }
+        }
 
         protected override void Create(GraphicsDevice device) => _created++;
 
@@ -137,10 +173,10 @@ public sealed partial class VulkanTests
             return new Image(this, other.CreateTexture(size), size);
         }
 
-        protected override void BeginRender(VulkanSceneImage image)
+        protected override void BeginRender(VulkanFeedFrame<VulkanSceneImage> frame)
         {
             _asked++;
-            (_begun, Last, IsBegun) = ((Image)image, (State, image.Size), true);
+            (_begun, Last, IsBegun) = (frame, (State, frame.Image.Size), true);
             if (IsQuick)
             {
                 Finish();

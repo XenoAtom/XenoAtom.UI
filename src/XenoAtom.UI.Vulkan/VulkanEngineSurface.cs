@@ -2,6 +2,7 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using XenoAtom.Drawing.Vulkan;
 using XenoAtom.Graphics;
@@ -21,6 +22,7 @@ internal abstract class VulkanEngineSurface : GpuSceneSurface
     // The frames that the GPU may not have finished.
     private readonly Queue<(long Frame, SubmissionToken Token)> _submitted = new();
     private CommandBuffer? _commands;
+    private GraphicsDeviceLostException? _loss;
     private bool _isLost;
 
     protected VulkanEngineSurface(VulkanGraphics graphics, SceneDrawing drawing, SceneEngine engine) : base(graphics, drawing, engine) => graphics.Scenes.Add(this);
@@ -30,6 +32,25 @@ internal abstract class VulkanEngineSurface : GpuSceneSurface
 
     /// <inheritdoc/>
     protected override bool IsLost => _isLost;
+
+    /// <inheritdoc/>
+    public override bool NeedsImage => _isLost || Drawing.NeedsFrame;
+
+    /// <summary>Tells the presenter that the device is lost, when that was found between two frames.</summary>
+    protected void CheckLoss()
+    {
+        if (_loss is { } loss)
+        {
+            ExceptionDispatchInfo.Throw(loss);
+        }
+    }
+
+    /// <inheritdoc/>
+    public override void OnLost()
+    {
+        Wait();
+        _isLost = true;
+    }
 
     /// <summary>Makes what the window draws of a texture.</summary>
     protected static TextureImage CreateImage(Texture texture, bool isOpaque) => new(texture, isOpaque ? BitmapAlpha.Opaque : BitmapAlpha.PremultipliedLinear)
@@ -57,7 +78,16 @@ internal abstract class VulkanEngineSurface : GpuSceneSurface
     /// <inheritdoc/>
     protected override bool IsCompleted(long frame)
     {
-        Forget();
+        try
+        {
+            Forget();
+        }
+        catch (GraphicsDeviceLostException exception)
+        {
+            (_isLost, _loss) = (true, exception);
+            Drawing.Present();
+            return false;
+        }
 
         // A frame that an exception has ended was never submitted.
         return !_submitted.TryPeek(out var first) || first.Frame > frame;

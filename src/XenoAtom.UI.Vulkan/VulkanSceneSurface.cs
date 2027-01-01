@@ -28,6 +28,8 @@ internal sealed class VulkanSceneSurface : VulkanEngineSurface
     /// <inheritdoc/>
     public override void Draw()
     {
+        CheckLoss();
+
         // The last image stays until the next one is shown.
         var last = _textures;
         try
@@ -40,10 +42,12 @@ internal sealed class VulkanSceneSurface : VulkanEngineSurface
         {
             Drawing.Fail(exception);
         }
-
-        if (!ReferenceEquals(last, _textures))
+        finally
         {
-            last?.Dispose();
+            if (!ReferenceEquals(last, _textures))
+            {
+                last?.Dispose();
+            }
         }
     }
 
@@ -56,8 +60,20 @@ internal sealed class VulkanSceneSurface : VulkanEngineSurface
             _textures = new Textures(device, Drawing.Size, _samples, _depthFormat, _options.IsOpaque);
         }
 
-        var textures = _textures;
         BeginFrame();
+        try
+        {
+            return Record(device, _textures);
+        }
+        catch
+        {
+            AbandonFrame();
+            throw;
+        }
+    }
+
+    private TextureImage Record(GraphicsDevice device, Textures textures)
+    {
         if (!_isCreated)
         {
             // Also when only a part of it is made, Release comes.
@@ -98,21 +114,23 @@ internal sealed class VulkanSceneSurface : VulkanEngineSurface
             // Each GPU has one of them.
             _ => device.GetPixelFormatSupport(PixelFormat.D32_Float_S8_UInt, TextureKind.Texture2D, TextureUsage.DepthStencil) ? PixelFormat.D32_Float_S8_UInt : PixelFormat.D24_UNorm_S8_UInt,
         };
-        var limit = device.GetSampleCountLimit(ColorFormat, depthFormat: false);
-        if (_depthFormat is { } depth && device.GetSampleCountLimit(depth, depthFormat: true) is var other && other < limit)
-        {
-            limit = other;
-        }
-
-        var wanted = options.SampleCount switch
+        _samples = options.SampleCount switch
         {
             1 => TextureSampleCount.Count1,
             2 => TextureSampleCount.Count2,
             4 => TextureSampleCount.Count4,
             _ => TextureSampleCount.Count8,
         };
-        _samples = wanted < limit ? wanted : limit;
+
+        // A GPU can have 4 and not 2.
+        while (_samples > TextureSampleCount.Count1 && !(Supports(ColorFormat, TextureUsage.RenderTarget) && (_depthFormat is not { } depth || Supports(depth, TextureUsage.DepthStencil))))
+        {
+            _samples--;
+        }
+
         return options;
+
+        bool Supports(PixelFormat format, TextureUsage usage) => device.GetPixelFormatSupport(format, TextureKind.Texture2D, usage, out var properties) && properties.IsSampleCountSupported(_samples);
     }
 
     /// <inheritdoc/>

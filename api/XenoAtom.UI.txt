@@ -2589,6 +2589,7 @@ enum SceneDepth { None, Depth, DepthAndStencil }
 
 abstract class SceneEngine
   protected void Load<T>(Func<CancellationToken, T> work, Action<T> loaded)
+  protected void Load<T>(Func<CancellationToken, Task<T>> work, Action<T> loaded)
   protected bool Post(Action action)
   protected void Redraw()
   protected virtual void Release()
@@ -3541,13 +3542,16 @@ abstract class SceneSurface
   SceneEngine Engine { get; }
   protected virtual bool IsLost { get; }
   protected long LastFrame { get; }
+  protected void AbandonFrame()
   protected void BeginFrame()
   protected virtual Bitmap? Capture()
   void DisposeLater(IDisposable resource)
+  protected virtual bool HasFailed(long frame)
   protected abstract bool IsCompleted(long frame)
   protected virtual bool IsLoss(Exception exception)
   void Release()
   protected abstract void ReleaseTargets()
+  protected void Report(Exception exception)
   protected abstract void Wait()
   void WhenCompleted(Action action)
 

@@ -25,13 +25,14 @@ internal abstract class MetalEngineSurface : GpuSceneSurface
     private long _committed;
     private long _completed;
     private long _committedFrame;
+    private List<long>? _failed;
     private int _failureCount;
     private bool _isLost;
 
     protected MetalEngineSurface(MetalGraphics graphics, SceneDrawing drawing, SceneEngine engine) : base(graphics, drawing, engine)
     {
         _failureCount = graphics.Frames.FailureCount;
-        _handler = new MTLCommandBufferHandler(_ => OnCompleted());
+        _handler = new MTLCommandBufferHandler(commands => OnCompleted(commands.Status() == MTLCommandBufferStatus.MTLCommandBufferStatusError));
         graphics.Scenes.Add(this);
     }
 
@@ -76,11 +77,17 @@ internal abstract class MetalEngineSurface : GpuSceneSurface
     }
 
     // On a thread of Metal. The commands of a queue complete in their order, also those that have failed.
-    private void OnCompleted()
+    private void OnCompleted(bool hasFailed)
     {
         lock (_lock)
         {
-            if (++_completed == _committed)
+            _completed++;
+            if (hasFailed)
+            {
+                (_failed ??= []).Add(_committedFrame - (_committed - _completed));
+            }
+
+            if (_completed == _committed)
             {
                 _isIdle.Set();
             }
@@ -94,6 +101,22 @@ internal abstract class MetalEngineSurface : GpuSceneSurface
         {
             return _completed == _committed || _committedFrame - (_committed - _completed) >= frame;
         }
+    }
+
+    /// <inheritdoc/>
+    protected override bool HasFailed(long frame)
+    {
+        lock (_lock)
+        {
+            return _failed?.Contains(frame) == true;
+        }
+    }
+
+    /// <inheritdoc/>
+    public override void OnLost()
+    {
+        Wait();
+        _isLost = true;
     }
 
     /// <inheritdoc/>

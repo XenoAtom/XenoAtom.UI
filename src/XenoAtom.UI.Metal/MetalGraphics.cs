@@ -151,7 +151,7 @@ public sealed class MetalGraphics : IDisposable
         if (!_isDisposed)
         {
             _isDisposed = true;
-            Scenes.Release();
+            Scenes.Release(isLost: false);
             Release();
             _frames.Dispose();
         }
@@ -170,7 +170,7 @@ public sealed class MetalGraphics : IDisposable
             return false;
         }
 
-        Scenes.Release();
+        Scenes.Release(isLost: true);
         foreach (var presenter in _presenters)
         {
             presenter.Release();

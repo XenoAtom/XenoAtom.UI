@@ -256,6 +256,12 @@ public sealed class SceneViewTests
         Assert.ThrowsExactly<ArgumentException>(() => new SceneView<Color>(engine));
         Assert.ThrowsExactly<ArgumentException>(static () => new SceneView<Color>());
         Assert.ThrowsExactly<ArgumentNullException>(static () => new SceneView<Color>([null!]));
+
+        // A view that was never made has none.
+        var free = new Painter();
+        Assert.ThrowsExactly<ArgumentException>(() => new SceneView<Color>(free, free));
+        Assert.ThrowsExactly<ArgumentException>(() => new SceneView<Color>(free, engine));
+        _ = new SceneView<Color>(free);
     }
 
     [TestMethod]
@@ -275,6 +281,25 @@ public sealed class SceneViewTests
                 turn.Value = ++steps;
                 app.Advance(TimeSpan.FromSeconds(1) / 60);
             }
+        }
+    }
+
+    [TestMethod]
+    public void AToolGetsTheStateOfItsPicture()
+    {
+        var view = new SceneView<Color>(new Painter()) { State = s_red };
+        using var app = TestApplication.Show(view);
+        foreach (var color in new[] { s_green, s_red, s_green })
+        {
+            Task<Inspection.PictureResult>? task = null;
+            app.Run(() =>
+            {
+                view.State = color;
+                task = app.Inspector.RenderAsync(default);
+            });
+            app.WaitUntil(() => task!.IsCompleted);
+            var pixel = task!.Result.Bitmap!.GetRow(20).Slice(80, 4).ToArray();
+            Assert.AreEqual(Painter.GetBytes(color, isBgra: false)[1], pixel[1]);
         }
     }
 

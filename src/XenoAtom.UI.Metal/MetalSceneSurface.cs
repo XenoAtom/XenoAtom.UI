@@ -45,10 +45,12 @@ internal sealed class MetalSceneSurface : MetalEngineSurface
         {
             Drawing.Fail(exception);
         }
-
-        if (!ReferenceEquals(last, _textures))
+        finally
         {
-            last?.Dispose();
+            if (!ReferenceEquals(last, _textures))
+            {
+                last?.Dispose();
+            }
         }
     }
 
@@ -74,11 +76,24 @@ internal sealed class MetalSceneSurface : MetalEngineSurface
         }
 
         BeginFrame();
+        try
+        {
+            return Record(renderer, _textures, _options);
+        }
+        catch
+        {
+            AbandonFrame();
+            throw;
+        }
+    }
+
+    private TextureImage Record(MetalRenderer renderer, Textures textures, SceneTargetOptions options)
+    {
         if (!_isCreated)
         {
             // Also when only a part of it is made, Release comes.
             _isCreated = true;
-            var stencil = _options.Depth == SceneDepth.DepthAndStencil ? _depthFormat : MTLPixelFormat.MTLPixelFormatInvalid;
+            var stencil = options.Depth == SceneDepth.DepthAndStencil ? _depthFormat : MTLPixelFormat.MTLPixelFormatInvalid;
             _engine.Create(new MetalSceneDevice(renderer.CommandQueue, renderer.Device, ColorFormat, _depthFormat, stencil, _samples));
         }
 
@@ -103,7 +118,7 @@ internal sealed class MetalSceneSurface : MetalEngineSurface
             _commands = default;
         }
 
-        return _textures.Image;
+        return textures.Image;
     }
 
     private void EndPass()

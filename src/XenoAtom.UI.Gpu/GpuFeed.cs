@@ -36,24 +36,24 @@ internal interface IGpuFeedSurface
 }
 
 /// <summary>An image that the GPU of the engine and ours use in turns.</summary>
-internal sealed class GpuFeedImage(object image, Size32 size, Action release)
+internal sealed class GpuFeedImage(object image, Size32 size, Action release) : IDisposable
 {
     /// <summary>Gets the object of the application.</summary>
     public object Image => image;
 
     public Size32 Size => size;
 
-    /// <summary>Gets or sets what the engine is asked for.</summary>
-    public (double Scale, TimeSpan Time, TimeSpan Elapsed) Request { get; set; }
+    /// <summary>Gets or sets what the engine is asked for. The number tells this time from the next one with the same image.</summary>
+    public (long Number, double Scale, TimeSpan Time, TimeSpan Elapsed) Request { get; set; }
 
     /// <summary>Gets or sets whether nobody uses it. Only the window thread asks.</summary>
     public bool IsFree { get; set; }
 
-    /// <summary>Gets or sets what runs when our GPU has copied it.</summary>
-    public Action? Copied { get; set; }
-
-    /// <summary>Gets or sets the feed that has it.</summary>
+    /// <summary>Gets or sets the feed that has it. It changes with the lock of the feed.</summary>
     public GpuFeed? Feed { get; set; }
+
+    /// <summary>Our GPU has copied it, or never will.</summary>
+    void IDisposable.Dispose() => Feed?.OnCopied(this);
 
     /// <summary>Releases what the application has made for it.</summary>
     public void Release() => release();
@@ -77,6 +77,13 @@ internal sealed class GpuFeed(GpuSceneSurface surface, IGpuFeedSurface images, I
     private Exception? _error;
 
     private bool _isCreated;
+    private long _lastRequest;
+
+    /// <summary>Gets whether the code of the engine runs now, or has thrown the last exception. Its device is not ours, so none of its exceptions says that ours is lost.</summary>
+    public bool IsInEngine { get; private set; }
+
+    /// <summary>Gets whether the images hide what is behind them.</summary>
+    public bool IsOpaque { get; private set; }
 
     /// <summary>Gets whether there is an image to show or to ask for.</summary>
     /// <param name="isNeeded">Whether the last image is not the right one.</param>
@@ -106,9 +113,11 @@ internal sealed class GpuFeed(GpuSceneSurface surface, IGpuFeedSurface images, I
         if (!_isCreated)
         {
             // Also when only a part of it is made, Release comes.
-            _isCreated = true;
+            (_isCreated, IsInEngine) = (true, true);
             engine.Feed = this;
             engine.Create(surface.Graphics);
+            IsOpaque = engine.IsOpaque;
+            IsInEngine = false;
         }
 
         GpuFeedImage? finished;
@@ -116,7 +125,7 @@ internal sealed class GpuFeed(GpuSceneSurface surface, IGpuFeedSurface images, I
         {
             if (_error is { } error)
             {
-                _error = null;
+                (_error, IsInEngine) = (null, true);
                 System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(error);
             }
 
@@ -126,38 +135,42 @@ internal sealed class GpuFeed(GpuSceneSurface surface, IGpuFeedSurface images, I
         if (finished is not null)
         {
             var image = images.Copy(finished);
-            surface.WhenCompleted(finished.Copied!);
+            surface.DisposeLater(finished);
             drawing.Show(image);
         }
 
         if ((drawing.NeedsFrame || isLost) && Rent(drawing.Size) is { } next)
         {
             next.IsFree = false;
-            next.Request = (drawing.Scale, drawing.Time, drawing.Elapsed);
+            next.Request = (++_lastRequest, drawing.Scale, drawing.Time, drawing.Elapsed);
             lock (_lock)
             {
                 _drawn = next;
             }
 
             drawing.Postpone();
+            IsInEngine = true;
             engine.BeginRender(next);
+            IsInEngine = false;
         }
     }
 
     /// <summary>Takes an image that the engine has finished. Any thread can call it.</summary>
+    /// <param name="image">The image.</param>
+    /// <param name="number">The number of the request.</param>
     /// <returns>Whether it can still be shown.</returns>
-    public bool End(GpuFeedImage image)
+    public bool End(GpuFeedImage image, long number)
     {
-        if (!ReferenceEquals(image.Feed, this))
-        {
-            return false;
-        }
-
         lock (_lock)
         {
-            if (!ReferenceEquals(_drawn, image))
+            if (!ReferenceEquals(image.Feed, this))
             {
-                throw new InvalidOperationException("The image was not begun, or has ended already.");
+                return false;
+            }
+
+            if (!ReferenceEquals(_drawn, image) || image.Request.Number != number)
+            {
+                throw new InvalidOperationException("The image has ended already.");
             }
 
             (_drawn, _finished) = (null, image);
@@ -182,12 +195,26 @@ internal sealed class GpuFeed(GpuSceneSurface surface, IGpuFeedSurface images, I
     public void Release()
     {
         engine.Feed = null;
-        foreach (var image in _all)
+        lock (_lock)
         {
-            Release(image);
+            (_drawn, _finished, _error) = (null, null, null);
+            _all.ForEach(static image => image.Feed = null);
         }
 
+        _all.ForEach(Release);
         _all.Clear();
+    }
+
+    /// <summary>The engine can have an image again.</summary>
+    public void OnCopied(GpuFeedImage image)
+    {
+        image.IsFree = true;
+        ReleaseOthers(surface.Drawing.Size);
+        if (surface.NeedsImage)
+        {
+            // It may have waited for a free one.
+            surface.Drawing.Present();
+        }
     }
 
     private GpuFeedImage? Rent(Size32 size)
@@ -211,6 +238,7 @@ internal sealed class GpuFeed(GpuSceneSurface surface, IGpuFeedSurface images, I
 
     private GpuFeedImage Add(Size32 size)
     {
+        IsInEngine = true;
         var image = engine.CreateImage(size);
         if (image.Feed is not null)
         {
@@ -225,17 +253,8 @@ internal sealed class GpuFeed(GpuSceneSurface surface, IGpuFeedSurface images, I
             throw new InvalidOperationException($"The image has {image.Size.Width} × {image.Size.Height} pixels, and {size.Width} × {size.Height} are needed.");
         }
 
+        IsInEngine = false;
         images.Open(image);
-        image.Copied = () =>
-        {
-            image.IsFree = true;
-            ReleaseOthers(surface.Drawing.Size);
-            if (surface.Drawing.NeedsFrame)
-            {
-                // It may have waited for a free one.
-                surface.Drawing.Present();
-            }
-        };
         return image;
     }
 
@@ -254,15 +273,21 @@ internal sealed class GpuFeed(GpuSceneSurface surface, IGpuFeedSurface images, I
 
     private void Release(GpuFeedImage image)
     {
-        image.Feed = null;
-        images.Close(image);
+        lock (_lock)
+        {
+            image.Feed = null;
+        }
+
         try
         {
             image.Release();
         }
         catch (Exception exception)
         {
-            surface.Drawing.Fail(exception);
+            surface.OnReleaseFailed(exception);
         }
+
+        // Our side has the memory until here, also when the engine has closed its handle.
+        images.Close(image);
     }
 }
