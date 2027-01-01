@@ -62,6 +62,7 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
 
     // A closed group has another number of items, and no row tells of it.
     private bool _hasOtherCount;
+
     // What is shown, and what somebody wants to see.
     private ItemsQuery<T> _query;
     private ItemsQuery<T> _wanted;
@@ -784,7 +785,16 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
         }
 
         var added = CollectionsMarshal.AsSpan(_added);
-        added.Sort(Compare);
+        if (added.Length > 1)
+        {
+            // Items come in each frame of a log, so this must not make a delegate.
+            using var sort = new PartialSort<ByOrder>(added.Length);
+            var order = new ByOrder(this);
+            sort.Begin();
+            added.CopyTo(sort.Numbers);
+            sort.TryRun(ref order, WorkLimit.None);
+            sort.Numbers.CopyTo(added);
+        }
 
         // The place of each is found without the others, and then they are put in from the last one on, so nothing moves twice.
         using var buffer = new PooledBuffer<int>(added.Length);
@@ -1003,4 +1013,10 @@ internal sealed class ViewedItems<T>(ItemsSource<T> source) : ItemsSource<T>
     /// <param name="Count">How many they are.</param>
     /// <param name="IsTouched">Whether they can have another value, or another place among those that are equal.</param>
     private readonly record struct SourceRun(int Old, int Start, int Count, bool IsTouched);
+
+    /// <summary>Compares the items of the source with two numbers.</summary>
+    private readonly struct ByOrder(ViewedItems<T> items) : IComparer<int>
+    {
+        public int Compare(int a, int b) => items.Compare(a, b);
+    }
 }
