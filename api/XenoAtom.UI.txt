@@ -1442,11 +1442,66 @@ sealed class CanvasNodeMovedEventArgs : RoutedEventArgs
   RectF64 From { get; }
   RectF64 To { get; }
 
+sealed class CellAxis
+  CellAxis(int count, double defaultSize)
+  int Count { get; }
+  double DefaultSize { get; set; }
+  int Find(double position)
+  double GetSize(int index)
+  double GetStart(int index)
+  bool HasOwnSize(int index)
+  void Hide(int first, int count)
+  void Insert(int index, CellAxisPart part)
+  void Insert(int index, int count)
+  bool IsHidden(int index)
+  void Move(int first, int count, int newIndex)
+  CellAxisPart Remove(int first, int count)
+  void ResetSize(int first, int count)
+  void SetSize(int first, int count, double size)
+  void Show(int first, int count)
+
+sealed class CellAxisPart // only the library creates one
+  int Count { get; }
+
 delegate void CellDrawing<in TState>(DrawContext context, RectF64 place, TState state)
 
 [Flags] enum CellEdges { None, Start, Top, End = 4, Bottom = 8, All = 15 }
 
 enum CellLine { Thin, Medium, Thick, Double, Dashed }
+
+sealed class CellMerges : IEnumerable<CellRange>
+  CellMerges(CellAxis rows, CellAxis columns)
+  int Count { get; }
+  void Add(CellRange range)
+  CellRange? Find(CellPosition cell)
+  void FindIn(CellRange range, ICollection<CellRange> results)
+  IEnumerator<CellRange> GetEnumerator()
+  bool Remove(CellRange range)
+  bool Touches(CellRange range)
+
+readonly record struct CellPosition(int Row, int Column)
+
+readonly record struct CellRange
+  CellRange(CellPosition cell)
+  CellRange(int row, int column, int rowCount, int columnCount)
+  const int ToEnd = 2147483647
+  static CellRange All { get; }
+  int Column { get; }
+  int ColumnCount { get; }
+  bool IsEmpty { get; }
+  bool IsOneCell { get; }
+  bool IsWholeColumns { get; }
+  bool IsWholeRows { get; }
+  int Row { get; }
+  int RowCount { get; }
+  CellPosition Start { get; }
+  static CellRange Between(CellPosition a, CellPosition b)
+  CellRange Clamp(CellAxis rows, CellAxis columns)
+  static CellRange Columns(int first, int count)
+  bool Contains(CellPosition cell)
+  bool Contains(CellRange other)
+  CellRange? Intersect(CellRange other)
+  static CellRange Rows(int first, int count)
 
 abstract class CellStrip : Control
   virtual bool HasKeyboard { get; }
