@@ -141,7 +141,7 @@ internal static class ControlList
         new("Tiles", typeof(TileView<,>)) { Parts = [typeof(TileRow)] },
         new("Tree", typeof(TreeView<,>)) { Parts = [typeof(TreeRow), typeof(TreeWaitingRow)], Main = ControlCards.Work, Card = ControlCards.WorkCard, Steps = static app => { app.Find(Role.TreeItem, "Harbor map").Hover(); app.Advance(TimeSpan.FromSeconds(1)); }, ExampleSteps = static app => app.Advance(TimeSpan.FromSeconds(1)), Room = new SizeF64(460, 480) },
         new("Selection list", typeof(SelectionList<,>)) { Parts = [typeof(CheckRow)], Card = ControlCards.Only(SelectionListSample.Create, 0, 1) },
-        new("Data grid", typeof(DataGrid<,>)) { Parts = [typeof(DataGridRow), typeof(DataGridHeader), typeof(DataGridTitle)] },
+        new("Data grid", typeof(DataGrid<,>)) { Parts = [typeof(DataGridRow), typeof(DataGridHeader), typeof(DataGridTitle), typeof(DataGridGroupTitle), typeof(DataGridFooter)] },
         new("Tree grid", typeof(DataGrid<,>)) { Parts = [typeof(DataGridRow), typeof(TreeWaitingRow)], Room = new SizeF64(560, 400) },
         new("Cell grid", typeof(CellGrid)),
         new("Log", typeof(LogView)) { Parts = [typeof(LogRow), typeof(LogBar)] },

@@ -16,6 +16,9 @@ internal enum CellHand
     /// <summary>It holds the frame of the selected range, and moves its cells.</summary>
     Moves,
 
+    /// <summary>It holds the titles of the selected rows or columns, and moves these.</summary>
+    MovesLines,
+
     /// <summary>It gives cells to a formula in work.</summary>
     Points,
 }

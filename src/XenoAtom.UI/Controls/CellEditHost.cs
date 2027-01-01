@@ -7,38 +7,21 @@ using XenoAtom.UI.Rendering;
 
 namespace XenoAtom.UI.Controls;
 
-/// <summary>Has the editor of a <see cref="CellGrid"/> at the place of its cell. It is scrolled as the cells around it are.</summary>
-internal sealed partial class CellEditHost : Visual
+/// <summary>Has the editor of a <see cref="CellGrid"/> at the place of its cell.</summary>
+internal sealed class CellEditHost(CellSurface surface) : CellHost(surface)
 {
-    private readonly CellSurface _surface;
-
-    public CellEditHost(CellSurface surface)
+    /// <inheritdoc/>
+    public override CellHostPlace? FindPlace()
     {
-        _surface = surface;
-        HorizontalAlignment = HorizontalAlignment.Stretch;
-        VerticalAlignment = VerticalAlignment.Stretch;
-    }
-
-    /// <summary>Gets or sets which parts of the grid have the cell, or <see langword="null"/> when nobody can see it now, such as while the grid shows another sheet.</summary>
-    [Bindable]
-    internal partial (CellPartKind Rows, CellPartKind Columns)? Part { get; private set; }
-
-    [Bindable]
-    private partial RectF64 SeenPart { get; set; }
-
-    /// <summary>Gets the parts with the cell, and where it is in them.</summary>
-    public (CellPart Rows, CellPart Columns, RectF64 Cell)? FindCell()
-    {
-        _ = _surface.PlacesVersion;
-        var grid = _surface.Grid;
-        if (grid.EditedCell is not var (source, cell) || !ReferenceEquals(source, grid.Source) || !ReferenceEquals(source.Rows, _surface.Rows.Axis) || !ReferenceEquals(source.Columns, _surface.Columns.Axis))
+        _ = Surface.PlacesVersion;
+        if (Surface.Grid.EditedCell is not var (source, cell) || !IsShown(source))
         {
             return null;
         }
 
         var range = source.Merges?.Find(cell) ?? new CellRange(cell);
-        return FindPart(_surface.Rows, range.Row) is { } rows && FindPart(_surface.Columns, range.Column) is { } columns
-            ? (rows, columns, new RectF64(columns.GetPlace(range.Column), rows.GetPlace(range.Row), columns.GetPlace(range.ColumnEnd), rows.GetPlace(range.RowEnd)))
+        return FindPart(Surface.Rows, range.Row) is { } rows && FindPart(Surface.Columns, range.Column) is { } columns
+            ? new CellHostPlace(rows, columns, new RectF64(columns.GetPlace(range.Column), rows.GetPlace(range.Row), columns.GetPlace(range.ColumnEnd), rows.GetPlace(range.RowEnd)), rows.Seen, columns.Seen)
             : null;
     }
 
@@ -56,27 +39,6 @@ internal sealed partial class CellEditHost : Visual
         }
     }
 
-    /// <summary>Takes the parts that have the cell now.</summary>
-    public void Update() => Part = FindCell() is var (rows, columns, _) ? (rows.Kind, columns.Kind) : null;
-
-    /// <inheritdoc/>
-    internal override ScrollLink? FollowedScroll
-    {
-        get
-        {
-            if (Part is not var (rows, columns))
-            {
-                return null;
-            }
-
-            var (x, y) = (columns == CellPartKind.Scrolled ? 1 : 0, rows == CellPartKind.Scrolled ? 1 : 0);
-            return x + y > 0 && _surface.Grid.ScrollPart.Scroller is { } scroller ? new ScrollLink(scroller, new SizeF64(x, y), SeenPart) : null;
-        }
-    }
-
-    /// <inheritdoc/>
-    protected override SizeHints OnMeasure(MeasureContext context) => default;
-
     /// <inheritdoc/>
     protected override void OnArrange(ArrangeContext context)
     {
@@ -85,19 +47,18 @@ internal sealed partial class CellEditHost : Visual
             return;
         }
 
-        if (FindCell() is not var (rows, columns, cell))
+        if (FindPlace() is not { } place)
         {
             // It keeps the keyboard, and the bar above the sheet shows the text.
             context.Arrange(editor, default, HorizontalAlignment.Start, VerticalAlignment.Top);
             return;
         }
 
-        var width = _surface.Bounds.Width;
-        var (left, right) = IsRightToLeft ? (width - columns.Seen.End, width - columns.Seen.Start) : columns.Seen;
-        SeenPart = new RectF64(left, rows.Seen.Start, right, rows.Seen.End);
+        SetSeen(place);
+        var (rows, columns, cell) = (place.Rows, place.Columns, place.Cells);
 
         // It can be larger than the cell, up to the edge of the cells that are seen with it.
-        var offset = _surface.Grid.ScrollPart.Bind.Offset.Peek();
+        var offset = Surface.Grid.ScrollPart.Bind.Offset.Peek();
         var room = new SizeF64(
             Math.Max(cell.Width, columns.Seen.End - columns.Place - cell.Left + (columns.Kind == CellPartKind.Scrolled ? offset.X : 0)),
             Math.Max(cell.Height, rows.Seen.End - rows.Place - cell.Top + (rows.Kind == CellPartKind.Scrolled ? offset.Y : 0)));
@@ -115,7 +76,7 @@ internal sealed partial class CellEditHost : Visual
     {
         foreach (var part in lines.Parts)
         {
-            if (part.Kind != CellPartKind.Titles && !part.Axis.IsHidden(line) && part.Axis.CountVisibleBefore(line) - part.FirstNumber is >= 0 and var number && number < part.Count)
+            if (part.HasCells && !part.Axis.IsHidden(line) && part.Axis.CountVisibleBefore(line) - part.FirstNumber is >= 0 and var number && number < part.Count)
             {
                 return part;
             }

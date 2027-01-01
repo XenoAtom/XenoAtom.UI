@@ -112,7 +112,7 @@ public partial class CellGrid
         {
             e.IsHandled = true;
             _pull?.Stop();
-            (_pressed, HandTarget) = (null, null);
+            (_pressed, HandTarget, HandLine) = (null, null, null);
             if (_hand == CellHand.Selects)
             {
                 Selection.CancelPress();
@@ -156,6 +156,8 @@ public partial class CellGrid
         e.IsHandled = true;
         switch (e.Key)
         {
+            case Key.Up or Key.Down when modifiers == (KeyModifiers.Alt | KeyModifiers.Shift) && OpenActive(e.Key == Key.Down):
+                break;
             case Key.Up or Key.Down or Key.Left or Key.Right when !isAlt:
                 var direction = e.Key switch
                 {
@@ -478,6 +480,7 @@ public partial class CellGrid
         }
 
         var hand = FindHand(e.GetPosition(_surface));
+        hand = hand == CellHand.MovesLines && e.Modifiers != KeyModifiers.None ? CellHand.Selects : hand;
         if (e.ClickCount == 2 && e.Modifiers == KeyModifiers.None && (hand == CellHand.Fills || pressed.Area == CellArea.Cells))
         {
             if (hand == CellHand.Fills)
@@ -501,7 +504,7 @@ public partial class CellGrid
         if (hand != CellHand.Selects)
         {
             // What moves is taken where the hand is, so it stays under it.
-            (_taken, _pressed, _pointer, _canPull) = (pressed.Cell, (CellArea.Cells, pressed.IsRowScrolled, pressed.IsColumnScrolled), e.PositionInWindow, default);
+            (_taken, _pressed, _pointer, _canPull) = (pressed.Cell, (hand == CellHand.MovesLines ? pressed.Area : CellArea.Cells, pressed.IsRowScrolled, pressed.IsColumnScrolled), e.PositionInWindow, default);
             return;
         }
 
@@ -581,7 +584,7 @@ public partial class CellGrid
         _pull?.Stop();
         if (_pressed is not null)
         {
-            (_pressed, HandTarget) = (null, null);
+            (_pressed, HandTarget, HandLine) = (null, null, null);
             if (_hand == CellHand.Selects)
             {
                 Selection.EndPress();
@@ -694,6 +697,11 @@ public partial class CellGrid
         }
 
         var area = begin?.Area ?? CellPane.GetArea(rowPart.Kind, columnPart.Kind);
+        if (area is CellArea.None or CellArea.RowOutlines or CellArea.ColumnOutlines)
+        {
+            return null;
+        }
+
         var source = _surface.GetPane(rowPart.Kind, columnPart.Kind)?.Source;
         var cell = new CellPosition(row, column);
         var merged = source?.Merges?.Find(cell) ?? new CellRange(cell);

@@ -104,6 +104,17 @@ When two branches have changed a file, merge the code first and then write the f
 
 **After the first release**, a new package is also compared with the one before it. Write its version into `PackageValidationBaselineVersion` of [Library.props](../src/Library.props), after each release. From then on `dotnet pack` takes this version from nuget.org, and fails with `CP0002` and the name of the member when a program that was compiled with it would not run any more. It is empty now, because there is no version yet. To allow a change that breaks, pack once with `-p:ApiCompatGenerateSuppressionFile=true` and commit the file `CompatibilitySuppressions.xml` beside the project.
 
+## The docs in the packages
+
+The compiler writes the comment of each member into the XML docs, also of an internal one. An IDE does not show it, but an agent that searches in the file finds it and writes code that does not compile. So a pack takes out what others cannot use, for all libraries in [Library.props](../src/Library.props). The file in `bin/` stays as the compiler writes it.
+
+`src/XenoAtom.UI.PackageDocs` does it, with the same rule as the files in `api/`. It stops the pack, and `PackageDocsTests` fails before that, when a comment of a public member needs a hidden one:
+
+- **`<see cref="…"/>`** of something internal: write what it does in words. In a class with an internal property of the same name, `cref="Accordion"` is this property: write `cref="Controls.Accordion"`.
+- **`<inheritdoc/>`** of a member that implements an internal interface: give it a text of its own.
+
+After the pack it looks at the file in the package again.
+
 ## Code in the docs
 
 `XenoAtom.UI.Docs.Tests` compiles each block of C# in `readme.md`, `SECURITY.md`, `doc/`, `site/` and `skills/`, and each `<code>` in the XML docs of the packages, with the generators and the analyzers that an app gets. It takes some seconds:
@@ -136,7 +147,29 @@ There is no comment that leaves out a block. When one does not compile, repair i
 
 An example in the XML docs has no such comments, because an editor shows it. What it uses and does not show is in `src/XenoAtom.UI.Docs.Tests/Examples.cs`: first the names for all examples, then those below `// only for: <source file>`, which hide them. A line `// in: …` right below that is the class around the examples of this file, as above.
 
+The skills have no such comments either, because an agent reads all of a file. What their code uses is in `SkillExamples.cs`, in the same way, below `// only for: skills/<skill>/references/<file>.md`. An edit of a page or of this file needs no new build: `--no-build` is enough.
+
 The test also follows each link to a file or a heading of the repository, and looks for each member that a text names as `` `Type.Member` ``. It never asks another site.
+
+## Skills
+
+`skills/` has one folder for each skill, in the format of [agentskills.io](https://agentskills.io/specification). A project names the skills of its package in `PackageSkills`, and `CheckSkills` in [Library.props](../src/Library.props) stops a pack that does not have them. Agents load them in three steps: the description of each skill is always there, `SKILL.md` comes when the description fits the task, and a file in `references/` when `SKILL.md` names it.
+
+| Package | Skills |
+| :--- | :--- |
+| `XenoAtom.UI` | All but those below |
+| `XenoAtom.UI.Testing` | `xenoatom-ui-testing` |
+| `XenoAtom.UI.Mcp` | `xenoatom-ui-inspect` |
+
+- **They are for a model that knows .NET** and has never seen this library: names, which type for which job, lifetimes, and what looks right and is wrong. No introduction, no history. A table or code comes before prose. The order is the one of the skills of XenoAtom.Drawing: a program, which type for what, "What goes wrong most often", "You want to".
+- **One topic, one file,** complete in itself and short: a reference has about 60 to 150 lines. A new topic is a new file and a line in the table of its `SKILL.md`.
+- **Samples** come from `samples/Gallery/Samples/`, and only the package has them in `samples/` of a skill. `PackageSkillSample` in the project names them, and a reference has the line that leads to them. One that needs another file of the gallery cannot go along: `SkillTests` compiles each alone.
+- **Descriptions do not compete.** Each says what a user would ask for, and where its job ends. They are in the context of each user, so a word must earn its place.
+- **A skill is copied alone.** Its links stay in its folder, or go to the website. It names another skill by its name.
+- **A change of an API or of a page of the guide** is also a change of its skill. `SkillTests` checks the format, the sizes, the links, and that each skill is in one package only: the [tool that installs them](https://github.com/NuGet/Client.Tools/tree/main/dotnet-package-skills) skips a skill that two packages have.
+- **Measure** a larger change: let an agent without the skill and one with it solve the same task, and compare what they tried.
+
+To install them into an app as a user does, with the packages of this repository, run the [check of the template](#the-template) with a folder, and then in one of its apps `dnx --yes --prerelease dotnet-package-skills install --global-packages <folder>/packages`.
 
 ## The template
 

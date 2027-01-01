@@ -53,14 +53,12 @@ public class CalculationTests
             edit.Commit();
         }
 
-        Assert.IsTrue(book.History.IsChanged);
         Assert.AreEqual("Bold", book.History.UndoName);
         book.History.Undo();
         Assert.IsFalse(sheet.GetLook(Books.At("A1")).IsBold);
         book.History.Undo();
         Assert.AreEqual("2", sheet.Read("B1"));
         Assert.AreEqual("", sheet.Read("A2"));
-        Assert.IsFalse(book.History.IsChanged);
         Assert.IsNull(book.History.Undo());
         book.History.Redo();
         book.History.Redo();

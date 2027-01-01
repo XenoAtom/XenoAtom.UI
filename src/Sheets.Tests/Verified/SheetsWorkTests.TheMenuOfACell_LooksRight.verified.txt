@@ -1,0 +1,86 @@
+﻿Window "Household 2026"
+  TitleBar
+    Text "Household 2026"
+    Group "Sheets"
+      TabList
+        Tab "Budget", 1 of 3 (Selected)
+        Tab "Loan", 2 of 3
+        Tab "Weather", 3 of 3
+      Button "New sheet"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  ToolBar "Tools"
+    Button "Undo" (Disabled)
+    Button "Redo" (Disabled)
+    Separator
+    ComboBox "How numbers are written" = "Money" (Collapsed)
+    Button "Fewer decimals"
+    Button "More decimals"
+    Separator
+    ToggleButton "Bold" = on
+    Button "Text color"
+    Button "Cell color"
+    Button "Lines"
+    Separator
+    ToggleButton "Align at the start" = off
+    ToggleButton "Center" = off
+    ToggleButton "Align at the end" = off
+    ToggleButton "Wrap long texts" = off
+    ToggleButton "Merge cells" = off
+    Separator
+    Button "Sum"
+    Button "Sort ascending"
+    Button "Sort descending"
+    ToggleButton "Keep titles in view" = on
+    Separator
+    Button "Open a CSV file"
+    Button "More"
+  TextBox "Name of the cells" = "C7:D8"
+  TextBox "Formula" = "=C5-C6"
+    ScrollArea
+  Grid "Cells", 1000000 items help "Press Esc and then Tab to leave the cells"
+    ScrollArea
+      Row, 7 of 1000000
+        Cell "C7" = "€2,175", 3 of 1000
+      ScrollBar = 0 in 0..23999420
+      ScrollBar = 0 in 0..91067
+    Menu (Focused)
+      ScrollArea
+        MenuItem "Cut"
+        MenuItem "Copy"
+        MenuItem "Paste"
+        MenuItem "Clear"
+        Separator
+        MenuItem "Insert rows above"
+        MenuItem "Insert columns before"
+        MenuItem "Delete rows"
+        MenuItem "Delete columns"
+        Separator
+        MenuItem "Sort ascending"
+        MenuItem "Sort descending"
+        Separator
+        MenuItem "Sum"
+        MenuItem "Bold" = on
+        MenuItem "Merge cells" = off
+        MenuItem "Keep titles in view" = on
+  ScrollArea "Selection"
+    Text "C7:D8"
+    Text "4 cells with something in them"
+    Text "Sum"
+    Text "€14,018"
+    Text "Average"
+    Text "€3,504"
+    Text "Min"
+    Text "€1,950"
+    Text "Max"
+    Text "€5,921"
+    Text "Count"
+    Text "4"
+    Button "Put the chart on the sheet"
+    Text "CHART"
+    Chart "Chart of the selection" = "Mar, Left over 1,950 €, Saved since January 5,921 €"
+      ToggleButton "Left over" = on
+      ToggleButton "Saved since January" = on
+  Group
+    Status "Ready"

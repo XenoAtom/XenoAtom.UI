@@ -21,4 +21,10 @@ public enum CellArea
 
     /// <summary>The place above the titles of the rows.</summary>
     Corner,
+
+    /// <summary>The groups of the rows, before their titles. See <see cref="CellAxis.Outlines"/>.</summary>
+    RowOutlines,
+
+    /// <summary>The groups of the columns, above their titles.</summary>
+    ColumnOutlines,
 }

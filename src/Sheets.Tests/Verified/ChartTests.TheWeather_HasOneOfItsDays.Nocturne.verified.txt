@@ -1,0 +1,63 @@
+﻿Window "Household 2026"
+  TitleBar
+    Text "Household 2026"
+    Group "Sheets"
+      TabList
+        Tab "Budget", 1 of 3
+        Tab "Loan", 2 of 3
+        Tab "Weather", 3 of 3 (Selected)
+      Button "New sheet"
+    Button "Minimize"
+    Button "Maximize"
+    Button "Close"
+  ToolBar "Tools"
+    Button "Undo" (Disabled)
+    Button "Redo" (Disabled)
+    Separator
+    ComboBox "How numbers are written" = "Number" (Collapsed)
+    Button "Fewer decimals"
+    Button "More decimals"
+    Separator
+    ToggleButton "Bold" = off
+    Button "Text color"
+    Button "Cell color"
+    Button "Lines"
+    Separator
+    ToggleButton "Align at the start" = off
+    ToggleButton "Center" = off
+    ToggleButton "Align at the end" = off
+    ToggleButton "Wrap long texts" = off
+    ToggleButton "Merge cells" = off (Disabled)
+    Separator
+    Button "Sum"
+    Button "Sort ascending"
+    Button "Sort descending"
+    ToggleButton "Keep titles in view" = on
+    Separator
+    Button "Open a CSV file"
+    Button "Save the sheet as CSV"
+    Separator
+    ToggleButton "Show sums and chart" = on
+    Button "Run a command"
+  TextBox "Name of the cells" = "J19"
+  TextBox "Formula" = "=MAX(C5:C369)"
+    ScrollArea
+  Grid "Cells", 1000000 items (Focused) help "Press Esc and then Tab to leave the cells"
+    ScrollArea
+      Row, 19 of 1000000
+        Cell "J19" = "27.0", 10 of 1000
+      Button "More about the chart"
+      Text "Lowest, Highest"
+      Chart "Chart on the sheet" = "12/31/2026, Lowest -2.4, Highest 2.7"
+        ToggleButton "Lowest" = on
+        ToggleButton "Highest" = on
+      ScrollBar = 0 in 0..23999280
+      ScrollBar = 0 in 0..90797
+  ScrollArea "Selection"
+    Text "J19"
+    Text "Formula"
+    Text "27.0"
+    Text "READS"
+    Button "Go to C5:C369"
+  Group
+    Status "Ready"

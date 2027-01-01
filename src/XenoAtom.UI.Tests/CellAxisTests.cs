@@ -118,8 +118,9 @@ public sealed class CellAxisTests
                         range.ForEach(static line => line.IsHidden = false);
                         break;
                     case 4:
+                        // Groups have tests of their own. Here only what they hide counts.
                         var closes = random.Next(2) == 0;
-                        axis.SetClosed(first, count, closes);
+                        axis.SetGroups(first, count, run => run with { Closed = (byte)(closes ? 1 : 0) });
                         range.ForEach(line => line.IsClosed = closes);
                         break;
                     case 5:

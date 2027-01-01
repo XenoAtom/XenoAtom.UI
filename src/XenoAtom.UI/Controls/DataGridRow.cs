@@ -10,25 +10,34 @@ namespace XenoAtom.UI.Controls;
 /// <summary>A row of a <see cref="DataGrid{T, TKey}"/>. It is as wide as what can be seen, and the cells in it are scrolled to the side. The grid makes it.</summary>
 public sealed class DataGridRow : ItemRow, ITreeItemRow
 {
-    private readonly Func<DataGridRow, bool, DataGridCells> _create;
+    private readonly Func<DataGridRow, ColumnPart, DataGridCells> _create;
     private readonly Func<string> _getName;
     private readonly LeavingParts _leaving;
 
-    internal DataGridRow(ItemsView owner, IDataGrid grid, Func<DataGridRow, bool, DataGridCells> create, Func<string> getName) : base(owner)
+    internal DataGridRow(ItemsView owner, IDataGrid grid, Func<DataGridRow, ColumnPart, DataGridCells> create, Func<string> getName) : base(owner)
     {
         (Grid, _create, _getName, _leaving) = (grid, create, getName, new LeavingParts(this, RemoveChild));
         Tree = grid.IsTree ? new DataGridTreePlace((ITree)grid) : null;
-        AddChild(ScrolledPart = create(this, false));
+        AddChild(ScrolledPart = create(this, ColumnPart.Scrolled));
     }
 
-    /// <summary>Gets the cells of the columns that stay while the others are scrolled to the side, or <see langword="null"/> when none stays.</summary>
+    /// <summary>Gets the cells of the first columns, which stay while the others are scrolled to the side, or <see langword="null"/> when none stays.</summary>
     public DataGridCells? FrozenPart { get; private set; }
+
+    /// <summary>Gets the cells of the last columns, which stay while the others are scrolled to the side, or <see langword="null"/> when none stays.</summary>
+    public DataGridCells? FrozenAtEndPart { get; private set; }
 
     /// <summary>Gets the cells that are scrolled to the side.</summary>
     public DataGridCells ScrolledPart { get; }
 
     /// <summary>Gets whether the cell of the current column shows where the keys go. Then the row does not.</summary>
     public bool ShowsCurrentCell => Owner.HasKeyboard && IsCurrent && SystemWindow is { IsFocusVisible: true } && Grid.Columns.Places?.IndexOf(Grid.Columns.Current) >= 0;
+
+    /// <summary>Gets the ground that <see cref="DataGrid{T, TKey}.RowFill"/> gives the row, or <see langword="null"/>.</summary>
+    public ThemeColor? Fill => Grid.GetRowFill(this);
+
+    /// <inheritdoc/>
+    internal override ThemeColor? Face => Fill;
 
     /// <summary>Gets how deep the item is in others. It is 0 for those that are in no other one, and in a grid that is no tree.</summary>
     public int Level => Tree?.Level ?? 0;
@@ -45,7 +54,7 @@ public sealed class DataGridRow : ItemRow, ITreeItemRow
     internal IDataGrid Grid { get; }
 
     /// <inheritdoc/>
-    internal override bool IsEdited => ScrolledPart.Edited is not null || FrozenPart?.Edited is not null;
+    internal override bool IsEdited => ScrolledPart.Edited is not null || FrozenPart?.Edited is not null || FrozenAtEndPart?.Edited is not null;
 
     /// <inheritdoc/>
     internal override void MakeParts()
@@ -61,6 +70,7 @@ public sealed class DataGridRow : ItemRow, ITreeItemRow
     {
         ScrolledPart.OnOtherItem();
         FrozenPart?.OnOtherItem();
+        FrozenAtEndPart?.OnOtherItem();
     }
 
     /// <summary>Makes what the columns of now need. It runs before the row is measured.</summary>
@@ -71,7 +81,7 @@ public sealed class DataGridRow : ItemRow, ITreeItemRow
         if (hasFrozen && FrozenPart is null)
         {
             // The keyboard comes to it first, as in the header.
-            InsertChild(0, FrozenPart = _create(this, true));
+            InsertChild(0, FrozenPart = _create(this, ColumnPart.Start));
         }
         else if (!hasFrozen && FrozenPart is { } part)
         {
@@ -79,8 +89,21 @@ public sealed class DataGridRow : ItemRow, ITreeItemRow
             _leaving.Add(part);
         }
 
+        var places = Grid.Columns.Places!;
+        var hasEnd = places.ScrolledEnd < places.Items.Length;
+        if (hasEnd && FrozenAtEndPart is null)
+        {
+            InsertChild(FrozenPart is null ? 1 : 2, FrozenAtEndPart = _create(this, ColumnPart.End));
+        }
+        else if (!hasEnd && FrozenAtEndPart is { } end)
+        {
+            FrozenAtEndPart = null;
+            _leaving.Add(end);
+        }
+
         FrozenPart?.UpdateVisuals();
         ScrolledPart.UpdateVisuals();
+        FrozenAtEndPart?.UpdateVisuals();
     }
 
     /// <summary>For a renderer: measures the cells.</summary>
@@ -93,6 +116,7 @@ public sealed class DataGridRow : ItemRow, ITreeItemRow
         var constraints = new LayoutConstraints(double.PositiveInfinity, context.Constraints.MaxHeight);
         var height = context.Measure(ScrolledPart, constraints).Natural.Height;
         height = FrozenPart is { } part ? Math.Max(height, context.Measure(part, constraints).Natural.Height) : height;
+        height = FrozenAtEndPart is { } last ? Math.Max(height, context.Measure(last, constraints).Natural.Height) : height;
         return new SizeHints { Natural = context.RoundUp(new SizeF64(places?.Total ?? 0, height)), ShrinkX = 1 };
     }
 
@@ -110,12 +134,18 @@ public sealed class DataGridRow : ItemRow, ITreeItemRow
 
         // The mark around a field in which somebody writes goes a bit over the row.
         const double Over = 3;
-        var (left, right) = IsRightToLeft ? (0, Math.Max(0, bounds.Width - start)) : (Math.Min(start, bounds.Width), bounds.Width);
+        var end = FrozenAtEndPart is null ? bounds.Width : places.EndLeft;
+        var (left, right) = IsRightToLeft ? (Math.Max(0, bounds.Width - end), Math.Max(0, bounds.Width - start)) : (Math.Min(start, bounds.Width), end);
         ScrolledPart.SeenPart = new RectF64(left, -Over, right, bounds.Height + Over);
-        context.Arrange(ScrolledPart, RectF64.FromSize(start, 0, Math.Max(places.Total, bounds.Width) - start, bounds.Height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        context.Arrange(ScrolledPart, RectF64.FromSize(start, 0, FrozenAtEndPart is null ? Math.Max(places.Total, bounds.Width) - start : places.GetWidth(ColumnPart.Scrolled), bounds.Height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         if (FrozenPart is { } part)
         {
             context.Arrange(part, RectF64.FromSize(0, 0, start, bounds.Height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        }
+
+        if (FrozenAtEndPart is { } last)
+        {
+            context.Arrange(last, RectF64.FromSize(end, 0, places.EndWidth, bounds.Height), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         }
     }
 
@@ -130,11 +160,25 @@ public sealed class DataGridRow : ItemRow, ITreeItemRow
         {
             context.Draw(part, ink);
         }
+
+        if (FrozenAtEndPart is { } last)
+        {
+            context.Draw(last, ink);
+        }
+
+        Grid.Columns.Places?.DrawEdges(context, left: 0, IsRightToLeft);
     }
 
     /// <summary>Gets the cells of a column.</summary>
     internal DataGridCells? GetPart(DataGridColumn column)
-        => Grid.Columns.Bind.Places.Peek() is { } places && places.IndexOf(column) is >= 0 and var index ? index < places.Frozen ? FrozenPart : ScrolledPart : null;
+        => Grid.Columns.Bind.Places.Peek() is { } places && places.IndexOf(column) is >= 0 and var index ? GetPart(places.GetPart(index)) : null;
+
+    private DataGridCells? GetPart(ColumnPart part) => part switch
+    {
+        ColumnPart.Start => FrozenPart,
+        ColumnPart.Scrolled => ScrolledPart,
+        _ => FrozenAtEndPart,
+    };
 
     /// <inheritdoc/>
     bool ITreeItemRow.HitsArrow(in Input.PointerEvent e) => Tree is not null && FindPart(e) is var (part, x) && part.HitsArrow(x);
@@ -154,6 +198,11 @@ public sealed class DataGridRow : ItemRow, ITreeItemRow
         if (FrozenPart is { } part && e.GetPosition(part).X is var x && x >= 0 && x < part.Size.Width)
         {
             return (part, x);
+        }
+
+        if (FrozenAtEndPart is { } last && e.GetPosition(last).X is var place && place >= 0 && place < last.Size.Width)
+        {
+            return (last, place);
         }
 
         return (ScrolledPart, e.GetPosition(ScrolledPart).X);

@@ -144,6 +144,46 @@ public partial class CellGrid
         return Write(change, CellRange.FromEnds(downMap.Runs[0].First, acrossMap.Runs[0].First, downMap.Runs[^1].End, acrossMap.Runs[^1].End));
     }
 
+    /// <summary>Brings rows or columns to another place, as somebody does who drags their titles. What is selected goes with them.</summary>
+    /// <param name="axis">Either the <see cref="CellSource.Rows"/> or the <see cref="CellSource.Columns"/> of the <see cref="Source"/>.</param>
+    /// <param name="first">The first one.</param>
+    /// <param name="count">How many.</param>
+    /// <param name="newIndex">Where the first one of them is after that.</param>
+    /// <returns>Whether it is done. It is not when merged cells would be torn, or when the source refuses it, for which the grid shows a hint.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="axis"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="axis"/> is one of another source.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Not all of these lines exist, or there is no such place.</exception>
+    public bool MoveLines(CellAxis axis, int first, int count, int newIndex)
+    {
+        ArgumentNullException.ThrowIfNull(axis);
+        VerifyAccess();
+        using var untracked = Run.Untracked();
+        var source = Source;
+        var isRows = ReferenceEquals(axis, source.Rows);
+        if (!isRows && !ReferenceEquals(axis, source.Columns))
+        {
+            throw new ArgumentException("These are not the rows or the columns of the source.", nameof(axis));
+        }
+
+        ArgumentOutOfRangeException.ThrowIfNegative(first);
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(count, axis.Count - first);
+        ArgumentOutOfRangeException.ThrowIfNegative(newIndex);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(newIndex, axis.Count - count);
+        if (count == 0 || newIndex == first || !EndEdit(keeps: true) || !source.CanMoveLines(axis))
+        {
+            return false;
+        }
+
+        var error = source.Merges?.IsTornBy(axis, first, count, newIndex) == true ? UIStrings.Of(this).MergedCellsInTheWay : source.MoveLines(axis, first, count, newIndex);
+        if (error is not null)
+        {
+            Refuse(new CellAddress(source, isRows ? new CellPosition(first, 0) : new CellPosition(0, first)), error);
+        }
+
+        return error is null;
+    }
+
     private bool Move(CellSource from, CellRange origin, CellPosition target, bool copies)
     {
         var to = Source;

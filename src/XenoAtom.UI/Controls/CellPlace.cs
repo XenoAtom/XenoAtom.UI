@@ -34,7 +34,7 @@ internal sealed class CellPlace : ICellAxisFollower
         }
     }
 
-    /// <summary>Gets where the cells are now, or an empty range when all have gone. What is no longer in one piece is its first part.</summary>
+    /// <summary>Gets where the cells are now, or an empty range when all have gone. Rows and columns that were moved out of it no longer belong to it.</summary>
     public CellRange Range
     {
         get

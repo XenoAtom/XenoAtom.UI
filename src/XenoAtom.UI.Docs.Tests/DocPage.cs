@@ -24,10 +24,16 @@ internal sealed partial class DocPage
     /// <summary>Reads a page.</summary>
     /// <param name="path">Its path, which errors name.</param>
     /// <param name="text">Its text, with <c>\n</c> at the end of each line.</param>
-    public DocPage(string path, string text)
+    /// <param name="own">What its blocks need and another file has.</param>
+    public DocPage(string path, string text, PageCode? own = null)
     {
         Path = path;
         var (blocks, given, prose, problems) = (new List<PageBlock>(), new List<PageCode>(), new List<(int, string)>(), new List<string>());
+        if (own is not null)
+        {
+            given.Add(own);
+        }
+
         var marks = new Dictionary<string, string>();
         var lines = text.Split('\n');
         for (var i = 0; i < lines.Length; i++)
@@ -92,7 +98,11 @@ internal sealed partial class DocPage
     /// <summary>Makes a page of code that is not in Markdown.</summary>
     public DocPage(string path, IReadOnlyList<PageBlock> blocks, IReadOnlyList<PageCode> given) => (Path, Blocks, Given, Prose, Problems) = (path, blocks, given, [], []);
 
-    public static IReadOnlyList<DocPage> All { get; } = [.. Repository.GetPages().Select(static path => new DocPage(path, Repository.Read(path)))];
+    /// <summary>The file with what the code of the skills uses and does not show. A skill has no comments: an agent would read them.</summary>
+    public const string SkillsGivenPath = "src/XenoAtom.UI.Docs.Tests/SkillExamples.cs";
+
+    /// <summary>Gets all pages, and before them the one that the skills share.</summary>
+    public static IReadOnlyList<DocPage> All { get; } = GetAll();
 
     public string Path { get; }
 
@@ -111,6 +121,15 @@ internal sealed partial class DocPage
     public IReadOnlyList<string> Problems { get; }
 
     public static DocPage Get(string path) => All.Single(page => page.Path == path);
+
+    private static DocPage[] GetAll()
+    {
+        var (shared, own) = GivenFile.Read(SkillsGivenPath);
+        DocPage[] result = [shared, .. Repository.GetPages().Select(path => path.StartsWith("skills/", StringComparison.Ordinal)
+            ? new DocPage(path, Repository.Read(path), own.Remove(path, out var code) ? code : null) { Shared = shared }
+            : new DocPage(path, Repository.Read(path)))];
+        return own.Count == 0 ? result : throw new InvalidOperationException($"{SkillsGivenPath}: no page {string.Join(", ", own.Keys)}");
+    }
 
     [GeneratedRegex(@"^(?<indent>[ >]*)(?<marks>```+|~~~+)[ \t]*(?<language>[^\s`]*)")]
     private static partial Regex Fence { get; }
