@@ -133,6 +133,7 @@ internal static class ControlList
         new("Selection list", typeof(SelectionList<,>)) { Parts = [typeof(CheckRow)], Card = ControlCards.Only(SelectionListSample.Create, 0, 1) },
         new("Data grid", typeof(DataGrid<,>)) { Parts = [typeof(DataGridRow), typeof(DataGridHeader), typeof(DataGridTitle)] },
         new("Tree grid", typeof(DataGrid<,>)) { Parts = [typeof(DataGridRow), typeof(TreeWaitingRow)], Room = new SizeF64(560, 400) },
+        new("Cell grid", typeof(CellGrid)),
         new("Log", typeof(LogView)) { Parts = [typeof(LogRow), typeof(LogBar)] },
 
         new("Plate", typeof(Plate)),

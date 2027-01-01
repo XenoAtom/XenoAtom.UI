@@ -4,7 +4,7 @@ title: Data grids
 
 # Data grids
 
-A `DataGrid` is a [list](lists.md) with columns. The user can sort, resize and move them. If your items have others inside, it is also a tree data grid: [the rows open and close](#rows-that-open-and-close).
+A `DataGrid` is a [list](lists.md) with columns. The user can sort, resize and move them. If your items have others inside, it is also a tree data grid: [the rows open and close](#rows-that-open-and-close). For a spreadsheet, whose cells have only a place, use a [cell grid](cell-grids.md).
 
 <!-- given:
 sealed record Cost(int Id, string Name, decimal Price, BindableList<Cost>? Parts);
