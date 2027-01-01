@@ -4758,6 +4758,10 @@
         "text": "The window to which this one belongs."
       },
       {
+        "name": "NativeParent",
+        "text": "The native window or view in which this window is embedded, or <code>null</code> for a window of its own."
+      },
+      {
         "name": "IsModal",
         "text": "Whether the user must close this window before the <code>Owner</code> can be used again."
       },
@@ -4772,10 +4776,6 @@
       {
         "name": "SizeToContent",
         "text": "Whether the window is as large as its content needs, also when this changes, such as for a dialog."
-      },
-      {
-        "name": "Icon",
-        "text": "The icon, or <code>null</code> for the one of the program."
       },
       {
         "name": "IsMovedByContent",
