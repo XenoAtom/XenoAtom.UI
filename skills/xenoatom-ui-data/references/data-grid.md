@@ -30,6 +30,8 @@ It has all of a [list](lists.md): selection, `ItemActions`, `ItemMenu`, `Filter`
 - `Priority` above 0: this column goes first when there is too little room. `FrozenColumns = 1` keeps the first while others scroll, `FrozenColumnsAtEnd` the last. `IsVisible`, `CanSort`, `CanMove`, `CanResize`, `CanFilter` of a column.
 - `grid.ShowsFilters = true` puts a filter field below each title. In numbers, `> 100` works.
 - Sort from code: `grid.Sorts.Add(new DataGridSort(grid.Columns[2], IsDescending: true))`.
+- `SelectionUnit = DataGridSelectionUnit.Cells`: the user selects cells in place of rows, see `SelectedCells`. `CopyAsync()` and `PasteAsync()` do from code what Ctrl+C and Ctrl+V do.
+- More than 10,000 items are sorted and filtered in parts, and the window stays responsive. `IsArranging` is `true` in the meantime.
 - To save for the next start: `Width` and order of `Columns`, `Sorts`, `Expanded`, the `Keys` of `ClosedGroups`.
 
 ## Totals, titles above columns, colors of rows
@@ -65,11 +67,10 @@ new NumberColumn<Setting, int>("Value", static s => s.Value)
 
 F2 opens the cell of the current column, or else of the first that can be edited. Enter and a double-click open it only in a column that can be edited, and not with `EditsWithEnter = false`: then they activate the row. Tab goes to the next one that can be edited. A `CheckColumn` with `Write` is not opened: a click or Space changes it. `CanWrite = static s => !s.IsLocked` allows it only for some items.
 
-`Editor` of a `TextColumn` gives the cell another control. With a `Select`, open its list, which needs it in the window, and end the edit when the user has chosen. Without the end, Enter opens the list again, and the value does not arrive:
+`Editor` of a `TextColumn` gives the cell another control. With a `Select`, open its list, which needs it in the window. The choice of the user ends the edit:
 
 ```csharp
-DataGrid<Order, int> grid = null!;
-grid = new DataGrid<Order, int>(orders, static o => o.Id)
+var grid = new DataGrid<Order, int>(orders, static o => o.Id)
 {
     Name = "Orders",
     Columns =
@@ -79,7 +80,7 @@ grid = new DataGrid<Order, int>(orders, static o => o.Id)
             Write = (order, status) => orders[orders.IndexOf(order)] = order with { Status = status },
             Editor = value =>
             {
-                var select = new Select<string>(value, "Open", "Sent", "Paid").OnChosen(_ => grid.EndEdit(true));
+                var select = new Select<string>(value, "Open", "Sent", "Paid");
                 Dispatcher.Current.Post(select.Open);            // a moment later it is in the window
                 return select;
             },
