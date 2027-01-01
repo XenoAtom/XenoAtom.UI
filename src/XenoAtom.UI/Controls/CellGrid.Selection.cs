@@ -69,7 +69,9 @@ public partial class CellGrid
     /// </remarks>
     /// <exception cref="InvalidOperationException">The task fails with it when the system refuses, for example because another program holds the clipboard.</exception>
     /// <exception cref="OperationCanceledException">The task ends with it when the wait has ended, or the application.</exception>
-    public async Task<bool> CopyAsync(CancellationToken cancellationToken = default)
+    public Task<bool> CopyAsync(CancellationToken cancellationToken = default) => CopyAsync(isByKey: false, cancellationToken);
+
+    private async Task<bool> CopyAsync(bool isByKey, CancellationToken cancellationToken)
     {
         VerifyAccess();
         if (SystemWindow?.Application?.Clipboard is not { } clipboard || PlanCopy() is not { } plan)
@@ -79,9 +81,22 @@ public partial class CellGrid
 
         while (plan.Read() is { } missing)
         {
-            foreach (var range in missing)
+            try
             {
-                await plan.Source.LoadAsync(range, cancellationToken).ConfigureAwait(true);
+                foreach (var range in missing)
+                {
+                    await plan.Source.LoadAsync(range, cancellationToken).ConfigureAwait(true);
+                }
+            }
+            catch (Exception exception) when (isByKey && exception is not OperationCanceledException)
+            {
+                // When the grid has gone in the meantime, nobody waits for the cells.
+                if (SystemWindow is not null)
+                {
+                    Refuse(new CellAddress(plan.Source, Selection.Active ?? default), UIStrings.Of(this).CellsNotLoaded);
+                }
+
+                return false;
             }
 
             if (SystemWindow is null || !plan.CanGoOn(missing))
@@ -824,22 +839,13 @@ public partial class CellGrid
     /// <summary>Like a handler of an event: nobody waits for the end.</summary>
     private async void CopyByKey()
     {
-        var source = Source;
         try
         {
-            _ = await CopyAsync();
+            _ = await CopyAsync(isByKey: true, CancellationToken.None);
         }
         catch (Exception exception) when (exception is InvalidOperationException or OperationCanceledException)
         {
             // The system does not take it, for example because another program holds the clipboard, or the application ends.
-        }
-        catch (Exception)
-        {
-            // The source has not got the cells. When the grid has gone in the meantime, nobody waits for them.
-            if (SystemWindow is not null)
-            {
-                Refuse(new CellAddress(source, Selection.Active ?? default), UIStrings.Of(this).CellsNotLoaded);
-            }
         }
     }
 

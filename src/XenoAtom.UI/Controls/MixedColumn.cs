@@ -2,6 +2,8 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.Globalization;
+
 namespace XenoAtom.UI.Controls;
 
 /// <summary>A column in which each item has the cell of another column: a number in one row and a check box in the next one, as in a list of settings.</summary>
@@ -19,7 +21,11 @@ namespace XenoAtom.UI.Controls;
 /// </remarks>
 public sealed class MixedColumn<T> : DataGridColumn<T>
 {
+    // More columns than that are not the few that it should choose from.
+    private const int MostKnown = 32;
+
     private readonly Func<T, DataGridColumn<T>?> _choose;
+    private readonly List<DataGridColumn<T>> _known = [];
 
     /// <summary>Initializes a new instance of the <see cref="MixedColumn{T}"/> class.</summary>
     /// <param name="name">The name, which is also the title.</param>
@@ -33,12 +39,33 @@ public sealed class MixedColumn<T> : DataGridColumn<T>
     }
 
     /// <inheritdoc/>
-    internal override DataGridColumn<T>? Choose(T item) => _choose(item) switch
+    internal override DataGridColumn<T>? Choose(T item)
     {
-        null => null,
-        { HasVisuals: true } column => throw new InvalidOperationException($"{this} cannot have the cells of {column}, which are visuals."),
-        var column => column.Choose(item),
-    };
+        var column = _choose(item) switch
+        {
+            null => null,
+            { HasVisuals: true } other => throw new InvalidOperationException($"{this} cannot have the cells of {other}, which are visuals."),
+            var other => other.Choose(item),
+        };
+        if (column is not null && !_known.Contains(column) && _known.Count < MostKnown)
+        {
+            _known.Add(column);
+        }
+
+        return column;
+    }
+
+    /// <inheritdoc/>
+    internal override Func<T, bool>? GetFilter(string filter, CultureInfo language)
+    {
+        // The texts that it looks at can become other ones with the format of a column.
+        foreach (var column in _known)
+        {
+            column.FollowLook();
+        }
+
+        return base.GetFilter(filter, language);
+    }
 
     /// <inheritdoc/>
     protected internal override void Show(T item, in CellWriter cell) => Choose(item)?.Show(item, cell);
