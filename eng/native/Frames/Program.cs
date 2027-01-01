@@ -9,6 +9,8 @@ using XenoAtom.UI.Sdl;
 
 #if SOFTWARE
 var platform = Desktop.Software;
+#elif METAL
+var platform = Desktop.Metal;
 #else
 var platform = Desktop.Default;
 #endif

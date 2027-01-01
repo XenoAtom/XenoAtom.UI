@@ -375,6 +375,11 @@ unused_by_counter=(
 )
 lacks Counter "${unused_by_counter[@]}"
 
+# What draws with Metal is only in a program for a Mac with Apple silicon, and only when the app can use it.
+metal=(XenoAtom_UI_Metal XenoAtom_Drawing_Metal MetalSurfaces Pomme)
+vulkan=(VulkanSurfaces XenoAtom_UI_Vulkan XenoAtom_Drawing_Vulkan XenoAtom_Graphics XenoAtom_Interop_vulkan)
+lacks Counter "${metal[@]}"
+
 publish eng/native/Frames
 has Frames FrameLog
 has Frames FrameRing
@@ -386,10 +391,19 @@ has Frames DefaultSurfaces
 has Frames VulkanSurfaces
 has Frames SoftwareSurfaces
 has Frames CellRenderer
+if [ "$(uname -sm)" = "Darwin arm64" ]; then
+  has Frames MetalSurfaces
+  has Frames Pomme
+  publish eng/native/Frames -p:Metal=true
+  has Metal MetalSurfaces
+  lacks Metal DefaultSurfaces SoftwareSurfaces "${vulkan[@]}"
+else
+  lacks Frames "${metal[@]}"
+fi
 
 publish eng/native/Frames -p:Software=true
 has Software SoftwareSurfaces
-lacks Software DefaultSurfaces VulkanSurfaces XenoAtom_UI_Vulkan XenoAtom_Drawing_Vulkan XenoAtom_Graphics XenoAtom_Interop_vulkan
+lacks Software DefaultSurfaces "${vulkan[@]}" "${metal[@]}"
 
 publish eng/native/Area
 has Area Controls_TextArea
