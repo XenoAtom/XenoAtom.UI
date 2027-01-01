@@ -78,6 +78,28 @@ public sealed partial class BookEdit
         (int Start, int End) Shrink(int start, int end) => (start < first ? start : Math.Max(first, start - count), end <= first ? end : Math.Max(first, end - count));
     }
 
+    /// <summary>Brings rows or columns to another place. A formula goes on reading the same cells, and one that reads a range reads what is between its ends then.</summary>
+    /// <param name="sheet">The sheet.</param>
+    /// <param name="isRow">Whether they are rows.</param>
+    /// <param name="first">The number of the first one.</param>
+    /// <param name="count">How many.</param>
+    /// <param name="newIndex">The number of the first one after that.</param>
+    public void MoveLines(Sheet sheet, bool isRow, int first, int count, int newIndex)
+    {
+        Do(new LinesMove(sheet, isRow, first, count, newIndex));
+        Follow(sheet, isRow, (start, end) =>
+        {
+            if (start >= first && end <= first + count)
+            {
+                return (start + newIndex - first, end + newIndex - first);
+            }
+
+            // As if they went, and came back at another place.
+            (start, end) = (start < first ? start : Math.Max(first, start - count), end <= first ? end : Math.Max(first, end - count));
+            return (start >= newIndex ? start + count : start, end > newIndex ? end + count : end);
+        });
+    }
+
     private static CellRange GetLines(bool isRow, int first, int count) => isRow ? CellRange.Rows(first, count) : CellRange.Columns(first, count);
 
     /// <summary>Gives new lines the look of the one before them, without its borders.</summary>
@@ -149,6 +171,47 @@ public sealed partial class BookEdit
                 : FollowRange(reference.Range) is not { } range ? null
                 : range == reference.Range ? reference.ToString()
                 : reference.WithRange(range).ToString();
+        }
+    }
+
+    /// <summary>Lines at another place, with what is in them.</summary>
+    private sealed class LinesMove(Sheet sheet, bool isRow, int first, int count, int newIndex) : IBookChange
+    {
+        public void Redo(BookEdit edit) => Move(edit, first, newIndex);
+
+        public void Undo(BookEdit edit) => Move(edit, newIndex, first);
+
+        private void Move(BookEdit edit, int from, int to)
+        {
+            (isRow ? sheet.Rows : sheet.Columns).Move(from, count, to);
+            var (low, end) = (Math.Min(from, to), Math.Max(from, to) + count);
+            var moved = sheet.Cells.GetCells(GetLines(isRow, low, end - low)).Select(static pair => (pair.Cell, Content: new CellContent(pair.Content.Value, pair.Content.Formula, pair.Content.Look))).ToArray();
+            foreach (var (cell, _) in moved)
+            {
+                sheet.Cells.Set(cell, default);
+            }
+
+            foreach (var (cell, content) in moved)
+            {
+                sheet.Cells.Set(isRow ? cell with { Row = GetNew(cell.Row) } : cell with { Column = GetNew(cell.Column) }, content);
+            }
+
+            var looks = isRow ? sheet.RowLooks : sheet.ColumnLooks;
+            var ofLines = looks.Where(pair => pair.Key >= low && pair.Key < end).ToArray();
+            foreach (var (line, _) in ofLines)
+            {
+                looks.Remove(line);
+            }
+
+            foreach (var (line, look) in ofLines)
+            {
+                looks[GetNew(line)] = look;
+            }
+
+            edit.Rebuild();
+            sheet.Tell(CellRange.All);
+
+            int GetNew(int line) => line >= from && line < from + count ? line + to - from : to > from ? line - count : line + count;
         }
     }
 

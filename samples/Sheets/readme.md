@@ -20,6 +20,7 @@ dotnet run --project samples/Sheets/Sheets.Desktop
 - Drag the corner of the selection: numbers, days and months go on, and formulas read the cells beside them.
 - Cut cells and paste them somewhere else. All formulas that read them follow. Ctrl+Z takes back each step.
 - Click with the right button on cells to insert or delete rows and columns. The formulas of all sheets go on reading the same cells.
+- Select whole rows or columns, and drag them by their titles to another place. Formulas and charts follow.
 - Go to a cell of a list and sort it. Its titles stay where they are, and the grid knows nothing of it: the order of a sheet is a part of the document.
 - Open a CSV file with Ctrl+O. It becomes a new sheet, whatever sign is between its cells. Ctrl+S writes the sheet that is shown.
 - Click with the right button on a tab to rename, color or delete its sheet.
@@ -36,7 +37,7 @@ Numbers in a formula have a point and arguments a comma, in each language: `=ROU
 - **`CellStore`** keeps the filled cells in blocks of 32 rows and 16 columns.
 - **`Calculator`** calculates only what depends on a change, and names the cells of a circle.
 - **`BookEdit`** is one step of somebody, with what was there before. `BookHistory` takes it back.
-- **`BookEdit.Lines`** inserts and deletes rows and columns, and rewrites the formulas that read them.
+- **`BookEdit.Lines`** inserts, deletes and moves rows and columns, and rewrites the formulas that read them.
 - **`SheetSort`** and **`CsvFile`** know only the document, so they are tested without a window.
 - **`ChartCard`** is a visual in a `CellPin`, which gives it a place on the cells. `SheetChart` is what the document knows of it.
 - **`ChangeWriter`** makes such a step of each `CellChange` of the grid: typing, clearing, pasting, filling and moving.

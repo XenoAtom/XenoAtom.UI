@@ -26,6 +26,13 @@ public sealed class LinesTests
         edit.Commit();
     }
 
+    private static void Move(Sheet sheet, bool isRow, int first, int count, int newIndex)
+    {
+        using var edit = sheet.Book.Edit("Move");
+        edit.MoveLines(sheet, isRow, first, count, newIndex);
+        edit.Commit();
+    }
+
     private static string Formula(Sheet sheet, string cell) => sheet.GetEditText(Books.At(cell));
 
     [TestMethod]
@@ -69,6 +76,30 @@ public sealed class LinesTests
         book.History.Undo();
         Assert.AreEqual(before, Formula(sheet, "A9"));
         Assert.AreEqual(value, sheet.Read("A9"));
+    }
+
+    /// <summary>Row 2 goes behind row 4.</summary>
+    [TestMethod]
+    [DataRow("=A2", "=A4")]
+    [DataRow("=A3", "=A2")]
+    [DataRow("=A1+A5", "=A1+A5")]
+    [DataRow("=SUM(A1:A3)", "=SUM(A1:A2)")]
+    [DataRow("=SUM(A3:A5)", "=SUM(A2:A5)")]
+    [DataRow("=SUM(A2:A2)", "=SUM(A4:A4)")]
+    [DataRow("=SUM(A1:A5)", "=SUM(A1:A5)")]
+    [DataRow("=SUM(A:A)", "=SUM(A:A)")]
+    public void AFormula_ReadsTheSameCells_AfterARowHasMoved(string before, string after)
+    {
+        var (book, sheet) = Books.Create("1\n2\n3\n4\n5");
+        sheet.Write("F1", before);
+        Move(sheet, isRow: true, 1, 1, 3);
+        Assert.AreEqual(after, Formula(sheet, "F1"));
+        Assert.AreEqual("1 3 4 2 5", string.Join(' ', Enumerable.Range(1, 5).Select(row => sheet.Read($"A{row}"))));
+        book.History.Undo();
+        Assert.AreEqual(before, Formula(sheet, "F1"));
+        Assert.AreEqual("2", sheet.Read("A2"));
+        book.History.Redo();
+        Assert.AreEqual(after, Formula(sheet, "F1"));
     }
 
     [TestMethod]
@@ -152,7 +183,11 @@ public sealed class LinesTests
         for (var i = 0; i < 60; i++)
         {
             var (isRow, first, count) = (random.Next(2) == 0, random.Next(5), random.Next(1, 3));
-            if (random.Next(5) < 3)
+            if (random.Next(3) == 0)
+            {
+                Move(sheet, isRow, first, count, random.Next(7));
+            }
+            else if (random.Next(5) < 3)
             {
                 Insert(sheet, isRow, first, count);
             }

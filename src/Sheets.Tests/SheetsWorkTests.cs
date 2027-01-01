@@ -57,6 +57,26 @@ public sealed class SheetsWorkTests
     }
 
     [TestMethod]
+    public void AColumn_IsDraggedByItsTitle_AndAStepBackBringsIt()
+    {
+        using var bench = Open("1  2  3  =A1*10");
+        var sheet = bench.View.Sheet;
+        bench.App.Run(() => bench.Grid.Selection.Set(CellRange.Columns(0, 1)));
+        var (from, to) = (bench.Grid.GetBounds(new CellRange(0, 0, 1, 1))!.Value, bench.Grid.GetBounds(new CellRange(0, 2, 1, 1))!.Value);
+        var origin = bench.Grid.GetPositionInWindow();
+        bench.App.MovePointer(new PointF64(origin.X + from.Center.X, origin.Y + 10));
+        bench.App.PointerDown();
+        bench.App.MovePointer(new PointF64(origin.X + to.Center.X, origin.Y + 10));
+        bench.App.MovePointer(new PointF64(origin.X + to.Right - 12, origin.Y + 10));
+        bench.App.PointerUp();
+        Assert.AreEqual("2 3 1 10", string.Join(' ', ((string[])["A1", "B1", "C1", "D1"]).Select(sheet.Read)));
+        Assert.AreEqual("=C1*10", sheet.GetEditText(Books.At("D1")));
+        Assert.AreEqual("Move a column", bench.Book.History.UndoName);
+        bench.App.PressKey(Key.Z, KeyModifiers.Control);
+        Assert.AreEqual("=A1*10", sheet.GetEditText(Books.At("D1")));
+    }
+
+    [TestMethod]
     public void OneCellOfAList_SortsAllOfIt()
     {
         using var bench = Open("Name  Age\nCarl  30\nAnna  41\nBob  7\n\nApart  1");

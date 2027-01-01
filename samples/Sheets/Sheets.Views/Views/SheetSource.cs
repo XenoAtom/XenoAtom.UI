@@ -90,6 +90,18 @@ internal sealed class SheetSource : CellSource
 
     public override string? Write(CellChange change) => ChangeWriter.Write(Sheet, change, (change.OriginSource as SheetSource)?.Sheet);
 
+    public override bool CanMoveLines(CellAxis axis) => true;
+
+    public override string? MoveLines(CellAxis axis, int first, int count, int newIndex)
+    {
+        var isRow = ReferenceEquals(axis, Rows);
+        using var edit = Sheet.Book.Edit((isRow, count) switch { (true, 1) => "Move a row", (true, _) => "Move rows", (_, 1) => "Move a column", _ => "Move columns" });
+        edit.Place = (Sheet, isRow ? CellRange.Rows(first, count) : CellRange.Columns(first, count));
+        edit.MoveLines(Sheet, isRow, first, count, newIndex);
+        _ = edit.Commit();
+        return null;
+    }
+
     public override bool ResizeLines(CellAxis axis, int first, int count, double size)
     {
         using var edit = Sheet.Book.Edit(ReferenceEquals(axis, Rows) ? "Row height" : "Column width");
