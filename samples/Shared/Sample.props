@@ -11,7 +11,15 @@
   <ItemGroup>
     <EmbeddedResource Include="$(SampleFolder)icon.png" LogicalName="icon.png" />
     <Compile Include="$(MSBuildThisFileDirectory)SampleStart.cs" Link="SampleStart.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)..\..\src\Renderers\*.cs" Link="%(Filename)%(Extension)" Condition="'$(PackAsTool)' != 'true'" />
+  </ItemGroup>
+
+  <!-- A package has them from src/Tool.targets. -->
+  <ItemGroup Condition="'$(PackAsTool)' != 'true'">
+    <Compile Include="$(MSBuildThisFileDirectory)..\..\src\ToolStart.cs" Link="ToolStart.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)..\..\src\Renderers\*.cs" Link="%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="XenoAtom.CommandLine" />
     <ProjectReference Include="$(MSBuildThisFileDirectory)..\..\src\XenoAtom.UI.AccessKit\XenoAtom.UI.AccessKit.csproj" />
     <ProjectReference Include="$(MSBuildThisFileDirectory)..\..\src\XenoAtom.UI.Sdl\XenoAtom.UI.Sdl.csproj" />

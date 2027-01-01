@@ -7,7 +7,7 @@ dotnet run --project samples/System/SystemApp.Desktop
 dotnet run --project samples/System/SystemApp.Desktop -- --practice
 ```
 
-The first one shows the processes of this computer. `--practice` plays a machine with 48 services, and nothing that you do there reaches the computer. `--renderer software` draws with the CPU.
+The first one shows the processes of this computer. `--practice` plays a machine with 48 services, and nothing that you do there reaches the computer. `--renderer software` draws with the CPU. The terminal is free again when the window is open. `--wait` keeps it, and shows what the app writes.
 
 | Project | What it has |
 | :--- | :--- |

@@ -7,13 +7,12 @@ using System.Text;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Hosting;
 using XenoAtom.UI.Inspection;
-using XenoAtom.UI.Mcp;
 using XenoAtom.UI.Sdl;
 
 namespace XenoAtom.UI.Tools;
 
 /// <summary>
-/// The start of a <c>dotnet tool</c> with a window. <c>dnx</c> waits for the end of a tool, so the tool starts itself once more, apart from the terminal, and ends when the window is open.
+/// The start of a <c>dotnet tool</c> or a sample with a window. <c>dnx</c> and <c>dotnet run</c> wait for the end of the program, so it starts itself once more, apart from the terminal, and ends when the window is open.
 /// </summary>
 /// <remarks>
 /// The two processes have a standard input and a standard error in common. The second one says a word there that only the two know, after its first picture. Everything else that it writes is
@@ -24,10 +23,17 @@ internal static class ToolStart
     /// <summary>The option with the word. Only the first process gives it to the second one.</summary>
     public const string WordOption = "starter";
 
-    /// <summary>Gets whether an agent or a test has started this process. It reads the output and ends the process itself, so there is no terminal to give back.</summary>
-    public static bool IsStartedByAgent => Environment.GetEnvironmentVariable(RunningApp.StartVariable) is not null;
+    /// <summary>The same as <c>RunningApp.StartVariable</c>. The Release build of a sample does not have XenoAtom.UI.Mcp.</summary>
+    public static readonly string AgentVariable = "XENOATOM_UI_START";
 
-    /// <summary>Starts this tool in another process, and waits until its window is open.</summary>
+    /// <summary>Gets whether the window belongs in this process, because somebody holds on to it: an agent or a test, a debugger, <c>dotnet watch</c>, or macOS, which has opened a bundle.</summary>
+    public static bool StaysHere
+        => Environment.GetEnvironmentVariable(AgentVariable) is not null
+        || Debugger.IsAttached
+        || Environment.GetEnvironmentVariable("DOTNET_WATCH") is not null
+        || (OperatingSystem.IsMacOS() && AppContext.BaseDirectory.Contains(".app/Contents/", StringComparison.Ordinal));
+
+    /// <summary>Starts this program in another process, and waits until its window is open.</summary>
     /// <param name="args">The arguments of this process.</param>
     /// <returns>0, or the exit code of the other process when it ends without a window.</returns>
     public static async Task<int> RunApartAsync(string[] args)

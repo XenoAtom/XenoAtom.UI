@@ -87,6 +87,8 @@ jobs:
         working-directory: src
       - run: dotnet build ../samples/Settings/Settings.Desktop -c Debug # the check settings-app drives it through its endpoint
         working-directory: src
+      - run: dotnet build ../samples/Files/Files.Desktop -c Release # the check samples-start wants the terminal back from it
+        working-directory: src
 
       # Each one also runs after a failure of another one, so a run shows all that is wrong. The job fails when one of them has failed.
       - run: eng/windows/check-x11.sh $CHECKS --pictures pictures/x11

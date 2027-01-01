@@ -139,6 +139,42 @@ public sealed partial class MetalTests
     }
 
     [TestMethod]
+    public void ImagesThatNobodyNeeds_LeaveNothingOfTheLayer()
+    {
+        // What an image says when it goes back stays on its thread without a pool, and keeps the layer there.
+        using var graphics = CreateGraphics();
+        using var window = new LayerWindow(graphics);
+        GiveImagesBack(5);
+        var before = CFGetRetainCount(window.Layer.Handle);
+        GiveImagesBack(20);
+        Assert.IsLessThan(before + 10, CFGetRetainCount(window.Layer.Handle));
+
+        void GiveImagesBack(int count)
+        {
+            var start = Environment.TickCount64;
+            while (count > 0)
+            {
+                // A motion of two frames. The image for the third one goes back after a moment, on the thread of the images. On a busy computer the frames can be too far apart for a
+                // motion, or the image is gone before this thread looks. Then it takes another try.
+                window.Place = (window.Place + 1) % 180;
+                window.Show();
+                window.Place++;
+                window.Show();
+                if (SpinWait.SpinUntil(() => window.Presenter.HasImage, TimeSpan.FromMilliseconds(200)))
+                {
+                    Assert.IsTrue(SpinWait.SpinUntil(() => !window.Presenter.HasImage, TimeSpan.FromSeconds(20)));
+                    count--;
+                }
+
+                Assert.IsLessThan(60_000, Environment.TickCount64 - start, "The images come and go.");
+            }
+        }
+    }
+
+    [LibraryImport("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")]
+    private static partial nint CFGetRetainCount(nint value);
+
+    [TestMethod]
     public void Resizing_ShowsEachSizeInItsTransaction()
     {
         using var graphics = CreateGraphics();

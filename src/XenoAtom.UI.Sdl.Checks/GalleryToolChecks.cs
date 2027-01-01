@@ -2,18 +2,95 @@
 // Licensed under the BSD-Clause 2 license.
 // See license.txt file in the project root for full license information.
 
+using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using XenoAtom.UI.Mcp;
 
 namespace XenoAtom.UI.Sdl.Checks;
 
-/// <summary>The program of the package XenoAtom.UI.Demo.Gallery: it gives the terminal back when its window is open, and says what is wrong before that.</summary>
+/// <summary>The samples and their packages give the terminal back when their window is open. The package XenoAtom.UI.Demo.Gallery also says what is wrong before that.</summary>
 internal static class GalleryToolChecks
 {
     private const string Word = "word";
     private static readonly TimeSpan s_limit = TimeSpan.FromSeconds(30);
 
-    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("gallery-tool", GivesTheTerminalBack)];
+    public static (string Name, Action<CheckOptions> Run)[] All { get; } = [("gallery-tool", GivesTheTerminalBack), ("samples-start", AllGiveTheTerminalBack)];
+
+    /// <summary>The programs from the root of the repository, and what keeps them away from the files of the user. Counter and Packing are not there: they are the plain app of the guide.</summary>
+    private static readonly (string Folder, string Program, string[] Arguments)[] s_samples =
+    [
+        ("samples/Editor/Editor.Desktop", "editor", ["--practice"]),
+        ("samples/Faults", "Stations", []),
+        ("samples/Files/Files.Desktop", "files", ["--practice"]),
+        ("samples/Gallery", "gallery", []),
+        ("samples/Looks", "", []),
+        ("samples/Motion", "", []),
+        ("samples/Settings/Settings.Desktop", "settings", []),
+        ("samples/Sheets/Sheets.Desktop", "sheets", []),
+        ("samples/System/SystemApp.Desktop", "system-app", ["--practice"]),
+        ("samples/Windows", "", []),
+        .. from name in (string[])["Counter", "Editor", "Faults", "Files", "Gallery", "Looks", "Motion", "Packing", "Settings", "Sheets", "System", "Windows"]
+           select ($"src/Demos/XenoAtom.UI.Demo.{name}", "", name is "Editor" or "Files" or "System" ? (string[])["--practice"] : []),
+    ];
+
+    private static void AllGiveTheTerminalBack(CheckOptions options)
+    {
+        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../.."));
+        var count = 0;
+        foreach (var (folder, name, arguments) in s_samples)
+        {
+            // The name of the program is that of its project, unless the project gives it another one.
+            var program = Path.Combine(root, folder, "bin/Release/net11.0", (name.Length == 0 ? Path.GetFileName(folder) : name) + (OperatingSystem.IsWindows() ? ".exe" : ""));
+            if (!File.Exists(program))
+            {
+                continue;
+            }
+
+            count++;
+            var watch = Stopwatch.StartNew();
+            var (exitCode, error) = Run(new ProcessStartInfo(program, [.. arguments, .. options.RendererArguments]));
+            CheckRun.IsTrue(exitCode == 0, $"{folder} ends with {exitCode}: {error}");
+            var windows = FindProcesses(program);
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  {folder}: {watch.ElapsedMilliseconds} ms"));
+            CheckRun.IsTrue(windows.Count == 1, $"{folder} has left {windows.Count} windows open");
+            foreach (var window in windows)
+            {
+                window.Kill();
+                CheckRun.IsTrue(window.WaitForExit(s_limit));
+                window.Dispose();
+            }
+        }
+
+        if (count == 0)
+        {
+            throw new CheckSkippedException("Build the samples in Release first.");
+        }
+    }
+
+    private static List<Process> FindProcesses(string program)
+    {
+        var found = new List<Process>();
+        foreach (var process in Process.GetProcesses())
+        {
+            try
+            {
+                if (process.MainModule?.FileName == program)
+                {
+                    found.Add(process);
+                    continue;
+                }
+            }
+            catch (Exception exception) when (exception is Win32Exception or InvalidOperationException or NotSupportedException)
+            {
+                // It has ended, or belongs to somebody else.
+            }
+
+            process.Dispose();
+        }
+
+        return found;
+    }
 
     private static void GivesTheTerminalBack(CheckOptions options)
     {
@@ -130,7 +207,7 @@ internal static class GalleryToolChecks
         if (!process.WaitForExit(s_limit) || !Task.WaitAll([output, error], s_limit))
         {
             process.Kill(entireProcessTree: true);
-            throw new InvalidOperationException("The gallery does not give the terminal back.");
+            throw new InvalidOperationException("The program does not give the terminal back.");
         }
 
         return (process.ExitCode, error.Result);

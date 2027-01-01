@@ -200,6 +200,7 @@ internal sealed partial class SdlPlatform : IWindowPlatform
 
     public IPlatformWindow Create(in WindowRequest request, IWindowSink sink)
     {
+        using var pool = new MacPool();
         var window = new SdlWindow(this, request, sink);
         _windows.Add(window);
         return window;

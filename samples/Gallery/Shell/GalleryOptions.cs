@@ -50,10 +50,10 @@ internal sealed record GalleryOptions
     /// <summary>Gets whether an agent can see and use the gallery. Only the package has an option for it: during development an agent always can.</summary>
     public bool HasAgent { get; init; }
 
-    /// <summary>Gets whether the package keeps the terminal until the window closes.</summary>
+    /// <summary>Gets whether the gallery keeps the terminal until the window closes.</summary>
     public bool Waits { get; init; }
 
-    /// <summary>Gets the word of the process that has started the package once more, or <see langword="null"/>.</summary>
+    /// <summary>Gets the word of the process that has started the gallery once more, or <see langword="null"/>.</summary>
     public string? Starter { get; init; }
 
     /// <summary>Creates the command line.</summary>
@@ -101,10 +101,10 @@ internal sealed record GalleryOptions
         if (tool is not null)
         {
             app.Add("agent", "Let an agent on this computer see and use the gallery, with XenoAtom.UI.Mcp.Tool", (bool v) => options = options with { HasAgent = v });
-            app.Add("wait", "Keep the terminal until the window closes", (bool v) => options = options with { Waits = v });
-            app.Add("starter=", "Word of the process that has started this one", v => options = options with { Starter = v }, true);
         }
 
+        app.Add("wait", "Keep the terminal until the window closes", (bool v) => options = options with { Waits = v });
+        app.Add("starter=", "Word of the process that has started this one", v => options = options with { Starter = v }, true);
         app.Add(new HelpOption());
         if (tool is not null)
         {

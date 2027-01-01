@@ -163,7 +163,7 @@ public partial class Window
             // The system can keep the input away itself. Not each one does.
             if (input.Kind == InputEventKind.PointerPressed)
             {
-                modal.Activate();
+                modal.BringBack();
             }
 
             return true;

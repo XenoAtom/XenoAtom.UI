@@ -8,7 +8,7 @@ using XenoAtom.UI.Sdl.Checks;
 using XenoAtom.UI.Tools;
 
 // Checks the windows of SDL on the real window system, without a person. MSTest cannot do this: macOS wants windows on the main thread.
-(string Name, Action<CheckOptions> Run)[] all = [.. WindowChecks.All, .. PopupChecks.All, .. WakeChecks.All, .. MenuChecks.All, .. MacSizeChecks.All, .. SelectChecks.All, .. ComboChecks.All, .. PropertyChecks.All, .. PickerChecks.All, .. PipetteChecks.All, .. ListChecks.All, .. FormChecks.All, .. ControlChecks.All, .. GaugeChecks.All, .. LatencyChecks.All, .. ProgressChecks.All, .. ScopeChecks.All, .. SpinnerChecks.All, .. ChartChecks.All, .. CanvasChecks.All, .. SceneChecks.All, .. FlowChecks.All, .. TitleChecks.All, .. KindChecks.All, .. TextChecks.All, .. RemoteChecks.All, .. SettingsAppChecks.All, .. GalleryToolChecks.All, .. InspectorChecks.All, .. CoveredChecks.All, .. AgentChecks.All, .. SignalChecks.All, .. DriverChecks.All, .. PixelChecks.All, .. BackgroundChecks.All, .. SettingsChecks.All, .. PlatformChecks.All, .. FileChecks.All, .. DragChecks.All, .. DragOutChecks.All, .. DockChecks.All, .. ActivationChecks.All, .. TaskChecks.All, .. TrashChecks.All, .. ClipboardChecks.All, .. OpenedChecks.All, .. ReaderChecks.All];
+(string Name, Action<CheckOptions> Run)[] all = [.. WindowChecks.All, .. PopupChecks.All, .. WakeChecks.All, .. MenuChecks.All, .. MacSizeChecks.All, .. MacMemoryChecks.All, .. SelectChecks.All, .. ComboChecks.All, .. PropertyChecks.All, .. PickerChecks.All, .. PipetteChecks.All, .. ListChecks.All, .. FormChecks.All, .. ControlChecks.All, .. GaugeChecks.All, .. LatencyChecks.All, .. ProgressChecks.All, .. ScopeChecks.All, .. SpinnerChecks.All, .. ChartChecks.All, .. CanvasChecks.All, .. SceneChecks.All, .. FlowChecks.All, .. TitleChecks.All, .. KindChecks.All, .. TextChecks.All, .. RemoteChecks.All, .. SettingsAppChecks.All, .. GalleryToolChecks.All, .. InspectorChecks.All, .. CoveredChecks.All, .. AgentChecks.All, .. SignalChecks.All, .. DriverChecks.All, .. PixelChecks.All, .. BackgroundChecks.All, .. SettingsChecks.All, .. PlatformChecks.All, .. FileChecks.All, .. DragChecks.All, .. DragOutChecks.All, .. DockChecks.All, .. ActivationChecks.All, .. TaskChecks.All, .. TrashChecks.All, .. ClipboardChecks.All, .. OpenedChecks.All, .. ReaderChecks.All];
 var renderer = RendererKind.Default;
 string? pictures = null;
 var names = new List<string>();
@@ -93,6 +93,7 @@ int Run()
         using var hangsTimer = new Timer(_ =>
         {
             Console.WriteLine($"HANGS    {name}");
+            CheckRun.WriteWaiting();
             Environment.Exit(3);
         }, null, TimeSpan.FromSeconds(60), Timeout.InfiniteTimeSpan);
         try

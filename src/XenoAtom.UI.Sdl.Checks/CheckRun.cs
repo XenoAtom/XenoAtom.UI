@@ -41,6 +41,8 @@ internal sealed class CheckRun
     // Vulkan by software compiles when something is drawn for the first time, which takes many seconds on a busy computer.
     private static readonly TimeSpan s_firstFramePatience = TimeSpan.FromSeconds(60);
 
+    private static CheckRun? s_current;
+
     private readonly CheckOptions _options;
     private int _pictures;
     private bool _hasNoPicture;
@@ -49,6 +51,7 @@ internal sealed class CheckRun
     private CheckRun(CheckOptions options)
     {
         _options = options;
+        s_current = this;
         Platform = new WatchedPlatform(options.Surfaces is { } surfaces ? new SdlPlatform(surfaces) : (SdlPlatform)Renderers.Create(options.IsSoftware));
         if (options.HasScreenReaders)
         {
@@ -65,6 +68,16 @@ internal sealed class CheckRun
 
     /// <summary>Says that the script has nothing more to check than the end of the application, which can come before its own.</summary>
     public void End() => _hasEnded = true;
+
+    /// <summary>Writes what a check that hangs has done last, and whether the window thread has not answered. Any thread can call it.</summary>
+    public static void WriteWaiting()
+    {
+        if (s_current is { } run)
+        {
+            Console.WriteLine($"         {run.Platform.Unanswered} calls wait for the window thread, and a frame is drawn: {run.Platform.IsPresenting}");
+            run.Platform.WriteEvents();
+        }
+    }
 
     /// <summary>Runs an application until the script ends.</summary>
     public static void Start(CheckOptions options, Func<Window> create, Func<CheckRun, Window, Task> script)

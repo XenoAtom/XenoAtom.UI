@@ -67,6 +67,9 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     // What the window shows is old.
     private bool _isStale;
 
+    // The window has the keyboard.
+    private bool _isActive;
+
     // Nobody can see the window.
     private bool _isHidden;
 
@@ -465,6 +468,15 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     /// <summary>Called on the UI thread.</summary>
     public void Activate() => windows.Post(() => _platformWindow?.Activate());
 
+    /// <summary>Activates the window if the other one is still active then. Called on the UI thread, which can be late.</summary>
+    public void ActivateInsteadOf(WindowView other) => windows.Post(() =>
+    {
+        if (other._isActive)
+        {
+            _platformWindow?.Activate();
+        }
+    });
+
     public void SetResponding(bool isResponding) => _platformWindow?.SetResponding(isResponding);
 
     public void Resized(in WindowMetrics metrics)
@@ -478,6 +490,7 @@ internal sealed class WindowView(Window window, UILoop ui, WindowLoop windows, W
     {
         windows.Holder?.ReleaseMove();
         ui.Post(new UIMessage(this, UIMessageKind.StateChanged) { State = state });
+        _isActive = (state & WindowState.Active) != 0;
         var isHidden = (state & WindowState.Hidden) != 0;
         if (isHidden || _isHidden)
         {

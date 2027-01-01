@@ -6,7 +6,7 @@ A small spreadsheet: several sheets as tabs, formulas that follow the cells they
 dotnet run --project samples/Sheets/Sheets.Desktop
 ```
 
-`--renderer software` draws with the CPU.
+`--renderer software` draws with the CPU. The terminal is free again when the window is open. `--wait` keeps it, and shows what the app writes.
 
 | Project | What it has |
 | :--- | :--- |
