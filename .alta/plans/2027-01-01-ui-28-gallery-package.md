@@ -29,7 +29,7 @@ The links stand at the top, not at the end where the file names were: who looks 
 | :--- | :--- | :--- |
 | By its file, in a terminal | At once, now also in Debug | The terminal waits. This is the convention, and we keep it. `&` and `open Letters.app` give it back |
 | `dotnet run` | It waits, by itself | It waits |
-| `dnx XenoAtom.UI.Gallery` | See section 3 | See section 3 |
+| `dnx XenoAtom.UI.Gallery` | When the window is open, see section 3 | The same |
 
 - [x] **Each sample with a window is a `WinExe`, in Debug too.** One line in `samples/Directory.Build.props` says it. Before, only the Release build of the Gallery was one, so each other program kept the terminal. The template has the same.
 - [x] **`Desktop.UseParentConsole()`** shows the texts of a `WinExe` in the terminal from which it was started: the help, a wrong option, a trace, an unhandled exception. It is one public method in `XenoAtom.UI.Sdl`, because each app needs it for the same reason as ours.
@@ -43,3 +43,39 @@ Why the method is as it is:
 - **Output to a file or a pipe stays as it is.** An agent and our tools read it. .NET 11 always gives a child the output handles of its parent (`STARTF_USESTDHANDLES`, read in its source), so a `WinExe` below `dotnet run` has them too.
 - The help appears below the next prompt, as with each Windows app that does this: the shell does not wait.
 - `Packing` has no call: it is the step-by-step tutorial, and has no command line.
+
+## 3. The package
+
+`dnx XenoAtom.UI.Gallery` opens the gallery. `src/XenoAtom.UI.Gallery` has a start of its own and compiles the sources of `samples/Gallery`.
+
+- [x] The package with its readme, icon, description and notices. `dotnet pack src/XenoAtom.UI.slnx` makes it and the other 11 packages, and no more.
+- [x] **The terminal is free when the window is open.** `dnx` waits for its tool, so the tool starts itself once more with `StartDetached` and ends after the first picture. What the second process writes before that goes to the terminal, and its exit code is the one of the first.
+- [x] `--wait` keeps the terminal, and `--agent` starts the endpoint for an agent.
+- [x] The package from a local folder, started with `dnx` outside of the repository: on Linux with X11 and Wayland in a window, and on a Mac without one. An agent has visited all 81 pages over `XenoAtom.UI.Mcp.Tool`, and no exception and no warning came.
+- [x] The check `gallery-tool` of `XenoAtom.UI.Sdl.Checks`, which the CI job `windows` runs: the start with `dotnet` and as a program, a wrong option, no display, and that nobody listens without `--agent`. So CI needs no step of its own.
+- [x] "Try the gallery" in the [guide](../../site/docs/templates.md#try-the-gallery), and a sentence on the front page and in `readme.md`.
+- [ ] Windows: the commands are in the list "To try on Windows" of [plan 15](2026-12-29-ui-15-files.md). Nothing of this has run there.
+- [ ] macOS: a window of the package on a screen. The Mac was in use.
+- [ ] With the release of 1.0.0: the orchestrator removes the notes that say that there is no package: `site/.lunet/includes/gallery-before-release.md` with its line in `templates.md`, and the sentences in `site/index.sbn-html` and `readme.md`.
+
+### Decisions
+
+- **A project of its own in `src`.** The sample stays the simple program that the docs show. It also publishes as a native program, which a tool cannot do at the same time.
+- **Gives the terminal back on each system.** A person types a command to see a window, and wants to go on. Ctrl+C before the window ends both processes; after it, the gallery is an app like any other, and lives on when the terminal closes.
+- **The second process starts in the folder of the user.** On Windows nobody could delete the folder of the terminal otherwise.
+- **`--agent` is an option, and off.** With it, each program of the same user can control the gallery. It shows no data of the user, but nobody should listen without being asked.
+- **One package for all systems.** One for each system would make the download smaller, but would be seven packages to publish.
+
+### Size
+
+| | Packed |
+| :--- | ---: |
+| First build | 57.1 MB |
+| Without native libraries for processors on which SDL does not run, and without XML docs | 44.3 MB |
+| of it native libraries | 30.1 MB |
+| of it assemblies | 9.4 MB |
+| of it pictures | 4.6 MB |
+
+`src/Tool.targets` removes them, so the package of the inspector also went from 52.0 MB to 39.2 MB. The pictures stay: they are what the pages show.
+
+An app that does not use this has no byte more: nothing of it is in a library.
