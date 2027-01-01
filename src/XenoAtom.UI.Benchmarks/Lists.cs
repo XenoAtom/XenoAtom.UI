@@ -110,7 +110,7 @@ internal static class Lists
     private static void RunTiles(string name, bool isWall, Action<TileView<Service, int>, int> change) => Benchmark.Run(name, 500, s_size, () =>
     {
         var items = new BindableList<Service>(Enumerable.Range(0, Count).Select(static i => new Service(i, string.Create(CultureInfo.InvariantCulture, $"service {i}"), new State<int>(i), i % 5 == 0)));
-        var tiles = new TileView<Service, int>(items, static item => item.Key, static item => new TextBlock(() => item.Value.Name)) { TileWidth = 120, RowHeight = 120, ItemShape = isWall ? static item => .6 + (item.Key % 7 * .2) : null };
+        var tiles = new TileView<Service, int>(items, static item => item.Key) { ItemContent = static (item, _) => new TextBlock(() => item.Value.Name), TileWidth = 120, RowHeight = 120, ItemShape = isWall ? static item => .6 + (item.Key % 7 * .2) : null };
         var i = 0;
         return (tiles, _ => change(tiles, ++i));
     });
@@ -120,11 +120,11 @@ internal static class Lists
         var items = new BindableList<Service>(Enumerable.Range(0, Count).Select(static i => new Service(i, string.Create(CultureInfo.InvariantCulture, $"service {i}"), new State<int>(i * 37 % 1000), i % 5 == 0)));
         if (!isGrid)
         {
-            return (new ListView<Service, int>(items, static item => item.Key, static item => new HStack(
+            return (new ListView<Service, int>(items, static item => item.Key) { ItemContent = static (item, _) => new HStack(
                 new Lamp { State = LampState.Ok },
                 new TextBlock(() => item.Value.Name) { Width = 200 },
                 new TextBlock(() => $"{item.Value.Memory.Value} MiB") { Width = 100 },
-                new TextBlock(() => item.Value.IsOn ? "Automatic" : "Manual")) { Spacing = 8 }) { RowHeight = RowHeight }, items);
+                new TextBlock(() => item.Value.IsOn ? "Automatic" : "Manual")) { Spacing = 8 }, RowHeight = RowHeight }, items);
         }
 
         var grid = new DataGrid<Service, int>(items, static item => item.Key)

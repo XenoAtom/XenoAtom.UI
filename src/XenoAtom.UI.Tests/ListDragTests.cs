@@ -20,7 +20,7 @@ public sealed class ListDragTests
     [DataRow(-60, 1)]
     public void BusyApp_ShowsTheLastRows_AndTheThumbFollowsTheHand(double way, double scale)
     {
-        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 100_000)), item => item, item => new TextBlock(item.ToString())) { Name = "Numbers", RowHeight = 24 };
+        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 100_000)), item => item) { ItemContent = (item, _) => new TextBlock(item.ToString()), Name = "Numbers", RowHeight = 24 };
         using var app = new TestApplication(() => new Window("Test") { Width = 200, Height = 240, Content = list }, new TestOptions { Threads = TestThreads.Two, Scale = scale });
         using var listening = app.Inspector.Frames.Listen();
         list.ScrollTo(50_000, Motion.None);

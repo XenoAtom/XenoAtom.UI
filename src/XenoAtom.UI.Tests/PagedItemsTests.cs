@@ -496,11 +496,11 @@ public sealed class PagedItemsTests
         }) { PageSize = 2 };
 
     private static ListView<string, string> CreateWaiting(PagedItems<string> items)
-        => new(items, static name => name, static item => new TextBlock(() => item.Value)) { Name = "Trees", Width = 170, Height = 176 };
+        => new(items, static name => name) { ItemContent = static (item, _) => new TextBlock(() => item.Value), Name = "Trees", Width = 170, Height = 176 };
 
     private static PagedItems<string> Create(PageServer server, int pageSize = 10) => new(server.Ask()) { PageSize = pageSize };
 
-    private static ListView<string, string> CreateList(PagedItems<string> items) => new(items, static s => s, static s => new TextBlock(() => s.Value)) { RowHeight = Height };
+    private static ListView<string, string> CreateList(PagedItems<string> items) => new(items, static s => s) { ItemContent = static (s, _) => new TextBlock(() => s.Value), RowHeight = Height };
 
     private static TestApplication Show(Visual content, TestThreads threads = TestThreads.One)
         => new(() => new Window("Test") { Width = 300, Height = 240, Content = content }, new TestOptions { Threads = threads });

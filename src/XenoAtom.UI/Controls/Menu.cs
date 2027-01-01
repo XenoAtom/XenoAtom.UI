@@ -101,6 +101,15 @@ public sealed partial class Menu : Visual, IItemList, IHearsOutside
     /// <exception cref="InvalidOperationException"><paramref name="item"/> is in a visual already.</exception>
     public void Add(Visual item) => _items.Add(item);
 
+    /// <summary>Adds something before what is in the menu.</summary>
+    internal void InsertFirst(List<Visual> items)
+    {
+        for (var i = 0; i < items.Count; i++)
+        {
+            _items.Insert(i, items[i]);
+        }
+    }
+
     /// <summary>Removes something from the menu, also while it is open.</summary>
     /// <param name="item">What <see cref="Add"/> has added.</param>
     /// <returns>Whether it was in this menu.</returns>

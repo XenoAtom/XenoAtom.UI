@@ -50,7 +50,7 @@ public sealed class ListFocusTests
     }
 
     private static ListView<int, int> Create()
-        => new(new BindableList<int>([1, 2, 3]), static item => item, static item => new HStack(new Button(new TextBlock(() => $"Open {item.Value}")), new TextBlock(() => $"Row {item.Value}")) { Spacing = 8 });
+        => new(new BindableList<int>([1, 2, 3]), static item => item) { ItemContent = static (item, _) => new HStack(new Button(new TextBlock(() => $"Open {item.Value}")), new TextBlock(() => $"Row {item.Value}")) { Spacing = 8 } };
 
     private static TestApplication Show(Visual content, bool isDraft)
     {

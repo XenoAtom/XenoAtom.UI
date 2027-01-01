@@ -91,7 +91,7 @@ internal static class Trees
     private static (ListView<Entry, int> List, BindableList<Entry> Items) CreateList()
     {
         var items = new BindableList<Entry>(Enumerable.Range(0, Levels * PerLevel).Select(static key => new Entry(key, null)));
-        return (new ListView<Entry, int>(items, static entry => entry.Key, static item => new TextBlock(() => item.Value.Name)) { RowHeight = RowHeight }, items);
+        return (new ListView<Entry, int>(items, static entry => entry.Key) { ItemContent = static (item, _) => new TextBlock(() => item.Value.Name), RowHeight = RowHeight }, items);
     }
 
     private static (TreeView<Entry, int> Tree, List<Entry> Levels) CreateTree()
@@ -112,7 +112,7 @@ internal static class Trees
             children = next;
         }
 
-        var tree = new TreeView<Entry, int>(roots, static entry => entry.Key, static entry => entry.Children, static item => new TextBlock(() => item.Value.Name)) { RowHeight = RowHeight };
+        var tree = new TreeView<Entry, int>(roots, static entry => entry.Key, static entry => entry.Children) { ItemContent = static (item, _) => new TextBlock(() => item.Value.Name), RowHeight = RowHeight };
         tree.Expanded.SetAll();
         return (tree, levels);
     }

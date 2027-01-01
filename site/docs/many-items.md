@@ -24,9 +24,9 @@ var customers = new PagedItems<Customer>(() =>
 
 var list = new ListView<Customer, int>(
     customers,
-    static customer => customer.Id,
-    static customer => new TextBlock(() => customer.Value.Name))
+    static customer => customer.Id)
 {
+    ItemContent = static (customer, _) => new TextBlock(() => customer.Value.Name),
     Name = "Customers",
 };
 ```

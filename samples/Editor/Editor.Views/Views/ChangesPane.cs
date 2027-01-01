@@ -25,8 +25,9 @@ internal sealed class ChangesPane
     {
         _context = context;
         var session = context.Session;
-        List = new ListView<GitChange, string>(_rows, static change => change.Way, CreateRow)
+        List = new ListView<GitChange, string>(_rows, static change => change.Way)
         {
+            ItemContent = (item, _) => CreateRow(item),
             Name = "Changes",
             ItemText = static change => VisibleText.Of($"{change.Way}, {GetWord(change.Kind)}"),
             SelectionMode = SelectionMode.One,

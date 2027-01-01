@@ -14,7 +14,7 @@ internal static class KeyShape
 
     public static SizeHints Measure(Control control, MeasureContext context, double sidePadding, TextKind kind)
     {
-        var height = context.Style(static (ButtonStyle style) => style.Height) ?? context.Sizes.Control;
+        var height = context.Style(static (ButtonStyle style) => style.Height) ?? (control is Button { IsInRow: true } ? context.Sizes.Row - 4 : context.Sizes.Control);
         return context.Content(control, new InsetsF64(sidePadding, 0), kind).AtLeast(context.RoundUp(new SizeF64(height, Math.Max(height, context.MinSize.Height)))) with { ShrinkX = 0 };
     }
 

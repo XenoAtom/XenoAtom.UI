@@ -13,7 +13,7 @@ namespace XenoAtom.UI.Controls;
 /// <code>
 /// new HStack(new Icon(Icons.Warning) { Color = ThemeColor.CautionInk }, new TextBlock("The disk is nearly full.")) { Spacing = 6 }
 /// </code>
-/// The theme decides how large it is: <see cref="ThemeSizes.SmallIcon"/> in a label, such as the one of a button, and <see cref="ThemeSizes.Icon"/> elsewhere. For
+/// The theme decides how large it is: <see cref="ThemeSizes.SmallIcon"/> in a label, such as the one of a button, or beside a caption, and <see cref="ThemeSizes.Icon"/> elsewhere. For
 /// another size, set <see cref="Visual.Width"/> and <see cref="Visual.Height"/>.
 /// <para>
 /// A screen reader says nothing about an icon beside a word. One that stands alone needs a <see cref="Visual.Name"/>, or the button around it does.
@@ -41,7 +41,7 @@ public sealed partial class Icon : Visual
     /// <inheritdoc/>
     protected override SizeHints OnMeasure(MeasureContext context)
     {
-        var side = context.TextKind is TextKind.Label or TextKind.LabelStrong ? context.Sizes.SmallIcon : context.Sizes.Icon;
+        var side = context.TextKind is TextKind.Label or TextKind.LabelStrong or TextKind.Caption ? context.Sizes.SmallIcon : context.Sizes.Icon;
         return new SizeHints(new SizeF64(side, side));
     }
 

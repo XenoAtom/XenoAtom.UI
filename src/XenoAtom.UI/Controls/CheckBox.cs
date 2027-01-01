@@ -37,6 +37,15 @@ public sealed partial class CheckBox : Toggleable, ICanBeEmpty
     [Bindable(Kind = PropertyKind.Picture)]
     public partial bool IsMixed { get; set; }
 
+    /// <summary>Gets or sets whether it is a part of a row. Then the list has the keyboard, and Space in it does what a press here does.</summary>
+    internal bool IsInRow { get; set; }
+
+    /// <inheritdoc/>
+    internal override bool IsFocusedByPress => !IsInRow;
+
+    /// <inheritdoc/>
+    internal override bool IsFocusStop => !IsInRow;
+
     /// <summary>What is off is not accepted, and neither is a part of it.</summary>
     bool ICanBeEmpty.HasNoValue => !IsOn || IsMixed;
 

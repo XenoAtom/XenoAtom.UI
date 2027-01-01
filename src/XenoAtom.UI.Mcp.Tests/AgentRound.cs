@@ -124,8 +124,9 @@ internal static class AgentRound
 
     private static InputStep Click(string node) => new(InputStepKind.Click, node);
 
-    private static ListView<string, string> CreateList(string name, BindableList<string> items) => new ListView<string, string>(items, static item => item, static item => new TextBlock(() => item.Value))
+    private static ListView<string, string> CreateList(string name, BindableList<string> items) => new ListView<string, string>(items, static item => item)
     {
+        ItemContent = static (item, _) => new TextBlock(() => item.Value),
         Name = name,
         SelectionMode = SelectionMode.Several,
         Height = 130,

@@ -24,7 +24,7 @@ public class DraftNavigationRow : TimbreNavigationRow
             context.Fill(bounds, ThemeColor.Choice);
             context.Fill(RectF64.FromSize(control.IsRightToLeft ? bounds.Right - Bar : 0, 0, Bar, bounds.Height), control.IsListFocused ? ThemeColor.Accent : ThemeColor.LineStrong);
         }
-        else if (control.IsHovered)
+        else if (control.IsHovered || control.IsMenuOpen)
         {
             context.Fill(bounds, ThemeColor.Hover);
         }

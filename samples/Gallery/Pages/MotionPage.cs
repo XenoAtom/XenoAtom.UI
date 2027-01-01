@@ -30,7 +30,7 @@ internal static class MotionPage
     {
         var names = new Queue<string>(["Triangle", "Shaker", "Cowbell", "Clave"]);
         var tracks = new BindableList<string>(["Kick", "Snare", "Hi-hat", "Clap", "Ride"]);
-        var list = new ListView<string, string>(tracks, static track => track, static track => new TextBlock(() => track.Value)) { Name = "Tracks", Height = 200, RowMotion = Motion.Sixteenth, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var list = new ListView<string, string>(tracks, static track => track) { ItemContent = static (track, _) => new TextBlock(() => track.Value), Name = "Tracks", Height = 200, RowMotion = Motion.Sixteenth, HorizontalAlignment = HorizontalAlignment.Stretch };
         return new VStack(
             new HStack(
                 new Button("Add").Click(() => tracks.Insert(1, names.Dequeue())).IsEnabled(() => tracks.Count < 9),

@@ -79,7 +79,7 @@
         Tab "Layout", 2 of 4
         Tab "Why", 3 of 4
       TabPanel "Properties"
-        Text "24 by default"
+        Text "27 by default"
         Group
           SearchBox = "" help "Search"
           ScrollArea
@@ -109,8 +109,11 @@
               Text "4" help "This value cannot be changed here."
               Text "True" help "This value cannot be changed here."
               Text "True" help "This value cannot be changed here."
+              Text "False" help "This value cannot be changed here."
+              Text "False" help "This value cannot be changed here."
+              Text "Not set" help "This value cannot be changed here."
             Splitter "Resize" = 0.4162642369020502 in 0.1478359908883827..0.8701594533029613
-            ScrollBar = 0 in 0..211
+            ScrollBar = 0 in 0..307
     Splitter "Resize" = 0.41947115384615385 in 0.39663461538461536..0.8365384615384616
     Text "Window 1, 1200 × 752"
     Switch "Agents" = on (Focused) help "Shows the pointers of the agents in the picture"

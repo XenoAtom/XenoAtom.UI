@@ -65,10 +65,10 @@ public sealed class TileViewTests
     public void AHigherTile_MakesAllHigher_AndALowerContentLowerAgain()
     {
         var more = new State<bool>(false);
-        var list = new TileView<int, int>(CreateItems(100), static item => item, item => new VStack(
+        var list = new TileView<int, int>(CreateItems(100), static item => item)
+            { ItemContent = (item, _) => new VStack(
             new TextBlock(() => $"{item.Value}") { Height = 20 },
-            new TextBlock("More") { Height = 10 }.IsVisible(() => more.Value && item.Value < 3)))
-            { Width = 420, Height = 200, TileWidth = 100 };
+            new TextBlock("More") { Height = 10 }.IsVisible(() => more.Value && item.Value < 3)), Width = 420, Height = 200, TileWidth = 100 };
         using var app = Show(list);
         Assert.AreEqual(36, list.Rows.GetPlace(50).Height);
         app.Run(() => more.Value = true);
@@ -269,7 +269,7 @@ public sealed class TileViewTests
     public void AShapeThatIsKnownLater_ChangesTheLines()
     {
         var items = new BindableList<Photo>(Enumerable.Range(0, 50).Select(static i => new Photo(i, 1)));
-        var list = new TileView<Photo, int>(items, static item => item.Key, static item => new TextBlock(() => $"{item.Value.Key}")) { Width = 500, Height = 300, ItemShape = static item => item.Shape, RowHeight = 100 };
+        var list = new TileView<Photo, int>(items, static item => item.Key) { ItemContent = static (item, _) => new TextBlock(() => $"{item.Value.Key}"), Width = 500, Height = 300, ItemShape = static item => item.Shape, RowHeight = 100 };
         using var app = Show(list);
         var before = list.Rows.GetBounds(0).Width;
         app.Run(() => items[0] = new Photo(0, 2));
@@ -351,8 +351,9 @@ public sealed class TileViewTests
             Assert.IsTrue(comparison.IsEqual, $"Step {step}, action {action}: {comparison}");
         }
 
-        TileView<Photo, int> Create() => new TileView<Photo, int>(items, static item => item.Key, static item => new TextBlock(() => $"{item.Value.Key}"))
+        TileView<Photo, int> Create() => new TileView<Photo, int>(items, static item => item.Key)
         {
+            ItemContent = static (item, _) => new TextBlock(() => $"{item.Value.Key}"),
             Width = 300,
             Height = 260,
             TileWidth = 80,
@@ -370,12 +371,13 @@ public sealed class TileViewTests
     {
         var made = 0;
         var texts = Enumerable.Range(0, 100_000).Select(static i => $"Item {i}").ToArray();
-        var list = new TileView<string, string>(new BindableList<string>(texts), static text => text, item =>
+        var list = new TileView<string, string>(new BindableList<string>(texts), static text => text)
         {
-            made++;
-            return new TextBlock(() => item.Value);
-        })
-        {
+            ItemContent = (item, _) =>
+            {
+                made++;
+                return new TextBlock(() => item.Value);
+            },
             TileWidth = 90,
             RowHeight = isWall ? 60 : double.NaN,
             ItemShape = isWall ? static text => .6 + (text[^1] - '0') / 5d : null,
@@ -425,7 +427,7 @@ public sealed class TileViewTests
         {
             await come.Task;
             return new Page<int>(Enumerable.Range(request.Start, request.Count).ToArray(), 1000);
-        }), static item => item, static item => new TextBlock(() => $"{item.Value}") { Height = 30 }) { Name = "Tiles", Width = 460, Height = 300, TileWidth = 100, ItemText = static item => $"{item}" };
+        }), static item => item) { ItemContent = static (item, _) => new TextBlock(() => $"{item.Value}") { Height = 30 }, Name = "Tiles", Width = 460, Height = 300, TileWidth = 100, ItemText = static item => $"{item}" };
         using var app = Show(list);
         come.SetResult();
         app.WaitUntil(() => app.FindAll(Role.ListItem, "0").Count > 0);
@@ -483,10 +485,11 @@ public sealed class TileViewTests
 
     private static TileView<int, int> Get(TestNode list) => list.As<TileView<int, int>>().Visual;
 
-    private static TileView<int, int> CreatePictures(bool isWall) => new TileView<int, int>(CreateItems(9), static item => item, item => isWall
-        ? (Visual)new Paint(() => GetColor(item.Value)) { VerticalAlignment = VerticalAlignment.Stretch }
-        : new VStack(new Paint(() => GetColor(item.Value)) { Height = 40 }, new TextBlock(() => $"Picture {item.Value}")) { Spacing = 4 })
+    private static TileView<int, int> CreatePictures(bool isWall) => new TileView<int, int>(CreateItems(9), static item => item)
     {
+        ItemContent = (item, _) => isWall
+            ? (Visual)new Paint(() => GetColor(item.Value)) { VerticalAlignment = VerticalAlignment.Stretch }
+            : new VStack(new Paint(() => GetColor(item.Value)) { Height = 40 }, new TextBlock(() => $"Picture {item.Value}")) { Spacing = 4 },
         Name = "Pictures",
         Width = 290,
         Height = 200,
@@ -513,8 +516,9 @@ public sealed class TileViewTests
 
     private static BindableList<int> CreateItems(int count) => new(Enumerable.Range(0, count));
 
-    private static TileView<int, int> Create(int count, double width, double height) => new(CreateItems(count), static item => item, static item => new TextBlock(() => $"{item.Value}") { Height = 30 })
+    private static TileView<int, int> Create(int count, double width, double height) => new(CreateItems(count), static item => item)
     {
+        ItemContent = static (item, _) => new TextBlock(() => $"{item.Value}") { Height = 30 },
         Name = "Tiles",
         Width = width,
         Height = height,

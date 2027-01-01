@@ -20,7 +20,7 @@ public sealed partial class ListWidthTests
     public void AForgottenWidth_ExpectsTheHeightOfTheRowsOfNow()
     {
         var height = new State<double>(40);
-        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 40)), static item => item, item => new TextBlock(() => $"{item.Value}").Height(() => height.Value)) { Height = 100 };
+        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 40)), static item => item) { ItemContent = (item, _) => new TextBlock(() => $"{item.Value}").Height(() => height.Value), Height = 100 };
         var panel = new Asker(list) { Widths = [100, 150], Used = 150 };
         using var app = new TestApplication(() => new Window("Test") { Content = panel, Width = 400, Height = 300 });
         LayOutAgain(app);
@@ -37,7 +37,7 @@ public sealed partial class ListWidthTests
     [TestMethod]
     public void TwoWidths_EachHaveTheirOwnHeight()
     {
-        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 6)), static item => item, static _ => new TextBlock("Some words that need two lines") { Wrapping = TextWrapping.Wrap });
+        var list = new ListView<int, int>(new BindableList<int>(Enumerable.Range(0, 6)), static item => item) { ItemContent = static (_, _) => new TextBlock("Some words that need two lines") { Wrapping = TextWrapping.Wrap } };
         var panel = new Asker(list) { Widths = [400, 100], Used = 400 };
         using var app = new TestApplication(() => new Window("Test") { Content = new VStack(panel), Width = 500, Height = 600 });
         app.Turn();

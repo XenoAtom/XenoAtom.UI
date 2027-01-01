@@ -114,7 +114,10 @@ new ScrollViewer(new VStack(content)
 
 ```csharp
 new If(() => people.Count > 0,
-    () => new ListView<Person, string>(people, static p => p.Name, CreateRow),
+    () => new ListView<Person, string>(people, static p => p.Name)
+    {
+        ItemContent = (person, _) => CreateRow(person),
+    },
     static () => new TextBlock("Nobody here yet").Color(ThemeColor.InkSoft))
 ```
 
@@ -194,12 +197,15 @@ The key "delete" on a Mac is `Key.Backspace`. A command has one gesture, so ther
 ### A menu for a row
 
 ```csharp
-new ListView<Person, string>(people, static p => p.Name, person =>
+new ListView<Person, string>(people, static p => p.Name)
+{
+    ItemContent = (person, _) =>
     new TextBlock(() => person.Value.Name).ContextMenu(() =>
     {
         var clicked = person.Value;
         return new Menu(new MenuItem("Remove", () => Remove(clicked)));
-    }))
+    }),
+}
 ```
 
 A list gives its rows to other items while it scrolls. So take the item when the menu opens, not when it is used.

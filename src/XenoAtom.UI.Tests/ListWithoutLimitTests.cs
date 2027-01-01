@@ -21,8 +21,9 @@ public sealed class ListWithoutLimitTests
     public void RowsThatComeIntoAnEmptyList_AreAllThere(string place, double rowHeight)
     {
         var items = new BindableList<int>();
-        var list = new ListView<int, int>(items, static item => item, static item => new TextBlock(() => $"Row {item.Value}"))
+        var list = new ListView<int, int>(items, static item => item)
         {
+            ItemContent = static (item, _) => new TextBlock(() => $"Row {item.Value}"),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
         };

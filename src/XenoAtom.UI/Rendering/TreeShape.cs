@@ -12,6 +12,15 @@ internal static class TreeShape
     private const double ArrowGap = 5;
     private const double IconGap = 8;
 
+    // Some letters of a name, so that somebody knows which item it is.
+    private const double Letters = 44;
+
+    /// <summary>The space between the name and the badge.</summary>
+    public const double PartGap = 8;
+
+    /// <summary>The space before the end. It is larger, because a number of the badge and a time beside it would read as one.</summary>
+    public const double EndGap = 12;
+
     /// <summary>Gets where a row begins. In a deep tree the levels are nearer to each other, so that at least two thirds of the width stay for the names.</summary>
     public static double GetStart(int level, int deepest, double width, ThemeSizes sizes)
     {
@@ -24,6 +33,9 @@ internal static class TreeShape
     /// <summary>Gets where the icon begins, or the content of a tree without icons.</summary>
     public static double GetIconStart(double start, ThemeSizes sizes) => start + GetArrowSize(sizes) + ArrowGap;
 
+    /// <summary>Gets how wide the check box is, with the space behind it.</summary>
+    public static double GetCheckWidth(ThemeSizes sizes) => sizes.Icon + IconGap;
+
     public static double GetContentStart(double start, bool hasIcon, ThemeSizes sizes) => GetIconStart(start, sizes) + (hasIcon ? sizes.Icon + IconGap : 0);
 
     /// <summary>Gets the place of the arrow, from the start of the row.</summary>
@@ -31,6 +43,42 @@ internal static class TreeShape
     {
         var size = GetArrowSize(sizes);
         return RectF64.FromSize(start, (height - size) / 2, size, size);
+    }
+
+    /// <summary>
+    /// Gives the parts behind the icon their widths. The end comes first, because it is short and is only useful as a whole. Then come some letters of the name, the badge, and the rest of the name.
+    /// </summary>
+    /// <param name="room">The room for all of them.</param>
+    /// <param name="name">How wide the name would like to be.</param>
+    /// <param name="badge">How wide the badge is, or 0 without one.</param>
+    /// <param name="end">How wide the end is, or 0 without one.</param>
+    /// <returns>The widths, without the gaps. A part that has no room is 0.</returns>
+    public static (double Name, double Badge, double End) Share(double room, double name, double badge, double end)
+    {
+        var least = Math.Min(name, Letters);
+        end = end <= room - least - EndGap ? end : 0;
+        room -= end > 0 ? end + EndGap : 0;
+        badge = badge > 0 && least + PartGap + badge <= room ? badge : 0;
+        room -= badge > 0 ? badge + PartGap : 0;
+        room = Math.Max(0, room);
+        return (badge > 0 ? Math.Min(name, room) : room, badge, end);
+    }
+
+    /// <summary>
+    /// Gives the actions their width where the end was. The name stays as it is, so that no text moves while the pointer runs over the rows. The badge goes when it is in the way, and then the name
+    /// gives some of its letters.
+    /// </summary>
+    /// <param name="room">The room for all of them.</param>
+    /// <param name="parts">The widths without the actions.</param>
+    /// <param name="name">How wide the name would like to be.</param>
+    /// <param name="actions">How wide the actions would like to be. Those without room go into the menu.</param>
+    /// <returns>The widths, with the one of the actions as the end.</returns>
+    public static (double Name, double Badge, double End) ShareWithActions(double room, (double Name, double Badge, double End) parts, double name, double actions)
+    {
+        actions = Math.Min(actions, Math.Max(0, room - Math.Min(name, Letters) - EndGap));
+        room = Math.Max(0, room - (actions > 0 ? actions + EndGap : 0));
+        name = Math.Min(Math.Min(name, parts.Name), room);
+        return (name, parts.Badge > 0 && name + PartGap + parts.Badge <= room ? parts.Badge : 0, actions);
     }
 
     /// <summary>Gets where a press opens and closes the item. It is larger than the arrow, and as high as the row.</summary>

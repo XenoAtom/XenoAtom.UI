@@ -40,16 +40,21 @@ internal static class DataPages
             [
                 new("Rows of different heights", "A row is as high as its content. The list measures only the rows that it shows.", static () => new ListView<int, int>(
                     new BindableList<int>(Enumerable.Range(1, 1000)),
-                    static number => number,
-                    static number => new VStack(
-                        new TextBlock(() => $"Note {number.Value}"),
-                        new TextBlock(() => string.Join(' ', Enumerable.Repeat("and more to say", 1 + (number.Value * 7 % 5)))).Color(ThemeColor.InkSoft)))
-                    { Name = "Notes", HorizontalAlignment = HorizontalAlignment.Stretch, Height = 180, ItemText = static number => $"Note {number}" }),
+                    static number => number)
+                    {
+                        ItemContent = static (number, _) => new VStack(
+                            new TextBlock(() => $"Note {number.Value}"),
+                            new TextBlock(() => string.Join(' ', Enumerable.Repeat("and more to say", 1 + (number.Value * 7 % 5)))).Color(ThemeColor.InkSoft)),
+                        Name = "Notes",
+                        HorizontalAlignment = HorizontalAlignment.Stretch,
+                        Height = 180,
+                        ItemText = static number => $"Note {number}",
+                    }),
                 new("Groups", "The header of the group stays at the top until the next one pushes it away.", static () => new ListView<int, int>(
                     new BindableList<int>(Enumerable.Range(1, 1000)),
-                    static number => number,
-                    static number => new TextBlock(() => $"Note {number.Value}"))
+                    static number => number)
                     {
+                        ItemContent = static (number, _) => new TextBlock(() => $"Note {number.Value}"),
                         Name = "Notes in groups",
                         HorizontalAlignment = HorizontalAlignment.Stretch,
                         Height = 180,
@@ -59,11 +64,17 @@ internal static class DataPages
                     }),
                 new("Items of a server", "The list asks for a page when somebody looks at it. Until then its rows are empty.", static () => new ListView<int, int>(
                     new PagedItems<int>(LoadAsync),
-                    static number => number,
-                    static number => new TextBlock(() => $"Customer {number.Value:N0}"))
-                    { Name = "Customers", HorizontalAlignment = HorizontalAlignment.Stretch, Height = 180, ItemText = static number => $"Customer {number:N0}" }),
-                new("Nothing there", "It says what is missing, and what to do about it.", static () => new ListView<string, string>(new BindableList<string>(), static text => text, static text => new TextBlock(() => text.Value))
+                    static number => number)
+                    {
+                        ItemContent = static (number, _) => new TextBlock(() => $"Customer {number.Value:N0}"),
+                        Name = "Customers",
+                        HorizontalAlignment = HorizontalAlignment.Stretch,
+                        Height = 180,
+                        ItemText = static number => $"Customer {number:N0}",
+                    }),
+                new("Nothing there", "It says what is missing, and what to do about it.", static () => new ListView<string, string>(new BindableList<string>(), static text => text)
                 {
+                    ItemContent = static (text, _) => new TextBlock(() => text.Value),
                     Name = "Projects",
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     Height = 120,
@@ -123,26 +134,10 @@ internal static class DataPages
         },
         new("Tree", Group, Icons.Folder, "Items with other items inside. Open one to see them. The app can wait until then to load them.")
         {
-            Stage = static () =>
-            {
-                var tree = CreateFolders();
-                tree.Height = 230;
-                return new Stage(
-                    tree,
-                    Knob.Choice("SelectionMode", tree.Bind.SelectionMode),
-                    Knob.Choice("RowHeight", tree.Bind.RowHeight, (Knob.NotSet, double.NaN), ("28", 28), ("48", 48)),
-                    Knob.Index("CurrentIndex", () => tree.CurrentIndex),
-                    Knob.Switch("IsEnabled", tree.Bind.IsEnabled)) { FillsWidth = true };
-            },
+            Stage = Recording.CreateStage,
             Examples =
             [
-                new("Another name", "F2 writes it in the row. For a file only the part before the ending is selected.", static () =>
-                {
-                    var tree = CreateFolders();
-                    tree.Height = 150;
-                    tree.Expanded.Add("Projects");
-                    return new VStack(tree, new Button("Rename").IsEnabled(() => tree.CurrentIndex >= 0 && !tree.IsRenaming).Click(() => tree.BeginRename())) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
-                }),
+                .. TreePage.Examples,
                 new("Very deep", "The levels are nearer to each other, so that there is room for the names.", static () =>
                 {
                     Entry? inner = null;
@@ -158,7 +153,8 @@ internal static class DataPages
                 }),
                 new("Millions of rows from a server", "Ten weather stations with a measurement for each hour of 40 years. The tree asks for a page when somebody looks at it, and forgets it later.", StationArchive.Create),
             ],
-            Sample = ("TreeSample.cs", TreeSample.Create),
+            Sample = ("TreeWorkSample.cs", TreeWorkSample.Create),
+            StartsWithSample = true,
             Keys =
             [
                 ("Right", "Opens the item, or goes to the first one in it"),
@@ -420,22 +416,6 @@ internal static class DataPages
         return new LogView(log) { Name = "Messages" };
     }
 
-    private static TreeView<Entry, string> CreateFolders()
-    {
-        var tree = CreateTree("Files", new BindableList<Entry>(
-        [
-            new("Projects", new Entry("Melody", new Entry("apps", new Entry("player.cs", null)), new Entry("drivers", new Entry("midi.cs", null)), new Entry("readme.md", null)), new Entry("Drawing", new Entry("fonts.md", null))),
-            new("Music", new Entry("Takes", new Entry("take-1.wav", null), new Entry("take-2.wav", null))),
-            new("notes.txt", null),
-        ]));
-        tree.Rename = new TreeRename<Entry>(static entry => entry.Name.Value, static (entry, name) => entry.Name.Value = name)
-        {
-            Validate = static (_, name) => name.Trim().Length == 0 ? "A file needs a name." : null,
-            GetSelected = static (_, name) => Path.GetFileNameWithoutExtension(name).Length,
-        };
-        return tree;
-    }
-
     private static TreeView<Entry, string> CreateTree(string name, BindableList<Entry> entries) => new(entries, static entry => entry.Key, static entry => entry.Children)
     {
         Name = name,
@@ -446,9 +426,9 @@ internal static class DataPages
 
     private static ListView<int, int> CreateNumbers(int count) => new(
         new BindableList<int>(Enumerable.Range(1, count)),
-        static number => number,
-        static number => new TextBlock(() => $"{number.Value:N0}"))
+        static number => number)
     {
+        ItemContent = static (number, _) => new TextBlock(() => $"{number.Value:N0}"),
         Name = "Numbers",
         RowHeight = 28,
         ItemText = static number => number.ToString(CultureInfo.InvariantCulture),
@@ -458,8 +438,9 @@ internal static class DataPages
     {
         // Each tile has its own key, even when it shows the same file.
         var items = new BindableList<int>(Enumerable.Range(0, 60));
-        var tiles = new TileView<int, int>(items, static i => i, CreateTile)
+        var tiles = new TileView<int, int>(items, static i => i)
         {
+            ItemContent = (item, _) => CreateTile(item),
             Name = "Photos",
             ItemText = static i => Photo(i).Name,
             SelectionMode = SelectionMode.Several,
@@ -484,9 +465,9 @@ internal static class DataPages
 
     private static TileView<int, int> CreateTiles(int count) => new(
         new BindableList<int>(Enumerable.Range(1, count)),
-        static number => number,
-        static number => new VStack(new Icon(Icons.File), new TextBlock(() => $"Note {number.Value:N0}")) { Spacing = 6 })
+        static number => number)
     {
+        ItemContent = static (number, _) => new VStack(new Icon(Icons.File), new TextBlock(() => $"Note {number.Value:N0}")) { Spacing = 6 },
         Name = "Notes",
         TileWidth = 110,
         ItemText = static number => $"Note {number}",

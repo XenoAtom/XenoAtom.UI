@@ -32,7 +32,8 @@ namespace XenoAtom.UI.Controls;
 public sealed partial class SelectionList<T, TKey> : ItemsView<T, TKey>, ICheckList
     where TKey : notnull
 {
-    private readonly Func<State<T>, Visual>? _create;
+    // What the rows were made with.
+    private Func<State<T>, CheckRow, Visual>? _content;
 
     // For what the items were counted.
     private (ItemSelection<TKey>? Checked, int Version, int Items) _counted;
@@ -40,22 +41,12 @@ public sealed partial class SelectionList<T, TKey> : ItemsView<T, TKey>, ICheckL
     // Whether somebody has changed what is checked. Only then it outlives a hot reload.
     private bool _isUsed;
 
-    /// <summary>Initializes a new instance of the <see cref="SelectionList{T, TKey}"/> class that shows the <see cref="ItemsView{T, TKey}.ItemText"/> of the items.</summary>
-    /// <param name="items">The items.</param>
-    /// <param name="getKey">Gets what is different for each item, such as its name or its number.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="items"/> or <paramref name="getKey"/> is <see langword="null"/>.</exception>
-    public SelectionList(BindableList<T> items, Func<T, TKey> getKey) : this(items, getKey, create: null)
-    {
-    }
-
     /// <summary>Initializes a new instance of the <see cref="SelectionList{T, TKey}"/> class.</summary>
     /// <param name="items">The items.</param>
     /// <param name="getKey">Gets what is different for each item, such as its name or its number.</param>
-    /// <param name="create">Makes the visual of an item beside its check box, or <see langword="null"/> for the <see cref="ItemsView{T, TKey}.ItemText"/>. As in a <see cref="ListView{T, TKey}"/>, another item can get it later.</param>
     /// <exception cref="ArgumentNullException"><paramref name="items"/> or <paramref name="getKey"/> is <see langword="null"/>.</exception>
-    public SelectionList(BindableList<T> items, Func<T, TKey> getKey, Func<State<T>, Visual>? create) : base(new ListItems<T>(items ?? throw new ArgumentNullException(nameof(items))), getKey)
+    public SelectionList(BindableList<T> items, Func<T, TKey> getKey) : base(new ListItems<T>(items ?? throw new ArgumentNullException(nameof(items))), getKey)
     {
-        _create = create;
         SelectionMode = SelectionMode.None;
         // One line each: with large texts in a narrow list, the rows need the height.
         var all = new CheckBox(new TextBlock(() => UIStrings.Of(this).SelectAll) { MaxLines = 1, Trimming = TextTrimming.End })
@@ -75,6 +66,14 @@ public sealed partial class SelectionList<T, TKey> : ItemsView<T, TKey>, ICheckL
     /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>
     [Bindable]
     public partial ItemSelection<TKey> Checked { get; set; } = new();
+
+    /// <summary>Gets or sets what makes the visual of an item beside its check box, or <see langword="null"/> for a line with its <see cref="ItemsView{T, TKey}.ItemText"/>.</summary>
+    /// <remarks>
+    /// The function gets the item and its row. A row that is scrolled away shows another item later, so the visual reads the item in functions, and keeps nothing of it. The row says whether it
+    /// is pointed at or selected: <c>new TextBlock(() =&gt; item.Value.Name).Color(() =&gt; row.IsHovered ? ThemeColor.Ink : ThemeColor.InkSoft)</c>.
+    /// </remarks>
+    [Bindable]
+    public partial Func<State<T>, CheckRow, Visual>? ItemContent { get; set; }
 
     /// <summary>
     /// Gets or sets whether a line above the items has a check box for all of them, and says how many are checked. It counts only the items that the list shows: with a filter it leaves the hidden ones as they are.
@@ -173,11 +172,12 @@ public sealed partial class SelectionList<T, TKey> : ItemsView<T, TKey>, ICheckL
     private protected override ItemRow CreateRow(State<T> item)
     {
         var row = new CheckRow(this, this, () => GetItemText(item.Value));
-        row.SetContent(_create is null
-            ? new TextBlock(() => GetItemText(item.Value)) { MaxLines = 1, Trimming = TextTrimming.End }
-            : _create(item) ?? throw new InvalidOperationException($"{this} has got no visual for {item.Value}."));
+        row.SetContent(Create(ItemContent, item, row) ?? CreateText(item));
         return row;
     }
+
+    /// <inheritdoc/>
+    private protected override bool TakeRowParts() => !ReferenceEquals(_content, _content = ItemContent);
 
     /// <inheritdoc/>
     private protected override string? GetDefaultText(T item) => item as string ?? $"{item}";
@@ -223,8 +223,6 @@ public sealed partial class SelectionList<T, TKey> : ItemsView<T, TKey>, ICheckL
 
     /// <inheritdoc/>
     private protected override void PressSpace(int index, KeyModifiers modifiers) => Turn(index);
-
-    private string? GetItemText(T item) => ItemText is { } get ? get(item) : GetDefaultText(item);
 
     /// <summary>Checks an item, or takes its check away.</summary>
     private void Turn(int index)

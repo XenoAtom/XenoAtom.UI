@@ -21,6 +21,11 @@ internal static class PageView
     {
         // At the start is what the person can try, and at the end the code. In a wide window they stand beside each other.
         var main = Stack();
+        if (page is { StartsWithSample: true, Sample: { } first })
+        {
+            main.Add(WithCode(new Plate(first.Create()) { Padding = default, HorizontalAlignment = HorizontalAlignment.Stretch }.Use(FramePlate.Default), first.File));
+        }
+
         if (page.Body is { } body)
         {
             main.Add(body(shelf).HorizontalAlignment(HorizontalAlignment.Stretch));
@@ -46,7 +51,7 @@ internal static class PageView
         var content = Stack(page.Banner is { } banner
             ? new VStack(banner(shelf).HorizontalAlignment(HorizontalAlignment.Stretch), new VStack(summary, CreateLinks(page)).Spacing(10)).Spacing(20).HorizontalAlignment(HorizontalAlignment.Stretch)
             : new VStack(new TextBlock(page.Name).Kind(TextKind.Headline), summary, CreateLinks(page)).Spacing(6));
-        if (page.Sample is not { } sample)
+        if (page.StartsWithSample || page.Sample is not { } sample)
         {
             content.Add(main);
         }
@@ -103,6 +108,10 @@ internal static class PageView
 
         return columns;
     }
+
+    /// <summary>Puts a button below a sample that shows its code.</summary>
+    public static Visual WithCode(Visual sample, string file)
+        => new VStack(sample, new Collapsible("Code", () => CodeView.Create(file)) { IndentsContent = false, HorizontalAlignment = HorizontalAlignment.Stretch }) { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
 
     /// <summary>Creates a heading with something below it.</summary>
     public static Visual Section(string title, string? text, Visual content)

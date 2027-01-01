@@ -5,8 +5,8 @@ layout: control
 ```csharp
 var trees = new BindableList<string>(["Alder", "Beech", "Birch", "Cherry", "Larch"]);
 var search = new SearchBox { Name = "Search trees" };
-var list = new ListView<string, string>(trees, static tree => tree,
-    static tree => new TextBlock(() => tree.Value)) { Name = "Trees" }.Filter(() =>
+var list = new ListView<string, string>(trees, static tree => tree) { Name = "Trees" }
+    .Filter(() =>
     {
         var term = search.Term;
         return tree => tree.Contains(term, StringComparison.CurrentCultureIgnoreCase);

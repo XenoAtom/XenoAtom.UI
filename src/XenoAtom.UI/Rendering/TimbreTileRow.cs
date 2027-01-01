@@ -30,6 +30,8 @@ public class TimbreTileRow : ControlRenderer<TileRow>
         {
             context.Arrange(content, context.Bounds.Deflate(context.Round(control.Padding)), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         }
+
+        RowShape.ArrangeActions(context, control);
     }
 
     /// <inheritdoc/>
@@ -51,6 +53,8 @@ public class TimbreTileRow : ControlRenderer<TileRow>
         {
             DrawCurrent(control, context);
         }
+
+        RowShape.DrawActions(context, control);
     }
 
     /// <summary>Draws what is behind the content.</summary>

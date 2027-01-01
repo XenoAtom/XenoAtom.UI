@@ -3,6 +3,7 @@
 // See license.txt file in the project root for full license information.
 
 using XenoAtom.UI.Accessibility;
+using XenoAtom.UI.Phases;
 
 namespace XenoAtom.UI.Controls;
 
@@ -51,6 +52,45 @@ public abstract partial class ItemRow : Control
     /// </summary>
     /// <remarks>Each row reads first whether the list has the keyboard, so the readers of this value stay the same while the keys go from row to row, and nothing is allocated for them.</remarks>
     public bool ShowsCurrent => Owner.HasKeyboard && IsCurrent && SystemWindow is { IsFocusVisible: true } && (!IsSelected || Owner.SelectionMode == SelectionMode.Several);
+
+    /// <summary>
+    /// Gets whether the row shows its <see cref="ItemsView{T, TKey}.ItemActions"/>: the pointer is over it, the keys have gone to it, or its menu is open. A visual in the row that stands where
+    /// they come can ask this, and go away.
+    /// </summary>
+    [Bindable]
+    public partial bool ShowsActions { get; internal set; }
+
+    /// <summary>Gets whether the menu of the row is open. The pointer is in the menu then, and the row still looks as if it were over it, so that one sees whose menu it is.</summary>
+    [Bindable]
+    public partial bool IsMenuOpen { get; internal set; }
+
+    /// <summary>
+    /// Gets the buttons of the <see cref="ItemsView{T, TKey}.ItemActions"/>, or <see langword="null"/> as long as nobody has needed them. They are not visible while <see cref="ShowsActions"/> is
+    /// <see langword="false"/>. So a renderer always draws them, and gives them a place while they are shown.
+    /// </summary>
+    [Bindable(Kind = PropertyKind.Content)]
+    public partial Visual? ActionsPart { get; private set; }
+
+    internal ActionStrip? Strip => (ActionStrip?)Bind.ActionsPart.Peek();
+
+    /// <summary>Gets whether the buttons lie over what the row shows. They do where the app makes all of it, so that nothing in it moves.</summary>
+    internal virtual bool LetsActionsFloat => true;
+
+    /// <summary>Gets whether somebody writes in the row, where the buttons would be in the way.</summary>
+    internal virtual bool IsEdited => false;
+
+    /// <summary>Gives the row its buttons.</summary>
+    internal void SetStrip(ActionStrip strip)
+    {
+        if (Strip is { } old)
+        {
+            RemoveChild(old);
+        }
+
+        strip.IsVisible(() => ShowsActions);
+        AddChild(strip);
+        ActionsPart = strip;
+    }
 
     /// <summary>Gets what the row shows.</summary>
     public Visual? Content => GetOnlyChild();
@@ -117,6 +157,23 @@ public abstract partial class ItemRow : Control
         if (IsSelected)
         {
             semantics.States |= SemanticStates.Selected;
+        }
+
+        if (Owner.HasMenuFor(this))
+        {
+            semantics.Actions |= SemanticActions.ShowMenu;
+        }
+    }
+
+    /// <inheritdoc/>
+    internal override void OnPointerEntered() => Owner.PointedRow = this;
+
+    /// <inheritdoc/>
+    internal override void OnPointerLeft()
+    {
+        if (ReferenceEquals(Owner.Bind.PointedRow.Peek(), this))
+        {
+            Owner.PointedRow = null;
         }
     }
 
