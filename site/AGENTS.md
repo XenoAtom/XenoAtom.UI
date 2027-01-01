@@ -94,8 +94,6 @@ A new control needs an entry in the list and this file. The test fails until bot
 
 A new sample needs a project in `../src/Demos`, an entry in the list and this file. Then run `take <its shot>`, `icons` and `data`. The test fails until all are there.
 
-The packages are not on nuget.org yet. Once they are, `demos-before-release.sbn-html` and `gallery-before-release.md` in `.lunet/includes` can go, with their uses and the sentence in `front.sbn-html`.
-
 ## Parts of the guide
 
 A `separator` in `docs/menu.yml` starts a part. Its title stands in the menu and above the heading of each page.

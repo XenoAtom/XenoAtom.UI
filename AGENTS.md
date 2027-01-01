@@ -2,8 +2,6 @@
 
 A reactive UI framework for desktop applications in .NET, written in C# without markup, and drawn with XenoAtom.Drawing.
 
-Pre-release project. Remove this line at stable release.
-
 Paths/commands below are relative to this directory.
 
 ## Orientation
@@ -88,7 +86,7 @@ All tests must pass and docs must be updated before submitting.
 
 - Follow .NET guidelines; keep APIs small and hard to misuse.
 - Prefer overloads over optional parameters (binary compatibility), except for a `CancellationToken`: it is the last parameter, with `= default`, as in .NET. Consider `Try*` methods alongside throwing versions.
-- Mark APIs `[Obsolete("message", error: false)]` before removal once stable (can be skipped while pre-release).
+- Mark APIs `[Obsolete("message", error: false)]` before removal.
 
 ## Git / Pre-Submit
 

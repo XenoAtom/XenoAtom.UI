@@ -47,9 +47,6 @@ You do not have to support everything. `IWindowPlatform` says what is missing, a
 
 The [reference for authors](https://github.com/XenoAtom/XenoAtom.UI/blob/main/doc/window-systems.md) has each method, and the rules about threads.
 
-> [!NOTE]
-> These interfaces can still change before the first release.
-
 ## Next step
 
 You have reached the end of the guide. For a short question, look into the [recipes](recipes.md) first.

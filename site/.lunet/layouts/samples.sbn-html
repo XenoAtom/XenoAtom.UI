@@ -12,7 +12,6 @@ layout: home
 <h1>Samples</h1>
 <p>{{ site.data.samples.size }} apps that you can start with one command. You need the SDK of .NET 11, and no project. Each page shows how the sample is made.</p>
 <pre class="overview-command"><code class="language-sh">dnx XenoAtom.UI.Demo.Files</code></pre>
-{{ include "demos-before-release.sbn-html" "" }}
 {{~ for group in groups ~}}
 <section aria-labelledby="{{ group[0] | string.handleize }}">
 <h2 id="{{ group[0] | string.handleize }}">{{ group[0] }} <small>{{ group[1] }}</small></h2>

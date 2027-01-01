@@ -17,8 +17,6 @@ A coding agent can see your running app and use it: click, type, take a picture,
 }
 ```
 
-{{ include "tool-before-release.md" }}
-
 This is the configuration of an [MCP](https://modelcontextprotocol.io/) server. Where it goes depends on your agent.
 
 The app needs the package `XenoAtom.UI.Mcp` and one line of code. Both are the same as for [the inspector](inspector.md), and an app from the [template](templates.md) has them.

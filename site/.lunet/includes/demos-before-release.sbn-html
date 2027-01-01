@@ -1,5 +1,0 @@
-{{~
-  # The packages of the demos are not on nuget.org yet. Once they are, this file and its uses can go: include "demos-before-release.sbn-html" <package or ""> <arguments>
-  package = $1 == "" ? "XenoAtom.UI.Demo.Files" : $1
-~}}
-<p class="before-release"><strong>The demos are not on nuget.org yet.</strong> Until they are, clone <a href="https://github.com/XenoAtom/XenoAtom.UI">the repository</a>, and use <code>dotnet run -c Release --project src/Demos/{{ package }}{{ if $2 }} -- {{ $2 }}{{ end }}</code>.</p>

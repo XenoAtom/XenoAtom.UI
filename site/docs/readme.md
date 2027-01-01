@@ -57,11 +57,7 @@ Use something else if you need one of these:
 
 It requires .NET 11. The examples in this guide are in C#.
 
-## Where it stands
-
-The API can still change until version 1.0.
-
-{{ include "before-release.md" }}
+## Tested systems
 
 {{ include "systems.md" }}
 
