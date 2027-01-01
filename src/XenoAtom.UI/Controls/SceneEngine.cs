@@ -90,8 +90,13 @@ public abstract class SceneEngine
     /// </param>
     /// <param name="loaded">Takes it, on the window thread between two frames. Then the engine draws again.</param>
     /// <remarks>
-    /// Call it in a method of the engine. When the engine is released before, the result is disposed of if it is <see cref="IDisposable"/>, so put an object of Metal into a class that is. And a load that begins while the engine ends does nothing. An
-    /// exception of <paramref name="work"/> makes the view <see cref="SceneStatus.Failed"/>, except when the device is lost: then the engine is made again, and loads again.
+    /// <para>
+    /// Call it in a method of the engine. When the engine is released before the end, the result is disposed of if it is <see cref="IDisposable"/>. An object of Metal is not, so put it into a class
+    /// that is. A load that begins while the engine ends does nothing.
+    /// </para>
+    /// <para>
+    /// An exception of <paramref name="work"/> makes the view <see cref="SceneStatus.Failed"/>, except when the device is lost: then the engine is made again, and loads again.
+    /// </para>
     /// </remarks>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">The result is a <see cref="Task"/>, whose end nobody would wait for.</exception>
