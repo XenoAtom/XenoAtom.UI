@@ -8,6 +8,7 @@ layout: sample
 - Drag the corner of the selection. Numbers, days and months go on.
 - Select some rows: their sum and their chart are at the side.
 - Cut cells and paste them somewhere else. The formulas that read them follow.
+- Drag the letter of a selected column to another place, and undo it.
 - Write `Loan!B7` into the field before the formula to go there.
 
 ## The grid asks for the cells in view
@@ -37,7 +38,7 @@ public override void Show(CellPosition cell, in CellWriter writer)
     var look = Sheet.GetLook(cell, found);
     if (look.Ground != SheetColor.None)
     {
-        writer.Fill(Application.Current.Theme.GetTint(SheetHues.Get(look.Ground)));
+        writer.Fill(writer.Theme.GetTint(SheetHues.Get(look.Ground)));
     }
 ```
 
