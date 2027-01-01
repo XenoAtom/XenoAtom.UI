@@ -79,7 +79,7 @@ Why the method is as it is:
 
 `src/Tool.targets` removes them, so the package of the inspector also went from 52.0 MB to 39.2 MB. The pictures stay: they are what the pages show.
 
-An app that does not use this has no byte more: nothing of it is in a library.
+An app that does not use this has no byte more: the native `Counter` has 7,857,496 bytes before this plan and after it.
 
 ## 4. The review
 
