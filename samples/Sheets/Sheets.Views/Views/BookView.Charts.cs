@@ -51,7 +51,14 @@ internal sealed partial class BookView
         edit.Commit();
         Grid.ScrollTo(place);
 
-        CellRange GetPlace(CellPosition start) => new(start.Row, start.Column, GetCount(Sheet.Rows, start.Row, s_chartSize.Height), GetCount(Sheet.Columns, start.Column, s_chartSize.Width));
+        // At the end of the sheet it goes back as far as it needs.
+        CellRange GetPlace(CellPosition start)
+        {
+            var (row, column) = (GetFirst(Sheet.Rows, start.Row, s_chartSize.Height), GetFirst(Sheet.Columns, start.Column, s_chartSize.Width));
+            return new(row, column, GetCount(Sheet.Rows, row, s_chartSize.Height), GetCount(Sheet.Columns, column, s_chartSize.Width));
+        }
+
+        static int GetFirst(CellAxis lines, int first, double length) => Math.Min(first, FindEdge(lines, GetLength(lines, 0, lines.Count) - length));
 
         bool IsFree(CellRange place) => !Sheet.Cells.GetCells(place).Any() && Sheet.Charts.All(chart => chart.Place.Intersect(place) is null);
     }

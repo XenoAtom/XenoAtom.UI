@@ -53,10 +53,10 @@ public abstract class ValueColumn<T, TValue> : DataGridColumn<T>
     private protected abstract bool TryRead(string text, UIStrings words, out TValue value, out string? error);
 
     /// <inheritdoc/>
-    protected internal sealed override Action<T>? ReadText(T item, string text, UIStrings words, out string? error)
+    protected internal sealed override Action<T>? ReadText(T item, in PastedText text, out string? error)
     {
         error = null;
-        if (Write is null || CanWrite?.Invoke(item) == false || !TryRead(text, words, out var value, out error) || (error = Validate?.Invoke(value)) is not null)
+        if (Write is null || CanWrite?.Invoke(item) == false || !TryRead(text.Text, text.Words, out var value, out error) || (error = Validate?.Invoke(value)) is not null)
         {
             return null;
         }

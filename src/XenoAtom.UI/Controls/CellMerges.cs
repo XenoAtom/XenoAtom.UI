@@ -142,6 +142,9 @@ public sealed class CellMerges : IEnumerable<CellRange>, ICellAxisFollower
         return range;
     }
 
+    /// <summary>Gets a number that is another one after cells were merged or separated.</summary>
+    internal long Version => _version.Value;
+
     /// <summary>Gets whether a range cuts merged cells: some of them are in it and others are not.</summary>
     internal bool IsCutBy(CellRange range)
     {
@@ -188,6 +191,12 @@ public sealed class CellMerges : IEnumerable<CellRange>, ICellAxisFollower
         Span<(int First, int End)> parts = stackalloc (int, int)[4];
         var count = isRows ? change.Map(range.Row, range.RowEnd, parts) : change.Map(range.Column, range.ColumnEnd, parts);
         if (count != 1 || (change.Kind == CellAxisChangeKind.Move && parts[0].End - parts[0].First != (isRows ? range.RowCount : range.ColumnCount)))
+        {
+            return null;
+        }
+
+        // The first line has the content. When it is not the first one any more, nobody would see it.
+        if (change.Kind == CellAxisChangeKind.Move && change.Map(isRows ? range.Row : range.Column) != parts[0].First)
         {
             return null;
         }

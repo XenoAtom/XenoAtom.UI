@@ -185,8 +185,9 @@ internal static class CsvFile
 
     private static char GuessSeparator(string text)
     {
+        // A comma comes last: in 1,5;2,5 both signs give equal rows, and the comma is the one in the numbers.
         var (best, most) = (',', 0);
-        foreach (var separator in (ReadOnlySpan<char>)[',', ';', '\t'])
+        foreach (var separator in (ReadOnlySpan<char>)['\t', ';', ','])
         {
             // The rows that have as many cells as most others, when these are more than one.
             var rows = Split(text, separator, 50);

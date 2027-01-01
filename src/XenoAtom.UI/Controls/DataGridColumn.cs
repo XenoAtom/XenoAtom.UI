@@ -34,10 +34,11 @@ public abstract partial class DataGridColumn
     public partial string? Group { get; set; }
 
     /// <summary>
-    /// Gets what writes the text below the column when the grid shows its footer, or <see langword="null"/>. It runs again when what it reads changes. It goes before the
+    /// Gets or sets what writes the text below the column when the grid shows its footer, or <see langword="null"/>. It runs again when what it reads changes. It goes before the
     /// <see cref="NumberColumn{T, TValue}.Summary"/>.
     /// </summary>
-    public Func<string>? Footer { get; init; }
+    [Bindable]
+    public partial Func<string>? Footer { get; set; }
 
     /// <summary>
     /// Gets or sets how wide the column is. By default <see cref="Track.Auto"/>: as wide as the widest of the first cells, and never less than its title. It grows when a value in view changes or
@@ -118,6 +119,12 @@ public abstract partial class DataGridColumn
     private protected abstract bool HasOrder { get; }
 
     private protected abstract bool HasFilter { get; }
+
+    /// <summary>
+    /// Reads what the cells and the footer show beside the values. The grid does this for all columns in one place, and a change of it draws them again. So no cell depends on it: each one that comes
+    /// into view would need room for that.
+    /// </summary>
+    internal virtual void FollowLook() => _ = Footer;
 
     /// <summary>Gets whether each cell is a visual of its own.</summary>
     internal virtual bool HasVisuals => false;

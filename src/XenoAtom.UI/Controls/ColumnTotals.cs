@@ -39,6 +39,8 @@ internal abstract class ColumnTotal<T>
         var culture = CultureInfo.CurrentCulture;
         if (_version != version || !ReferenceEquals(_culture, culture))
         {
+            // Another version comes with each change of the column.
+            using var untracked = Run.Untracked();
             (_text, _version, _culture) = (CreateText(blocks, culture), version, culture);
         }
 
@@ -201,11 +203,10 @@ internal sealed class ColumnTotals<T>
 
     // How often somebody has written into an item in the grid.
     private readonly State<int> _writes = new(0);
-    private int _seenWrites;
 
     private Computed<int>? _current;
     private int _version;
-    private Func<T, bool>? _filter;
+    private (Func<T, bool>? Filter, int Version) _query;
     private int _partCount;
     private long _position;
     private bool _isOld = true;
@@ -217,17 +218,17 @@ internal sealed class ColumnTotals<T>
 
     private readonly Visual? _grid;
     private readonly BindableList<DataGridColumn<T>> _columns;
-    private readonly Func<Func<T, bool>?>? _getFilter;
+    private readonly Func<(Func<T, bool>? Filter, int Version)>? _getQuery;
     private readonly Func<BindableList<T>>? _getList;
     private readonly Action<Action<T>>? _walk;
 
     /// <summary>For the items of a list.</summary>
     /// <param name="grid">The grid. In the frames of its application very many items are read in parts.</param>
     /// <param name="columns">All columns.</param>
-    /// <param name="getFilter">Gets what says whether an item matches, or <see langword="null"/>.</param>
+    /// <param name="getQuery">Gets what says whether an item matches, or <see langword="null"/>, and how often the app has said that all items have to be looked at again.</param>
     /// <param name="getList">Gets the list.</param>
-    public ColumnTotals(Visual grid, BindableList<DataGridColumn<T>> columns, Func<Func<T, bool>?> getFilter, Func<BindableList<T>> getList)
-        => (_grid, _columns, _getFilter, _getList) = (grid, columns, getFilter, getList);
+    public ColumnTotals(Visual grid, BindableList<DataGridColumn<T>> columns, Func<(Func<T, bool>? Filter, int Version)> getQuery, Func<BindableList<T>> getList)
+        => (_grid, _columns, _getQuery, _getList) = (grid, columns, getQuery, getList);
 
     /// <summary>For the items of a tree.</summary>
     /// <param name="columns">All columns.</param>
@@ -249,8 +250,27 @@ internal sealed class ColumnTotals<T>
         return null;
     }
 
-    /// <summary>Somebody has written into an item, and its list may not know.</summary>
-    public void OnWritten() => _writes.Value = _writes.Peek() + 1;
+    /// <summary>Somebody has written into items, and their lists may not know.</summary>
+    public void OnWritten()
+    {
+        _isOld = true;
+        _writes.Value = _writes.Peek() + 1;
+    }
+
+    /// <summary>Somebody has written into one item, and its list may not know. Only the items near it are read again.</summary>
+    /// <param name="index">Where the item is in the list now.</param>
+    public void OnWritten(int index)
+    {
+        using var untracked = Run.Untracked();
+        if (_isOld || _getList is null || _totals.Count == 0 || !_getList().TryGetChanges(ref _position, out var changes) || !TryFollow(changes))
+        {
+            OnWritten();
+            return;
+        }
+
+        Touch(index, 1);
+        _writes.Value = _writes.Peek() + 1;
+    }
 
     private int Update()
     {
@@ -258,9 +278,10 @@ internal sealed class ColumnTotals<T>
         var isOld = _isOld | FindTotals();
         (_isOld, _isComplete) = (true, true);
         _ = _parts.Value;
-        var filter = _getFilter?.Invoke();
-        isOld |= filter != _filter || _writes.Value != _seenWrites;
-        (_filter, _seenWrites) = (filter, _writes.Peek());
+        _ = _writes.Value;
+        var query = _getQuery?.Invoke() ?? default;
+        isOld |= query != _query;
+        _query = query;
         if (_totals.Count > 0)
         {
             if (_getList is null)
@@ -309,6 +330,7 @@ internal sealed class ColumnTotals<T>
         var isOther = false;
         foreach (var column in _columns)
         {
+            column.FollowLook();
             if (!column.HasTotal)
             {
                 continue;
@@ -469,7 +491,7 @@ internal sealed class ColumnTotals<T>
                     var count = 0;
                     for (var index = start; index < start + block.Count; index++)
                     {
-                        if (list[index] is var item && _filter?.Invoke(item) != false)
+                        if (list[index] is var item && _query.Filter?.Invoke(item) != false)
                         {
                             items[count++] = item;
                         }

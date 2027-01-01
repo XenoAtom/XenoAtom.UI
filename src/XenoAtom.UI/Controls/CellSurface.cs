@@ -399,6 +399,8 @@ internal sealed partial class CellSurface : Visual
             return;
         }
 
+        Grid.OnCellsChanged(source, isKnown, changes);
+
         foreach (var pane in _panes)
         {
             if (pane is null || pane.Slot != slot)

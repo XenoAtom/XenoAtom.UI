@@ -64,7 +64,10 @@ public sealed class CellOutlines
         }
 
         var first = _axis.FindLevelBefore(index, level, isInside: false) + 1;
-        return new CellOutline(first, _axis.FindLevel(index, level, isInside: false) - first, level, (_axis.GetRun(first).Closed & GetBit(level)) == 0);
+        var count = _axis.FindLevel(index, level, isInside: false) - first;
+
+        // Two groups can become one when the lines between them go. While lines of it are seen, it is open.
+        return new CellOutline(first, count, level, (_axis.GetClosedForAll(first, count) & GetBit(level)) == 0);
     }
 
     /// <summary>Puts lines into a group. Groups that are wholly in it go a level deeper. Where it touches a group of its level, both become one.</summary>

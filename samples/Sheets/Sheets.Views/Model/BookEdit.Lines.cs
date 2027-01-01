@@ -218,7 +218,7 @@ public sealed partial class BookEdit
     /// <summary>Lines that come or go, with what is in them.</summary>
     private sealed class LinesChange(Sheet sheet, bool isRow, int first, int count, bool isInsert) : IBookChange
     {
-        // What has gone, for the way back: the lines themselves, or the last ones of the sheet.
+        // What has gone, for the way back: the lines that were deleted, or the last ones of the sheet. Those are empty, and can have a look.
         private CellAxisPart? _gone;
         private (CellPosition Cell, CellContent Content)[] _cells = [];
         private (int Line, CellLook Look)[] _looks = [];
@@ -252,17 +252,17 @@ public sealed partial class BookEdit
 
         private void MoveCells(bool comes)
         {
-            var back = comes ? _cells : [];
+            var back = _cells;
             var moved = sheet.Cells.GetCells(GetLines(isRow, first, Axis.Count - first)).Select(static pair => (pair.Cell, Content: new CellContent(pair.Content.Value, pair.Content.Formula, pair.Content.Look))).ToArray();
             foreach (var (cell, _) in moved)
             {
                 sheet.Cells.Set(cell, default);
             }
 
-            _cells = comes ? [] : [.. moved.Where(pair => GetLine(pair.Cell) < first + count)];
+            _cells = [.. moved.Where(pair => Goes(GetLine(pair.Cell), comes))];
             foreach (var (cell, content) in moved)
             {
-                if (comes || GetLine(cell) >= first + count)
+                if (!Goes(GetLine(cell), comes))
                 {
                     var by = comes ? count : -count;
                     sheet.Cells.Set(isRow ? cell with { Row = cell.Row + by } : cell with { Column = cell.Column + by }, content);
@@ -278,17 +278,17 @@ public sealed partial class BookEdit
         private void MoveLooks(bool comes)
         {
             var looks = isRow ? sheet.RowLooks : sheet.ColumnLooks;
-            var back = comes ? _looks : [];
+            var back = _looks;
             var moved = looks.Where(pair => pair.Key >= first).Select(static pair => (Line: pair.Key, Look: pair.Value)).ToArray();
             foreach (var (line, _) in moved)
             {
                 looks.Remove(line);
             }
 
-            _looks = comes ? [] : [.. moved.Where(pair => pair.Line < first + count)];
+            _looks = [.. moved.Where(pair => Goes(pair.Line, comes))];
             foreach (var (line, look) in moved)
             {
-                if (comes || line >= first + count)
+                if (!Goes(line, comes))
                 {
                     looks[line + (comes ? count : -count)] = look;
                 }
@@ -299,6 +299,8 @@ public sealed partial class BookEdit
                 looks[line] = look;
             }
         }
+
+        private bool Goes(int line, bool comes) => comes ? line >= Axis.Count - count : line < first + count;
 
         private int GetLine(CellPosition cell) => isRow ? cell.Row : cell.Column;
     }

@@ -47,6 +47,7 @@ public sealed class CellSelection : ICellAxisFollower
     private CellSource? _source;
     private long _rowChanges;
     private long _columnChanges;
+    private (CellMerges? Merges, long Version) _merges;
     private (CellRange[] Others, CellRange Last, CellPosition? Active, CellRange From, CellPosition End, CellPosition Lane)? _before;
 
     internal CellSelection(CellGrid grid)
@@ -98,13 +99,34 @@ public sealed class CellSelection : ICellAxisFollower
     }
 
     /// <summary>Gets the corner that moves with Shift.</summary>
-    internal CellPosition End => _end;
+    internal CellPosition End
+    {
+        get
+        {
+            Start();
+            return _end;
+        }
+    }
 
     /// <summary>Gets the range that was selected last.</summary>
-    internal CellRange Last => _last;
+    internal CellRange Last
+    {
+        get
+        {
+            Start();
+            return _last;
+        }
+    }
 
     /// <summary>Gets where the keys are. In merged cells it can be another one than the active cell.</summary>
-    internal CellPosition Lane => _active is { } active && FindFirst(_lane) != active ? active : _lane;
+    internal CellPosition Lane
+    {
+        get
+        {
+            Start();
+            return _active is { } active && FindFirst(_lane) != active ? active : _lane;
+        }
+    }
 
     /// <summary>Gets whether a press that takes cells out cannot go on, because rows or columns have come or gone.</summary>
     internal bool IsPressLost { get; private set; }
@@ -580,13 +602,55 @@ public sealed class CellSelection : ICellAxisFollower
         }
 
         Follow();
+        FollowMerges();
+    }
+
+    /// <summary>Takes cells along that were merged with selected ones since the last time.</summary>
+    private void FollowMerges()
+    {
+        var merges = _source!.Merges;
+        var version = merges?.Version ?? 0;
+        if (_merges == (merges, version))
+        {
+            return;
+        }
+
+        _merges = (merges, version);
+        if (merges is null || _active is not { } active)
+        {
+            return;
+        }
+
+        using var untracked = Run.Untracked();
+        if (_ranges.Exists(merges.IsCutBy))
+        {
+            // A range can become so large that it covers others.
+            (_before, IsPressLost) = (null, _isTaking);
+            var ranges = _ranges.ToArray();
+            (_last, _isTaking) = (default, false);
+            _others.Clear();
+            _ranges.Clear();
+            foreach (var range in ranges)
+            {
+                _last = merges.Close(range);
+                _ = TryCombine();
+                Fold();
+            }
+
+            _active = merges.Find(active)?.Start ?? active;
+            Settle();
+        }
+        else
+        {
+            _active = merges.Find(active)?.Start ?? active;
+        }
     }
 
     /// <summary>Takes the cells of another source, and forgets what was selected. Who reads the selection reads the source too, so it hears of it.</summary>
     private void Attach(CellSource source)
     {
         using var untracked = Run.Untracked();
-        (_source, _rowChanges, _columnChanges, _before, IsPressLost) = (source, -1, -1, null, true);
+        (_source, _rowChanges, _columnChanges, _merges, _before, IsPressLost) = (source, -1, -1, default, null, true);
         source.Rows.TryGetChanges(ref _rowChanges, out _);
         source.Columns.TryGetChanges(ref _columnChanges, out _);
         source.Rows.AddFollower(this);
@@ -679,21 +743,25 @@ public sealed class CellSelection : ICellAxisFollower
         }
     }
 
-    /// <summary>Takes over what has happened to the rows and the columns. Nobody has to be told: who reads the selection reads the axes here too.</summary>
+    /// <summary>Takes over what has happened to the rows and the columns. They call this after each change of their lines, and who reads the selection reads them here too.</summary>
     private void Follow()
     {
         if (_source is { } source)
         {
-            Follow(source.Rows, ref _rowChanges, isRows: true);
-            Follow(source.Columns, ref _columnChanges, isRows: false);
+            var hasMoved = false;
+            Follow(source.Rows, ref _rowChanges, isRows: true, ref hasMoved);
+            Follow(source.Columns, ref _columnChanges, isRows: false, ref hasMoved);
+            if (hasMoved)
+            {
+                Settle();
+            }
         }
     }
 
-    private void Follow(CellAxis axis, ref long position, bool isRows)
+    private void Follow(CellAxis axis, ref long position, bool isRows, ref bool hasMoved)
     {
         var isKnown = axis.TryGetChanges(ref position, out var changes);
         Debug.Assert(isKnown, "The axis asks its followers before it forgets a change.");
-        var hasMoved = false;
         foreach (ref readonly var change in changes)
         {
             if (change.Kind == CellAxisChangeKind.Size || _active is not { } active)
@@ -712,11 +780,80 @@ public sealed class CellSelection : ICellAxisFollower
             Map(_others, change, isRows);
             _from = change.Map(_from, isRows);
             (_active, _end, _lane) = (Map(active, change, isRows), Map(_end, change, isRows), Map(_lane, change, isRows));
+            if (change.Kind == CellAxisChangeKind.Move)
+            {
+                Join(_others);
+            }
+            else if (change.Kind == CellAxisChangeKind.Remove)
+            {
+                Cut(axis.Count, isRows);
+                KeepActive();
+            }
+        }
+    }
+
+    /// <summary>When the range with the active cell has gone, the keys go to the uppermost one of the others.</summary>
+    private void KeepActive()
+    {
+        if (_active is { } active && !_others.Exists(range => range.Contains(active)))
+        {
+            var first = _others[0].Start;
+            foreach (var range in _others)
+            {
+                first = range.Row < first.Row || (range.Row == first.Row && range.Column < first.Column) ? range.Start : first;
+            }
+
+            (_active, _lane, _from, _end) = (first, first, new CellRange(first), first);
+        }
+    }
+
+    /// <summary>Leaves out what is behind the last line.</summary>
+    private void Cut(int count, bool isRows)
+    {
+        if (count == 0)
+        {
+            _others.Clear();
+            _active = null;
+            return;
         }
 
-        if (hasMoved)
+        for (var i = _others.Count - 1; i >= 0; i--)
         {
-            Settle();
+            if ((isRows ? _others[i].Row : _others[i].Column) >= count)
+            {
+                _others.RemoveAt(i);
+            }
+        }
+
+        (_active, _end, _lane) = (Clamp(_active!.Value), Clamp(_end), Clamp(_lane));
+        if (_others.Count == 0)
+        {
+            // All that was selected has gone. The keys stay where they were.
+            _others.Add(new CellRange(_active.Value));
+        }
+
+        CellPosition Clamp(CellPosition cell) => isRows ? cell with { Row = Math.Min(cell.Row, count - 1) } : cell with { Column = Math.Min(cell.Column, count - 1) };
+    }
+
+    /// <summary>Makes one range of those that are one rectangle together, for example after a row was moved away and back.</summary>
+    private static void Join(List<CellRange> ranges)
+    {
+        for (var i = 0; i < ranges.Count; i++)
+        {
+            for (var j = ranges.Count - 1; j > i; j--)
+            {
+                var (a, b) = (ranges[i], ranges[j]);
+                var isBelow = (a.Column, a.ColumnEnd) == (b.Column, b.ColumnEnd) && (a.RowEnd == b.Row || b.RowEnd == a.Row);
+                var isBeside = (a.Row, a.RowEnd) == (b.Row, b.RowEnd) && (a.ColumnEnd == b.Column || b.ColumnEnd == a.Column);
+                if (isBelow || isBeside)
+                {
+                    ranges[i] = CellRange.FromEnds(Math.Min(a.Row, b.Row), Math.Min(a.Column, b.Column), Math.Max(a.RowEnd, b.RowEnd), Math.Max(a.ColumnEnd, b.ColumnEnd));
+                    ranges.RemoveAt(j);
+
+                    // The larger one can fit to one that was no neighbor before.
+                    j = ranges.Count;
+                }
+            }
         }
     }
 
@@ -736,26 +873,17 @@ public sealed class CellSelection : ICellAxisFollower
     /// <summary>Finds the last range again among the others: the one with the active cell.</summary>
     private void TakeLast()
     {
-        if (_active is not { } active || _source is not { Rows.Count: > 0 and var rows, Columns.Count: > 0 and var columns })
+        if (_active is not { } active || _source is not { Rows.Count: > 0, Columns.Count: > 0 })
         {
             _others.Clear();
             return;
         }
 
-        (active, _end, _lane) = (Clamp(active), Clamp(_end), Clamp(_lane));
-        _active = active;
-        for (var i = _others.Count - 1; i >= 0; i--)
+        if (_others is [var only])
         {
-            if (_others[i].Row >= rows || _others[i].Column >= columns)
-            {
-                _others.RemoveAt(i);
-            }
-        }
-
-        if (_others.Count == 0 && _ranges.Count > 0)
-        {
-            // All that was selected has gone. The keys stay where they were.
-            _others.Add(Shape(new CellRange(active)));
+            // It can be the cell that has come to the place of all others.
+            _others[0] = Shape(only);
+            _active = active = FindFirst(active);
         }
 
         for (var i = 0; i < _others.Count; i++)
@@ -769,8 +897,11 @@ public sealed class CellSelection : ICellAxisFollower
         }
 
         _from = _from.IsEmpty || !_last.Contains(_from) ? new CellRange(active) : _from;
-
-        CellPosition Clamp(CellPosition cell) => new(Math.Min(cell.Row, rows - 1), Math.Min(cell.Column, columns - 1));
+        if (_others.Count >= MostRanges)
+        {
+            // Lines that were moved can cut each range into several. The ones that were selected last go.
+            _others.RemoveRange(MostRanges - 1, _others.Count - MostRanges + 1);
+        }
     }
 
     private static void Map(List<CellRange> ranges, in CellAxisChange change, bool isRows)

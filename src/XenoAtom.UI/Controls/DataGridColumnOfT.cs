@@ -108,11 +108,10 @@ public abstract class DataGridColumn<T> : DataGridColumn
 
     /// <summary>Reads a text that somebody pastes into the cell of an item. This writes nothing yet: the grid first reads all texts of a paste, and then writes all or none of them.</summary>
     /// <param name="item">The item.</param>
-    /// <param name="text">The text.</param>
-    /// <param name="words">The words of the grid, for the message.</param>
+    /// <param name="text">The text, and the words of the grid for the message.</param>
     /// <param name="error">Why the cell cannot take the text. With <see langword="null"/> the grid says that nobody can change the cell.</param>
     /// <returns>What writes the value into the item as it is then, which can be another object with the same key. It is <see langword="null"/> when the cell cannot take the text, and for a column that says nothing else.</returns>
-    protected internal virtual Action<T>? ReadText(T item, string text, UIStrings words, out string? error)
+    protected internal virtual Action<T>? ReadText(T item, in PastedText text, out string? error)
     {
         error = null;
         return null;

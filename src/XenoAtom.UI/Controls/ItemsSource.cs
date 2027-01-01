@@ -47,6 +47,9 @@ internal abstract class ItemsSource<T>
     /// <summary>Gets whether the item of a row is here. A header has none.</summary>
     public virtual bool IsLoaded(int index) => true;
 
+    /// <summary>Gets whether a row stands for no item at all, such as one that says why the items could not be read.</summary>
+    public virtual bool HasNoItem(int index) => IsHeader(index);
+
     /// <summary>Makes a row for an item that is not here.</summary>
     public virtual ItemRow CreateWaitingRow(ItemsView list) => throw new NotSupportedException();
 

@@ -20,6 +20,10 @@ internal sealed class CellCopy
     // One table for each step down. It has one range or several beside each other.
     private readonly List<(CellLineMap Rows, List<CellLineMap> Columns)> _tables = [];
     private (int Table, int Row) _next;
+
+    // The rows that are read next as soon as all their cells are here, and how many there are at most.
+    private (int First, int End) _asked;
+    private int _most = int.MaxValue;
     private bool _hasRow;
 
     private CellCopy(CellSource source, List<CellRange> ranges, bool isAcross)
@@ -53,9 +57,35 @@ internal sealed class CellCopy
     }
 
     /// <summary>Gets whether it can read on after somebody has got the cells that were not there.</summary>
-    public bool CanGoOn(List<CellRange> missing) => _place.IsUntouched && missing.TrueForAll(range => Source.FindMissing(range) is null);
+    public bool CanGoOn(List<CellRange> missing)
+    {
+        if (!_place.IsUntouched)
+        {
+            return false;
+        }
 
-    public CellCopyingEventArgs ToEvent() => new(_ranges, new ClipboardData { Text = _text.ToString() });
+        // Also those that were here before: they can have gone for the others.
+        if (FindMissing(_tables[_next.Table].Columns, _asked.First, _asked.End) is null)
+        {
+            return true;
+        }
+
+        // The last ones are here, and others have gone again for them: the source has no room for all. Fewer rows at once can fit.
+        if (_asked.End - _asked.First == 1 || !Source.IsLoaded(new CellPosition(missing[^1].RowEnd - 1, missing[^1].ColumnEnd - 1)))
+        {
+            return false;
+        }
+
+        _most = (_asked.End - _asked.First) / 2;
+        return true;
+    }
+
+    public CellCopyingEventArgs ToEvent()
+    {
+        // A line break at the end ends the last row. When nothing is in this row, it needs one of its own.
+        var text = _text.Length > 0 && _text[^1] == '\n' ? _text.Append('\n') : _text;
+        return new(_ranges, new ClipboardData { Text = text.ToString() });
+    }
 
     /// <summary>Reads on.</summary>
     /// <returns>The cells that it needs next and that are not loaded, or <see langword="null"/> at the end.</returns>
@@ -71,9 +101,10 @@ internal sealed class CellCopy
                 while (_next.Row < number + end - first)
                 {
                     var row = first + _next.Row - number;
-                    var until = Math.Min(end, row + most);
+                    var until = Math.Min(end, row + Math.Min(most, _most));
                     if (FindMissing(columns, row, until) is { } missing)
                     {
+                        _asked = (row, until);
                         return missing;
                     }
 
@@ -120,12 +151,23 @@ internal sealed class CellCopy
                     _text.Append(isFirst ? "" : "\t");
                     isFirst = false;
                     var cell = new CellPosition(row, column);
-                    if (Source.Merges?.Find(cell) is not { } merged || merged.Start == cell)
+                    var start = cell;
+                    if (Source.Merges?.Find(cell) is { } merged)
                     {
-                        TabText.Append(_text, Source.GetText(cell) ?? "");
+                        if (cell != new CellPosition(GetFirstVisible(Source.Rows, merged.Row), GetFirstVisible(Source.Columns, merged.Column)))
+                        {
+                            continue;
+                        }
+
+                        // Their content is there as long as a part of them can be seen.
+                        start = merged.Start;
                     }
+
+                    TabText.Append(_text, Source.IsLoaded(start) ? Source.GetText(start) ?? "" : "");
                 }
             }
         }
     }
+
+    private static int GetFirstVisible(CellAxis axis, int first) => axis.GetVisible(axis.CountVisibleBefore(first));
 }

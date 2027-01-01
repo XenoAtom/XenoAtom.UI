@@ -240,7 +240,7 @@ public partial class CellGrid
     {
         var source = Source;
         var seed = Selection.Last.Clamp(source.Rows, source.Columns);
-        var offset = ScrollPart.Bind.Offset.Peek();
+        var offset = GetSeenOffset();
         var x = Bind.IsRightToLeft.Peek() ? ScrollPart.Bind.Viewport.Peek().Width - point.X : point.X;
         var (down, across) = (0d, 0d);
         if (cell.Row < seed.Row || cell.Row >= seed.RowEnd)

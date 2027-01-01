@@ -145,6 +145,8 @@ public sealed class SheetsWindow
             _window.Commands.Add(command);
         }
 
+        // Many people know this key for it. The menus show the other one.
+        _window.Commands.Add(new Command("Redo", _view.Redo) { Gesture = new KeyGesture(Key.Y, KeyModifiers.Control), CanExecute = () => _actions.Redo.IsEnabled });
         _palette.Add("Cells", () => _actions.OfCells).Add("View", () => view);
     }
 
@@ -156,6 +158,7 @@ public sealed class SheetsWindow
             if (ReferenceEquals(sheets[i], _view.Sheet))
             {
                 _tabs.SelectedTab = _tabOf[sheets[(i + step + sheets.Count) % sheets.Count]];
+                ShowSelectedTab();
                 return;
             }
         }

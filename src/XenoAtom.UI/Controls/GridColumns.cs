@@ -120,7 +120,7 @@ internal abstract partial class GridColumns(ItemsView grid)
         var around = grid.ScrollPart.Bind.Viewport.Peek().Width - room;
         grid.ScrollPart.MadeColumns = first >= end || room <= 0
             ? default
-            : (first == places.Frozen ? 0 : places.Items[first].Left - places.FrozenWidth, end == places.ScrolledEnd ? double.PositiveInfinity : places.Items[end - 1].Right + around);
+            : (first == places.Frozen ? 0 : places.Items[first].Left - places.FrozenWidth, end == places.ScrolledEnd ? double.PositiveInfinity : places.Items[end - 1].Right + places.EndWidth + around);
     }
 
     /// <summary>The user goes through the rows with the keys, so columns do not get wider because of items that come into view.</summary>
@@ -453,7 +453,7 @@ internal sealed class GridColumns<T>(ItemsView grid) : GridColumns(grid)
 
     /// <inheritdoc/>
     public override FooterText? GetFooter(DataGridColumn column)
-        => column.Footer is { } get ? new FooterText(get(), null, IsNumber: false) : ((DataGridColumn<T>)column).HasTotal ? Totals.GetText((DataGridColumn<T>)column) : null;
+        => column.Bind.Footer.Peek() is { } get ? new FooterText(get(), null, IsNumber: false) : ((DataGridColumn<T>)column).HasTotal ? Totals.GetText((DataGridColumn<T>)column) : null;
 
     /// <summary>Gets what makes the values by which <see cref="Order"/> compares. It is the same one each time.</summary>
     public Func<SortKeys<T>[]?> KeyMaker => _createKeys ??= CreateKeys;
