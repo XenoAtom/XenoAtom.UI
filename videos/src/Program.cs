@@ -26,6 +26,7 @@ double? every = null;
 var times = new List<double>();
 var browsers = Math.Clamp(Environment.ProcessorCount / 3, 1, 8);
 var hasBlur = true;
+var isSoundOnly = false;
 var port = 0;
 var opens = true;
 string? output = null;
@@ -116,8 +117,9 @@ var commandApp = new CommandApp("videos", "Records the samples of XenoAtom.UI, a
         CreateMusicOptions(),
         CreateRangeOptions(),
         { "no-blur", "Do not blur fast movements. It is much faster, for a draft", v => hasBlur = v is null },
+        { "sound-only", "Keep the pictures of the last finished video, and only change its music", v => isSoundOnly = v is not null },
         { "o|output=", "The {FILE}. Without it, output/<event>/<event>.mp4", v => output = v },
-        (_, _) => Run(token => PromoCommands.RenderAsync(VideoEvents.Find(eventName), FindPromo(), CreateRender(), output, token)),
+        (_, _) => Run(token => PromoCommands.RenderAsync(VideoEvents.Find(eventName), FindPromo(), CreateRender(), isSoundOnly, output, token)),
     },
     new Command("all", "Do everything: build, record all scenarios, and make the promotional video")
     {
@@ -130,7 +132,7 @@ var commandApp = new CommandApp("videos", "Records the samples of XenoAtom.UI, a
             await CaptureCommands.RecordAsync(videoEvent, [], token);
             if (videoEvent.Promo is not null)
             {
-                await PromoCommands.RenderAsync(videoEvent, FindPromo(), CreateRender(), output, token);
+                await PromoCommands.RenderAsync(videoEvent, FindPromo(), CreateRender(), isSoundOnly, output, token);
             }
         }),
     },

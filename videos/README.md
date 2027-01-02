@@ -36,7 +36,7 @@ A video has 1920 x 1080 pixels. The window of a sample has 1280 x 720 units, whi
 | `inspect <scenario or sample>` | Shows what is in a window, with the words with which a scenario finds it |
 | `preview` | Plays the promotional video in your browser, and lets you choose where the music starts |
 | `still <seconds>` | Writes moments of the promotional video as pictures. `--every 0.5` takes one after each half second |
-| `render` | Makes the promotional video. `--no-blur` makes a draft, and `--from` and `--to` only a part |
+| `render` | Makes the promotional video. `--no-blur` makes a draft, and `--from` and `--to` only a part. `--sound-only` keeps the pictures and changes the music, in a few seconds |
 | `all` | `build`, `run` and `render` |
 
 ## What comes out
@@ -52,9 +52,9 @@ For the event `launch_1_0`, in `output/launch_1_0/`:
 
 The music is not in git. An event names its file, its beats in a minute and where it starts, and the cuts of the page are on its beats. Without the file the video is silent.
 
-`preview` shows the whole music below the video. Drag the blue frame to the part that plays; it stops at bars, and with <kbd>Shift</kbd> at beats. The page says the command that renders the video with this start. To keep it, write it into the event, in `MusicStart`.
+`preview` shows the whole music below the video. Drag the blue frame to the part that plays; it stops at bars, and with <kbd>Shift</kbd> at beats. The page says the command that renders the video with this start. It keeps the pictures, so it takes only a few seconds. To keep the start, write it into the event, in `MusicStart`.
 
-`--music <file>` takes another music. Its beats have to fit those of the event.
+`--music <file>` takes another music. Its beats have to fit those of the event. The program brings each music to -14 LUFS, as loud as the sites for videos play it.
 
 ## More
 

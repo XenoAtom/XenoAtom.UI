@@ -32,6 +32,24 @@ internal static class Ffmpeg
             double.Parse(rate[0], CultureInfo.InvariantCulture) / double.Parse(rate[1], CultureInfo.InvariantCulture));
     }
 
+    /// <summary>Measures how loud a sound is, as people hear it.</summary>
+    /// <param name="file">The file with the sound.</param>
+    /// <param name="filter">The filter that takes the part to measure.</param>
+    /// <param name="cancellationToken">Ends it.</param>
+    /// <returns>The loudness in LUFS.</returns>
+    /// <exception cref="VideosException">There is no sound.</exception>
+    public static async Task<double> MeasureLoudnessAsync(string file, string filter, CancellationToken cancellationToken)
+    {
+        // It says the loudness up to each moment, and the last one is the one of all.
+        const string name = "lavfi.r128.I=";
+        var text = await ProcessRunner.RunAsync(
+            "ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", "-i", file, "-vn", "-af", $"{filter},ebur128=metadata=1,ametadata=mode=print:key=lavfi.r128.I:file=-", "-f", "null", "-"], cancellationToken, allowsFailure: true);
+        var start = text.LastIndexOf(name, StringComparison.Ordinal);
+        return start >= 0 && double.TryParse(text.AsSpan(start + name.Length).Trim(), CultureInfo.InvariantCulture, out var loudness) && loudness > -70
+            ? loudness
+            : throw new VideosException("The music is silent there, or ends before. Choose another start for it.");
+    }
+
     /// <summary>Makes a picture with frames from the whole length of a video, so that somebody sees at one look what is in it.</summary>
     public static async Task WriteSheetAsync(string video, string picture, TimeSpan length, CancellationToken cancellationToken)
     {

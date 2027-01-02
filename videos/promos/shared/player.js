@@ -83,7 +83,7 @@ export function createPlayer(promo) {
   function paint() {
     playButton.textContent = isPlaying ? "Pause" : "Play";
     output.textContent = `${time.toFixed(2)} s · bar ${(time / promo.bar + 1).toFixed(2)}`;
-    code.textContent = `videos render --music-start ${start.toFixed(2)}`;
+    code.textContent = `dotnet run -c Release -- render --sound-only --music-start ${start.toFixed(2)}`;
     const line = timeline.getContext("2d");
     const [width, height] = [timeline.width, timeline.height];
     line.clearRect(0, 0, width, height);

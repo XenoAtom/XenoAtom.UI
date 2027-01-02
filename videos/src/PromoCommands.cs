@@ -12,6 +12,9 @@ namespace Videos;
 /// <summary>The commands for the promotional video of an event.</summary>
 internal static class PromoCommands
 {
+    // What the sites for videos play. They make a louder one quieter, and one with peaks above the limit sounds distorted.
+    private const double Loudness = -14;
+
     private static readonly TimeSpan s_fadeOut = TimeSpan.FromSeconds(1.6);
 
     /// <summary>Gets the video of an event.</summary>
@@ -73,32 +76,70 @@ internal static class PromoCommands
     }
 
     /// <summary>Makes the finished video, with the music.</summary>
-    public static async Task RenderAsync(VideoEvent videoEvent, PromoVideo promo, RenderOptions options, string? output, CancellationToken cancellationToken)
+    /// <param name="videoEvent">The event.</param>
+    /// <param name="promo">Its video.</param>
+    /// <param name="options">What to render.</param>
+    /// <param name="isSoundOnly">Whether the pictures of the last finished video stay, and only its music is new.</param>
+    /// <param name="output">The file, or <see langword="null"/> for the one of the event.</param>
+    /// <param name="cancellationToken">Ends it.</param>
+    /// <exception cref="VideosException">There are no pictures yet, or something has failed.</exception>
+    public static async Task RenderAsync(VideoEvent videoEvent, PromoVideo promo, RenderOptions options, bool isSoundOnly, string? output, CancellationToken cancellationToken)
     {
         var start = Stopwatch.GetTimestamp();
-        await using var server = await StartAsync(videoEvent, promo, port: 0, cancellationToken);
         using var rendering = Folders.Lock("render");
         var folder = Path.Join(videoEvent.OutputFolder, "promo");
-        var silent = Path.Join(folder, "silent.mp4");
-        var length = await PromoRenderer.RenderAsync(server.Page, options, Path.Join(folder, "parts"), silent, cancellationToken);
+        var pictures = Path.Join(folder, "pictures.mp4");
+        if (isSoundOnly)
+        {
+            if (options is not { IsWhole: true, HasBlur: true })
+            {
+                throw new VideosException("--sound-only takes the pictures of the whole video as they are, so it has no part and no draft.");
+            }
+
+            if (!File.Exists(pictures))
+            {
+                throw new VideosException("There are no pictures yet. Make them once without --sound-only.");
+            }
+        }
+        else
+        {
+            // The pictures of a part or of a draft must not take the place of the finished ones.
+            var draft = Path.Join(folder, "draft.mp4");
+            await using (var server = await StartAsync(videoEvent, promo, port: 0, cancellationToken))
+            {
+                await PromoRenderer.RenderAsync(server.Page, options, Path.Join(folder, "parts"), draft, cancellationToken);
+            }
+
+            Folders.Clear(Path.Join(folder, "parts"));
+            if (options is { IsWhole: true, HasBlur: true })
+            {
+                File.Move(draft, pictures, overwrite: true);
+            }
+            else
+            {
+                pictures = draft;
+            }
+        }
+
+        var length = (await Ffmpeg.ProbeAsync(pictures, cancellationToken)).Length;
         output = Path.GetFullPath(output ?? Path.Join(videoEvent.OutputFolder, $"{videoEvent.Name}.mp4"));
         string[] title = ["-metadata", $"title={promo.Title}", "-movflags", "+faststart"];
         if (File.Exists(promo.MusicFile))
         {
-            var musicStart = promo.MusicStart + TimeSpan.FromSeconds(options.From ?? 0);
+            // The start counts the samples. A jump in the file lands on one of its packets, and the times in some files do not begin at zero.
+            var part = $"asetpts=N/SR/TB,atrim=start={Format(promo.MusicStart + TimeSpan.FromSeconds(options.From ?? 0))}:duration={Format(length)},asetpts=PTS-STARTPTS";
+            var gain = Loudness - await Ffmpeg.MeasureLoudnessAsync(promo.MusicFile, part, cancellationToken);
+            var filter = string.Create(
+                CultureInfo.InvariantCulture, $"{part},volume={gain:0.##}dB,alimiter=limit=-1.5dB:level=false,afade=t=in:d=0.02,afade=t=out:st={Format(length - s_fadeOut)}:d={Format(s_fadeOut)},apad");
             await Ffmpeg.RunAsync(
-                [
-                    "-i", silent, "-ss", Format(musicStart), "-t", Format(length), "-i", promo.MusicFile, "-map", "0:v", "-map", "1:a", "-c:v", "copy",
-                    "-af", $"afade=t=in:d=0.02,afade=t=out:st={Format(length - s_fadeOut)}:d={Format(s_fadeOut)},apad", "-c:a", "aac", "-b:a", "320k", "-t", Format(length), .. title, output,
-                ],
+                ["-i", pictures, "-i", promo.MusicFile, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", filter, "-c:a", "aac", "-b:a", "320k", "-t", Format(length), .. title, output],
                 cancellationToken);
         }
         else
         {
-            await Ffmpeg.RunAsync(["-i", silent, "-c", "copy", .. title, output], cancellationToken);
+            await Ffmpeg.RunAsync(["-i", pictures, "-c", "copy", .. title, output], cancellationToken);
         }
 
-        Folders.Clear(Path.Join(folder, "parts"));
         Log.Done(string.Create(CultureInfo.InvariantCulture, $"{output}, {length.TotalSeconds:0.0} seconds, made in {Stopwatch.GetElapsedTime(start).TotalSeconds:0} seconds"));
 
         static string Format(TimeSpan time) => Math.Max(0, time.TotalSeconds).ToString("0.######", CultureInfo.InvariantCulture);

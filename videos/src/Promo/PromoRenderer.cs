@@ -211,6 +211,9 @@ internal static class PromoRenderer
 /// <param name="To">The end in seconds.</param>
 internal sealed record RenderOptions(int Browsers, bool HasBlur, double? From = null, double? To = null)
 {
+    /// <summary>Gets whether it is the video from its start to its end.</summary>
+    public bool IsWhole => From is null && To is null;
+
     public int Width { get; init; } = Scenario.Width;
 
     public int Height { get; init; } = Scenario.Height;
