@@ -59,7 +59,8 @@
       <_SkillsFolder>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'package-skills'))</_SkillsFolder>
     </PropertyGroup>
     <RemoveDir Directories="$(_SkillsFolder)" />
-    <Unzip SourceFiles="$(_PackedFile)" DestinationFolder="$(_SkillsFolder)" Include="skills/*" />
+    <!-- All of it: a filter needs other slashes on Windows than on Linux. -->
+    <Unzip SourceFiles="$(_PackedFile)" DestinationFolder="$(_SkillsFolder)" />
     <ItemGroup>
       <_ExpectedSkill Include="$(PackageSkills)" />
       <_ExpectedSkillFile Include="$(MSBuildThisFileDirectory)../skills/%(_ExpectedSkill.Identity)/**/*" />
