@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using XenoAtom.UI.Inspection;
+using XenoAtom.UI.Tests;
 
 namespace XenoAtom.UI.LongRuns;
 
@@ -21,8 +22,14 @@ internal sealed class LongRun(TimeSpan duration, int seed, string? onlyWorld, Te
     private volatile Exception? _failure;
     private string _world = "";
 
-    /// <summary>Remembers an exception of the app.</summary>
-    public void Fail(Exception exception) => _failure ??= exception;
+    /// <summary>Remembers an exception of the app that nobody has planned.</summary>
+    public void Fail(Exception exception)
+    {
+        if (exception is not ExploreControlsTests.PlannedException)
+        {
+            _failure ??= exception;
+        }
+    }
 
     /// <summary>Plays until the time is over, or something is wrong. Returns the exit code of the program.</summary>
     public int Play(IStage stage)
@@ -104,6 +111,10 @@ internal sealed class LongRun(TimeSpan duration, int seed, string? onlyWorld, Te
         if (!_log.CanFindGrowth)
         {
             Console.WriteLine($"Too short to say whether something grows: this needs {ResourceLog.FewestSamples} minutes.");
+        }
+        else if (!_log.CanFindManagedGrowth)
+        {
+            Console.WriteLine($"Too short to say whether the managed memory grows: this needs {ResourceLog.FewestManagedSamples} minutes.");
         }
 
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{player.ActionCount} actions in {cycles} rounds, {Stopwatch.GetElapsedTime(start).TotalMinutes:0} minutes."));

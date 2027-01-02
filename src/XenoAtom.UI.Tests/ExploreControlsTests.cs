@@ -473,10 +473,13 @@ public sealed class ExploreControlsTests
             pixels.GetRow(0).Fill((byte)(State * 40));
             if (State % 5 == 3)
             {
-                throw new InvalidOperationException("Not this number");
+                throw new PlannedException("Not this number");
             }
         }
     }
+
+    /// <summary>A failure that belongs to the test. The application hears of it, as of each one, and goes on.</summary>
+    internal sealed class PlannedException(string message) : Exception(message);
 
     /// <summary>A node of a canvas with a text that changes.</summary>
     private sealed class Node : CanvasNode
