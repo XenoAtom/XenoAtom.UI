@@ -545,7 +545,8 @@ public sealed class GalleryTests
 
         foreach (var example in page.Examples)
         {
-            content.Add(example.Create());
+            // The disks of a computer have other names on Windows, so this example gets the ones of the website.
+            content.Add(example.Create == DiskFolders.Create ? DiskFolders.Create("/home/ada", drives: null) : example.Create());
         }
 
         if (page.Body is null && page.Sample is { } sample)

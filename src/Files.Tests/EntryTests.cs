@@ -144,6 +144,9 @@ public class EntryTests
         temp.Write("a.txt", "hello");
         temp.Write(".hidden", "");
         temp.Write("folder/deep.txt", "x");
+
+        // Windows tells the time of a folder later to the list in which it stands, when only a file in it has changed.
+        Directory.SetLastWriteTimeUtc(temp.Get("folder"), new DateTime(2026, 5, 4, 3, 2, 1, DateTimeKind.Utc));
         File.CreateSymbolicLink(temp.Get("link"), temp.Get("a.txt"));
         File.CreateSymbolicLink(temp.Get("lost link"), temp.Get("nothing"));
         Directory.CreateSymbolicLink(temp.Get("folder link"), temp.Get("folder"));
