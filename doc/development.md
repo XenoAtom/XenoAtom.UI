@@ -113,7 +113,7 @@ The files are for a person, so they leave out what follows from something else:
 
 When two branches have changed a file, merge the code first and then write the file again.
 
-**After the first release**, a new package is also compared with the one before it. Write its version into `PackageValidationBaselineVersion` of [Library.props](../src/Library.props), after each release. From then on `dotnet pack` takes this version from nuget.org, and fails with `CP0002` and the name of the member when a program that was compiled with it would not run any more. It is empty now, because there is no version yet. To allow a change that breaks, pack once with `-p:ApiCompatGenerateSuppressionFile=true` and commit the file `CompatibilitySuppressions.xml` beside the project.
+**A new package is also compared with the last release.** `dotnet pack` takes the version in `PackageValidationBaselineVersion` of [Library.props](../src/Library.props) from nuget.org, and fails with `CP0002` and the name of the member when a program that was compiled with it would not run any more. Write the new version there after each release. To allow a change that breaks, pack once with `-p:ApiCompatGenerateSuppressionFile=true` and commit the file `CompatibilitySuppressions.xml` beside the project.
 
 ## The docs in the packages
 
