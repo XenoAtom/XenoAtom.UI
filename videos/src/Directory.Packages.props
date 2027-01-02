@@ -1,0 +1,6 @@
+<Project>
+  <Import Project="..\..\src\Directory.Packages.props" />
+  <ItemGroup>
+    <PackageVersion Include="XenoAtom.CommandLine.Terminal" Version="2.1.0" />
+  </ItemGroup>
+</Project>

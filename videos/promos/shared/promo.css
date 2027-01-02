@@ -1,0 +1,35 @@
+/* What the pages of all promotional videos have in common: the fonts and colors of the website, the frame of 1920 x 1080, and the windows with clips. */
+@font-face { font-family: Outfit; src: url(/fonts/Outfit.woff2); font-weight: 100 900; }
+@font-face { font-family: Sans; src: url(/fonts/Recursive-Sans.woff2); font-weight: 300 1000; }
+@font-face { font-family: Mono; src: url(/fonts/Recursive-Mono.woff2); font-weight: 300 1000; }
+
+:root {
+  --ground: #070a1c; --ground-2: #121a47; --text: #f2f5ff; --dim: #9fb0dc;
+  --band-1: linear-gradient(90deg, #ee2560, #ff6482); --band-2: linear-gradient(90deg, #fb5526, #ff8648); --band-3: linear-gradient(90deg, #ffa32b, #ffd36b);
+  --band-4: linear-gradient(90deg, #2aa3ff, #7be0ff); --band-5: linear-gradient(90deg, #1454dc, #3c95ff);
+}
+
+*, ::before, ::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+
+/* The picture. The player makes it smaller when the browser is. */
+#frame { position: absolute; width: 1920px; height: 1080px; overflow: hidden; background: #000; color: var(--text); font-family: Outfit, sans-serif; transform-origin: 0 0; }
+.scene { position: absolute; inset: 0; overflow: hidden; }
+[hidden] { display: none !important; }
+
+/* A space in which things have a depth. The world in it moves, as if a camera did. */
+.space { position: absolute; inset: 0; perspective: 1600px; }
+.world { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d; }
+.world > * { position: absolute; }
+
+/* A window of an app. Its clip is the whole window, with its title bar. */
+.window { width: 1920px; height: 1080px; margin: -540px 0 0 -960px; border-radius: 22px; overflow: hidden; background: #10131c; backface-visibility: hidden;
+  box-shadow: 0 0 0 2px #ffffff24, 0 60px 160px #000a; }
+.window video { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* Light that goes over the glass of a window while it turns. */
+.shine { position: absolute; inset: 0; background: linear-gradient(105deg, #fff0 42%, #ffffff24 50%, #fff0 58%); background-size: 300% 100%; }
+
+.title { margin: 0; font-weight: 700; letter-spacing: -.02em; line-height: 1; white-space: nowrap; }
+.word { display: inline-block; white-space: nowrap; }
+.letter { display: inline-block; }

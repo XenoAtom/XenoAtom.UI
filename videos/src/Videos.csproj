@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Records the samples and renders the promotional videos, see ../README.md. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>videos</AssemblyName>
+    <RootNamespace>Videos</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Serves the pages of the promotional videos. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="XenoAtom.CommandLine" />
+    <PackageReference Include="XenoAtom.CommandLine.Terminal" />
+    <!-- Sees the samples and uses them, as an agent does. -->
+    <ProjectReference Include="..\..\src\XenoAtom.UI.Mcp\XenoAtom.UI.Mcp.csproj" />
+  </ItemGroup>
+</Project>
