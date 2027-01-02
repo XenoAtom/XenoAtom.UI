@@ -164,7 +164,9 @@ public sealed class DocumentSaveTests
         using var app = new TestApplication(() => new Window("Test"));
         Task task = null!;
         app.Run(() => task = action());
-        app.WaitUntil(() => task.IsCompleted);
+
+        // Each step needs a thread of the pool, and the other tests can have all of them for some seconds.
+        app.WaitUntil(() => task.IsCompleted, TimeSpan.FromSeconds(60));
         task.GetAwaiter().GetResult();
     }
 }
