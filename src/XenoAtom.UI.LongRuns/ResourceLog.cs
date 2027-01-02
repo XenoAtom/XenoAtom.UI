@@ -4,11 +4,12 @@
 
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.InteropServices;
 
 namespace XenoAtom.UI.LongRuns;
 
 /// <summary>What the process uses when the app rests: only the first window is open, and the garbage is collected.</summary>
-internal readonly record struct ResourceSample(TimeSpan Time, long Actions, double ManagedMiB, double OwnMiB, int Handles, int Threads, int Windows, int Visuals, int ClosedVisuals)
+internal readonly partial record struct ResourceSample(TimeSpan Time, long Actions, double ManagedMiB, double OwnMiB, int Handles, int Threads, int Windows, int Visuals, int ClosedVisuals)
 {
     public const string Header = "minutes;actions;managed MiB;own MiB;handles;threads;windows;visuals;visuals of closed windows";
 
@@ -29,6 +30,8 @@ internal readonly record struct ResourceSample(TimeSpan Time, long Actions, doub
         }
         else if (OperatingSystem.IsMacOS())
         {
+            // Also what is in no address of the process, such as the memory of the GPU and pictures of its windows that the system keeps.
+            own = ReadFootprint() / (1024.0 * 1024);
             handles = Directory.GetFileSystemEntries("/dev/fd").Length;
         }
         else
@@ -38,6 +41,17 @@ internal readonly record struct ResourceSample(TimeSpan Time, long Actions, doub
 
         return new ResourceSample(time, actions, GC.GetTotalMemory(forceFullCollection: false) / (1024.0 * 1024), own, handles, process.Threads.Count, windows, visuals, closedVisuals);
     }
+
+    /// <summary>Reads what macOS counts for this process, as the tool footprint and the Activity Monitor show it.</summary>
+    private static unsafe long ReadFootprint()
+    {
+        // rusage_info_v0: a UUID and ten numbers of 64 bits, and the eighth one is ri_phys_footprint.
+        var info = stackalloc long[12];
+        return proc_pid_rusage(Environment.ProcessId, 0, info) == 0 ? info[9] : throw new InvalidOperationException("macOS does not tell the memory of this process.");
+    }
+
+    [LibraryImport("libSystem")]
+    private static unsafe partial int proc_pid_rusage(int process, int flavor, void* info);
 }
 
 /// <summary>Keeps the samples, and says at the end whether something has grown.</summary>
