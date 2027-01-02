@@ -1,0 +1,78 @@
+#ground { background: linear-gradient(145deg, var(--ground), var(--ground-2)); }
+.glow { position: absolute; width: 1700px; height: 1700px; border-radius: 50%; }
+.glow.blue { left: -700px; top: -800px; background: radial-gradient(#34afff52, #34afff00 65%); }
+.glow.rose { right: -800px; bottom: -1000px; background: radial-gradient(#ff5c7a3d, #ff5c7a00 65%); }
+.floor { width: 7000px; height: 7000px; left: -3500px; top: -3500px; background: repeating-linear-gradient(0deg, #7be0ff26 0 3px, #0000 3px 200px), repeating-linear-gradient(90deg, #7be0ff26 0 3px, #0000 3px 200px);
+  mask: radial-gradient(#000, #0000 65%); }
+.vignette { position: absolute; inset: 0; background: radial-gradient(#0000 66%, #0005); pointer-events: none; }
+
+/* A title over a window: the ground below it goes dark, so that it can be read on each clip. */
+.hero::after { content: ""; position: absolute; inset: 0; background: radial-gradient(1500px 760px at 12% 104%, #070a1cf2 25%, #070a1c00 72%); }
+.hero.right::after { transform: scaleX(-1); }
+.hero > .title { position: absolute; left: 110px; bottom: 104px; font-size: 148px; z-index: 1; text-shadow: 0 6px 40px #0009; }
+.hero.right > .title { left: auto; right: 110px; text-align: right; }
+.hero .title .line { display: block; overflow: hidden; padding: .06em .05em .16em; margin: -.06em -.05em -.16em; }
+.hero .count { font-variant-numeric: tabular-nums; background: var(--band-3); background-clip: text; color: #0000; text-shadow: none; }
+
+/* Words through which the clips are seen: what is black stays black, and what is white shows them. */
+#words { isolation: isolate; background: #000; }
+#words .clips, #words .clips video, #words .mask { position: absolute; inset: 0; width: 100%; height: 100%; }
+#words .clips video { object-fit: cover; filter: brightness(1.5) saturate(1.3); }
+
+/* Most apps are dark, so each word also has a color of the logo. */
+#words .tint { position: absolute; inset: 0; mix-blend-mode: screen; opacity: .82; }
+#words .mask { background: #000; mix-blend-mode: multiply; display: grid; place-items: center; overflow: hidden; }
+#words p { grid-area: 1 / 1; margin: 0; font-weight: 800; font-size: 500px; line-height: 1; letter-spacing: -.035em; color: #fff; white-space: nowrap; }
+
+#code pre { margin: 0; left: -800px; top: -380px; width: 1330px; height: 800px; padding: 44px 54px; border-radius: 26px; background: #0b0f1e; box-shadow: 0 0 0 2px #ffffff22, 0 60px 160px #000c;
+  font: 500 35px/1.66 Mono, monospace; color: #dfe5ee; white-space: pre; }
+#code .counter { width: 800px; height: 450px; left: 0; top: -330px; border-radius: 20px; overflow: hidden; box-shadow: 0 0 0 2px #ffffff30, 0 50px 140px #000d; }
+#code .counter video { width: 100%; height: 100%; display: block; }
+#code .title { position: absolute; right: 110px; bottom: 92px; font-size: 114px; text-align: right; text-shadow: 0 6px 40px #000c; }
+#code .title .line { display: block; overflow: hidden; padding: .06em .05em .16em; margin: -.06em -.05em -.16em; }
+.k { color: #7ecdff; } .t { color: #68e3a8; } .f { color: #f1dd60; } .s { color: #ffbc66; } .n { color: #ffa0c8; }
+
+#cuts { background: #000; }
+#cuts .cut { position: absolute; inset: 0; overflow: hidden; }
+#cuts video { width: 100%; height: 100%; object-fit: cover; }
+#cuts .line { position: absolute; left: 0; right: 0; top: 537px; height: 6px; background: #fff; box-shadow: 0 0 60px 12px #7be0ff; }
+
+.flash { position: absolute; inset: 0; background: #fff; }
+#logo { background: radial-gradient(circle at 50% 46%, #1d2a72, #070a1c 62%); }
+.ring { position: absolute; left: 960px; top: 540px; width: 400px; height: 400px; margin: -200px; border-radius: 50%; border: 10px solid #7be0ff; }
+.sign { position: absolute; inset: 0; text-align: center; }
+.mark { position: absolute; left: 50%; }
+.mark svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 24px 50px #0008); }
+#logo .sign::before { content: ""; position: absolute; inset: 0; background: radial-gradient(1000px 640px at 50% 56%, #070a1ce6 20%, #070a1c00); }
+#logo .mark { top: 110px; width: 480px; height: 480px; margin-left: -240px; }
+#logo .title { position: absolute; left: 0; right: 0; top: 640px; font-size: 210px; text-shadow: 0 10px 60px #000b; }
+#logo .version { position: absolute; left: 0; right: 0; top: 856px; margin: 0; font-weight: 800; font-size: 150px; line-height: 1; letter-spacing: -.02em; }
+#logo .version, #end b { background: var(--band-3); background-clip: text; color: #0000; }
+
+#themes .strips { position: absolute; inset: 0; }
+#themes .strip { position: absolute; inset: 0; }
+#themes .strip video { width: 100%; height: 100%; display: block; }
+#themes .edge { position: absolute; inset: 0; background: #fff; }
+#themes .title { position: absolute; left: 0; right: 0; top: 400px; text-align: center; font-size: 300px; text-shadow: 0 10px 80px #000, 0 0 30px #000a; }
+
+#apps .title { bottom: 230px; }
+#apps .names { position: absolute; left: 114px; bottom: 112px; margin: 0; z-index: 1; height: 90px; font-weight: 500; font-size: 78px; line-height: 90px; color: #7be0ff; }
+#apps .names span { position: absolute; left: 0; white-space: nowrap; }
+
+.tile { width: 640px; height: 360px; margin: -180px 0 0 -320px; border-radius: 12px; overflow: hidden; backface-visibility: hidden; box-shadow: 0 0 0 1.5px #ffffff2e; background: #10131c; }
+.tile video { width: 100%; height: 100%; display: block; }
+#wall .facts p { position: absolute; left: 0; right: 0; top: 430px; margin: 0; text-align: center; font-weight: 800; font-size: 210px; line-height: 1; letter-spacing: -.03em; text-shadow: 0 0 30px #000c, 0 12px 90px #000; }
+
+#wall .facts p:last-child { font-size: 166px; top: 450px; }
+
+#end { background: radial-gradient(circle at 50% 40%, #1a2566, #070a1c 70%); }
+#end > .bands { position: absolute; left: -340px; top: 590px; }
+#end .mark { top: 84px; width: 280px; height: 280px; margin-left: -140px; }
+#end .title { position: absolute; left: 0; right: 0; top: 400px; font-size: 170px; }
+#end .tagline { position: absolute; left: 0; right: 0; top: 584px; margin: 0; font-size: 66px; font-weight: 400; color: #cfdbff; }
+#end .command { position: absolute; left: 50%; top: 706px; margin: 0; padding: 0 46px; height: 108px; line-height: 106px; border-radius: 26px; background: #050817e6; box-shadow: 0 0 0 2px #ffffff30, 0 20px 80px #0009; font: 500 50px/106px Mono, monospace; white-space: pre; text-align: left; }
+#end .command i { color: #ffa32b; font-style: normal; }
+#end .caret { display: inline-block; width: 24px; height: 52px; margin-left: 4px; vertical-align: -8px; background: #7be0ff; }
+#end .address { position: absolute; left: 0; right: 0; top: 846px; margin: 0; font-size: 52px; color: #7be0ff; }
+
+#wipes .band { position: absolute; left: -900px; top: -500px; width: 760px; height: 2200px; }
