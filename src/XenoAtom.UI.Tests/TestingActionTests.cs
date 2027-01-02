@@ -305,7 +305,7 @@ public sealed class TestingActionTests
         }
         while (times[^1] > 250 && times.Count < 5);
 
-        Assert.IsLessThan(250, times[^1], $"The tests waited {string.Join(", ", times.Select(static time => $"{time:0}"))} ms.");
+        Assert.IsLessThan(250, times[^1], $"The tests waited {string.Join(", ", times.Select(static time => $"{time:0}"))} ms. The pool has {ThreadPool.ThreadCount} threads, and {ThreadPool.PendingWorkItemCount} items wait for one.");
     }
 
     [TestMethod]
