@@ -170,10 +170,11 @@ start(promo => {
       world.style.transform = `translateZ(${lerp(-500, 60, progress(time, 0, .8, ease.outExpo)) + leave * 1500}px) rotateY(${lerp(26, 9, turn)}deg) rotateX(${lerp(9, 2, turn)}deg) rotateZ(${lerp(-3, 0, turn)}deg)`;
       const come = progress(time, 3.4 * beat, 3.4 * beat + .5, ease.outBack);
       counter.style.opacity = clamp(come * 3);
-      counter.style.transform = `translateZ(${lerp(-900, 240, come)}px) rotateY(${lerp(-70, -14, come)}deg)`;
+      counter.style.transform = `translate3d(${lerp(1200, 0, come)}px, 0, 240px) rotateY(${lerp(-60, -14, come)}deg)`;
       clip.at(.1 + Math.max(0, time - 3.2 * beat) * 1.6);
       title(time - 4 * beat, length - 4 * beat);
     });
+    promo.blur(2.1, 2.22);
     promo.blur(2.85, 3);
   }
 
@@ -231,7 +232,7 @@ start(promo => {
         });
         tile.clip.at(1 + i % 3 + time);
       });
-      flash.style.opacity = 1 - progress(time, 0, .4);
+      flash.style.opacity = 1 - progress(time, 0, .4, ease.inOut);
       const wave = progress(time, 0, .75, ease.out);
       ring.style.transform = `scale(${wave * 7})`;
       ring.style.opacity = 1 - wave;
@@ -317,7 +318,7 @@ start(promo => {
 
   // Bar 11: four apps on a ring that turns to the next one.
   {
-    const apps = [["sheets", 1.2], ["files", 1.6], ["editor", 2.4], ["system", 2.7]].map(([name, at]) => ({ window: addWindow(promo, $("#apps .world"), name), at }));
+    const apps = [["sheets", 1.2, 1.7], ["files", 1.6, 1.7], ["editor", 2.4, 1.7], ["system", 1.2, 1.5]].map(([name, at, rate]) => ({ window: addWindow(promo, $("#apps .world"), name), at, rate }));
     const labels = [...document.querySelectorAll("#apps .names span")];
     const title = createTitle($("#apps .title"));
     promo.scene("#apps", 11, 13.14, (time, length) => {
@@ -327,14 +328,14 @@ start(promo => {
       const come = 1 - progress(time, 0, .6, ease.outExpo);
       const leave = progress(time, end - .16, end + .14, ease.in);
       $("#apps .world").style.transform = `translate3d(0, ${20 + come * 1300}px, ${lerp(-240, -60, clamp(time / end)) - 1900 + leave * 2300}px) rotateX(${4 + come * 40}deg) rotateY(${-turn * 62}deg)`;
-      apps.forEach(({ window, at }, i) => {
+      apps.forEach(({ window, at, rate }, i) => {
         const angle = i * 62;
         const [x, z] = [Math.sin(angle * Math.PI / 180) * 1900, Math.cos(angle * Math.PI / 180) * 1900];
         const isNear = Math.abs(i - turn) < 1.3;
         window.element.style.visibility = isNear ? "" : "hidden";
         window.place({ x, z, ry: angle });
         if (isNear) {
-          window.clip.at(at + Math.max(0, time - (i - .4) * 2 * beat) * 1.7);
+          window.clip.at(at + Math.max(0, time - (i - .4) * 2 * beat) * rate);
         }
       });
       labels.forEach((label, i) => {
