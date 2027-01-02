@@ -112,6 +112,10 @@ internal sealed class LongRun(TimeSpan duration, int seed, string? onlyWorld, Te
         {
             Console.WriteLine($"Too short to say whether something grows: this needs {ResourceLog.FewestSamples} minutes.");
         }
+        else if (!_log.CanFindManagedGrowth)
+        {
+            Console.WriteLine($"Too short to say whether the managed memory grows: this needs {ResourceLog.FewestManagedSamples} minutes.");
+        }
 
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{player.ActionCount} actions in {cycles} rounds, {Stopwatch.GetElapsedTime(start).TotalMinutes:0} minutes."));
         foreach (var line in grown)

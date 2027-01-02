@@ -59,10 +59,16 @@ internal sealed class ResourceLog(TextWriter writer)
 {
     public const int FewestSamples = 12;
 
+    /// <summary>With fewer samples, a quarter can have none between two swings of the managed memory. A run of 30 minutes without a leak had such a one.</summary>
+    public const int FewestManagedSamples = 60;
+
     private readonly List<ResourceSample> _samples = [];
 
     /// <summary>Gets whether there are enough samples to say something.</summary>
     public bool CanFindGrowth => _samples.Count >= FewestSamples;
+
+    /// <summary>Gets whether there are enough samples to say something about the managed memory.</summary>
+    public bool CanFindManagedGrowth => _samples.Count >= FewestManagedSamples;
 
     public void Add(in ResourceSample sample)
     {
@@ -91,17 +97,22 @@ internal sealed class ResourceLog(TextWriter writer)
         var quarter = _samples.Count / 4;
         var (early, middle, late) = (_samples[^(3 * quarter)..^(2 * quarter)], _samples[^(2 * quarter)..^quarter], _samples[^quarter..]);
         var grown = new List<string>();
-        Compare("managed memory in MiB", static sample => sample.ManagedMiB, share: .05, atLeast: 1.5);
-        Compare("own memory in MiB", static sample => sample.OwnMiB, share: .1, atLeast: 16);
-        Compare("handles", static sample => sample.Handles, share: 0, atLeast: 4);
-        Compare("threads", static sample => sample.Threads, share: 0, atLeast: 4);
-        Compare("visuals", static sample => sample.Visuals, share: 0, atLeast: 1);
-        return grown;
+        if (CanFindManagedGrowth)
+        {
+            // The lowest one: the arrays in the shared pool come and go, and half of the samples can have 15 MB of them or more. A leak is in each sample.
+            Compare("managed memory in MiB", static sample => sample.ManagedMiB, static values => values.Min(), share: 0, atLeast: 6);
+        }
 
         // The one in the middle: a single sample can meet something that is just there.
-        void Compare(string name, Func<ResourceSample, double> get, double share, double atLeast)
+        Compare("own memory in MiB", static sample => sample.OwnMiB, GetMedian, share: .1, atLeast: 16);
+        Compare("handles", static sample => sample.Handles, GetMedian, share: 0, atLeast: 4);
+        Compare("threads", static sample => sample.Threads, GetMedian, share: 0, atLeast: 4);
+        Compare("visuals", static sample => sample.Visuals, GetMedian, share: 0, atLeast: 1);
+        return grown;
+
+        void Compare(string name, Func<ResourceSample, double> get, Func<IEnumerable<double>, double> getTypical, double share, double atLeast)
         {
-            var (before, between, after) = (GetMedian(early.Select(get)), GetMedian(middle.Select(get)), GetMedian(late.Select(get)));
+            var (before, between, after) = (getTypical(early.Select(get)), getTypical(middle.Select(get)), getTypical(late.Select(get)));
             if (before < between && between < after && after - before > Math.Max(atLeast, before * share))
             {
                 grown.Add(string.Create(CultureInfo.InvariantCulture, $"{name}: {before:0.##} after the warm-up, {after:0.##} at the end"));
