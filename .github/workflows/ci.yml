@@ -3,6 +3,7 @@ name: ci
 on:
   push:
     paths-ignore:
+    - '.agents/**'
     - '.alta/**'
     - 'artifacts/**'
     - 'comparison/**'
@@ -10,6 +11,7 @@ on:
     - 'img/**'
     - 'readme.md'
     - 'site/**'
+    - 'videos/**'
   pull_request:
 
 jobs:
