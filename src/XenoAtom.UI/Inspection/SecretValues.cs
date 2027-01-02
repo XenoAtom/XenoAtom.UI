@@ -25,12 +25,15 @@ internal sealed class SecretValues
     // The names of the properties that are secrets. Another one of the same object is none.
     private readonly ConditionalWeakTable<object, Dictionary<string, BindingAccessor>> _owners = [];
 
-    // The secret visuals that were seen. What they follow can change without a run of them.
-    private readonly ConditionalWeakTable<Visual, object> _visuals = [];
+    // The secret visuals that were seen, and whether each was one when it was asked the last time. What they follow can change without a run of them.
+    private readonly ConditionalWeakTable<Visual, StrongBox<bool>> _visuals = [];
+    private readonly Func<Visual, bool> _isKnownAsOne;
     private bool _hasVisuals;
 
     // What was visited on the way from one visual. The next time a function can have read something else.
     private readonly HashSet<Binding> _visited = [];
+
+    public SecretValues() => _isKnownAsOne = visual => _visuals.TryGetValue(visual, out var isSecret) && isSecret.Value;
 
     /// <summary>Gets whether a value is one.</summary>
     public bool Contains(Binding value) => Contains(value.Owner, value.Accessor.Name);
@@ -38,6 +41,11 @@ internal sealed class SecretValues
     /// <summary>Gets whether a property of an object is one. All properties of a secret visual are.</summary>
     public bool Contains(object owner, string property)
         => (_owners.TryGetValue(owner, out var properties) && properties.ContainsKey(property)) || (owner is Visual visual && IsSecret(visual));
+
+    /// <summary>Gets whether a property of an object is one, as far as the visuals have said until now. No code of a visual runs for this, so the answer is there in the middle of a write.</summary>
+    public bool IsKnown(object owner, string property)
+        => (_owners.TryGetValue(owner, out var properties) && properties.ContainsKey(property))
+            || (owner is Visual visual && (visual.SystemWindow is null || (_hasVisuals && Secrets.Find(visual, _isKnownAsOne) is not null)));
 
     /// <summary>Gets whether nobody may read a visual, or nobody knows it yet: the constructor of one that is in no window can still run, and a question would run its functions too early.</summary>
     private static bool IsSecret(Visual visual) => visual.SystemWindow is null || SnapshotBuilder.IsSecret(visual);
@@ -120,13 +128,48 @@ internal sealed class SecretValues
     /// <returns>Whether there was something new.</returns>
     public bool Add(Visual visual)
     {
-        _visuals.TryAdd(visual, visual.GetType());
+        _visuals.GetOrCreateValue(visual).Value = true;
         _hasVisuals = true;
         return Follow(visual);
     }
 
+    /// <summary>Remembers a value because a run of a secret visual has read it. The run can have read something else since then.</summary>
+    /// <returns>Whether there was something new.</returns>
+    public bool AddRead(Run run, Binding value)
+    {
+        try
+        {
+            return CanBeOfTheRun(run, value) && Add(value);
+        }
+        finally
+        {
+            _visited.Clear();
+        }
+    }
+
+    /// <summary>Remembers a value that a secret visual has followed.</summary>
+    /// <returns>Whether it is new.</returns>
+    public bool Add(object owner, BindingAccessor property) => _owners.GetValue(owner, static _ => []).TryAdd(property.Name, property);
+
+    /// <summary>Asks the visuals that were a secret whether they still are.</summary>
+    /// <param name="isSecret">Gets whether a visual is one, or belongs to one.</param>
+    public void AskKnown(Func<Visual, bool> isSecret)
+    {
+        if (_hasVisuals)
+        {
+            foreach (var (visual, isOne) in _visuals)
+            {
+                if (visual.SystemWindow is not null)
+                {
+                    isOne.Value = isSecret(visual);
+                }
+            }
+        }
+    }
+
     /// <summary>
     /// Looks again at the secret visuals that were seen. A function can read another value since then, and no run of the visual hears of it before the next frame.
+    /// No code of a visual runs for this.
     /// </summary>
     /// <returns>Whether there was something new.</returns>
     public bool AddKnown()
@@ -134,9 +177,9 @@ internal sealed class SecretValues
         var isNew = false;
         if (_hasVisuals)
         {
-            foreach (var (visual, _) in _visuals)
+            foreach (var (visual, isOne) in _visuals)
             {
-                isNew |= visual.SystemWindow is not null && SnapshotBuilder.IsSecret(visual) && Follow(visual);
+                isNew |= visual.SystemWindow is not null && isOne.Value && Follow(visual);
             }
         }
 
@@ -243,8 +286,7 @@ internal sealed class SecretValues
         var isNew = false;
         foreach (var read in ReactiveInspector.GetReads(run))
         {
-            // A text block draws its lines, so it is another visual that has read its text.
-            if (run is not RecordRun || read.Owner is not Visual owner || !ReferenceEquals(owner.Group, run) || (owner is TextBlock && read.Accessor.Name == nameof(TextBlock.Text)))
+            if (CanBeOfTheRun(run, read))
             {
                 isNew |= Add(read);
             }
@@ -253,6 +295,10 @@ internal sealed class SecretValues
         return isNew;
     }
 
+    /// <summary>Gets whether the secret can have read a value, and not another visual of its group. A text block draws its lines, so it is another visual that has read its text.</summary>
+    private static bool CanBeOfTheRun(Run run, Binding read)
+        => run is not RecordRun || read.Owner is not Visual owner || !ReferenceEquals(owner.Group, run) || (owner is TextBlock && read.Accessor.Name == nameof(TextBlock.Text));
+
     private bool Add(Binding value)
     {
         if (IsStyle(value) || !_visited.Add(value))
@@ -260,7 +306,7 @@ internal sealed class SecretValues
             return false;
         }
 
-        var isNew = CanTell(value) && _owners.GetValue(value.Owner, static _ => []).TryAdd(value.Accessor.Name, value.Accessor);
+        var isNew = CanTell(value) && Add(value.Owner, value.Accessor);
         foreach (var source in GetSources(value))
         {
             isNew |= Add(source);

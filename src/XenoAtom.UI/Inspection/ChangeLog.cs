@@ -5,6 +5,7 @@
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using XenoAtom.Reactive.Inspection;
+using XenoAtom.UI.Accessibility;
 using XenoAtom.UI.Controls;
 using XenoAtom.UI.Input;
 using XenoAtom.UI.Phases;
@@ -206,7 +207,7 @@ public sealed class ChangeLog
         public bool IsSecret;
 
         // The values of the app that this one was made from, to find them again when one of them turns out to be a secret. The app can still lose them.
-        public (OwnerName Owner, string Name)[]? Behind;
+        public (OwnerName Owner, BindingAccessor Property)[]? Behind;
         public RunKind Run;
         public int Window;
         public RunKind Writer;
@@ -215,8 +216,17 @@ public sealed class ChangeLog
         public int Visuals;
         public long Scene;
         public TimeSpan Time;
+
+        // What is needed to ask the visual whether it is a secret. It is empty once this is done, so that the log keeps nothing of the app alive.
+        public Visual? WrittenVisual;
+        public Binding Value;
+        public Run? Woken;
     }
 
+    /// <summary>
+    /// Writes the entries. It hears of a write while it goes on, and then a control can have one half of its state from before. So no code of a control runs
+    /// until the handler is done, see <see cref="Ask"/>.
+    /// </summary>
     private sealed class Recorder(ChangeLog log, Application application) : ChangeRecorder
     {
         private static readonly object s_same = new();
@@ -227,10 +237,10 @@ public sealed class ChangeLog
         private readonly ConditionalWeakTable<object, OwnerName> _names = [];
 
         // What the text of each label was made from. When the next text comes, its runs have read something else.
-        private readonly ConditionalWeakTable<Visual, (OwnerName Owner, string Name)[]> _labels = [];
+        private readonly ConditionalWeakTable<Visual, (OwnerName Owner, BindingAccessor Property)[]> _labels = [];
 
         // The same for a property whose source has gone. It still has the last value of it, until somebody writes another one.
-        private readonly ConditionalWeakTable<object, Dictionary<string, (OwnerName Owner, string Name)[]>> _left = [];
+        private readonly ConditionalWeakTable<object, Dictionary<string, (OwnerName Owner, BindingAccessor Property)[]>> _left = [];
 
         // The runs that were woken in this turn, and the last entry of each.
         private readonly Dictionary<Run, long> _runs = [];
@@ -257,7 +267,7 @@ public sealed class ChangeLog
 
         // The write that is told now.
         private object? _old;
-        private (OwnerName Owner, string Name)[] _behindOld = [];
+        private (OwnerName Owner, BindingAccessor Property)[] _behindOld = [];
         private bool _hadSource;
         private bool _hasOld;
         private long _write;
@@ -265,6 +275,15 @@ public sealed class ChangeLog
         private long _firstChange;
         private bool _hasChange;
         private bool _hasScene;
+
+        // What nobody has asked yet: the visuals that have come, and the entries after this one. The answers are kept while it asks.
+        private readonly List<(Visual Visual, Visual? Parent)> _attached = [];
+        private readonly Dictionary<Visual, bool> _answers = [];
+        private Func<Visual, bool>? _isSecret;
+        private Func<Visual, bool>? _askOnce;
+        private long _lastAsked;
+        private bool _isAsking;
+        private bool _hasNewSecrets;
 
         private TimeProvider Clock => application.TimeProvider;
 
@@ -336,6 +355,7 @@ public sealed class ChangeLog
 
         public override void EndInput()
         {
+            Ask();
             (_inputWindow, _inputTarget, _isInputSecret, _isText) = (null, null, false, false);
             _tool = default;
             _cause = 0;
@@ -396,6 +416,7 @@ public sealed class ChangeLog
         /// <summary>All windows have run what was woken. Another window can still be hidden, and nobody asks for its runs then.</summary>
         public void EndTurn()
         {
+            Ask();
             SetActivity(null);
             _runs.Clear();
             if (_hasScene)
@@ -416,7 +437,7 @@ public sealed class ChangeLog
             FollowSecret(visual);
         }
 
-        public override void Attached(Visual visual) => FollowSecret(visual);
+        public override void Attached(Visual visual) => _attached.Add((visual, visual.Parent));
 
         public override void Arranged(Visual visual) => FollowSecret(visual);
 
@@ -447,10 +468,9 @@ public sealed class ChangeLog
         public void OnWriting(Binding value, Run? writer)
         {
             // The app can have read a secret since the last frame, which follows this value only now.
-            if (writer is null && SecretValues.CanTell(value) && _secrets.AddKnown())
+            if (writer is null && SecretValues.CanTell(value))
             {
-                HideSecrets();
-                HideKeys();
+                _hasNewSecrets |= _secrets.AddKnown();
             }
 
             _hasOld = ReactiveInspector.TryGetValue(value, out _old);
@@ -495,7 +515,7 @@ public sealed class ChangeLog
 
             // A label can show a secret openly. The log does not tell it, also not when the label shows something else from now on.
             behind = behindOld.Length == 0 || behindOld.AsSpan().SequenceEqual(behind) ? behind : [.. behind, .. behindOld];
-            var isSecret = _secrets.Contains(value) || IsAnySecret(behind);
+            var isSecret = _secrets.IsKnown(value.Owner, value.Accessor.Name) || IsAnySecret(behind);
 
             // Another text is what the user sees of a change, also when its group waits already because of something else.
             _isWriteKept = writer is null || now is ShownText;
@@ -508,9 +528,11 @@ public sealed class ChangeLog
             _write = entry.Number;
             entry.Name = value.Accessor.Name;
             entry.IsSecret = isSecret;
+            entry.Value = value;
             if (value.Owner is Visual visual)
             {
                 SetTarget(ref entry, visual);
+                entry.WrittenVisual = visual;
             }
             else
             {
@@ -540,11 +562,6 @@ public sealed class ChangeLog
             Touch();
 
             var (kind, visual) = Describe(run);
-            if (visual is not null && isWrite)
-            {
-                // It can follow this value, and nobody has known it yet.
-                FollowSecret(visual);
-            }
 
             // A run can also wake another one itself, as each measure does with the arrange.
             var cause = isWrite ? _write : reason.Writer is { } by ? _runs.GetValueOrDefault(by) : GetCause();
@@ -555,6 +572,9 @@ public sealed class ChangeLog
             {
                 SetTarget(ref entry, visual);
                 _runs[run] = entry.Number;
+
+                // It can follow this value, and nobody has known it yet.
+                entry.Woken = isWrite ? run : null;
             }
             else
             {
@@ -564,13 +584,25 @@ public sealed class ChangeLog
 
         public ImmutableArray<ChangeEntry> GetEntries(long after)
         {
-            // What a secret has begun to follow since the last look.
-            DropWrite();
-            if (_secrets.Find(application))
+            if (_isAsking)
             {
-                HideKeys();
+                // A function of the app that runs for an answer wants to read, and nobody knows yet what is a secret.
+                return [];
             }
 
+            // What a secret has begun to follow since the last look.
+            DropWrite();
+            _isAsking = true;
+            try
+            {
+                _hasNewSecrets |= _secrets.Find(application);
+            }
+            finally
+            {
+                _isAsking = false;
+            }
+
+            Ask();
             HideSecrets();
             var first = Math.Max(Math.Max(after, 0), _last - Capacity) + 1;
             if (first > _last)
@@ -673,14 +705,16 @@ public sealed class ChangeLog
         {
             if (!_isWriteKept && _write == _last && _last > 0)
             {
+                _entries[_last % Capacity] = default;
                 _last--;
+                _lastAsked = Math.Min(_lastAsked, _last);
             }
 
             (_write, _isWriteKept) = (0, true);
         }
 
         /// <summary>Gets the values that can be in another one, with a value of the app itself. They can turn out to be secrets later.</summary>
-        private (OwnerName Owner, string Name)[] GetBehind(Binding value)
+        private (OwnerName Owner, BindingAccessor Property)[] GetBehind(Binding value)
         {
             if (value.Owner is Visual && value.Accessor.Name != nameof(TextBlock.Layout) && ReactiveInspector.GetOrigin(value).Source.IsEmpty && !SecretValues.CanTell(value))
             {
@@ -694,10 +728,10 @@ public sealed class ChangeLog
                 behind.Add(value);
             }
 
-            var names = new List<(OwnerName, string)>(behind.Count);
+            var names = new List<(OwnerName, BindingAccessor)>(behind.Count);
             foreach (var one in behind)
             {
-                names.Add((GetName(one), one.Accessor.Name));
+                names.Add((GetName(one), one.Accessor));
                 if (_left.TryGetValue(one.Owner, out var left) && left.TryGetValue(one.Accessor.Name, out var before))
                 {
                     names.AddRange(before);
@@ -707,11 +741,11 @@ public sealed class ChangeLog
             return [.. names];
         }
 
-        private bool IsAnySecret((OwnerName Owner, string Name)[] values)
+        private bool IsAnySecret((OwnerName Owner, BindingAccessor Property)[] values)
         {
             foreach (var (name, property) in values)
             {
-                if (name.Target is { } owner && _secrets.Contains(owner, property))
+                if (name.Target is { } owner && _secrets.IsKnown(owner, property.Name))
                 {
                     return true;
                 }
@@ -720,7 +754,109 @@ public sealed class ChangeLog
             return false;
         }
 
-        /// <summary>Looks at what a visual has read now, when it is a secret.</summary>
+        /// <summary>
+        /// Asks each visual that has come, was written or was woken since the last time whether it is a secret, and hides what the entries tell of one. Nobody
+        /// has read these entries yet.
+        /// </summary>
+        private void Ask()
+        {
+            if (_isAsking || (_lastAsked == _last && _attached.Count == 0 && !_hasNewSecrets))
+            {
+                // A function of the app that runs for an answer writes a value, or nothing has changed.
+                return;
+            }
+
+            _isAsking = true;
+            try
+            {
+                _secrets.AskKnown(_isSecret ??= IsSecret);
+                for (var i = 0; i < _attached.Count; i++)
+                {
+                    // It can be gone again, and then only the one that had it can say that it was in a secret.
+                    var (visual, parent) = _attached[i];
+                    if (IsSecret(visual) || (parent is not null && IsSecret(parent)))
+                    {
+                        _hasNewSecrets |= _secrets.Add(visual);
+                    }
+                }
+
+                var first = Math.Max(_lastAsked, _last - Capacity) + 1;
+                for (var number = first; number <= _last; number++)
+                {
+                    AskEntry(number);
+                }
+
+                _lastAsked = _last;
+                for (var number = first; number <= _last; number++)
+                {
+                    // The runs of a write come after it, and have asked for its value.
+                    _entries[number % Capacity].Value = default;
+                }
+
+                if (_hasNewSecrets)
+                {
+                    _hasNewSecrets = false;
+                    HideSecrets();
+                    HideKeys();
+                }
+            }
+            finally
+            {
+                _attached.Clear();
+                _answers.Clear();
+                _isAsking = false;
+            }
+        }
+
+        private void AskEntry(long number)
+        {
+            if (!TryGet(number, out var index))
+            {
+                return;
+            }
+
+            ref var entry = ref _entries[index];
+            var (written, woken, cause) = (entry.WrittenVisual, entry.Woken, entry.Cause);
+            (entry.WrittenVisual, entry.Woken) = (null, null);
+            if (written is not null && IsSecret(written))
+            {
+                // It can have followed another value before this write, and nobody has known it yet.
+                _hasNewSecrets |= _secrets.Add(written);
+                foreach (var (name, property) in SecretValues.CanTell(entry.Value) ? entry.Behind ?? [] : [])
+                {
+                    _hasNewSecrets |= name.Target is { } owner && _secrets.Add(owner, property);
+                }
+
+                Hide(ref entry);
+            }
+
+            if (woken is not null && Describe(woken).Visual is { } visual && IsSecret(visual))
+            {
+                // It follows the value of the write no more when the handler has given it another one.
+                _hasNewSecrets |= _secrets.Add(visual);
+                if (TryGet(cause, out var write) && _entries[write].Value is { IsEmpty: false } value)
+                {
+                    _hasNewSecrets |= _secrets.AddRead(woken, value);
+                }
+            }
+        }
+
+        /// <summary>Gets whether a visual is a secret, or belongs to one. Each visual is asked once.</summary>
+        private bool IsSecret(Visual visual) => Secrets.Find(visual, _askOnce ??= AskOnce) is not null;
+
+        private bool AskOnce(Visual visual)
+        {
+            if (!_answers.TryGetValue(visual, out var isSecret))
+            {
+                _answers[visual] = isSecret = Secrets.IsSecret(visual);
+            }
+
+            return isSecret;
+        }
+
+        private static void Hide(ref Entry entry) => (entry.Old, entry.New, entry.HasOld, entry.IsSecret) = (null, null, false, true);
+
+        /// <summary>Looks at what a visual has read now, when it is a secret. This is between two runs of a frame.</summary>
         private void FollowSecret(Visual visual)
         {
             if (SnapshotBuilder.IsSecret(visual) && _secrets.Add(visual))
@@ -738,7 +874,7 @@ public sealed class ChangeLog
                 ref var entry = ref _entries[number % Capacity];
                 if (!entry.IsSecret && entry.Behind is { } behind && IsAnySecret(behind))
                 {
-                    (entry.Old, entry.New, entry.HasOld, entry.IsSecret) = (null, null, false, true);
+                    Hide(ref entry);
                 }
             }
         }

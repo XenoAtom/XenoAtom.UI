@@ -12,7 +12,13 @@ internal static class Secrets
     /// password.
     /// </summary>
     /// <returns>The outermost secret, or <see langword="null"/>.</returns>
-    public static Visual? Find(Visual visual)
+    public static Visual? Find(Visual visual) => Find(visual, IsSecret);
+
+    /// <summary>Finds the secret to which a visual belongs, and asks somebody else which visuals are one.</summary>
+    /// <param name="visual">The visual.</param>
+    /// <param name="isSecret">Gets whether a visual is one itself.</param>
+    /// <returns>The outermost secret, or <see langword="null"/>.</returns>
+    public static Visual? Find(Visual visual, Func<Visual, bool> isSecret)
     {
         // A layer can stand at what is in another one, and this one at what is in the first.
         HashSet<Layer>? seen = null;
@@ -23,7 +29,7 @@ internal static class Secrets
             Visual? found = null;
             for (var current = start; current is not null; current = current.Parent)
             {
-                if (IsSecret(current))
+                if (isSecret(current))
                 {
                     found = current;
                 }
@@ -38,10 +44,10 @@ internal static class Secrets
         }
     }
 
-    /// <summary>Gets whether a visual is one itself.</summary>
+    /// <summary>Gets whether a visual is one itself. It is asked now, so this must not be in the middle of a write.</summary>
     public static bool IsSecret(Visual visual)
     {
-        // The change log asks while the layout runs, and the layout does not depend on the answer.
+        // The change log asks before a visual is drawn, and what is drawn does not depend on the answer.
         using var untracked = Run.Untracked();
         var semantics = default(Semantics);
         try

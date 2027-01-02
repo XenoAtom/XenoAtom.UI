@@ -530,6 +530,99 @@ public sealed partial class ChangeLogSecretEdgeTests
 
     private static TestApplication Create(params Visual[] content) => new(() => new Window("Test") { Content = new VStack(content) });
 
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AFieldThatFollowsAnotherValueInTheSameHandler_HidesBoth(bool isSecondKnown)
+    {
+        var (first, second) = (new State<string?>(""), new State<string?>(""));
+        var panel = new VStack();
+        if (isSecondKnown)
+        {
+            var other = new SecretField();
+            other.Bind.Text.BindTo(second);
+            panel.Add(other);
+        }
+
+        using var app = Create(panel);
+        using var listening = app.Inspector.Changes.Listen();
+        app.Run(() =>
+        {
+            first.Value = "hunter1";
+            var field = new SecretField();
+            field.Bind.Text.BindTo(first);
+            panel.Add(field);
+            field.Bind.Text.BindTo(second);
+            second.Value = "hunter2";
+        });
+        app.Turn();
+        AssertHidden(app);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void NobodyReadsTheLog_WhileASecretIsLookedFor(bool stays)
+    {
+        var (text, seen) = (new State<string?>(""), new List<string>());
+        var panel = new VStack();
+        TestApplication? app = null;
+        var field = new SecretField
+        {
+            Described = () =>
+            {
+                seen.Add(app!.Inspector.Changes.ToString());
+                return 0;
+            },
+        };
+        field.Bind.Text.BindTo(text);
+        using (app = Create(panel))
+        {
+            using var listening = app.Inspector.Changes.Listen();
+            app.Run(() =>
+            {
+                panel.Add(field);
+                text.Value = "hunter1";
+                if (!stays)
+                {
+                    panel.Remove(field);
+                }
+            });
+            app.Turn();
+            AssertHidden(app);
+        }
+
+        Assert.IsNotEmpty(seen);
+        Assert.DoesNotContain("hunter", string.Join("\n", seen));
+    }
+
+    [TestMethod]
+    public void AValueThatWasWritten_IsNotKeptAlive()
+    {
+        using var app = Create(new TextBlock("Hello"));
+        using var listening = app.Inspector.Changes.Listen();
+        var value = Write(app);
+
+        // The next input asks for the secrets among what was written.
+        app.PressKey(Key.Tab);
+        for (var i = 0; i < 3 && value.IsAlive; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        Assert.IsFalse(value.IsAlive);
+        Assert.IsTrue(app.Inspector.Changes.GetEntries().Any(static entry => entry is { Kind: ChangeKind.Write, NewValue: "two" or "\"two\"" }));
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static WeakReference Write(TestApplication app)
+        {
+            var state = new State<string>("one");
+            app.Run(() => state.Value = "two");
+            return new WeakReference(state);
+        }
+    }
+
     private static void AssertHidden(TestApplication app)
     {
         Assert.DoesNotContain("hunter", app.Inspector.Changes.ToString(), StringComparison.OrdinalIgnoreCase);

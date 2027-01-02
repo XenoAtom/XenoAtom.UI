@@ -50,6 +50,16 @@ public sealed class WriteTests
     }
 
     [TestMethod]
+    public void WhatIsTyped_ReplacesACell_AlsoWhileATool_ListensToTheChanges()
+    {
+        using var bench = Open("3180");
+        using var listening = bench.App.Inspector.Changes.Listen();
+        bench.App.Type("3900");
+        bench.App.PressKey(Key.Enter);
+        Assert.AreEqual("3900", bench.View.Sheet.GetEditText(Books.At("A1")));
+    }
+
+    [TestMethod]
     public void AWrongFormula_StaysOpen_AndSaysWhy()
     {
         using var bench = Open("");
